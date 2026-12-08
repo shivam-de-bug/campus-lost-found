@@ -24,6 +24,7 @@ export default function Home() {
   const [feedFilter, setFeedFilter] = useState("");
   const [feedCategory, setFeedCategory] = useState("All");
   const [wasReranked, setWasReranked] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
 
   const currentUser = API.getCurrentUser() || { email: "anonymous", name: "Demo Student", roll_number: "2023504" };
 
@@ -64,6 +65,7 @@ export default function Home() {
       return;
     }
     setLoading(true);
+    setHasSearched(false);
     try {
       const results = await API.searchLost(searchPayload);
       setSearchResults(results.matches || []);
@@ -77,6 +79,7 @@ export default function Home() {
       toast.error("Error searching: " + error.message);
     } finally {
       setLoading(false);
+      setHasSearched(true);
     }
   };
 
@@ -373,21 +376,23 @@ export default function Home() {
               </div>
             )}
 
-            <div className="card mt-6" style={{ padding: "var(--space-4)", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
-              <div>
-                <p style={{ margin: 0, fontWeight: 700, fontSize: "0.9rem" }}>Didn't find your item yet?</p>
-                <p style={{ margin: "2px 0 0", fontSize: "0.78rem", color: "var(--text-muted)" }}>
-                  Save a Lost Report so we automatically alert you via Email, Telegram, or In-App when a match is found.
-                </p>
+            {hasSearched && !loading && (
+              <div className="card mt-6" style={{ padding: "var(--space-4)", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+                <div>
+                  <p style={{ margin: 0, fontWeight: 700, fontSize: "0.9rem" }}>Didn't find your item yet?</p>
+                  <p style={{ margin: "2px 0 0", fontSize: "0.78rem", color: "var(--text-muted)" }}>
+                    Save a Lost Report so we automatically alert you via Email, Telegram, or In-App when a match is found.
+                  </p>
+                </div>
+                <button
+                  onClick={() => { setReportMode("lost"); setActiveTab("report"); }}
+                  className="btn-primary"
+                  style={{ padding: "8px 16px", fontSize: "0.8rem" }}
+                >
+                  <i className="fas fa-flag mr-1"></i> Save as Lost Report
+                </button>
               </div>
-              <button
-                onClick={() => { setReportMode("lost"); setActiveTab("report"); }}
-                className="btn-primary"
-                style={{ padding: "8px 16px", fontSize: "0.8rem" }}
-              >
-                <i className="fas fa-flag mr-1"></i> Save as Lost Report
-              </button>
-            </div>
+            )}
           </div>
         )}
 
