@@ -204,6 +204,10 @@ class QRNotifyRequest(BaseModel):
     contact: str = ""
 
 
+class ChatMessageRequest(BaseModel):
+    body: str
+
+
 @app.on_event("startup")
 async def startup_event():
     print("=" * 50)
@@ -933,6 +937,36 @@ def get_analytics(user: dict = Depends(get_current_user)):
     if user["role"] not in ["admin", "guard"]:
         raise HTTPException(status_code=403, detail="Permission denied")
     return compute_analytics(db)
+
+
+# ======================================================================
+# Campus Chat Endpoints
+# ======================================================================
+@app.get("/api/chat/threads")
+def get_chat_threads(user: dict = Depends(get_current_user)):
+    thread_ids = db.get_chat_threads(user["email"], user["role"])
+    threads = []
+    for tid in thread_ids:
+        msgs = db.get_chat_messages(tid)
+        last_msg = msgs[-1]["body"] if msgs else "Start a conversation with Security / Admin"
+        label = "Gate 1 Guard & Security Desk" if tid == "gate_desk" else tid.replace("support_", "Support: ")
+        threads.append({"thread_id": tid, "name": label, "last_msg": last_msg, "count": len(msgs)})
+    return {"threads": threads}
+
+
+@app.get("/api/chat/threads/{thread_id}")
+def get_thread_messages(thread_id: str, user: dict = Depends(get_current_user)):
+    return {"messages": db.get_chat_messages(thread_id)}
+
+
+@app.post("/api/chat/threads/{thread_id}")
+def post_thread_message(thread_id: str, req: ChatMessageRequest, user: dict = Depends(get_current_user)):
+    body = req.body.strip()
+    if not body:
+        raise HTTPException(status_code=400, detail="Message cannot be empty")
+    msg_id = db.add_chat_message(thread_id, user["email"], user["name"], user["role"], body)
+    storage.upload_data(BASE_DIR)
+    return {"status": "success", "id": msg_id}
 
 
 # Serve single page React app for all other routes (SPA routing support)

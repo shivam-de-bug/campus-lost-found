@@ -390,6 +390,32 @@ const API = {
     if (!response.ok) throw new Error("Failed to load analytics");
     return await response.json();
   },
+
+  async getChatThreads() {
+    const response = await fetch(`${this.baseURL}/api/chat/threads`, {
+      headers: this.getHeaders(),
+    });
+    if (!response.ok) return { threads: [] };
+    return await response.json();
+  },
+
+  async getChatMessages(threadId) {
+    const response = await fetch(`${this.baseURL}/api/chat/threads/${encodeURIComponent(threadId)}`, {
+      headers: this.getHeaders(),
+    });
+    if (!response.ok) return { messages: [] };
+    return await response.json();
+  },
+
+  async sendChatMessage(threadId, body) {
+    const response = await fetch(`${this.baseURL}/api/chat/threads/${encodeURIComponent(threadId)}`, {
+      method: "POST",
+      headers: this.getHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ body }),
+    });
+    if (!response.ok) throw new Error("Failed to send message");
+    return await response.json();
+  },
 };
 
 export default API;

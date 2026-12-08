@@ -22,6 +22,11 @@ export default function Home() {
   const [feedFilter, setFeedFilter] = useState("");
   const [feedCategory, setFeedCategory] = useState("All");
   const [wasReranked, setWasReranked] = useState(false);
+  const [chatThreads, setChatThreads] = useState([]);
+  const [activeThread, setActiveThread] = useState(null);
+  const [chatMessages, setChatMessages] = useState([]);
+  const [chatInput, setChatInput] = useState("");
+  const [sendingChat, setSendingChat] = useState(false);
 
   const currentUser = API.getCurrentUser() || { email: "anonymous" };
 
@@ -42,7 +47,45 @@ export default function Home() {
   useEffect(() => {
     loadFoundItems();
     API.getNotifications().then(d => setNotifications(d.notifications || [])).catch(() => {});
+    loadChatThreads();
   }, []);
+
+  const loadChatThreads = async () => {
+    try {
+      const d = await API.getChatThreads();
+      const threads = d.threads || [];
+      setChatThreads(threads);
+      if (threads.length > 0 && !activeThread) {
+        selectThread(threads[0].thread_id);
+      }
+    } catch {}
+  };
+
+  const selectThread = async (threadId) => {
+    setActiveThread(threadId);
+    setMobileChatView("chat");
+    try {
+      const d = await API.getChatMessages(threadId);
+      setChatMessages(d.messages || []);
+    } catch {}
+  };
+
+  const handleSendChat = async (e) => {
+    e.preventDefault();
+    if (!chatInput.trim() || !activeThread) return;
+    setSendingChat(true);
+    try {
+      await API.sendChatMessage(activeThread, chatInput.trim());
+      setChatInput("");
+      const d = await API.getChatMessages(activeThread);
+      setChatMessages(d.messages || []);
+      loadChatThreads();
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setSendingChat(false);
+    }
+  };
 
   const loadFoundItems = async () => {
     setLoading(true);
@@ -486,52 +529,82 @@ export default function Home() {
                   <h3 style={{ fontSize: "1.1rem", margin: 0 }}>Conversations</h3>
                 </div>
                 <div style={{ flex: 1, overflowY: "auto", marginTop: "var(--space-2)" }}>
-                  {[
-                    { id: 1, name: "Gate 1 Guard Office", lastMsg: "Please bring your ID card to Gate 1.", active: true, unread: true },
-                    { id: 2, name: "System Support Desk", lastMsg: "SigLIP model parameters are online.", active: false, unread: false }
-                  ].map(c => (
-                    <div key={c.id} onClick={() => setMobileChatView("chat")} style={{
-                      padding: "var(--space-3) var(--space-4)",
-                      background: c.active ? "var(--bg-hover)" : "transparent",
-                      cursor: "pointer",
-                      borderBottom: "1px solid var(--border-subtle)",
-                      transition: "background var(--transition-fast)"
-                    }}>
+                  {chatThreads.map((t) => (
+                    <div
+                      key={t.thread_id}
+                      onClick={() => selectThread(t.thread_id)}
+                      style={{
+                        padding: "var(--space-3) var(--space-4)",
+                        background: activeThread === t.thread_id ? "var(--bg-hover)" : "transparent",
+                        cursor: "pointer",
+                        borderBottom: "1px solid var(--border-subtle)",
+                        transition: "background var(--transition-fast)",
+                      }}
+                    >
                       <div className="flex justify-between items-center">
-                        <span style={{ fontSize: "0.8rem", fontWeight: 700, color: c.unread ? "var(--primary-light)" : "var(--text-primary)" }}>{c.name}</span>
-                        {c.unread && <span style={{ width: 6, height: 6, background: "var(--primary-light)", borderRadius: "50%" }}></span>}
+                        <span style={{ fontSize: "0.8rem", fontWeight: 700, color: activeThread === t.thread_id ? "var(--primary-light)" : "var(--text-primary)" }}>
+                          {t.name}
+                        </span>
+                        <span className="badge badge-info" style={{ fontSize: "0.6rem" }}>{t.count}</span>
                       </div>
-                      <p style={{ fontSize: "0.7rem", color: "var(--text-muted)", marginTop: 4 }} className="truncate">{c.lastMsg}</p>
+                      <p style={{ fontSize: "0.7rem", color: "var(--text-muted)", marginTop: 4 }} className="truncate">{t.last_msg}</p>
                     </div>
                   ))}
                 </div>
               </div>
               {/* Chat window */}
               <div className="chat-window-pane">
-                {/* Chat header */}
                 <div style={{ padding: "var(--space-4)", borderBottom: "1px solid var(--border)", display: "flex", alignItems: "center", gap: 12 }}>
                   <button onClick={() => setMobileChatView("list")} className="chat-back-btn">
                     <i className="fas fa-arrow-left"></i>
                   </button>
                   <div style={{ width: 10, height: 10, borderRadius: "50%", background: "var(--success)" }}></div>
-                  <span style={{ fontSize: "0.85rem", fontWeight: 700, color: "var(--text-primary)" }}>Gate 1 Guard Office</span>
+                  <span style={{ fontSize: "0.85rem", fontWeight: 700, color: "var(--text-primary)" }}>
+                    {chatThreads.find((t) => t.thread_id === activeThread)?.name || "Campus Desk"}
+                  </span>
                 </div>
-                {/* Chat messages */}
                 <div style={{ flex: 1, overflowY: "auto", padding: "var(--space-4)", display: "flex", flexDirection: "column", gap: 12 }}>
-                  <div style={{ alignSelf: "flex-start", background: "var(--bg-surface)", padding: "10px 14px", borderRadius: "0 var(--radius-lg) var(--radius-lg) var(--radius-lg)", maxWidth: "80%", border: "1px solid var(--border)" }}>
-                    <p style={{ fontSize: "0.8rem", margin: 0, color: "var(--text-primary)" }}>Hello. We found a set of keys matching your report under the library stairs. Please bring your ID card to Gate 1 to claim them.</p>
-                    <span style={{ fontSize: "0.6rem", color: "var(--text-muted)", display: "block", marginTop: 4, textAlign: "right" }}>10:30 AM</span>
-                  </div>
-                  <div style={{ alignSelf: "flex-end", background: "var(--primary-subtle)", padding: "10px 14px", borderRadius: "var(--radius-lg) 0 var(--radius-lg) var(--radius-lg)", maxWidth: "80%", border: "1px solid rgba(124,58,237,0.2)" }}>
-                    <p style={{ fontSize: "0.8rem", margin: 0, color: "var(--text-primary)" }}>Thank you! I will come by this afternoon after my class.</p>
-                    <span style={{ fontSize: "0.6rem", color: "var(--primary-light)", display: "block", marginTop: 4, textAlign: "right" }}>10:45 AM</span>
-                  </div>
+                  {chatMessages.length === 0 ? (
+                    <p style={{ textAlign: "center", color: "var(--text-muted)", fontSize: "0.82rem", marginTop: 24 }}>
+                      No messages yet. Say hello to Security Staff or Admin!
+                    </p>
+                  ) : chatMessages.map((m) => {
+                    const isMine = m.sender_email === currentUser.email;
+                    return (
+                      <div
+                        key={m.id}
+                        style={{
+                          alignSelf: isMine ? "flex-end" : "flex-start",
+                          background: isMine ? "var(--primary-subtle)" : "var(--bg-surface)",
+                          padding: "10px 14px",
+                          borderRadius: isMine ? "var(--radius-lg) 0 var(--radius-lg) var(--radius-lg)" : "0 var(--radius-lg) var(--radius-lg) var(--radius-lg)",
+                          maxWidth: "80%",
+                          border: isMine ? "1px solid rgba(59,130,246,0.3)" : "1px solid var(--border)",
+                        }}
+                      >
+                        <p style={{ fontSize: "0.68rem", fontWeight: 700, color: "var(--primary-light)", margin: "0 0 2px" }}>
+                          {m.sender_name} ({m.sender_role})
+                        </p>
+                        <p style={{ fontSize: "0.82rem", margin: 0, color: "var(--text-primary)" }}>{m.body}</p>
+                        <span style={{ fontSize: "0.6rem", color: "var(--text-muted)", display: "block", marginTop: 4, textAlign: "right" }}>
+                          {new Date(m.created_at * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                        </span>
+                      </div>
+                    );
+                  })}
                 </div>
-                {/* Chat input */}
-                <div style={{ padding: "var(--space-4)", borderTop: "1px solid var(--border)", display: "flex", gap: 12 }}>
-                  <input type="text" placeholder="Type a message..." style={{ flex: 1 }} readOnly value="I'm on my way now..." />
-                  <button className="btn-primary" style={{ padding: "0 var(--space-4)" }}><i className="fas fa-paper-plane"></i></button>
-                </div>
+                <form onSubmit={handleSendChat} style={{ padding: "var(--space-4)", borderTop: "1px solid var(--border)", display: "flex", gap: 12 }}>
+                  <input
+                    type="text"
+                    placeholder="Type a message..."
+                    style={{ flex: 1 }}
+                    value={chatInput}
+                    onChange={(e) => setChatInput(e.target.value)}
+                  />
+                  <button type="submit" disabled={sendingChat || !chatInput.trim()} className="btn-primary" style={{ padding: "0 var(--space-4)" }}>
+                    <i className={sendingChat ? "fas fa-circle-notch fa-spin" : "fas fa-paper-plane"}></i>
+                  </button>
+                </form>
               </div>
             </div>
           </div>

@@ -151,6 +151,19 @@ class DatabaseManager:
                 )
             """)
 
+            # Campus Chat Messages
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS chat_messages (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    thread_id TEXT NOT NULL,
+                    sender_email TEXT NOT NULL,
+                    sender_name TEXT NOT NULL,
+                    sender_role TEXT NOT NULL,
+                    body TEXT NOT NULL,
+                    created_at INTEGER NOT NULL
+                )
+            """)
+
             conn.commit()
 
     def migrate_from_json(self, users_file, metadata_file):
@@ -488,3 +501,49 @@ class DatabaseManager:
                 VALUES (?, ?, ?, ?)
             """, (str(chat_id), email_val, state_val, int(time.time())))
             conn.commit()
+
+    # --- Chat Messages ---
+    def add_chat_message(self, thread_id, sender_email, sender_name, sender_role, body):
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            now = int(time.time())
+            cursor.execute("""
+                INSERT INTO chat_messages (thread_id, sender_email, sender_name, sender_role, body, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (thread_id, sender_email, sender_name, sender_role, body, now))
+            conn.commit()
+            return cursor.lastrowid
+
+    def get_chat_messages(self, thread_id):
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM chat_messages WHERE thread_id = ? ORDER BY created_at ASC, id ASC", (thread_id,))
+            return [dict(row) for row in cursor.fetchall()]
+
+    def get_chat_threads(self, user_email, role):
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            if role in ("admin", "guard"):
+                cursor.execute("""
+                    SELECT thread_id, MAX(created_at) as last_ts
+                    FROM chat_messages
+                    GROUP BY thread_id
+                    ORDER BY last_ts DESC
+                """)
+                rows = cursor.fetchall()
+                threads = [r["thread_id"] for r in rows]
+                if "gate_desk" not in threads:
+                    threads.insert(0, "gate_desk")
+                return threads
+            else:
+                personal_thread = f"support_{user_email}"
+                cursor.execute("""
+                    SELECT DISTINCT thread_id FROM chat_messages
+                    WHERE thread_id = ? OR thread_id = 'gate_desk' OR sender_email = ?
+                """, (personal_thread, user_email))
+                found = [r["thread_id"] for r in cursor.fetchall()]
+                if personal_thread not in found:
+                    found.insert(0, personal_thread)
+                if "gate_desk" not in found:
+                    found.append("gate_desk")
+                return found
