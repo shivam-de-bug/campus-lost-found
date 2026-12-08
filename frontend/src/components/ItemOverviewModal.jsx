@@ -9,6 +9,7 @@ export default function ItemOverviewModal({
   currentUserEmail = "",
   onClaimClick,
   onRemoveReport,
+  onRaiseDispute,
   onGuardHandover,
   onAdminMarkClaimed,
   onAdminFlagDisputed,
@@ -442,7 +443,29 @@ export default function ItemOverviewModal({
                   <i className="fas fa-trash-can mr-1"></i> Remove Report
                 </button>
               )}
-              {(item.status === "claimed" || (item.status === "lost" && !isOwner)) && (
+              {item.status !== "disputed" && (item.status === "claimed" || item.status === "held" || !item.status) && onRaiseDispute && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onRaiseDispute(item);
+                    onClose();
+                  }}
+                  style={{
+                    flex: 1,
+                    background: "#ffffff",
+                    color: "#dc2626",
+                    border: "1px solid #fecaca",
+                    borderRadius: 10,
+                    padding: "10px 14px",
+                    fontWeight: 600,
+                    fontSize: "0.85rem",
+                    cursor: "pointer",
+                  }}
+                >
+                  <i className="fas fa-triangle-exclamation mr-1"></i> Raise Dispute
+                </button>
+              )}
+              {item.status === "disputed" && (
                 <button
                   type="button"
                   onClick={onClose}

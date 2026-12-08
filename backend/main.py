@@ -194,6 +194,10 @@ class StatusRequest(BaseModel):
     claimed_by_name: Optional[str] = None
 
 
+class DisputeRequest(BaseModel):
+    reason: Optional[str] = ""
+
+
 class ClaimStartRequest(BaseModel):
     item_filename: str
 
@@ -525,7 +529,7 @@ async def vlm_auto_tag(
 # ======================================================================
 @app.post("/api/items/{filename}/status")
 def update_item_status(filename: str, req: StatusRequest, user: dict = Depends(get_current_user)):
-    if user["role"] not in ["admin", "guard"]:
+    if user["role"] not in ["admin", "guard"] and req.status != "disputed":
         raise HTTPException(status_code=403, detail="Permission denied")
 
     updated = db.update_item_status(filename, req.status, req.claimed_by, req.claimed_by_name, user["email"])
@@ -551,6 +555,38 @@ def update_item_status(filename: str, req: StatusRequest, user: dict = Depends(g
 
     storage.upload_data(BASE_DIR)
     return {"status": "success", "message": f"Item {filename} updated successfully"}
+
+
+@app.post("/api/items/{filename}/dispute")
+def raise_item_dispute(filename: str, req: Optional[DisputeRequest] = None, user: dict = Depends(get_current_user)):
+    item = db.get_item_by_filename(filename)
+    if not item:
+        raise HTTPException(status_code=404, detail="Item not found")
+
+    db.update_item_status(
+        filename,
+        "disputed",
+        item.get("claimed_by"),
+        item.get("claimed_by_name"),
+        user["email"],
+    )
+    for m_item in matcher.metadata:
+        if m_item["filename"] == filename:
+            m_item["status"] = "disputed"
+            break
+
+    reason_text = f" Reason: {req.reason.strip()}" if (req and req.reason and req.reason.strip()) else ""
+    for u in db.get_all_users():
+        if u.get("role") == "admin":
+            notifier.notify_user(
+                user_email=u["email"],
+                title=f"Dispute Raised: {item.get('description') or filename}",
+                message=f"{user.get('name', user['email'])} ({user['email']}) raised a dispute on '{item.get('description') or filename}'.{reason_text}",
+                found_filename=filename,
+            )
+
+    storage.upload_data(BASE_DIR)
+    return {"status": "success", "filename": filename, "new_status": "disputed"}
 
 
 @app.delete("/api/items/{filename}")

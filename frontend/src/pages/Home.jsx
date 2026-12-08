@@ -217,14 +217,14 @@ export default function Home() {
   };
 
   const handleFlagDispute = async (filename) => {
-    if (!confirm("Are you sure you want to flag this claim as disputed?")) return;
+    if (!confirm("Are you sure you want to raise a dispute for this item?")) return;
     setLoading(true);
     try {
-      await API.updateItemStatus(filename, "disputed");
-      toast.success("Dispute flagged successfully! Administrators notified.");
+      await API.raiseDispute(filename);
+      toast.success("Dispute raised! Administrators have been notified.");
       loadFoundItems();
     } catch (error) {
-      toast.error("Error flagging dispute: " + error.message);
+      toast.error("Error raising dispute: " + error.message);
     } finally {
       setLoading(false);
     }
@@ -1103,6 +1103,7 @@ export default function Home() {
           currentUserEmail={currentUser.email}
           onClaimClick={(it) => setVerifyItem(it)}
           onRemoveReport={(fname) => handleRemoveReport(fname)}
+          onRaiseDispute={(it) => handleFlagDispute(it.filename)}
         />
       )}
 

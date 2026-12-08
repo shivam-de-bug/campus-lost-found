@@ -186,6 +186,19 @@ const API = {
     }
   },
 
+  async raiseDispute(filename, reason = "") {
+    const response = await fetch(`${this.baseURL}/api/items/${encodeURIComponent(filename)}/dispute`, {
+      method: "POST",
+      headers: this.getHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ reason }),
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.detail || "Failed to raise dispute");
+    }
+    return await response.json();
+  },
+
   async updateItemStatus(filename, status, claimedBy = null, claimedByName = null) {
     try {
       const response = await fetch(`${this.baseURL}/api/items/${filename}/status`, {
