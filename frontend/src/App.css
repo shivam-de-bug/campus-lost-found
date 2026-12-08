@@ -1904,6 +1904,117 @@ input:focus, select:focus, textarea:focus {
   animation: smoothFadeSlide 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
 }
 
+/* ============================================
+   Mobile Compatibility (< 768px)
+   ============================================ */
+@media (max-width: 767px) {
+  .page {
+    padding-left: 0 !important;
+    padding-bottom: 76px !important;
+  }
+
+  .page-content {
+    padding: 14px 12px !important;
+    max-width: 100% !important;
+    overflow-x: hidden !important;
+  }
+
+  .workspace-with-rail {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 16px !important;
+  }
+
+  .workspace-with-rail > * {
+    min-width: 0 !important;
+  }
+
+  .app-header {
+    padding: 6px 12px !important;
+  }
+
+  .bottom-nav {
+    height: 60px !important;
+    padding: 4px 6px !important;
+    background: #ffffff !important;
+    border-top: 1px solid var(--border) !important;
+    box-shadow: 0 -2px 12px rgba(15, 23, 42, 0.06) !important;
+  }
+
+  .sidebar-brand,
+  .sidebar-user {
+    display: none !important;
+  }
+
+  .sidebar-nav-links {
+    display: flex !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 4px !important;
+    width: 100% !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch !important;
+    scrollbar-width: none !important;
+  }
+
+  .sidebar-nav-links::-webkit-scrollbar {
+    display: none !important;
+  }
+
+  .nav-item {
+    flex: 0 0 auto !important;
+    min-width: 64px !important;
+    flex-direction: column !important;
+    justify-content: center !important;
+    align-items: center !important;
+    padding: 6px 8px !important;
+    border-radius: 10px !important;
+    gap: 3px !important;
+    white-space: nowrap !important;
+  }
+
+  .nav-item i {
+    font-size: 0.95rem !important;
+    margin: 0 !important;
+  }
+
+  .nav-item span {
+    font-size: 0.62rem !important;
+    font-weight: 600 !important;
+    text-transform: none !important;
+    letter-spacing: 0 !important;
+  }
+
+  .nav-item.active {
+    background: #f0fdfa !important;
+    color: #0f766e !important;
+  }
+
+  .data-table th,
+  .data-table td {
+    padding: 10px 8px !important;
+    font-size: 0.78rem !important;
+    white-space: nowrap !important;
+  }
+
+  .modal-card {
+    width: calc(100% - 20px) !important;
+    max-height: 88vh !important;
+    overflow-y: auto !important;
+    margin: 10px !important;
+  }
+
+  .underline-tabs {
+    gap: 14px !important;
+    overflow-x: auto !important;
+  }
+
+  .underline-tab {
+    white-space: nowrap !important;
+    font-size: 0.82rem !important;
+  }
+}
+
 @keyframes smoothFadeSlide {
   from {
     opacity: 0;

@@ -98,7 +98,7 @@ export default function Login() {
         borderRadius: 20,
         overflow: "hidden",
         display: "grid",
-        gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))",
+        gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
         padding: 0,
       }}>
         {/* Left Campus Image Panel */}
