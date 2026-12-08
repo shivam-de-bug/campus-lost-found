@@ -193,6 +193,9 @@ export default function RegistryPanel() {
                     maxWidth: "85vw",
                     padding: 18,
                     zIndex: 60,
+                    background: "#ffffff",
+                    backdropFilter: "none",
+                    WebkitBackdropFilter: "none",
                     boxShadow: "0 16px 36px rgba(15, 23, 42, 0.14)",
                   }}
                 >
