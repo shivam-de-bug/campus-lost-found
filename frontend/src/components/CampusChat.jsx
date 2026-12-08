@@ -19,7 +19,12 @@ export default function CampusChat() {
       const threads = d.threads || [];
       setChatThreads(threads);
       if (threads.length > 0 && !activeThread) {
-        selectThread(threads[0].thread_id);
+        const firstId = threads[0].thread_id;
+        setActiveThread(firstId);
+        try {
+          const msgs = await API.getChatMessages(firstId);
+          setChatMessages(msgs.messages || []);
+        } catch {}
       }
     } catch {}
   };
