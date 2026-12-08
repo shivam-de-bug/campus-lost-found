@@ -582,6 +582,9 @@ export default function CampusChat({ portalRole = "" }) {
                                 src={API.getChatMediaUrl(m.image_filename)}
                                 alt="Shared attachment"
                                 onClick={() => setLightboxUrl(API.getChatMediaUrl(m.image_filename))}
+                                onError={(e) => {
+                                  e.target.style.display = "none";
+                                }}
                                 style={{
                                   maxWidth: 230,
                                   maxHeight: 210,

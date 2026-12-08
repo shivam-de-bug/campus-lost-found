@@ -6,6 +6,7 @@ PERSIST_PATTERNS = [
     "found_items/*",
     "lost_items/*",
     "registry_items/*",
+    "chat_media/*",
     "database.db",
     "found_items.index",
 ]
