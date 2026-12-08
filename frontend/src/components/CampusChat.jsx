@@ -45,7 +45,7 @@ export default function CampusChat() {
 
   const formatThreadTitle = (thread) => {
     if (!thread) return "Campus Desk";
-    if (currentUser.role === "student" || !currentUser.role) {
+    if ((currentUser.role === "student" || !currentUser.role) && (thread.name || "").startsWith("Support:")) {
       return "Security & Admin Desk";
     }
     return thread.name;
