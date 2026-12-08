@@ -304,12 +304,9 @@ export default function Home() {
             <div className="space-y-5">
               {/* Mobile-Only Campus Hero Banner */}
               <div className="mobile-hero-banner">
-                <h1 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.65rem", fontWeight: 800, margin: 0, color: "#1f2937", lineHeight: 1.15 }}>
+                <h1 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.65rem", fontWeight: 800, margin: "0 0 14px", color: "#1f2937", lineHeight: 1.15 }}>
                   Find and Recover Your Belongings
                 </h1>
-                <p style={{ color: "#4b5563", fontSize: "0.82rem", marginTop: 6, marginBottom: 14 }}>
-                  Report lost or found items, search for matches using AI, and coordinate with the Security Desk.
-                </p>
                 <div className="grid gap-2" style={{ gridTemplateColumns: "1fr 1fr" }}>
                   <button
                     onClick={() => { setReportMode("lost"); setActiveTab("report"); }}
@@ -334,9 +331,6 @@ export default function Home() {
                   <h1 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "clamp(1.5rem, 3vw, 1.9rem)", fontWeight: 800, margin: 0 }}>
                     Find and Recover Your Belongings
                   </h1>
-                  <p style={{ color: "var(--text-muted)", fontSize: "0.88rem", marginTop: 4 }}>
-                    Report lost or found items, search for matches using AI, and coordinate with the Security Desk.
-                  </p>
                 </div>
 
                 <div className="flex gap-3 flex-wrap">

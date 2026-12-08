@@ -2001,7 +2001,7 @@ input:focus, select:focus, textarea:focus {
   }
 
   .page {
-    padding-top: 56px !important;
+    padding-top: 49px !important;
   }
 
   .bottom-nav {
@@ -2153,8 +2153,8 @@ input:focus, select:focus, textarea:focus {
   .mobile-hero-banner {
     display: block !important;
     position: relative;
-    margin: -14px -12px 0 -12px;
-    padding: 20px 16px 140px;
+    margin: -18px -12px 0 -12px;
+    padding: 22px 16px 140px;
     background-image: linear-gradient(180deg, rgba(240, 249, 255, 0.92) 0%, rgba(240, 249, 255, 0.72) 55%, rgba(255, 255, 255, 0.05) 100%), url('/campus-bg.jpg');
     background-size: cover;
     background-position: center bottom;
