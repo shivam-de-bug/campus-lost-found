@@ -2341,6 +2341,19 @@ input:focus, select:focus, textarea:focus {
   display: none;
 }
 
+.desktop-campus-blend {
+  position: relative;
+  height: 195px;
+  margin: -24px -32px 0 -40px;
+  background-image:
+    linear-gradient(to right, #f6f8f9 0%, rgba(246, 248, 249, 0.58) 28%, rgba(246, 248, 249, 0) 62%),
+    linear-gradient(to top, #f6f8f9 0%, rgba(246, 248, 249, 0.45) 22%, rgba(246, 248, 249, 0) 55%),
+    url('/campus-bg.jpg');
+  background-size: cover;
+  background-position: center bottom;
+  pointer-events: none;
+}
+
 .mobile-filter-sheet-backdrop {
   position: fixed;
   inset: 0;
