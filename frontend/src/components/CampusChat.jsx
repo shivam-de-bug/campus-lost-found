@@ -56,7 +56,7 @@ export default function CampusChat() {
   return (
     <div className="animate-slide-up max-w-4xl mx-auto">
       <div className="mb-4">
-        <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: "1.6rem", margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
+        <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.6rem", margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
           <i className="fas fa-comments" style={{ color: "var(--primary)" }}></i>
           Chat &amp; Support
         </h2>

@@ -146,9 +146,9 @@ export default function Admin() {
         <header className="app-header">
           <div className="app-header-inner">
             <div>
-              <h1 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: "1.2rem", margin: 0, display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
+              <h1 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.2rem", margin: 0, display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
                 <span style={{
-                  background: "linear-gradient(135deg, var(--primary), #a855f7)",
+                  background: "linear-gradient(135deg, var(--primary), #2563eb)",
                   color: "white",
                   width: 32,
                   height: 32,
@@ -251,7 +251,7 @@ export default function Admin() {
             <div className="card animate-slide-up">
               <div className="card-body" style={{ padding: "var(--space-6)" }}>
                 <div className="flex justify-between items-center flex-wrap gap-4 mb-5">
-                  <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: "1.1rem", margin: 0 }}>Inventory Management</h3>
+                  <h3 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.1rem", margin: 0 }}>Inventory Management</h3>
                   <div className="flex gap-3">
                     <div className="input-icon-wrapper">
                       <span className="input-icon"><i className="fas fa-search"></i></span>
@@ -578,7 +578,7 @@ export default function Admin() {
                         <circle cx="18" cy="18" r="15.915" fill="none" stroke="var(--warning)" strokeWidth="3.2" strokeDasharray="25 100" strokeDashoffset="-75" />
                       </svg>
                       <div className="absolute" style={{ top: "50%", left: "50%", transform: "translate(-50%, -50%)", textAlign: "center" }}>
-                        <span style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: "1.5rem", fontWeight: 800, color: "var(--text-primary)" }}>{items.length}</span>
+                        <span style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.5rem", fontWeight: 800, color: "var(--text-primary)" }}>{items.length}</span>
                         <span className="stat-label" style={{ display: "block" }}>Total</span>
                       </div>
                     </div>

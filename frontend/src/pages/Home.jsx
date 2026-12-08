@@ -180,7 +180,7 @@ export default function Home() {
         {activeTab === "home" && (
           <div className="animate-slide-up space-y-8">
             <div style={{ textAlign: "center", paddingTop: "var(--space-4)", maxWidth: 680, margin: "0 auto" }}>
-              <h1 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: "clamp(1.8rem, 4vw, 2.5rem)", fontWeight: 800, margin: 0, color: "#0f172a" }}>
+              <h1 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "clamp(1.8rem, 4vw, 2.5rem)", fontWeight: 800, margin: 0, color: "#0f172a" }}>
                 Find Your Belongings
               </h1>
               <p style={{ color: "var(--text-muted)", fontSize: "0.95rem", marginTop: 8, marginBottom: 24 }}>
@@ -413,7 +413,7 @@ export default function Home() {
         {activeTab === "alerts" && (
           <div className="animate-slide-up space-y-5">
             <div>
-              <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: "1.6rem", margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
+              <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.6rem", margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
                 <i className="fas fa-bell" style={{ color: "var(--primary)" }}></i>
                 Alerts
               </h2>
@@ -550,7 +550,7 @@ export default function Home() {
         <div className="sidebar-brand" style={{ alignItems: "center", gap: 10 }}>
           <img src="/logo.png" alt="404 Found" style={{ width: 34, height: 34, borderRadius: 8, objectFit: "contain" }} />
           <div>
-            <h1 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: "1.05rem", fontWeight: 800, margin: 0, color: "#0f172a" }}>
+            <h1 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.05rem", fontWeight: 800, margin: 0, color: "#0f172a" }}>
               404 Found
             </h1>
             <span style={{ fontSize: "0.68rem", color: "var(--text-muted)", display: "block" }}>IIITD Lost &amp; Found</span>

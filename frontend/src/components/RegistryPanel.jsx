@@ -66,7 +66,7 @@ export default function RegistryPanel() {
   return (
     <div className="space-y-6 animate-slide-up">
       <div>
-        <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: "1.6rem", margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
+        <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.6rem", margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
           <i className="fas fa-qrcode" style={{ color: "var(--primary)" }}></i>
           Belongings Registry &amp; QR Stickers
         </h2>

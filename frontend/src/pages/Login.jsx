@@ -125,7 +125,7 @@ export default function Login() {
           cursor: "pointer",
         }} />
         <h1 className="gradient-text" style={{
-          fontFamily: "'Space Grotesk', sans-serif",
+          fontFamily: "'Plus Jakarta Sans', sans-serif",
           fontSize: "2.5rem",
           fontWeight: 900,
           margin: 0,
@@ -211,7 +211,7 @@ export default function Login() {
             onClick={() => handlePreFill(role)}
             style={{
               background: "var(--primary-subtle)",
-              border: "1px solid rgba(124,58,237,0.2)",
+              border: "1px solid #dbeafe",
               color: "var(--primary-light)",
               padding: "6px 12px",
               borderRadius: "var(--radius-lg)",

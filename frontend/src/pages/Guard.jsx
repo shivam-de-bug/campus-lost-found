@@ -101,7 +101,7 @@ export default function Guard() {
         {/* Page Header + Stats */}
         <div className="flex justify-between items-start flex-wrap gap-4 mb-8 animate-slide-up">
           <div>
-            <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: "clamp(1.3rem, 4vw, 1.8rem)", margin: 0 }}>
+            <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "clamp(1.3rem, 4vw, 1.8rem)", margin: 0 }}>
               <i className="fas fa-user-shield mr-2 text-violet"></i>Security Staff Panel
             </h2>
             <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", marginTop: "var(--space-1)" }}>
@@ -145,7 +145,7 @@ export default function Guard() {
                       </div>
                       <div className="card-body">
                         <span className="badge badge-primary mb-2">{item.category || "General"}</span>
-                        <h3 style={{ fontFamily: "'Space Grotesk', sans-serif", fontWeight: 700, fontSize: "1rem", color: "var(--text-primary)", margin: "var(--space-2) 0", lineHeight: 1.3 }} className="line-clamp-1">
+                        <h3 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontWeight: 700, fontSize: "1rem", color: "var(--text-primary)", margin: "var(--space-2) 0", lineHeight: 1.3 }} className="line-clamp-1">
                           {item.description || "Unidentified Item"}
                         </h3>
                         <div className="space-y-3" style={{ marginTop: "var(--space-3)" }}>
@@ -315,7 +315,7 @@ export default function Guard() {
         {/* Brand Logo - Desktop Only */}
         <div className="sidebar-brand">
           <div style={{
-            background: "linear-gradient(135deg, var(--primary), #a855f7)",
+            background: "linear-gradient(135deg, var(--primary), #2563eb)",
             color: "white",
             width: 32,
             height: 32,
@@ -329,7 +329,7 @@ export default function Guard() {
             <i className="fas fa-search-plus"></i>
           </div>
           <h1 style={{
-            fontFamily: "'Space Grotesk', sans-serif",
+            fontFamily: "'Plus Jakarta Sans', sans-serif",
             fontSize: "1.1rem",
             fontWeight: 800,
             margin: 0,
@@ -368,7 +368,7 @@ export default function Guard() {
               width: 32,
               height: 32,
               borderRadius: "var(--radius-md)",
-              background: "linear-gradient(135deg, var(--primary), #a855f7)",
+              background: "linear-gradient(135deg, var(--primary), #2563eb)",
               color: "white",
               fontWeight: 700,
               fontSize: "0.85rem",

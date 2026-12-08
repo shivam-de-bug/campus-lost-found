@@ -70,7 +70,7 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
     <div className="animate-slide-up">
       <div className="flex justify-between items-center flex-wrap gap-3 mb-5">
         <div>
-          <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: "1.6rem", margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
+          <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.6rem", margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
             <i className={`fas ${reportType === "lost" ? "fa-flag" : "fa-box-open"}`} style={{ color: "var(--primary)" }}></i>
             {reportType === "lost" ? "Report Lost Item" : "Report Found Item"}
           </h2>

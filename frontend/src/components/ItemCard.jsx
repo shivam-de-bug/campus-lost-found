@@ -75,7 +75,7 @@ export default function ItemCard({ item, onClaimClick }) {
           {/* Content */}
           <div className="card-body">
             <h3 style={{
-              fontFamily: "'Space Grotesk', sans-serif",
+              fontFamily: "'Plus Jakarta Sans', sans-serif",
               fontWeight: 700,
               fontSize: "0.95rem",
               color: "var(--text-primary)",

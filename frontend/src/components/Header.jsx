@@ -52,7 +52,7 @@ export default function Header() {
             transition: "transform var(--transition-base)",
           }} />
           <h1 style={{
-            fontFamily: "'Space Grotesk', sans-serif",
+            fontFamily: "'Plus Jakarta Sans', sans-serif",
             fontSize: "1.2rem",
             fontWeight: 800,
             margin: 0,
@@ -157,7 +157,7 @@ export default function Header() {
                 width: 32,
                 height: 32,
                 borderRadius: "var(--radius-md)",
-                background: "linear-gradient(135deg, var(--primary), #a855f7)",
+                background: "linear-gradient(135deg, var(--primary), #2563eb)",
                 color: "white",
                 fontWeight: 700,
                 fontSize: "0.85rem",

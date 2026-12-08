@@ -31,7 +31,7 @@ export default function Sidebar({ activeSection, onSectionChange }) {
           boxShadow: "0 4px 12px var(--primary-glow)",
         }} />
         <h1 style={{
-          fontFamily: "'Space Grotesk', sans-serif",
+          fontFamily: "'Plus Jakarta Sans', sans-serif",
           fontSize: "1.1rem",
           fontWeight: 800,
           margin: 0,
@@ -66,7 +66,7 @@ export default function Sidebar({ activeSection, onSectionChange }) {
             width: 32,
             height: 32,
             borderRadius: "var(--radius-md)",
-            background: "linear-gradient(135deg, var(--primary), #a855f7)",
+            background: "linear-gradient(135deg, var(--primary), #2563eb)",
             color: "white",
             fontWeight: 700,
             fontSize: "0.85rem",
