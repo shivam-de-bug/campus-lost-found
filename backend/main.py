@@ -224,7 +224,7 @@ async def startup_event():
 
     print(f"Registered Users count: {len(db.get_users())}")
 
-    # Auto-cleanup older or claimed items (30-day archive window)
+    # Auto-cleanup only items older than 30 days (never delete claimed items on restart)
     now = int(time.time())
     thirty_days = 30 * 24 * 60 * 60
     items = db.get_items()
@@ -232,18 +232,18 @@ async def startup_event():
     valid_items = []
 
     for item in items:
-        is_claimed = item.get("status") == "claimed"
         is_old = (now - item.get("timestamp", now)) > thirty_days
 
-        if is_claimed or is_old:
-            print(f"Pruning item {item['filename']} (claimed: {is_claimed}, old: {is_old})")
+        if is_old:
+            print(f"Pruning expired item {item['filename']} (age > 30 days)")
             db.delete_item(item["filename"])
-            path = os.path.join(FOUND_DIR, item["filename"])
-            if os.path.exists(path):
-                try:
-                    os.remove(path)
-                except Exception:
-                    pass
+            for folder in (FOUND_DIR, LOST_DIR):
+                path = os.path.join(folder, item["filename"])
+                if os.path.exists(path):
+                    try:
+                        os.remove(path)
+                    except Exception:
+                        pass
             pruned = True
         else:
             valid_items.append(item)

@@ -1,4 +1,5 @@
 import os
+import sqlite3
 from huggingface_hub import HfApi, snapshot_download
 
 PERSIST_PATTERNS = [
@@ -62,11 +63,18 @@ class StorageManager:
             print(f"STORAGE_DEBUG: Sync-down failed or dataset empty: {e}")
 
     def upload_data(self, local_dir):
-        """Uploads local files to the dataset."""
+        """Flushes SQLite WAL and uploads local files to the dataset."""
         if not self.repo_id or not self.token:
             print("STORAGE_DEBUG: DATASET_ID or HF_TOKEN missing, skipping sync-up.")
             return
         try:
+            db_path = os.path.join(local_dir, "database.db")
+            if os.path.exists(db_path):
+                try:
+                    with sqlite3.connect(db_path) as conn:
+                        conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+                except Exception as wal_err:
+                    print(f"STORAGE_DEBUG: WAL checkpoint note: {wal_err}")
             self._ensure_repo()
             print(f"STORAGE_DEBUG: Syncing data to dataset {self.repo_id}...")
             self.api.upload_folder(
