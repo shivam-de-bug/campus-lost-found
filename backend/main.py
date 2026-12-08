@@ -1,11 +1,12 @@
 from fastapi import FastAPI, UploadFile, File, Form, Depends, HTTPException, Header, Request
 from typing import Optional, List
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import HTMLResponse, JSONResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, Response, RedirectResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel
 import shutil, os, sys, time, logging, io, uuid
+from urllib.parse import urlencode
 import uvicorn
 import hashlib
 import hmac
@@ -77,6 +78,8 @@ security = HTTPBearer()
 SECRET_KEY = os.environ.get("JWT_SECRET_KEY", "campus-lost-found-secret-key-12345")
 ALLOWED_EMAIL_DOMAIN = os.environ.get("ALLOWED_EMAIL_DOMAIN", "iiitd.ac.in").strip().lower()
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
+GOOGLE_REDIRECT_URI = os.environ.get("GOOGLE_REDIRECT_URI", "").strip()
 PUBLIC_FRONTEND_URL = os.environ.get("PUBLIC_FRONTEND_URL", "https://campus-lost-found.vercel.app").rstrip("/")
 
 
@@ -310,6 +313,127 @@ def login(req: LoginRequest):
     }
 
 
+def _upsert_google_user(email: str, name: str) -> dict:
+    """Enforces campus email domain and creates/fetches the user record."""
+    clean_email = (email or "").strip().lower()
+    if not clean_email.endswith(f"@{ALLOWED_EMAIL_DOMAIN}"):
+        raise HTTPException(status_code=403, detail=f"Only @{ALLOWED_EMAIL_DOMAIN} accounts are permitted")
+
+    user = db.get_user_by_email(clean_email)
+    if not user:
+        pw_hash, salt = hash_password(uuid.uuid4().hex)
+        user = {
+            "name": name or clean_email.split("@")[0],
+            "email": clean_email,
+            "password_hash": pw_hash,
+            "salt": salt,
+            "role": "student",
+            "roll_number": "N/A",
+            "created_at": int(time.time()),
+        }
+        db.add_user(user)
+    return user
+
+
+def _resolve_google_callback_uri(request: Request) -> str:
+    if GOOGLE_REDIRECT_URI:
+        return GOOGLE_REDIRECT_URI
+    url = str(request.url_for("google_oauth_callback"))
+    if request.headers.get("x-forwarded-proto") == "https" and url.startswith("http://"):
+        url = "https://" + url[len("http://"):]
+    return url
+
+
+@app.get("/api/auth/google/config")
+def google_oauth_config():
+    return {
+        "enabled": bool(GOOGLE_CLIENT_ID),
+        "client_id": GOOGLE_CLIENT_ID,
+        "oauth_flow": bool(GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET),
+        "allowed_domain": ALLOWED_EMAIL_DOMAIN,
+    }
+
+
+@app.get("/api/auth/google/authorize")
+def google_oauth_authorize(request: Request, frontend_url: Optional[str] = None):
+    if not GOOGLE_CLIENT_ID or not GOOGLE_CLIENT_SECRET:
+        raise HTTPException(status_code=503, detail="Google OAuth is not configured on the server")
+    target_fe = (frontend_url or PUBLIC_FRONTEND_URL).rstrip("/")
+    if not (target_fe.startswith("http://") or target_fe.startswith("https://")):
+        target_fe = PUBLIC_FRONTEND_URL
+    state = base64.urlsafe_b64encode(json.dumps({"frontend_url": target_fe}).encode()).decode()
+    params = urlencode({
+        "client_id": GOOGLE_CLIENT_ID,
+        "redirect_uri": _resolve_google_callback_uri(request),
+        "response_type": "code",
+        "scope": "openid email profile",
+        "access_type": "online",
+        "prompt": "select_account",
+        "hd": ALLOWED_EMAIL_DOMAIN,
+        "state": state,
+    })
+    return RedirectResponse(f"https://accounts.google.com/o/oauth2/v2/auth?{params}")
+
+
+@app.get("/api/auth/google/callback", name="google_oauth_callback")
+def google_oauth_callback(
+    request: Request,
+    code: Optional[str] = None,
+    state: Optional[str] = None,
+    error: Optional[str] = None,
+):
+    target_fe = PUBLIC_FRONTEND_URL
+    if state:
+        try:
+            decoded = json.loads(base64.urlsafe_b64decode(state.encode()).decode())
+            candidate = (decoded.get("frontend_url") or "").rstrip("/")
+            if candidate.startswith("http://") or candidate.startswith("https://"):
+                target_fe = candidate
+        except Exception:
+            pass
+
+    if error or not code:
+        msg = error or "Google sign-in was cancelled"
+        return RedirectResponse(f"{target_fe}/login?{urlencode({'oauth_error': msg})}")
+
+    if not GOOGLE_CLIENT_ID or not GOOGLE_CLIENT_SECRET:
+        return RedirectResponse(f"{target_fe}/login?{urlencode({'oauth_error': 'Google OAuth not configured'})}")
+
+    try:
+        with httpx.Client(timeout=12.0) as client:
+            token_resp = client.post(
+                "https://oauth2.googleapis.com/token",
+                data={
+                    "code": code,
+                    "client_id": GOOGLE_CLIENT_ID,
+                    "client_secret": GOOGLE_CLIENT_SECRET,
+                    "redirect_uri": _resolve_google_callback_uri(request),
+                    "grant_type": "authorization_code",
+                },
+            )
+            if token_resp.status_code != 200:
+                raise HTTPException(status_code=401, detail="Failed to exchange Google authorization code")
+            access_token = token_resp.json().get("access_token")
+            if not access_token:
+                raise HTTPException(status_code=401, detail="Missing Google access token")
+
+            user_resp = client.get(
+                "https://www.googleapis.com/oauth2/v3/userinfo",
+                headers={"Authorization": f"Bearer {access_token}"},
+            )
+            if user_resp.status_code != 200:
+                raise HTTPException(status_code=401, detail="Failed to fetch Google user profile")
+            info = user_resp.json()
+
+        user = _upsert_google_user(info.get("email", ""), info.get("name", ""))
+        jwt_token = generate_token(user)
+        return RedirectResponse(f"{target_fe}/login?{urlencode({'oauth_token': jwt_token})}")
+    except HTTPException as he:
+        return RedirectResponse(f"{target_fe}/login?{urlencode({'oauth_error': str(he.detail)})}")
+    except Exception as e:
+        return RedirectResponse(f"{target_fe}/login?{urlencode({'oauth_error': f'Google sign-in error: {e}'})}")
+
+
 @app.post("/api/auth/google")
 def google_oauth_login(req: GoogleAuthRequest):
     """Verifies Google ID token and restricts access to @iiitd.ac.in accounts."""
@@ -327,23 +451,7 @@ def google_oauth_login(req: GoogleAuthRequest):
     if GOOGLE_CLIENT_ID and info.get("aud") != GOOGLE_CLIENT_ID:
         raise HTTPException(status_code=401, detail="Google token audience mismatch")
 
-    email = (info.get("email") or "").strip().lower()
-    if not email.endswith(f"@{ALLOWED_EMAIL_DOMAIN}"):
-        raise HTTPException(status_code=403, detail=f"Only @{ALLOWED_EMAIL_DOMAIN} accounts are permitted")
-
-    user = db.get_user_by_email(email)
-    if not user:
-        pw_hash, salt = hash_password(uuid.uuid4().hex)
-        user = {
-            "name": info.get("name") or email.split("@")[0],
-            "email": email,
-            "password_hash": pw_hash,
-            "salt": salt,
-            "role": "student",
-            "roll_number": "N/A",
-            "created_at": int(time.time()),
-        }
-        db.add_user(user)
+    user = _upsert_google_user(info.get("email", ""), info.get("name", ""))
 
     token = generate_token(user)
     return {

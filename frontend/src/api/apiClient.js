@@ -239,6 +239,21 @@ const API = {
   },
 
   // --- Semester 3 Endpoints ---
+  async getGoogleAuthConfig() {
+    try {
+      const response = await fetch(`${this.baseURL}/api/auth/google/config`);
+      if (!response.ok) return { enabled: false, oauth_flow: false, client_id: "" };
+      return await response.json();
+    } catch {
+      return { enabled: false, oauth_flow: false, client_id: "" };
+    }
+  },
+
+  getGoogleAuthorizeUrl() {
+    const fe = encodeURIComponent(window.location.origin);
+    return `${this.baseURL}/api/auth/google/authorize?frontend_url=${fe}`;
+  },
+
   async googleLogin(idToken) {
     const response = await fetch(`${this.baseURL}/api/auth/google`, {
       method: "POST",
