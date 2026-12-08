@@ -9,11 +9,13 @@ import { SkeletonGrid } from "../components/Skeleton";
 import ImageLightbox from "../components/ImageLightbox";
 import CampusChat from "../components/CampusChat";
 import ItemOverviewModal from "../components/ItemOverviewModal";
+import { useLanguage, LanguageToggle } from "../components/LanguageContext";
 import { BoxIcon, PlusCircleIcon, ClipboardCheckIcon, ChatIcon, ShieldCheckIcon, GavelIcon } from "../components/Icons";
 
 export default function Guard() {
   const navigate = useNavigate();
   const toast = useToast();
+  const { lang, t, tx, translateBatch } = useLanguage();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState("inventory");
@@ -38,6 +40,23 @@ export default function Guard() {
   const [logDays, setLogDays] = useState("30");
 
   useEffect(() => { loadInventory(); }, []);
+
+  useEffect(() => {
+    if (lang !== "hinglish") return;
+    const toTranslate = [
+      ...items.map((i) => i.description),
+      ...claims.flatMap((c) => {
+        try {
+          const qs = JSON.parse(c.questions_json || "[]");
+          const ans = JSON.parse(c.answers_json || "[]");
+          return [...qs, ...ans];
+        } catch {
+          return [];
+        }
+      }),
+    ].filter(Boolean);
+    if (toTranslate.length > 0) translateBatch(toTranslate);
+  }, [lang, items, claims, translateBatch]);
 
   const loadInventory = async () => {
     setLoading(true);
@@ -178,19 +197,20 @@ export default function Guard() {
                 <span style={{ width: 38, height: 38, borderRadius: 10, background: "#f0fdfa", color: "#0f766e", display: "inline-flex", alignItems: "center", justifyContent: "center", border: "1px solid #ccfbf1" }}>
                   <ShieldCheckIcon size={20} />
                 </span>
-                Security Staff Panel
+                {t("guardTitle")}
               </h2>
               <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", marginTop: 6 }}>
-                Campus Gate Inventory &amp; Verified Handover
+                {t("guardSubtitle")}
               </p>
             </div>
-            <div className="flex gap-3">
+            <div className="flex items-center gap-3 flex-wrap">
+              <LanguageToggle />
               <div className="stat-card" style={{ padding: "12px 22px", textAlign: "center", minWidth: 106, background: "#f0fdf4", borderColor: "#bbf7d0" }}>
-                <span className="stat-label">Held</span>
+                <span className="stat-label">{t("held")}</span>
                 <span className="stat-value" style={{ fontSize: "1.5rem", color: "#0f766e" }}>{stats.held}</span>
               </div>
               <div className="stat-card" style={{ padding: "12px 22px", textAlign: "center", minWidth: 106, background: "#fefce8", borderColor: "#fde68a" }}>
-                <span className="stat-label">Claimed</span>
+                <span className="stat-label">{t("claimed")}</span>
                 <span className="stat-value" style={{ fontSize: "1.5rem", color: "#b45309" }}>{stats.claimed}</span>
               </div>
             </div>
@@ -204,22 +224,22 @@ export default function Guard() {
               <div className="flex justify-between items-center flex-wrap gap-3 mb-4">
                 <div className="section-header" style={{ margin: 0 }}>
                   <i className="fas fa-cube" style={{ color: "#0f766e" }}></i>
-                  <h3 style={{ margin: 0 }}>Current Inventory ({activeHeldItems.length})</h3>
+                  <h3 style={{ margin: 0 }}>{t("currentInventory")} ({activeHeldItems.length})</h3>
                 </div>
               </div>
               <div className="flex flex-wrap gap-3">
                 <div className="input-icon-wrapper" style={{ flex: "1 1 220px" }}>
                   <span className="input-icon"><i className="fas fa-search"></i></span>
-                  <input type="text" placeholder="Search by item, description, or location..." value={invQuery} onChange={(e) => setInvQuery(e.target.value)} style={{ paddingLeft: "2.5rem" }} />
+                  <input type="text" placeholder={t("searchPlaceholder")} value={invQuery} onChange={(e) => setInvQuery(e.target.value)} style={{ paddingLeft: "2.5rem" }} />
                 </div>
                 <select value={invCategory} onChange={(e) => setInvCategory(e.target.value)} style={{ width: 150 }}>
-                  <option value="All">All Categories</option>
+                  <option value="All">{t("allCategories")}</option>
                   {["Electronics", "Bottles", "ID Cards", "Bags", "Books", "Accessories", "Others"].map((c) => (
                     <option key={c} value={c}>{c}</option>
                   ))}
                 </select>
                 <select value={invLocation} onChange={(e) => setInvLocation(e.target.value)} style={{ width: 150 }}>
-                  <option value="All">All Locations</option>
+                  <option value="All">{t("allLocations")}</option>
                   {uniqueLocations.map((loc) => <option key={loc} value={loc}>{loc}</option>)}
                 </select>
               </div>
@@ -230,8 +250,8 @@ export default function Guard() {
             ) : activeHeldItems.length === 0 ? (
               <div className="empty-state">
                 <div className="empty-state-icon"><i className="fas fa-box-open"></i></div>
-                <h3>Empty Gate Inventory</h3>
-                <p>No items held at any campus gates currently. Newly reported items will appear here.</p>
+                <h3>{t("emptyInventoryTitle")}</h3>
+                <p>{t("emptyInventoryDesc")}</p>
               </div>
             ) : (
               <div className="card" style={{ overflow: "hidden" }}>
@@ -239,12 +259,12 @@ export default function Guard() {
                   <table className="data-table">
                     <thead>
                       <tr>
-                        <th>Item &amp; Description</th>
-                        <th>Category</th>
-                        <th>Location</th>
-                        <th>Date Added</th>
-                        <th>Status</th>
-                        <th style={{ textAlign: "right" }}>Action</th>
+                        <th>{t("colItemDesc")}</th>
+                        <th>{t("colCategory")}</th>
+                        <th>{t("colLocation")}</th>
+                        <th>{t("colDateAdded")}</th>
+                        <th>{t("colStatus")}</th>
+                        <th style={{ textAlign: "right" }}>{t("colAction")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -259,7 +279,7 @@ export default function Guard() {
                                 onError={(e) => { e.target.src = "/placeholder.svg"; }}
                               />
                               <div style={{ minWidth: 0 }}>
-                                <div style={{ fontWeight: 700, fontSize: "0.86rem", color: "var(--text-primary)" }} className="line-clamp-1">{item.description || "Unidentified Item"}</div>
+                                <div style={{ fontWeight: 700, fontSize: "0.86rem", color: "var(--text-primary)" }} className="line-clamp-1">{tx(item.description) || "Unidentified Item"}</div>
                                 <div style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>{item.contact || "—"}</div>
                               </div>
                             </div>
@@ -413,10 +433,10 @@ export default function Guard() {
             <div>
               <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.6rem", margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
                 <GavelIcon size={22} />
-                Claims &amp; Disputes
+                {t("claimsDisputesTitle")}
               </h2>
               <p style={{ color: "var(--text-muted)", fontSize: "0.84rem", margin: "4px 0 0" }}>
-                Verify ownership claims and resolve disputed items at the Security Desk.
+                {t("claimsDisputesSubtitle")}
               </p>
             </div>
 
@@ -424,10 +444,10 @@ export default function Guard() {
             <div className="card" style={{ padding: "var(--space-5)" }}>
               <div className="section-header">
                 <i className="fas fa-triangle-exclamation text-danger"></i>
-                <h3>Flagged Disputes ({items.filter((i) => i.status === "disputed").length})</h3>
+                <h3>{t("flaggedDisputes")} ({items.filter((i) => i.status === "disputed").length})</h3>
               </div>
               {items.filter((i) => i.status === "disputed").length === 0 ? (
-                <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", margin: 0 }}>No open disputes right now.</p>
+                <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", margin: 0 }}>{t("noOpenDisputes")}</p>
               ) : (
                 <div className="space-y-3">
                   {items.filter((i) => i.status === "disputed").map((item, idx) => (
@@ -458,7 +478,7 @@ export default function Guard() {
                         className="btn-primary"
                         style={{ padding: "7px 14px", fontSize: "0.78rem", background: "#0f766e" }}
                       >
-                        <i className="fas fa-gavel mr-1"></i> Resolve Dispute
+                        <i className="fas fa-gavel mr-1"></i> {t("resolveDispute")}
                       </button>
                     </div>
                   ))}
@@ -470,10 +490,10 @@ export default function Guard() {
             <div className="card" style={{ padding: "var(--space-5)" }}>
               <div className="section-header">
                 <i className="fas fa-shield-check" style={{ color: "#0f766e" }}></i>
-                <h3>Ownership Claim Verifications ({claims.length})</h3>
+                <h3>{t("claimVerifications")} ({claims.length})</h3>
               </div>
               {claims.length === 0 ? (
-                <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", margin: 0 }}>No ownership claims submitted yet.</p>
+                <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", margin: 0 }}>{t("noClaimsYet")}</p>
               ) : (
                 <div className="space-y-3">
                   {claims.map((c) => {
@@ -527,20 +547,20 @@ export default function Guard() {
                             {qaList.length > 0 && (
                               <div className="space-y-1" style={{ fontSize: "0.76rem", color: "var(--text-muted)" }}>
                                 {qaList.map((pair, i) => (
-                                  <div key={i}><strong>Q{i + 1}:</strong> {pair.q} — <em>{pair.a}</em></div>
+                                  <div key={i}><strong>Q{i + 1}:</strong> {tx(pair.q)} — <em>{tx(pair.a)}</em></div>
                                 ))}
                               </div>
                             )}
                             {(!c.admin_decision || c.admin_decision === "pending") && (
                               <div className="flex items-center gap-2 flex-wrap pt-1">
                                 <span style={{ fontSize: "0.76rem", fontWeight: 600, color: "var(--text-secondary)" }}>
-                                  Approve or reject?
+                                  {t("approveOrReject")}
                                 </span>
                                 <button disabled={actionLoading} onClick={() => handleDecideClaim(c.id, "approved")} className="btn-success" style={{ padding: "6px 12px", fontSize: "0.75rem" }}>
-                                  Approve Claim
+                                  {t("approveClaim")}
                                 </button>
                                 <button disabled={actionLoading} onClick={() => handleDecideClaim(c.id, "rejected")} className="btn-danger" style={{ padding: "6px 12px", fontSize: "0.75rem" }}>
-                                  Reject Claim
+                                  {t("rejectClaim")}
                                 </button>
                               </div>
                             )}
@@ -641,23 +661,23 @@ export default function Guard() {
         <div className="sidebar-nav-links">
           <button onClick={() => setActiveTab("inventory")} className={`nav-item ${activeTab === "inventory" ? "active" : ""}`}>
             <BoxIcon />
-            <span>Inventory</span>
+            <span>{t("inventory")}</span>
           </button>
           <button onClick={() => setActiveTab("intake")} className={`nav-item ${activeTab === "intake" ? "active" : ""}`}>
             <PlusCircleIcon />
-            <span>Intake</span>
+            <span>{t("intake")}</span>
           </button>
           <button onClick={() => setActiveTab("logs")} className={`nav-item ${activeTab === "logs" ? "active" : ""}`}>
             <ClipboardCheckIcon />
-            <span>Logs</span>
+            <span>{t("logs")}</span>
           </button>
           <button onClick={() => setActiveTab("disputes")} className={`nav-item ${activeTab === "disputes" ? "active" : ""}`}>
             <GavelIcon />
-            <span>Disputes</span>
+            <span>{t("disputes")}</span>
           </button>
           <button onClick={() => setActiveTab("chat")} className={`nav-item ${activeTab === "chat" ? "active" : ""}`}>
             <ChatIcon />
-            <span>Chat</span>
+            <span>{t("chat")}</span>
           </button>
         </div>
 

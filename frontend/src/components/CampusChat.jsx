@@ -1,9 +1,11 @@
 import { useState, useEffect, useRef } from "react";
 import API from "../api/apiClient";
 import { useToast } from "./ToastContext";
+import { useLanguage, LanguageToggle } from "./LanguageContext";
 
 export default function CampusChat({ portalRole = "" }) {
   const toast = useToast();
+  const { lang, t, tx, translateBatch } = useLanguage();
   const currentUser = API.getCurrentUser() || { email: "anonymous" };
   const effectiveRole = portalRole || currentUser.role || "student";
   const isStaff = effectiveRole === "admin" || effectiveRole === "guard";
@@ -109,6 +111,12 @@ export default function CampusChat({ portalRole = "" }) {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [chatMessages.length]);
+
+  useEffect(() => {
+    if (lang !== "hinglish" || chatMessages.length === 0) return;
+    const bodies = chatMessages.filter((m) => !m.is_deleted && m.body).map((m) => m.body);
+    if (bodies.length > 0) translateBatch(bodies);
+  }, [lang, chatMessages, translateBatch]);
 
   const formatThreadTitle = (thread) => {
     if (!thread) return "Campus Desk";
@@ -427,6 +435,7 @@ export default function CampusChat({ portalRole = "" }) {
               </span>
               <span style={{ fontSize: "0.72rem", color: "#008069", fontWeight: 600 }}>● Online</span>
             </div>
+            <LanguageToggle compact />
           </div>
 
           {/* WhatsApp Wallpaper Body */}
@@ -625,7 +634,7 @@ export default function CampusChat({ portalRole = "" }) {
                           <div style={{ display: "inline-flex", flexWrap: "wrap", alignItems: "flex-end", gap: 8, width: "100%" }}>
                             {m.body && (
                               <span style={{ fontSize: "0.86rem", lineHeight: 1.38, wordBreak: "break-word" }}>
-                                {m.body}
+                                {tx(m.body)}
                               </span>
                             )}
                             <span style={{
@@ -745,7 +754,7 @@ export default function CampusChat({ portalRole = "" }) {
             )}
             <input
               type="text"
-              placeholder={editingMsg ? "Update your message..." : attachedFile ? "Add a caption (optional)..." : "Type a message..."}
+              placeholder={editingMsg ? "Update your message..." : attachedFile ? "Add a caption (optional)..." : t("typeMessage")}
               autoComplete="off"
               style={{
                 flex: 1,

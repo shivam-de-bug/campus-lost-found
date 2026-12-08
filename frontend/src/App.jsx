@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { ToastProvider } from "./components/ToastContext";
+import { LanguageProvider } from "./components/LanguageContext";
 import Toast from "./components/Toast";
 import Home from "./pages/Home";
 import Admin from "./pages/Admin";
@@ -11,7 +12,8 @@ import "./App.css";
 
 function App() {
   return (
-    <ToastProvider>
+    <LanguageProvider>
+      <ToastProvider>
       <BrowserRouter>
         <Routes>
           {/* Public login & QR scan landing routes */}
@@ -54,6 +56,7 @@ function App() {
       </BrowserRouter>
       <Toast />
     </ToastProvider>
+    </LanguageProvider>
   );
 }
 

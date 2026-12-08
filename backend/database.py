@@ -177,6 +177,17 @@ class DatabaseManager:
                 "is_deleted": "INTEGER DEFAULT 0",
             })
 
+            # On-Demand Translation Cache (e.g. English -> Hinglish)
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS translation_cache (
+                    cache_key TEXT PRIMARY KEY,
+                    target_lang TEXT NOT NULL,
+                    source_text TEXT NOT NULL,
+                    translated_text TEXT NOT NULL,
+                    created_at INTEGER NOT NULL
+                )
+            """)
+
             conn.commit()
 
     def migrate_from_json(self, users_file, metadata_file):
@@ -553,6 +564,25 @@ class DatabaseManager:
             )
             conn.commit()
             return cursor.rowcount > 0
+
+    def get_translation(self, cache_key):
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT translated_text FROM translation_cache WHERE cache_key = ?", (cache_key,))
+            row = cursor.fetchone()
+            return row["translated_text"] if row else None
+
+    def save_translation(self, cache_key, target_lang, source_text, translated_text):
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                INSERT OR REPLACE INTO translation_cache (cache_key, target_lang, source_text, translated_text, created_at)
+                VALUES (?, ?, ?, ?, ?)
+                """,
+                (cache_key, target_lang, source_text, translated_text, int(time.time())),
+            )
+            conn.commit()
 
     def clear_all_data(self):
         """Remove all operational site data while preserving user accounts."""

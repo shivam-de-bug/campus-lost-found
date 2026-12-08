@@ -198,6 +198,11 @@ class DisputeRequest(BaseModel):
     reason: Optional[str] = ""
 
 
+class TranslateRequest(BaseModel):
+    texts: List[str]
+    target: Optional[str] = "hinglish"
+
+
 class ClaimStartRequest(BaseModel):
     item_filename: str
 
@@ -1328,6 +1333,13 @@ def reset_site_data(user: dict = Depends(get_current_user)):
     matcher.save(path=BASE_DIR)
     storage.upload_data(BASE_DIR)
     return {"status": "success", "message": "All site data cleared (user accounts preserved)."}
+
+
+@app.post("/api/translate")
+def translate_texts(req: TranslateRequest, user: dict = Depends(get_current_user)):
+    clean_texts = [(t or "")[:1000] for t in (req.texts or [])[:40]]
+    translated = vlm.translate_to_hinglish(clean_texts, target_lang=req.target or "hinglish")
+    return {"translations": translated}
 
 
 # Serve single page React app for all other routes (SPA routing support)

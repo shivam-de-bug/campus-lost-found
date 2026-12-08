@@ -415,3 +415,46 @@ class VLMService:
             "confidence": 0.78,
             "reasoning": "Claimant answers did not match the private hidden detail recorded at intake.",
         }
+
+    def translate_to_hinglish(self, texts: list[str], target_lang: str = "hinglish") -> list[str]:
+        """Translate a batch of strings to natural Romanized Hinglish with SQLite caching."""
+        if not texts:
+            return []
+
+        results = list(texts)
+        missing_indices = []
+        missing_texts = []
+
+        for idx, txt in enumerate(texts):
+            clean = (txt or "").strip()
+            if not clean:
+                continue
+            cache_key = f"{target_lang}:{self._hash_str(clean)}"
+            if self.db:
+                cached = self.db.get_translation(cache_key)
+                if cached:
+                    results[idx] = cached
+                    continue
+            missing_indices.append(idx)
+            missing_texts.append(clean)
+
+        if not missing_texts or not self.is_configured():
+            return results
+
+        prompt = (
+            "Translate each string in the JSON array below into natural, conversational Romanized Hinglish "
+            "(Hindi + common English words written strictly in Latin/English letters, NO Devanagari script), "
+            "suitable for a campus security guard in India. Keep filenames, emails, roll numbers, and timestamps unchanged. "
+            "Return ONLY a JSON array of translated strings in the exact same order and length.\n\n"
+            f"Input JSON array: {json.dumps(missing_texts, ensure_ascii=False)}"
+        )
+        raw = self._call_gemini([prompt], temperature=0.2)
+        parsed = self._parse_json(raw) if raw else None
+        if isinstance(parsed, list) and len(parsed) == len(missing_indices):
+            for idx, orig, trans in zip(missing_indices, missing_texts, parsed):
+                val = str(trans or orig).strip() or orig
+                results[idx] = val
+                if self.db:
+                    cache_key = f"{target_lang}:{self._hash_str(orig)}"
+                    self.db.save_translation(cache_key, target_lang, orig, val)
+        return results

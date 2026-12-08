@@ -511,6 +511,16 @@ const API = {
     }
     return await response.json();
   },
+
+  async translateTexts(texts, target = "hinglish") {
+    const response = await fetch(`${this.baseURL}/api/translate`, {
+      method: "POST",
+      headers: this.getHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ texts, target }),
+    });
+    if (!response.ok) return { translations: texts };
+    return await response.json();
+  },
 };
 
 export default API;
