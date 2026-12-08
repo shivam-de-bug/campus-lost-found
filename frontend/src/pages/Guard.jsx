@@ -145,27 +145,29 @@ export default function Guard() {
       <Header />
 
       <main className="page-content">
-        {/* Page Header + Stats */}
-        <div className="flex justify-between items-start flex-wrap gap-4 mb-8 animate-slide-up">
-          <div>
-            <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "clamp(1.3rem, 4vw, 1.8rem)", margin: 0 }}>
-              <i className="fas fa-user-shield mr-2 text-violet"></i>Security Staff Panel
-            </h2>
-            <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", marginTop: "var(--space-1)" }}>
-              Campus Gate Inventory & Verified Handover
-            </p>
-          </div>
-          <div className="flex gap-3">
-            <div className="stat-card" style={{ padding: "var(--space-3) var(--space-5)", textAlign: "center", minWidth: 100 }}>
-              <span className="stat-label">Held</span>
-              <span className="stat-value" style={{ fontSize: "1.5rem" }}>{stats.held}</span>
+        {/* Page Header + Stats (Inventory only) */}
+        {activeTab === "inventory" && (
+          <div className="flex justify-between items-start flex-wrap gap-4 mb-6 animate-slide-up">
+            <div>
+              <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "clamp(1.3rem, 4vw, 1.8rem)", margin: 0 }}>
+                <i className="fas fa-user-shield mr-2 text-violet"></i>Security Staff Panel
+              </h2>
+              <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", marginTop: "var(--space-1)" }}>
+                Campus Gate Inventory &amp; Verified Handover
+              </p>
             </div>
-            <div className="stat-card" style={{ padding: "var(--space-3) var(--space-5)", textAlign: "center", minWidth: 100 }}>
-              <span className="stat-label">Claimed</span>
-              <span className="stat-value text-success" style={{ fontSize: "1.5rem" }}>{stats.claimed}</span>
+            <div className="flex gap-3">
+              <div className="stat-card" style={{ padding: "var(--space-3) var(--space-5)", textAlign: "center", minWidth: 100 }}>
+                <span className="stat-label">Held</span>
+                <span className="stat-value" style={{ fontSize: "1.5rem" }}>{stats.held}</span>
+              </div>
+              <div className="stat-card" style={{ padding: "var(--space-3) var(--space-5)", textAlign: "center", minWidth: 100 }}>
+                <span className="stat-label">Claimed</span>
+                <span className="stat-value text-success" style={{ fontSize: "1.5rem" }}>{stats.claimed}</span>
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
         {/* Inventory Tab */}
         {activeTab === "inventory" && (
