@@ -23,6 +23,24 @@ export default function CampusChat({ portalRole = "" }) {
   const [editingMsg, setEditingMsg] = useState(null);
   const [openMenuId, setOpenMenuId] = useState(null);
   const [lightboxUrl, setLightboxUrl] = useState("");
+  const seenStorageKey = `chat_seen_${effectiveRole}_${currentUser.email}`;
+  const [seenCounts, setSeenCounts] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(`chat_seen_${effectiveRole}_${currentUser.email}`) || "{}");
+    } catch {
+      return {};
+    }
+  });
+
+  const markThreadSeen = (tid, count) => {
+    if (!tid) return;
+    setSeenCounts((prev) => {
+      if ((prev[tid] || 0) >= count) return prev;
+      const next = { ...prev, [tid]: count };
+      try { localStorage.setItem(seenStorageKey, JSON.stringify(next)); } catch {}
+      return next;
+    });
+  };
 
   const messagesEndRef = useRef(null);
   const fileInputRef = useRef(null);
@@ -34,12 +52,16 @@ export default function CampusChat({ portalRole = "" }) {
       const threads = d.threads || [];
       setChatThreads(threads);
       if (threads.length > 0 && !activeThread) {
-        const firstId = threads[0].thread_id;
-        setActiveThread(firstId);
+        const first = threads[0];
+        setActiveThread(first.thread_id);
+        markThreadSeen(first.thread_id, first.count || 0);
         try {
-          const msgs = await API.getChatMessages(firstId);
+          const msgs = await API.getChatMessages(first.thread_id);
           setChatMessages(msgs.messages || []);
         } catch {}
+      } else if (activeThread) {
+        const cur = threads.find((t) => t.thread_id === activeThread);
+        if (cur) markThreadSeen(cur.thread_id, cur.count || 0);
       }
     } catch {}
   };
@@ -49,6 +71,8 @@ export default function CampusChat({ portalRole = "" }) {
     if (isStaff) {
       API.getUsers().then((d) => setPlatformUsers(d.users || [])).catch(() => {});
     }
+    const threadPoll = setInterval(loadThreads, 5000);
+    return () => clearInterval(threadPoll);
   }, []);
 
   const startChatWithUser = (targetUser) => {
@@ -114,9 +138,13 @@ export default function CampusChat({ portalRole = "" }) {
     setMobileChatView("chat");
     setEditingMsg(null);
     setOpenMenuId(null);
+    const tObj = chatThreads.find((t) => t.thread_id === threadId);
+    if (tObj) markThreadSeen(threadId, tObj.count || 0);
     try {
       const d = await API.getChatMessages(threadId);
-      setChatMessages(d.messages || []);
+      const list = d.messages || [];
+      setChatMessages(list);
+      markThreadSeen(threadId, Math.max(tObj?.count || 0, list.length));
     } catch {}
   };
 
@@ -302,6 +330,7 @@ export default function CampusChat({ portalRole = "" }) {
             <div style={{ flex: 1, overflowY: "auto" }}>
               {chatThreads.map((t) => {
                 const active = activeThread === t.thread_id;
+                const unreadCount = active ? 0 : Math.max(0, (t.count || 0) - (seenCounts[t.thread_id] || 0));
                 return (
                   <div
                     key={t.thread_id}
@@ -328,12 +357,12 @@ export default function CampusChat({ portalRole = "" }) {
                         <span className="truncate" style={{ fontSize: "0.88rem", fontWeight: 700, color: "#111b21" }}>
                           {formatThreadTitle(t)}
                         </span>
-                        {t.count > 0 && (
+                        {unreadCount > 0 && (
                           <span style={{
                             fontSize: "0.65rem", fontWeight: 700, background: "#25d366", color: "#ffffff",
                             padding: "1px 7px", borderRadius: 999, flexShrink: 0
                           }}>
-                            {t.count}
+                            {unreadCount}
                           </span>
                         )}
                       </div>
