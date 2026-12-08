@@ -86,7 +86,7 @@ export default function Login() {
   return (
     <div style={{
       minHeight: "100vh",
-      background: "#f6f8f9",
+      background: "transparent",
       display: "flex",
       alignItems: "center",
       justifyContent: "center",
