@@ -1373,13 +1373,13 @@ input[type="checkbox"] {
   .page-content {
     margin: 0 auto !important;
     width: 100% !important;
-  /* Modern Desktop Left Sidebar Navigation */
+  /* Modern Desktop Left Sidebar Navigation (Slim) */
   .page {
-    padding-left: 248px !important;
+    padding-left: 204px !important;
   }
   .page-content {
     max-width: 1280px !important;
-    padding: var(--space-8) var(--space-8) !important;
+    padding: var(--space-6) var(--space-8) !important;
   }
 
   .bottom-nav {
@@ -1389,8 +1389,8 @@ input[type="checkbox"] {
     left: 0 !important;
     right: auto !important;
     transform: none !important;
-    width: 248px !important;
-    max-width: 248px !important;
+    width: 204px !important;
+    max-width: 204px !important;
     height: 100vh !important;
     flex-direction: column !important;
     justify-content: space-between !important;
@@ -1399,8 +1399,8 @@ input[type="checkbox"] {
     border: none !important;
     border-right: 1px solid var(--border) !important;
     background: #ffffff !important;
-    box-shadow: 2px 0 12px rgba(15, 23, 42, 0.04) !important;
-    padding: var(--space-5) var(--space-4) !important;
+    box-shadow: 2px 0 10px rgba(15, 23, 42, 0.03) !important;
+    padding: 14px 12px !important;
     z-index: var(--z-nav) !important;
   }
 
@@ -1409,10 +1409,10 @@ input[type="checkbox"] {
     flex-direction: column !important;
     justify-content: flex-start !important;
     align-items: stretch !important;
-    gap: 4px !important;
+    gap: 2px !important;
     width: 100% !important;
     height: auto !important;
-    margin-top: var(--space-4) !important;
+    margin-top: 14px !important;
     flex: 1 !important;
   }
 
@@ -1421,7 +1421,7 @@ input[type="checkbox"] {
   }
   .sidebar-user {
     flex-direction: column !important;
-    padding-top: var(--space-4) !important;
+    padding-top: 10px !important;
     border-top: 1px solid var(--border) !important;
   }
 
@@ -1430,17 +1430,17 @@ input[type="checkbox"] {
     flex-direction: row !important;
     justify-content: flex-start !important;
     align-items: center !important;
-    gap: 12px !important;
-    min-height: 40px !important;
+    gap: 10px !important;
+    min-height: 35px !important;
     width: 100% !important;
-    border-radius: var(--radius-md) !important;
-    padding: 8px 12px !important;
+    border-radius: 8px !important;
+    padding: 6px 10px !important;
     color: var(--text-secondary) !important;
-    font-size: 0.85rem !important;
+    font-size: 0.81rem !important;
     font-weight: 500 !important;
   }
   .nav-item span {
-    font-size: 0.85rem !important;
+    font-size: 0.81rem !important;
   }
   .nav-item:hover {
     background: #f1f5f9 !important;
@@ -1670,6 +1670,7 @@ input[type="checkbox"] {
 .app-header {
   background: #ffffff !important;
   border-bottom: 1px solid var(--border) !important;
+  padding: 8px 20px !important;
 }
 
 .bottom-nav {
