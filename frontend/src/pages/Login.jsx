@@ -110,8 +110,7 @@ export default function Login() {
         {/* Right Campus Sign-In Panel */}
         <div style={{ padding: "36px 32px", background: "#ffffff", display: "flex", flexDirection: "column", justifyContent: "center" }}>
           <div style={{ marginBottom: 24 }}>
-            <span className="badge badge-info" style={{ marginBottom: 10 }}>IIIT Delhi · Campus Only</span>
-            <h3 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.45rem", margin: "6px 0 4px", color: "#1f2937" }}>
+            <h3 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.45rem", margin: "0 0 4px", color: "#1f2937" }}>
               Sign in to 404 Found
             </h3>
             <p style={{ color: "var(--text-muted)", fontSize: "0.84rem", margin: 0 }}>
