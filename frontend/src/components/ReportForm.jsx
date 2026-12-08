@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import API from "../api/apiClient";
 
-export default function ReportForm({ onSubmit, loading, onCancel }) {
-  const [reportType, setReportType] = useState("found");
+export default function ReportForm({ onSubmit, loading, onCancel, initialType = "found" }) {
+  const [reportType, setReportType] = useState(initialType);
   const [formData, setFormData] = useState({
     description: "",
     location: "",
@@ -17,15 +17,11 @@ export default function ReportForm({ onSubmit, loading, onCancel }) {
   const [tagging, setTagging] = useState(false);
   const [consentAccepted, setConsentAccepted] = useState(true);
 
-  const categories = [
-    { name: "Electronics", icon: "fa-laptop" },
-    { name: "Bottles", icon: "fa-bottle-water" },
-    { name: "ID Cards", icon: "fa-id-card" },
-    { name: "Bags", icon: "fa-bag-shopping" },
-    { name: "Books", icon: "fa-book" },
-    { name: "Accessories", icon: "fa-glasses" },
-    { name: "Others", icon: "fa-ellipsis" },
-  ];
+  useEffect(() => {
+    setReportType(initialType);
+  }, [initialType]);
+
+  const categories = ["Electronics", "Bottles", "ID Cards", "Bags", "Books", "Accessories", "Others"];
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -71,239 +67,191 @@ export default function ReportForm({ onSubmit, loading, onCancel }) {
   };
 
   return (
-    <div className="card animate-slide-up" style={{ borderRadius: "var(--radius-2xl)" }}>
-      <div className="card-body" style={{ padding: "var(--space-6)" }}>
-        <div className="flex justify-between items-center mb-5">
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => setReportType("found")}
-              className={reportType === "found" ? "btn-primary" : "btn-secondary"}
-              style={{ padding: "8px 16px", borderRadius: "var(--radius-full)", fontSize: "0.85rem", fontWeight: 600 }}
-            >
-              Found an Item
-            </button>
-            <button
-              type="button"
-              onClick={() => setReportType("lost")}
-              className={reportType === "lost" ? "btn-primary" : "btn-secondary"}
-              style={{ padding: "8px 16px", borderRadius: "var(--radius-full)", fontSize: "0.85rem", fontWeight: 600 }}
-            >
-              Lost an Item
-            </button>
-          </div>
-          {onCancel && (
-            <button type="button" onClick={onCancel} className="btn-icon" style={{ width: 32, height: 32 }}>
-              <i className="fas fa-times" style={{ fontSize: "0.75rem" }}></i>
-            </button>
-          )}
+    <div className="animate-slide-up">
+      <div className="flex justify-between items-center flex-wrap gap-3 mb-5">
+        <div>
+          <h2 style={{ fontFamily: "'Space Grotesk', sans-serif", fontSize: "1.6rem", margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
+            <i className={`fas ${reportType === "lost" ? "fa-flag" : "fa-box-open"}`} style={{ color: "var(--primary)" }}></i>
+            {reportType === "lost" ? "Report Lost Item" : "Report Found Item"}
+          </h2>
+          <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", marginTop: 4 }}>
+            {reportType === "lost"
+              ? "Tell us about the item you lost. We'll try to find a match and notify you."
+              : "Upload a photo of the item you found. AI will auto-tag it and alert matching owners."}
+          </p>
         </div>
+        <div className="tab-switcher">
+          <button type="button" onClick={() => setReportType("lost")} className={reportType === "lost" ? "active" : ""}>
+            Report Lost
+          </button>
+          <button type="button" onClick={() => setReportType("found")} className={reportType === "found" ? "active" : ""}>
+            Report Found
+          </button>
+        </div>
+      </div>
 
-        <form onSubmit={handleSubmit} className="space-y-5">
-          {/* Image Upload Zone */}
-          <div>
-            <label style={{ display: "block", fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-muted)", marginBottom: 8 }}>
-              Upload Item Photo {reportType === "found" && <span style={{ color: "var(--danger)" }}>*</span>}
-            </label>
-            <label style={{ display: "block", cursor: "pointer" }}>
-              <div className="upload-zone" style={{ padding: "var(--space-6) var(--space-4)" }}>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={handleFileChange}
-                  required={reportType === "found"}
-                  style={{ display: "none" }}
-                />
-                <div className="upload-zone-icon">
-                  <i className={tagging ? "fas fa-wand-magic-sparkles fa-spin" : "fas fa-camera"}></i>
-                </div>
-                {tagging ? (
-                  <p style={{ color: "var(--primary-light)", fontSize: "0.8rem", fontWeight: 700 }}>
-                    Applying privacy blur & AI auto-tagging...
-                  </p>
-                ) : reportFile ? (
-                  <p style={{ color: "var(--primary-light)", fontSize: "0.8rem", fontWeight: 700 }}>{reportFile.name}</p>
-                ) : (
-                  <>
-                    <p style={{ color: "var(--text-primary)", fontSize: "0.8rem", fontWeight: 700 }}>Choose an image of the item</p>
-                    <p style={{ fontSize: "0.65rem", color: "var(--text-muted)", marginTop: 4 }}>
-                      Faces & ID numbers are blurred automatically before storage or AI tagging
-                    </p>
-                  </>
+      <div className="card" style={{ borderRadius: "var(--radius-xl)" }}>
+        <div className="card-body" style={{ padding: "var(--space-6)" }}>
+          <form onSubmit={handleSubmit} className="space-y-5">
+            {/* 2-Column Top Grid: Photo Upload Left + Description/Hidden Detail Right */}
+            <div className="grid gap-5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))" }}>
+              <div>
+                <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 700, color: "var(--text-primary)", marginBottom: 8 }}>
+                  Item Photos {reportType === "found" ? "*" : "(Optional)"}
+                </label>
+                <label style={{ display: "block", cursor: "pointer" }}>
+                  <div className="upload-zone" style={{ padding: "var(--space-6) var(--space-4)", minHeight: 190, display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", borderRadius: "var(--radius-lg)" }}>
+                    <input type="file" accept="image/*" onChange={handleFileChange} required={reportType === "found"} style={{ display: "none" }} />
+                    <div className="upload-zone-icon" style={{ marginBottom: 8 }}>
+                      <i className={tagging ? "fas fa-wand-magic-sparkles fa-spin" : "fas fa-image"}></i>
+                    </div>
+                    {tagging ? (
+                      <p style={{ color: "var(--primary)", fontSize: "0.82rem", fontWeight: 700 }}>Applying privacy blur &amp; AI auto-tagging...</p>
+                    ) : reportFile ? (
+                      <>
+                        <p style={{ color: "var(--primary)", fontSize: "0.85rem", fontWeight: 700, margin: 0 }}>{reportFile.name}</p>
+                        <span className="btn-secondary" style={{ marginTop: 8, padding: "4px 10px", fontSize: "0.72rem", borderRadius: 6 }}>Change File</span>
+                      </>
+                    ) : (
+                      <>
+                        <p style={{ color: "var(--text-primary)", fontSize: "0.85rem", fontWeight: 700, margin: 0 }}>Upload photo(s) of the item</p>
+                        <p style={{ fontSize: "0.7rem", color: "var(--text-muted)", margin: "4px 0 10px", textAlign: "center" }}>
+                          Faces &amp; ID numbers are automatically blurred
+                        </p>
+                        <span className="btn-secondary" style={{ padding: "6px 14px", fontSize: "0.75rem", borderRadius: 8 }}>Choose Files</span>
+                      </>
+                    )}
+                  </div>
+                </label>
+
+                {reportType === "found" && (
+                  <div style={{ marginTop: 10 }}>
+                    <label style={{ display: "block", fontSize: "0.72rem", color: "var(--text-muted)", marginBottom: 4 }}>
+                      Extra Angles (Optional, up to 2):
+                    </label>
+                    <input type="file" accept="image/*" multiple onChange={(e) => setExtraFiles(Array.from(e.target.files || []).slice(0, 2))} />
+                  </div>
+                )}
+
+                {vlmTags && (
+                  <div style={{ marginTop: 10, padding: "8px 12px", borderRadius: 8, background: "var(--info-subtle)", border: "1px solid #dbeafe", fontSize: "0.74rem", color: "#1e40af" }}>
+                    <strong>AI Auto-Tags:</strong> Brand: {vlmTags.brand} · Color: {vlmTags.color} · Condition: {vlmTags.condition}
+                  </div>
                 )}
               </div>
-            </label>
 
-            {vlmTags && (
-              <div style={{ marginTop: 10, padding: "10px 12px", borderRadius: 10, background: "rgba(59,130,246,0.08)", border: "1px solid rgba(59,130,246,0.25)", fontSize: "0.75rem" }}>
-                <strong>AI Auto-Tags ({vlmTags.source}):</strong>{" "}
-                Brand: {vlmTags.brand} · Color: {vlmTags.color} · Condition: {vlmTags.condition}
-                {vlmTags.visible_text && vlmTags.visible_text !== "None" ? ` · Text: ${vlmTags.visible_text}` : ""}
+              <div className="space-y-4">
+                <div>
+                  <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 700, color: "var(--text-primary)", marginBottom: 6 }}>
+                    Item Description *
+                  </label>
+                  <textarea
+                    name="description"
+                    value={formData.description}
+                    onChange={handleChange}
+                    placeholder="E.g., black wallet, brand, colour, key features..."
+                    rows="3"
+                    required
+                  />
+                </div>
+
+                {reportType === "found" ? (
+                  <div>
+                    <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 700, color: "var(--text-primary)", marginBottom: 6 }}>
+                      Private Verification Detail <span style={{ fontSize: "0.7rem", fontWeight: 500, color: "var(--text-muted)" }}>(never shown publicly)</span>
+                    </label>
+                    <textarea
+                      name="hidden_detail"
+                      value={formData.hidden_detail}
+                      onChange={handleChange}
+                      placeholder="E.g., lockscreen wallpaper, sticker, scratch, etc."
+                      rows="3"
+                    />
+                  </div>
+                ) : (
+                  <div>
+                    <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 700, color: "var(--text-primary)", marginBottom: 6 }}>
+                      Approximate Time Window
+                    </label>
+                    <input
+                      type="text"
+                      name="time_window"
+                      value={formData.time_window}
+                      onChange={handleChange}
+                      placeholder="E.g., Today 10:00 AM - 12:30 PM"
+                    />
+                  </div>
+                )}
               </div>
-            )}
-          </div>
-
-          {reportType === "found" && (
-            <div>
-              <label style={{ display: "block", fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-muted)", marginBottom: 6 }}>
-                Additional Angles (Optional, up to 2 extra photos)
-              </label>
-              <input
-                type="file"
-                accept="image/*"
-                multiple
-                onChange={(e) => setExtraFiles(Array.from(e.target.files || []).slice(0, 2))}
-              />
             </div>
-          )}
 
-          {/* Description */}
-          <div>
-            <label style={{ display: "block", fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-muted)", marginBottom: 8 }}>
-              Item Description
-            </label>
-            <div className="input-icon-wrapper">
-              <span className="input-icon" style={{ top: "var(--space-3)", transform: "none" }}><i className="fas fa-pen"></i></span>
-              <textarea
-                name="description"
-                value={formData.description}
-                onChange={handleChange}
-                placeholder="Describe the item's key features (e.g., color, brand, distinct marks)..."
-                rows="3"
-                style={{ paddingLeft: "2.5rem" }}
-              />
-            </div>
-          </div>
+            {/* Bottom Grid: Location, Category, Contact, Submit */}
+            <div className="grid gap-3 items-end" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))" }}>
+              <div>
+                <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, color: "var(--text-primary)", marginBottom: 6 }}>
+                  {reportType === "found" ? "Location Found *" : "Approximate Location *"}
+                </label>
+                <input
+                  type="text"
+                  name="location"
+                  value={formData.location}
+                  onChange={handleChange}
+                  placeholder="E.g., Library, LHC C01"
+                  required
+                />
+              </div>
 
-          {/* Hidden Intake Detail (Found Only - for Agentic Claim Verification) */}
-          {reportType === "found" && (
-            <div>
-              <label style={{ display: "block", fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-muted)", marginBottom: 6 }}>
-                Private Verification Detail (Never shown publicly)
-              </label>
-              <input
-                type="text"
-                name="hidden_detail"
-                value={formData.hidden_detail}
-                onChange={handleChange}
-                placeholder="E.g., lockscreen wallpaper, sticker inside lid, scratch on bottom..."
-              />
-            </div>
-          )}
+              <div>
+                <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, color: "var(--text-primary)", marginBottom: 6 }}>
+                  Category *
+                </label>
+                <select name="category" value={formData.category} onChange={handleChange} required>
+                  <option value="">Select Category</option>
+                  {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+              </div>
 
-          {/* Category */}
-          <div>
-            <label style={{ display: "block", fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-muted)", marginBottom: 8 }}>
-              Category <span style={{ color: "var(--danger)" }}>*</span>
-            </label>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(90px, 1fr))", gap: "var(--space-2)" }}>
-              {categories.map((cat) => (
-                <button
-                  key={cat.name}
-                  type="button"
-                  onClick={() => setFormData((prev) => ({ ...prev, category: cat.name }))}
-                  className={formData.category === cat.name ? "role-card active" : "role-card"}
-                  style={{ padding: "var(--space-3) var(--space-2)" }}
-                >
-                  <i className={`fas ${cat.icon}`} style={{ fontSize: "0.9rem", marginBottom: 4 }}></i>
-                  <span style={{ fontSize: "0.65rem" }}>{cat.name}</span>
+              <div>
+                <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, color: "var(--text-primary)", marginBottom: 6 }}>
+                  Contact *
+                </label>
+                <input
+                  type="text"
+                  name="contact"
+                  value={formData.contact}
+                  onChange={handleChange}
+                  placeholder="Phone or @iiitd.ac.in"
+                  required
+                />
+              </div>
+
+              <div className="flex gap-2">
+                <button type="submit" disabled={loading || !consentAccepted} className="btn-primary flex-1" style={{ height: 42 }}>
+                  <i className={loading ? "fas fa-circle-notch fa-spin" : "fas fa-paper-plane"}></i>
+                  <span>{loading ? "Submitting..." : "Submit Report"}</span>
                 </button>
-              ))}
+                {onCancel && (
+                  <button type="button" onClick={onCancel} className="btn-secondary" style={{ height: 42, padding: "0 14px" }}>
+                    Cancel
+                  </button>
+                )}
+              </div>
             </div>
-            <input type="hidden" name="category" value={formData.category} required />
-          </div>
 
-          {/* Location */}
-          <div>
-            <label style={{ display: "block", fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-muted)", marginBottom: 8 }}>
-              {reportType === "found" ? "Location Found" : "Location Lost (Approximate)"} <span style={{ color: "var(--danger)" }}>*</span>
-            </label>
-            <div className="input-icon-wrapper">
-              <span className="input-icon"><i className="fas fa-map-marker-alt"></i></span>
+            <label className="flex items-start gap-2" style={{ fontSize: "0.74rem", color: "var(--text-muted)", cursor: "pointer" }}>
               <input
-                type="text"
-                name="location"
-                value={formData.location}
-                onChange={handleChange}
-                placeholder="E.g., Library 2nd floor, LHC C01..."
+                type="checkbox"
+                checked={consentAccepted}
+                onChange={(e) => setConsentAccepted(e.target.checked)}
                 required
+                style={{ width: "auto", marginTop: 2 }}
               />
-            </div>
-          </div>
-
-          {reportType === "lost" && (
-            <div>
-              <label style={{ display: "block", fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-muted)", marginBottom: 6 }}>
-                Approximate Time Window
-              </label>
-              <input
-                type="text"
-                name="time_window"
-                value={formData.time_window}
-                onChange={handleChange}
-                placeholder="E.g., Today 10:00 AM - 12:30 PM"
-              />
-            </div>
-          )}
-
-          {/* Contact */}
-          <div>
-            <label style={{ display: "block", fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-muted)", marginBottom: 8 }}>
-              Contact Details <span style={{ color: "var(--danger)" }}>*</span>
+              <span>
+                I consent to storing this report for campus lost-and-found recovery (30-day retention). Faces and visible ID numbers are blurred automatically.
+              </span>
             </label>
-            <div className="input-icon-wrapper">
-              <span className="input-icon"><i className="fas fa-envelope"></i></span>
-              <input
-                type="text"
-                name="contact"
-                value={formData.contact}
-                onChange={handleChange}
-                placeholder="E.g., phone number or @iiitd.ac.in email..."
-                required
-              />
-            </div>
-          </div>
-
-          {/* Privacy Consent Notice (DPDP Act) */}
-          <label className="flex items-start gap-2" style={{ fontSize: "0.75rem", color: "var(--text-muted)", cursor: "pointer" }}>
-            <input
-              type="checkbox"
-              checked={consentAccepted}
-              onChange={(e) => setConsentAccepted(e.target.checked)}
-              required
-              style={{ width: "auto", marginTop: 2 }}
-            />
-            <span>
-              I consent to storing this report for campus lost-and-found recovery (30-day retention). Faces and visible ID numbers are blurred automatically before storage or AI processing.
-            </span>
-          </label>
-
-          {/* Action Buttons */}
-          <div className="flex gap-4" style={{ paddingTop: "var(--space-2)" }}>
-            <button
-              type="submit"
-              disabled={loading || !consentAccepted}
-              className="btn-success flex-1 btn-lg"
-            >
-              {loading ? (
-                <>
-                  <i className="fas fa-circle-notch fa-spin"></i>
-                  <span>Submitting report...</span>
-                </>
-              ) : (
-                <>
-                  <i className="fas fa-circle-check"></i>
-                  <span>Submit Report</span>
-                </>
-              )}
-            </button>
-            {onCancel && (
-              <button type="button" onClick={onCancel} className="btn-secondary flex-1 btn-lg">
-                Cancel
-              </button>
-            )}
-          </div>
-        </form>
+          </form>
+        </div>
       </div>
     </div>
   );
