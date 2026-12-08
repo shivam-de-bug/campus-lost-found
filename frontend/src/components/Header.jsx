@@ -42,23 +42,19 @@ export default function Header() {
     <header className="app-header">
       <div className="app-header-inner">
         {/* Brand logo */}
-        <Link to={getDashboardLink()} className="flex items-center gap-3 no-underline" style={{ textDecoration: "none" }}>
+        <Link to={getDashboardLink()} className="flex items-center gap-2 no-underline" style={{ textDecoration: "none" }}>
           <img src="/logo.png" alt="404 Found Logo" style={{
-            width: 38,
-            height: 38,
-            borderRadius: "var(--radius-md)",
+            width: 30,
+            height: 30,
+            borderRadius: 8,
             objectFit: "contain",
-            boxShadow: "0 4px 12px var(--primary-glow)",
-            transition: "transform var(--transition-base)",
           }} />
           <h1 style={{
             fontFamily: "'Plus Jakarta Sans', sans-serif",
-            fontSize: "1.2rem",
+            fontSize: "1.05rem",
             fontWeight: 800,
             margin: 0,
-            background: "linear-gradient(135deg, var(--text-primary), var(--primary-light))",
-            WebkitBackgroundClip: "text",
-            WebkitTextFillColor: "transparent",
+            color: "var(--text-primary)",
           }}>
             404 Found
           </h1>
@@ -73,9 +69,9 @@ export default function Header() {
                 onClick={() => { setShowNotifications(!showNotifications); setShowDropdown(false); }}
                 className="btn-icon"
                 style={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: "var(--radius-xl)",
+                  width: 32,
+                  height: 32,
+                  borderRadius: 10,
                   background: "var(--bg-elevated)",
                   border: "1px solid var(--border)",
                   color: "var(--text-secondary)",
@@ -147,20 +143,20 @@ export default function Header() {
               style={{
                 background: "var(--bg-elevated)",
                 border: "1px solid var(--border)",
-                padding: "6px 12px",
-                borderRadius: "var(--radius-xl)",
+                padding: "4px 10px",
+                borderRadius: 10,
                 transition: "all var(--transition-fast)",
               }}
             >
               {/* User avatar */}
               <div style={{
-                width: 32,
-                height: 32,
-                borderRadius: "var(--radius-md)",
+                width: 26,
+                height: 26,
+                borderRadius: 8,
                 background: "linear-gradient(135deg, var(--primary), #2563eb)",
                 color: "white",
                 fontWeight: 700,
-                fontSize: "0.85rem",
+                fontSize: "0.78rem",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",

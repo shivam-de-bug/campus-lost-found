@@ -1670,7 +1670,8 @@ input[type="checkbox"] {
 .app-header {
   background: #ffffff !important;
   border-bottom: 1px solid var(--border) !important;
-  padding: 8px 20px !important;
+  padding: 6px 20px !important;
+  min-height: 50px !important;
 }
 
 .bottom-nav {
