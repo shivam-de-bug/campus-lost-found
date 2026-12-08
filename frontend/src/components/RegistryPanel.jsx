@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import API from "../api/apiClient";
 import { useToast } from "./ToastContext";
@@ -559,8 +560,8 @@ export default function RegistryPanel() {
         </div>
       </div>
 
-      {/* In-Site QR Scanner Modal */}
-      {scannerOpen && (
+      {/* In-Site QR Scanner Modal (portaled to body to escape parent stacking contexts) */}
+      {scannerOpen && createPortal(
         <div className="modal-overlay" onClick={() => { stopCamera(); setScannerOpen(false); }}>
           <div className="modal-card" style={{ maxWidth: 420, background: "#ffffff" }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
@@ -636,7 +637,8 @@ export default function RegistryPanel() {
               </form>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );
