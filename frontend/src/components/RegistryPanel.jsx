@@ -240,7 +240,7 @@ export default function RegistryPanel() {
       </div>
 
       {/* 2-Column Top: Register a Belonging (Left) + Registered QRs (Right) */}
-      <div className="grid gap-5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))", alignItems: "start" }}>
+      <div className="grid gap-5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))", alignItems: "stretch" }}>
         {/* Left: Register Form */}
         <div className="card" style={{ borderRadius: "var(--radius-xl)" }}>
           <div className="card-body" style={{ padding: "var(--space-6)" }}>
@@ -309,8 +309,8 @@ export default function RegistryPanel() {
         </div>
 
         {/* Right: Registered QRs */}
-        <div className="card" style={{ borderRadius: "var(--radius-xl)" }}>
-          <div className="card-body" style={{ padding: "var(--space-6)" }}>
+        <div className="card" style={{ borderRadius: "var(--radius-xl)", height: "100%", display: "flex", flexDirection: "column" }}>
+          <div className="card-body" style={{ padding: "var(--space-6)", flex: 1, display: "flex", flexDirection: "column" }}>
             <div className="flex justify-between items-center mb-4">
               <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700 }}>
                 Registered QRs ({items.length})
