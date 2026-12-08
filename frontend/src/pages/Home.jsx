@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import API from "../api/apiClient";
 import { useToast } from "../components/ToastContext";
 import Header from "../components/Header";
@@ -43,6 +43,33 @@ export default function Home() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [showFilterSheet, setShowFilterSheet] = useState(false);
   const [reportFilter, setReportFilter] = useState("all");
+  const [mobileBarsHidden, setMobileBarsHidden] = useState(false);
+  const lastScrollY = useRef(0);
+
+  useEffect(() => {
+    setMobileBarsHidden(false);
+  }, [activeTab]);
+
+  useEffect(() => {
+    const onScroll = () => {
+      if (window.innerWidth >= 768) {
+        setMobileBarsHidden(false);
+        return;
+      }
+      const y = window.scrollY || 0;
+      const diff = y - lastScrollY.current;
+      if (y <= 20) {
+        setMobileBarsHidden(false);
+      } else if (diff > 8 && y > 48) {
+        setMobileBarsHidden(true);
+      } else if (diff < -8) {
+        setMobileBarsHidden(false);
+      }
+      lastScrollY.current = y;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   const activeFilterCount = (locationFilter ? 1 : 0) + (feedCategory !== "All" ? 1 : 0) + (sortOrder !== "newest" ? 1 : 0);
 
@@ -219,7 +246,7 @@ export default function Home() {
     alertFilter === "matches" ? matchNotifs : alertFilter === "updates" ? updateNotifs : notifications;
 
   return (
-    <div className={`page animate-fade-in ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
+    <div className={`page animate-fade-in ${sidebarCollapsed ? "sidebar-collapsed" : ""} ${mobileBarsHidden ? "mobile-bars-hidden" : ""}`}>
       <Header />
 
       <main className="page-content">

@@ -1982,7 +1982,17 @@ input:focus, select:focus, textarea:focus {
   }
 
   .app-header {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    z-index: var(--z-header) !important;
     padding: 6px 12px !important;
+    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+  }
+
+  .page {
+    padding-top: 56px !important;
   }
 
   .bottom-nav {
@@ -1993,6 +2003,15 @@ input:focus, select:focus, textarea:focus {
     -webkit-backdrop-filter: blur(16px) !important;
     border-top: 1px solid var(--border) !important;
     box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.08) !important;
+    transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+  }
+
+  .page.mobile-bars-hidden .app-header {
+    transform: translateY(-105%) !important;
+  }
+
+  .page.mobile-bars-hidden .bottom-nav {
+    transform: translateY(105%) !important;
   }
 
   .sidebar-brand,
