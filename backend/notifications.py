@@ -1,4 +1,7 @@
 import os
+import json
+import time
+import asyncio
 import smtplib
 from email.message import EmailMessage
 import httpx
@@ -19,6 +22,26 @@ class NotificationService:
         self.smtp_user = os.environ.get("SMTP_USER", "").strip()
         self.smtp_pass = os.environ.get("SMTP_PASS", "").strip()
         self.tg_token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+        self._subscribers: dict[str, list[tuple[asyncio.AbstractEventLoop, asyncio.Queue]]] = {}
+
+    def subscribe(self, user_email: str, loop: asyncio.AbstractEventLoop) -> asyncio.Queue:
+        key = (user_email or "").strip().lower()
+        q: asyncio.Queue = asyncio.Queue(maxsize=50)
+        self._subscribers.setdefault(key, []).append((loop, q))
+        return q
+
+    def unsubscribe(self, user_email: str, q: asyncio.Queue):
+        key = (user_email or "").strip().lower()
+        subs = self._subscribers.get(key, [])
+        self._subscribers[key] = [(lp, qq) for (lp, qq) in subs if qq is not q]
+
+    def _publish_realtime(self, user_email: str, payload: dict):
+        key = (user_email or "").strip().lower()
+        for lp, q in list(self._subscribers.get(key, [])):
+            try:
+                lp.call_soon_threadsafe(q.put_nowait, payload)
+            except Exception:
+                pass
 
     def send_email(self, to_email: str, subject: str, body: str) -> bool:
         if not to_email or "@" not in to_email or to_email == "anonymous":
@@ -81,7 +104,7 @@ class NotificationService:
     def notify_user(self, user_email: str, title: str, message: str, found_filename=None, lost_filename=None, match_score=None, chat_id=None):
         """Sends in-app notification and dispatches Email / Telegram if configured."""
         if user_email and user_email != "anonymous":
-            self.db.add_notification(
+            notif_id = self.db.add_notification(
                 user_email=user_email,
                 channel="in_app",
                 title=title,
@@ -90,6 +113,18 @@ class NotificationService:
                 lost_filename=lost_filename,
                 match_score=match_score,
             )
+            self._publish_realtime(user_email, {
+                "id": notif_id,
+                "user_email": user_email,
+                "channel": "in_app",
+                "title": title,
+                "message": message,
+                "found_filename": found_filename,
+                "lost_filename": lost_filename,
+                "match_score": match_score,
+                "is_read": 0,
+                "created_at": int(time.time()),
+            })
             self.send_email(user_email, f"[404 Found] {title}", message)
 
         tg_chat = chat_id or (self.db.get_chat_id_by_email(user_email) if user_email else None)

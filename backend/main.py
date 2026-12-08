@@ -1,7 +1,8 @@
 from fastapi import FastAPI, UploadFile, File, Form, Depends, HTTPException, Header, Request
 from typing import Optional, List
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import HTMLResponse, JSONResponse, Response, RedirectResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response, RedirectResponse, StreamingResponse
+import asyncio
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel
@@ -1081,6 +1082,40 @@ def get_registry_scans(qr_token: str, user: dict = Depends(get_current_user)):
 @app.get("/api/notifications")
 def get_notifications(user: dict = Depends(get_current_user)):
     return {"notifications": db.get_notifications(user["email"])}
+
+
+@app.get("/api/notifications/stream")
+async def stream_notifications(request: Request, token: Optional[str] = None):
+    """Server-Sent Events (SSE) stream for real-time in-app alerts."""
+    if not token:
+        raise HTTPException(status_code=401, detail="Missing token")
+    payload = verify_token(token)
+    if not payload or not payload.get("email"):
+        raise HTTPException(status_code=401, detail="Invalid token")
+
+    user_email = payload["email"]
+    loop = asyncio.get_running_loop()
+    q = notifier.subscribe(user_email, loop)
+
+    async def event_generator():
+        try:
+            yield ": connected\n\n"
+            while True:
+                if await request.is_disconnected():
+                    break
+                try:
+                    item = await asyncio.wait_for(q.get(), timeout=25.0)
+                    yield f"data: {json.dumps(item)}\n\n"
+                except asyncio.TimeoutError:
+                    yield ": keepalive\n\n"
+        finally:
+            notifier.unsubscribe(user_email, q)
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 @app.post("/api/notifications/{notif_id}/read")

@@ -96,8 +96,26 @@ export default function Home() {
   useEffect(() => {
     loadFoundItems();
     loadNotifications();
-    const timer = setInterval(loadNotifications, 15000);
-    return () => clearInterval(timer);
+
+    let es = null;
+    if (localStorage.getItem("token")) {
+      try {
+        es = new EventSource(API.getNotificationStreamUrl());
+        es.onmessage = (evt) => {
+          try {
+            const notif = JSON.parse(evt.data);
+            setNotifications((prev) => (prev.some((n) => n.id === notif.id) ? prev : [notif, ...prev]));
+            if (notif?.title) toast.info(notif.title);
+          } catch {}
+        };
+      } catch {}
+    }
+
+    const timer = setInterval(loadNotifications, 30000);
+    return () => {
+      clearInterval(timer);
+      if (es) es.close();
+    };
   }, []);
 
   useEffect(() => {

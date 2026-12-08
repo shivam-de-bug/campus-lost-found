@@ -397,6 +397,11 @@ const API = {
     return await response.json();
   },
 
+  getNotificationStreamUrl() {
+    const token = localStorage.getItem("token") || "";
+    return `${this.baseURL}/api/notifications/stream?token=${encodeURIComponent(token)}`;
+  },
+
   async getNotifications() {
     const response = await fetch(`${this.baseURL}/api/notifications`, {
       headers: this.getHeaders(),
