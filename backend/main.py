@@ -919,8 +919,8 @@ def submit_claim_answers(claim_id: int, req: ClaimSubmitRequest, user: dict = De
         auto_approved = True
         notifier.notify_user(
             user_email=claim["claimant_email"],
-            title="Claim Auto-Approved (Ready for Handover)",
-            message=f"Your ownership claim for '{claim['item_filename']}' passed the 90% AI verification gate. Bring your student ID to the Security Desk for handover.",
+            title="Claim Approved (Ready for Handover)",
+            message=f"Your ownership claim for '{claim['item_filename']}' has been approved! Please bring your student ID to the Security Desk for handover.",
             found_filename=claim["item_filename"],
         )
 

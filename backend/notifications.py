@@ -155,12 +155,11 @@ class NotificationService:
             score = matcher.score_pair(found_item, item, base_dir=base_dir)
             if score >= threshold:
                 owner_email = item.get("reported_by")
-                pct = int(round(score * 100))
-                title = f"Possible Match Found ({pct}%)"
+                title = "Possible Match Found"
                 msg = (
                     f"A newly found item near '{found_item.get('location')}' "
                     f"({found_item.get('description') or found_item.get('category')}) "
-                    f"matched your lost report '{item.get('description') or item.get('filename')}' with {pct}% confidence."
+                    f"looks like a potential match for your lost report '{item.get('description') or item.get('filename')}'."
                 )
                 self.notify_user(
                     user_email=owner_email,

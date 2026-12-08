@@ -538,10 +538,15 @@ class TelegramBotHandler:
             eval_res["reasoning"],
         )
         self.db.upsert_telegram_user(chat_id, state_dict={})
+        verdict_text = (
+            "AI can surely say"
+            if eval_res["recommendation"] == "accept" and float(eval_res["confidence"]) >= 0.90
+            else "AI cannot surely say"
+        )
         return self._reply(
             chat_id,
             "<b>Verification Submitted!</b>\n"
-            f"AI Agent Recommendation: <b>{eval_res['recommendation'].upper()}</b> ({int(eval_res['confidence']*100)}% confidence)\n"
+            f"AI Verification: <b>{verdict_text}</b>\n"
             "An admin will review and finalize your claim shortly.",
             inline_markup=START_INLINE,
         )
