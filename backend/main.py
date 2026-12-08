@@ -1046,7 +1046,6 @@ def notify_qr_owner(qr_token: str, req: QRNotifyRequest, authorization: str = He
 
     scanner_info = f"{scanner_name} ({scanner_email}, Roll: {scanner_roll})" if scanner_email else "Anonymous / Guest"
     msg = (
-        f"Someone scanned the QR tag on your '{reg['item_name']}'!\n"
         f"Scanned by: {scanner_info}\n"
         f"Location: {req.location or 'Not specified'}\n"
         f"Finder message: {req.message or 'No message'}\n"
