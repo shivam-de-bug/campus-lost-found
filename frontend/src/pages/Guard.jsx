@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import API from "../api/apiClient";
 import { useToast } from "../components/ToastContext";
@@ -16,6 +17,7 @@ export default function Guard() {
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState("inventory");
   const [selectedItem, setSelectedItem] = useState(null);
+  const [detailItem, setDetailItem] = useState(null);
   const [lightboxImg, setLightboxImg] = useState(null);
 
   const [claimantName, setClaimantName] = useState("");
@@ -144,7 +146,7 @@ export default function Guard() {
                           onError={(e) => { e.target.src = "/placeholder.svg"; }}
                         />
                       </div>
-                      <div className="card-body">
+                      <div className="card-body" onClick={() => setDetailItem(item)} style={{ cursor: "pointer" }}>
                         <span className="badge badge-primary mb-2">{item.category || "General"}</span>
                         <h3 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontWeight: 700, fontSize: "1rem", color: "var(--text-primary)", margin: "var(--space-2) 0", lineHeight: 1.3 }} className="line-clamp-1">
                           {item.description || "Unidentified Item"}
@@ -216,7 +218,7 @@ export default function Guard() {
                     </thead>
                     <tbody>
                       {claimedHistory.map((item, idx) => (
-                        <tr key={idx}>
+                        <tr key={idx} onClick={() => setDetailItem(item)} style={{ cursor: "pointer" }}>
                           <td>
                             <img src={API.getImageUrl(item.filename)} alt="" style={{ width: 44, height: 44, borderRadius: "var(--radius-md)", objectFit: "cover", border: "1px solid var(--border)" }}
                               onError={(e) => { e.target.src = "/placeholder.svg"; }} />
@@ -399,6 +401,76 @@ export default function Guard() {
           </button>
         </div>
       </nav>
+      {/* Full Item Details Modal */}
+      {detailItem && createPortal(
+        <div className="modal-overlay" onClick={() => setDetailItem(null)}>
+          <div className="modal-card" style={{ maxWidth: 500, background: "#ffffff" }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <div>
+                <h3>Full Item Details</h3>
+                <p>{detailItem.category || "Others"} · {detailItem.location || "Campus"}</p>
+              </div>
+              <button className="modal-close" onClick={() => setDetailItem(null)}>
+                <i className="fas fa-times"></i>
+              </button>
+            </div>
+            <div className="modal-body space-y-4">
+              <div style={{ width: "100%", height: 220, borderRadius: 12, overflow: "hidden", background: "#f1f5f9", border: "1px solid var(--border)" }}>
+                <img
+                  src={API.getImageUrl(detailItem.filename)}
+                  alt={detailItem.description || "Item"}
+                  style={{ width: "100%", height: "100%", objectFit: "contain" }}
+                  onError={(e) => { e.target.src = "/placeholder.svg"; }}
+                />
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="badge badge-info">{detailItem.category || "Others"}</span>
+                <span className={`badge ${detailItem.status === "claimed" ? "badge-success" : "badge-primary"}`}>
+                  {(detailItem.status || "held").toUpperCase()}
+                </span>
+              </div>
+              <div>
+                <div style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Description</div>
+                <p style={{ margin: "4px 0 0", fontWeight: 600, fontSize: "0.95rem" }}>{detailItem.description || "No description provided"}</p>
+              </div>
+              <div className="grid gap-3" style={{ gridTemplateColumns: "1fr 1fr", fontSize: "0.82rem" }}>
+                <div>
+                  <span style={{ color: "var(--text-muted)", display: "block", fontSize: "0.72rem" }}>Location</span>
+                  <strong>{detailItem.location || "Not specified"}</strong>
+                </div>
+                <div>
+                  <span style={{ color: "var(--text-muted)", display: "block", fontSize: "0.72rem" }}>Date Logged</span>
+                  <strong>{detailItem.timestamp ? new Date(detailItem.timestamp * 1000).toLocaleString() : "Recently"}</strong>
+                </div>
+                <div>
+                  <span style={{ color: "var(--text-muted)", display: "block", fontSize: "0.72rem" }}>Reported By</span>
+                  <strong style={{ wordBreak: "break-all" }}>{detailItem.reported_by || "anonymous"}</strong>
+                </div>
+                <div>
+                  <span style={{ color: "var(--text-muted)", display: "block", fontSize: "0.72rem" }}>Contact</span>
+                  <strong style={{ wordBreak: "break-all" }}>{detailItem.contact || "Not provided"}</strong>
+                </div>
+              </div>
+              {detailItem.hidden_detail && (
+                <div style={{ padding: "10px 12px", borderRadius: 10, background: "#fefce8", border: "1px solid #fde68a", fontSize: "0.82rem" }}>
+                  <strong style={{ display: "block", color: "#92400e", fontSize: "0.72rem", textTransform: "uppercase" }}>Private Verification Detail</strong>
+                  <span style={{ color: "#78350f" }}>{detailItem.hidden_detail}</span>
+                </div>
+              )}
+              {(detailItem.status === "held" || !detailItem.status) && (
+                <button
+                  onClick={() => { setSelectedItem(detailItem); setDetailItem(null); }}
+                  className="btn-success btn-full"
+                  style={{ padding: "10px 16px" }}
+                >
+                  <i className="fas fa-hand-holding-hand"></i> Process Claim Handover
+                </button>
+              )}
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
     </div>
   );
 }

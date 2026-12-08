@@ -231,6 +231,12 @@ const API = {
 
   // Helper to get image URL for found items
   getImageUrl(filename) {
+    if (!filename || filename === "text_only" || filename.startsWith("text_")) {
+      return "/placeholder.svg";
+    }
+    if (filename.startsWith("lost_")) {
+      return `${this.baseURL}/lost_items/${filename}`;
+    }
     return `${this.baseURL}/found_items/${filename}`;
   },
 

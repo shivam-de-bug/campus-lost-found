@@ -70,6 +70,7 @@ tg_handler = TelegramBotHandler(db, matcher, vlm, privacy, notifier, BASE_DIR)
 # Mount Static Directories
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 app.mount("/found_items", StaticFiles(directory=FOUND_DIR), name="found_items")
+app.mount("/lost_items", StaticFiles(directory=LOST_DIR), name="lost_items")
 app.mount("/registry_items", StaticFiles(directory=REGISTRY_DIR), name="registry_items")
 app.mount("/assets", StaticFiles(directory=DIST_ASSETS_DIR), name="assets")
 
