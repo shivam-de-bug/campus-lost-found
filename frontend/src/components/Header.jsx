@@ -42,8 +42,8 @@ export default function Header({ onGlobalSearch }) {
   return (
     <header className="app-header">
       <div className="app-header-inner">
-        {/* Brand logo */}
-        <Link to={getDashboardLink()} className="flex items-center gap-2 no-underline" style={{ textDecoration: "none" }}>
+        {/* Brand logo (shown on mobile/tablet; desktop uses left sidebar brand) */}
+        <Link to={getDashboardLink()} className="flex items-center gap-2 no-underline header-brand-mobile" style={{ textDecoration: "none" }}>
           <img src="/logo.png" alt="404 Found Logo" style={{
             width: 30,
             height: 30,

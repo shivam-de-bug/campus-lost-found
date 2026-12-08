@@ -1441,7 +1441,9 @@ input[type="checkbox"] {
     font-weight: 500 !important;
   }
   .nav-item span {
-    font-size: 0.81rem !important;
+    font-size: 0.83rem !important;
+    text-transform: none !important;
+    letter-spacing: -0.01em !important;
   }
   .nav-item:hover {
     background: #f1f5f9 !important;
@@ -1810,6 +1812,72 @@ input:focus, select:focus, textarea:focus {
 .underline-tab.active {
   color: #1e3a8a;
   border-bottom-color: #1e3a8a;
+}
+
+/* Quick Actions Fix (no horizontal overflow) */
+.quick-action-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 12px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: #f8fafc;
+  cursor: pointer;
+  min-width: 0;
+  width: 100%;
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease, border-color 180ms ease;
+}
+
+.quick-action-btn:hover {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  transform: translateY(-2px);
+}
+
+.quick-action-btn i {
+  font-size: 1.15rem;
+  color: #1e3a8a;
+  margin-bottom: 6px;
+}
+
+.quick-action-btn .qa-title {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+
+.quick-action-btn .qa-sub {
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+  line-height: 1.2;
+}
+
+/* Hide duplicate header brand on desktop when sidebar is visible */
+@media (min-width: 768px) {
+  .header-brand-mobile {
+    display: none !important;
+  }
+}
+
+/* Smooth page/tab transition animations */
+.animate-slide-up {
+  animation: smoothFadeSlide 280ms cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+}
+
+@keyframes smoothFadeSlide {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .btn-primary, .btn-secondary, .btn-success, .btn-danger {

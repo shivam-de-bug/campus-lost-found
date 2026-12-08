@@ -382,22 +382,22 @@ export default function Home() {
                 <h3 style={{ margin: "0 0 12px", fontSize: "0.95rem", fontWeight: 700 }}>
                   <i className="fas fa-bolt mr-2" style={{ color: "var(--primary)" }}></i>Quick Actions
                 </h3>
-                <div className="grid gap-2" style={{ gridTemplateColumns: "1fr 1fr" }}>
+                <div className="grid gap-2" style={{ gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)" }}>
                   <button
                     onClick={() => setActiveTab("registry")}
-                    style={{ padding: 12, borderRadius: 10, border: "1px solid var(--border)", background: "#f8fafc", cursor: "pointer", textAlign: "center" }}
+                    className="quick-action-btn"
                   >
-                    <i className="fas fa-qrcode" style={{ fontSize: "1.2rem", color: "#1e3a8a", marginBottom: 6, display: "block" }}></i>
-                    <span style={{ fontSize: "0.75rem", fontWeight: 700, display: "block", color: "var(--text-primary)" }}>Register Belonging</span>
-                    <span style={{ fontSize: "0.66rem", color: "var(--text-muted)" }}>Get a QR sticker</span>
+                    <i className="fas fa-qrcode"></i>
+                    <span className="qa-title">Register Belonging</span>
+                    <span className="qa-sub">Get a QR sticker</span>
                   </button>
                   <button
                     onClick={() => setActiveTab("chat")}
-                    style={{ padding: 12, borderRadius: 10, border: "1px solid var(--border)", background: "#f8fafc", cursor: "pointer", textAlign: "center" }}
+                    className="quick-action-btn"
                   >
-                    <i className="fas fa-users" style={{ fontSize: "1.2rem", color: "#1e3a8a", marginBottom: 6, display: "block" }}></i>
-                    <span style={{ fontSize: "0.75rem", fontWeight: 700, display: "block", color: "var(--text-primary)" }}>Contact Security</span>
-                    <span style={{ fontSize: "0.66rem", color: "var(--text-muted)" }}>Chat with Desk</span>
+                    <i className="fas fa-users"></i>
+                    <span className="qa-title">Contact Security</span>
+                    <span className="qa-sub">Chat with Desk</span>
                   </button>
                 </div>
               </div>
