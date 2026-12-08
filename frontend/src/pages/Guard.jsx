@@ -204,40 +204,30 @@ export default function Guard() {
                   <p style={{ fontWeight: 600 }}>No claimed items logged yet.</p>
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th>Photo</th>
-                        <th>Description</th>
-                        <th>Claimed By</th>
-                        <th>Handed Over By</th>
-                        <th>Date</th>
-                        <th>Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {claimedHistory.map((item, idx) => (
-                        <tr key={idx} onClick={() => setDetailItem(item)} style={{ cursor: "pointer" }}>
-                          <td>
-                            <img src={API.getImageUrl(item.filename)} alt="" style={{ width: 44, height: 44, borderRadius: "var(--radius-md)", objectFit: "cover", border: "1px solid var(--border)" }}
-                              onError={(e) => { e.target.src = "/placeholder.svg"; }} />
-                          </td>
-                          <td>
-                            <div style={{ fontWeight: 600, color: "var(--text-primary)" }}>{item.description || "N/A"}</div>
-                            <div style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>Found at: {item.location}</div>
-                          </td>
-                          <td>
-                            <div style={{ fontWeight: 600 }}>{item.claimed_by_name || "N/A"}</div>
-                            <div style={{ fontSize: "0.7rem", color: "var(--accent)", fontWeight: 700 }}>{item.claimed_by || "N/A"}</div>
-                          </td>
-                          <td><span className="font-mono text-xs">{item.handed_over_by || "System"}</span></td>
-                          <td>{item.timestamp ? new Date(item.timestamp * 1000).toLocaleDateString() : "Recently"}</td>
-                          <td><span className="badge badge-success">Claimed</span></td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))" }}>
+                  {claimedHistory.map((item, idx) => (
+                    <div key={idx} className="card" onClick={() => setDetailItem(item)} style={{ overflow: "hidden", cursor: "pointer" }}>
+                      <div style={{ position: "relative", height: 145, background: "#f1f5f9" }}>
+                        <img
+                          src={API.getImageUrl(item.filename)}
+                          alt=""
+                          style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                          onError={(e) => { e.target.src = "/placeholder.svg"; }}
+                        />
+                        <span className="badge badge-success" style={{ position: "absolute", top: 8, right: 8 }}>Claimed</span>
+                      </div>
+                      <div style={{ padding: 14 }} className="space-y-1">
+                        <div style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: "0.92rem" }} className="line-clamp-1">{item.description || "N/A"}</div>
+                        <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>Found at: {item.location}</div>
+                        <div style={{ fontSize: "0.75rem", color: "var(--text-secondary)" }}>
+                          Claimed by: <strong>{item.claimed_by_name || "N/A"}</strong> ({item.claimed_by || "N/A"})
+                        </div>
+                        <div style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>
+                          {item.timestamp ? new Date(item.timestamp * 1000).toLocaleDateString() : "Recently"} · {item.handed_over_by || "System"}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
             </div>

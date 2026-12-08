@@ -366,79 +366,27 @@ export default function Home() {
                 </div>
               </div>
 
-              {/* Clean Table Card */}
-              <div className="card" style={{ overflow: "hidden" }}>
+              {/* Card Grid */}
+              <div>
                 {loading ? (
-                  <div style={{ padding: 20 }}><SkeletonGrid count={3} /></div>
+                  <SkeletonGrid count={3} />
                 ) : visibleFoundItems.length === 0 ? (
-                  <div style={{ padding: "var(--space-8)", textAlign: "center", color: "var(--text-muted)" }}>
+                  <div className="card" style={{ padding: "var(--space-8)", textAlign: "center", color: "var(--text-muted)" }}>
                     No {listMode === "found" ? "found items" : "lost reports"} match your current filters.
                   </div>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="data-table">
-                      <thead>
-                        <tr>
-                          <th>Item Category</th>
-                          <th>Approx. Location</th>
-                          <th>Reported On</th>
-                          <th>Status</th>
-                          <th style={{ textAlign: "right" }}></th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {visibleFoundItems.map((item, idx) => (
-                          <tr key={idx}>
-                            <td>
-                              <div className="flex items-center gap-3">
-                                <img
-                                  src={API.getImageUrl(item.filename)}
-                                  alt=""
-                                  style={{ width: 38, height: 38, borderRadius: 8, objectFit: "cover", border: "1px solid var(--border)", background: "#f8fafc" }}
-                                  onError={(e) => { e.target.src = "/placeholder.svg"; }}
-                                />
-                                <div>
-                                  <div style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: "0.85rem" }} className="line-clamp-1">
-                                    {item.description || "Reported Item"}
-                                  </div>
-                                  <div style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>
-                                    {item.category || "Others"}
-                                  </div>
-                                </div>
-                              </div>
-                            </td>
-                            <td style={{ fontSize: "0.82rem", color: "var(--text-secondary)" }}>
-                              <i className="fas fa-location-dot mr-1" style={{ color: "var(--text-muted)" }}></i>
-                              {item.location}
-                            </td>
-                            <td style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
-                              {item.timestamp ? new Date(item.timestamp * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "Recently"}
-                            </td>
-                            <td>
-                              <span className={`badge ${
-                                item.status === "claimed" ? "badge-glass"
-                                  : item.status === "lost" ? "badge-warning"
-                                  : "badge-success"
-                              }`}>
-                                {item.status === "claimed" ? "Claimed" : item.status === "lost" ? "Lost" : "Available"}
-                              </span>
-                            </td>
-                            <td style={{ textAlign: "right" }}>
-                              <button
-                                onClick={() => setDetailItem(item)}
-                                className="btn-secondary"
-                                style={{ padding: "5px 12px", fontSize: "0.75rem", borderRadius: 8 }}
-                              >
-                                View Details <i className="fas fa-chevron-right ml-1" style={{ fontSize: "0.65rem" }}></i>
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                  <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))" }}>
+                    {visibleFoundItems.map((item, idx) => (
+                      <div key={idx} onClick={() => setDetailItem(item)} style={{ cursor: "pointer" }}>
+                        <ItemCard
+                          item={item}
+                          onClaimClick={item.status !== "lost" && item.status !== "claimed" ? () => setVerifyItem(item) : undefined}
+                        />
+                      </div>
+                    ))}
                   </div>
                 )}
-                <div style={{ padding: "10px 16px", borderTop: "1px solid var(--border)", fontSize: "0.75rem", color: "var(--text-muted)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <div className="card mt-3" style={{ padding: "10px 16px", fontSize: "0.75rem", color: "var(--text-muted)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   <span>Showing {visibleFoundItems.length} of {activeListSource.length} items</span>
                   <button onClick={() => setActiveTab("lost")} style={{ background: "none", border: "none", color: "var(--primary)", fontWeight: 600, cursor: "pointer", fontSize: "0.75rem" }}>
                     Try AI Visual Search →
@@ -824,71 +772,35 @@ export default function Home() {
               )}
             </div>
 
-            {/* Desktop Table */}
-            <div className="card desktop-only-block">
-              <div className="card-body" style={{ padding: "var(--space-6)" }}>
-                <div className="section-header" style={{ marginBottom: "var(--space-5)" }}>
-                  <i className="fas fa-clipboard-list"></i>
-                  <h3>My Reports Registry</h3>
-                </div>
-                {myReportedItems.length === 0 ? (
-                  <div className="empty-state">
-                    <div className="empty-state-icon"><i className="fas fa-file-circle-exclamation"></i></div>
-                    <p style={{ fontWeight: 600 }}>You have not reported any items yet.</p>
-                  </div>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="data-table">
-                      <thead>
-                        <tr>
-                          <th>Photo</th>
-                          <th>Description</th>
-                          <th>Location</th>
-                          <th>Date Logged</th>
-                          <th>Status</th>
-                          <th style={{ textAlign: "center" }}>Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {myReportedItems.map((item, idx) => (
-                          <tr key={idx}>
-                            <td>
-                              <img
-                                src={API.getImageUrl(item.filename)}
-                                alt=""
-                                style={{ width: 44, height: 44, borderRadius: "var(--radius-md)", objectFit: "cover", border: "1px solid var(--border)" }}
-                                onError={(e) => { e.target.src = "/placeholder.svg"; }}
-                              />
-                            </td>
-                            <td style={{ fontWeight: 600 }}>{item.description || "Found Item"}</td>
-                            <td>{item.location}</td>
-                            <td>{item.timestamp ? new Date(item.timestamp * 1000).toLocaleDateString() : "Recently"}</td>
-                            <td>
-                              <span className={`badge ${
-                                item.status === "claimed" ? "badge-success"
-                                  : item.status === "disputed" ? "badge-danger"
-                                  : "badge-primary"
-                              }`}>
-                                {item.status || "held"}
-                              </span>
-                            </td>
-                            <td style={{ textAlign: "center" }}>
-                              {item.status === "claimed" && (
-                                <button onClick={() => handleFlagDispute(item.filename)} className="btn-danger" style={{ fontSize: "0.7rem", padding: "4px 10px" }}>
-                                  <i className="fas fa-triangle-exclamation"></i> Dispute
-                                </button>
-                              )}
-                              {(item.status === "held" || !item.status) && (
-                                <span style={{ color: "var(--text-muted)", fontSize: "0.75rem" }}>Held at Gates</span>
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
+            {/* Desktop Card Grid */}
+            <div className="desktop-only-block space-y-4">
+              <div className="section-header">
+                <i className="fas fa-clipboard-list"></i>
+                <h3>My Reports Registry</h3>
               </div>
+              {myReportedItems.length === 0 ? (
+                <div className="card empty-state">
+                  <div className="empty-state-icon"><i className="fas fa-file-circle-exclamation"></i></div>
+                  <p style={{ fontWeight: 600 }}>You have not reported any items yet.</p>
+                </div>
+              ) : (
+                <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))" }}>
+                  {myReportedItems.map((item, idx) => (
+                    <div key={idx} className="flex flex-col gap-2" onClick={() => setDetailItem(item)} style={{ cursor: "pointer" }}>
+                      <ItemCard item={item} />
+                      {item.status === "claimed" && (
+                        <button
+                          onClick={(e) => { e.stopPropagation(); handleFlagDispute(item.filename); }}
+                          className="btn-danger"
+                          style={{ fontSize: "0.74rem", padding: "6px 10px" }}
+                        >
+                          <i className="fas fa-triangle-exclamation"></i> Dispute Claim
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}
