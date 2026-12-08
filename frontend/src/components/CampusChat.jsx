@@ -45,22 +45,28 @@ export default function CampusChat({ portalRole = "" }) {
   const messagesEndRef = useRef(null);
   const fileInputRef = useRef(null);
   const syncVersionRef = useRef(0);
+  const activeThreadRef = useRef(null);
+
+  useEffect(() => {
+    activeThreadRef.current = activeThread;
+  }, [activeThread]);
 
   const loadThreads = async () => {
     try {
       const d = await API.getChatThreads();
       const threads = d.threads || [];
       setChatThreads(threads);
-      if (threads.length > 0 && !activeThread) {
+      if (threads.length > 0 && !activeThreadRef.current) {
         const first = threads[0];
+        activeThreadRef.current = first.thread_id;
         setActiveThread(first.thread_id);
         markThreadSeen(first.thread_id, first.count || 0);
         try {
           const msgs = await API.getChatMessages(first.thread_id);
           setChatMessages(msgs.messages || []);
         } catch {}
-      } else if (activeThread) {
-        const cur = threads.find((t) => t.thread_id === activeThread);
+      } else if (activeThreadRef.current) {
+        const cur = threads.find((t) => t.thread_id === activeThreadRef.current);
         if (cur) markThreadSeen(cur.thread_id, cur.count || 0);
       }
     } catch {}
@@ -134,6 +140,7 @@ export default function CampusChat({ portalRole = "" }) {
   };
 
   const selectThread = async (threadId) => {
+    activeThreadRef.current = threadId;
     setActiveThread(threadId);
     setMobileChatView("chat");
     setEditingMsg(null);
