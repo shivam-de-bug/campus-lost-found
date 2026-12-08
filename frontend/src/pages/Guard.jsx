@@ -146,12 +146,12 @@ export default function Guard() {
                           onError={(e) => { e.target.src = "/placeholder.svg"; }}
                         />
                       </div>
-                      <div className="card-body" onClick={() => setDetailItem(item)} style={{ cursor: "pointer" }}>
-                        <span className="badge badge-primary mb-2">{item.category || "General"}</span>
-                        <h3 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontWeight: 700, fontSize: "1rem", color: "var(--text-primary)", margin: "var(--space-2) 0", lineHeight: 1.3 }} className="line-clamp-1">
+                      <div className="card-body" onClick={() => setDetailItem(item)} style={{ cursor: "pointer", padding: "12px 14px" }}>
+                        <span className="badge badge-primary mb-1" style={{ fontSize: "0.65rem" }}>{item.category || "General"}</span>
+                        <h3 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontWeight: 700, fontSize: "0.92rem", color: "var(--text-primary)", margin: "4px 0 8px", lineHeight: 1.3 }} className="line-clamp-1">
                           {item.description || "Unidentified Item"}
                         </h3>
-                        <div className="space-y-3" style={{ marginTop: "var(--space-3)" }}>
+                        <div className="space-y-1" style={{ fontSize: "0.78rem" }}>
                           <div className="info-row">
                             <span className="info-row-icon"><i className="fas fa-map-marker-alt"></i></span>
                             <span className="info-row-value">{item.location}</span>
@@ -167,8 +167,8 @@ export default function Guard() {
                         </div>
                       </div>
                     </div>
-                    <div style={{ padding: "0 var(--space-5) var(--space-5)" }}>
-                      <button onClick={() => setSelectedItem(item)} className="btn-success btn-full" style={{ padding: "10px", fontSize: "0.85rem" }}>
+                    <div style={{ padding: "0 14px 12px" }}>
+                      <button onClick={() => setSelectedItem(item)} className="btn-success btn-full" style={{ padding: "8px 10px", fontSize: "0.8rem" }}>
                         <i className="fas fa-hand-holding-hand"></i>Process Claim
                       </button>
                     </div>

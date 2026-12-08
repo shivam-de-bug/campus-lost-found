@@ -1282,7 +1282,7 @@ input[type="checkbox"] {
 /* item image container */
 .item-img-container {
   position: relative;
-  height: 200px;
+  height: 145px;
   background: var(--bg-surface);
   overflow: hidden;
   display: flex;

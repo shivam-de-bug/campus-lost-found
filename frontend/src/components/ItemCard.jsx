@@ -73,21 +73,20 @@ export default function ItemCard({ item, onClaimClick }) {
           </div>
 
           {/* Content */}
-          <div className="card-body">
+          <div className="card-body" style={{ padding: "12px 14px" }}>
             <h3 style={{
               fontFamily: "'Plus Jakarta Sans', sans-serif",
               fontWeight: 700,
-              fontSize: "0.95rem",
+              fontSize: "0.9rem",
               color: "var(--text-primary)",
-              marginBottom: "var(--space-3)",
-              lineHeight: 1.35,
-              minHeight: 40,
+              marginBottom: 8,
+              lineHeight: 1.3,
               transition: "color var(--transition-fast)",
             }} className="line-clamp-2">
               {item.description || "Unidentified Lost Property"}
             </h3>
 
-            <div className="space-y-3">
+            <div className="space-y-1" style={{ fontSize: "0.78rem" }}>
               <div className="info-row">
                 <span className="info-row-icon"><i className="fas fa-map-marker-alt"></i></span>
                 <span>{item.status === "lost" ? "Lost at:" : "Found at:"} <span className="info-row-value">{item.location}</span></span>
@@ -141,11 +140,11 @@ export default function ItemCard({ item, onClaimClick }) {
 
         {/* Handover claims action */}
         {onClaimClick && item.status !== "claimed" && (
-          <div style={{ padding: "0 var(--space-5) var(--space-5)" }}>
+          <div style={{ padding: "0 14px 12px" }}>
             <button
-              onClick={() => onClaimClick(item)}
+              onClick={(e) => { e.stopPropagation(); onClaimClick(item); }}
               className="btn-primary btn-full"
-              style={{ padding: "10px", fontSize: "0.85rem" }}
+              style={{ padding: "8px 10px", fontSize: "0.8rem" }}
             >
               <i className="fas fa-handshake"></i>I Claim This Item
             </button>
