@@ -19,6 +19,7 @@ import {
   FileTextIcon,
   CollapseLeftIcon,
   ExpandRightIcon,
+  SlidersIcon,
 } from "../components/Icons";
 
 export default function Home() {
@@ -40,6 +41,9 @@ export default function Home() {
   const [wasReranked, setWasReranked] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [showFilterSheet, setShowFilterSheet] = useState(false);
+
+  const activeFilterCount = (locationFilter ? 1 : 0) + (feedCategory !== "All" ? 1 : 0) + (sortOrder !== "newest" ? 1 : 0);
 
   const currentUser = API.getCurrentUser() || { email: "anonymous", name: "Demo Student", roll_number: "2023504" };
 
@@ -295,21 +299,34 @@ export default function Home() {
                   placeholder="Search by keywords..."
                   value={feedFilter}
                   onChange={(e) => setFeedFilter(e.target.value)}
-                  style={{ flex: "1 1 180px", minWidth: 160, padding: "7px 12px", fontSize: "0.8rem" }}
+                  style={{ flex: "1 1 180px", minWidth: 0, padding: "7px 12px", fontSize: "0.8rem" }}
                 />
-                <select value={locationFilter} onChange={(e) => setLocationFilter(e.target.value)} style={{ width: "auto", padding: "7px 30px 7px 10px", fontSize: "0.8rem" }}>
-                  <option value="">All Locations</option>
-                  {uniqueLocations.map((loc) => <option key={loc} value={loc}>{loc}</option>)}
-                </select>
-                <select value={feedCategory} onChange={(e) => setFeedCategory(e.target.value)} style={{ width: "auto", padding: "7px 30px 7px 10px", fontSize: "0.8rem" }}>
-                  {["All", "Electronics", "Bottles", "ID Cards", "Bags", "Books", "Accessories", "Others"].map((c) => (
-                    <option key={c} value={c}>{c === "All" ? "All Categories" : c}</option>
-                  ))}
-                </select>
-                <select value={sortOrder} onChange={(e) => setSortOrder(e.target.value)} style={{ width: "auto", padding: "7px 30px 7px 10px", fontSize: "0.8rem" }}>
-                  <option value="newest">Newest First</option>
-                  <option value="oldest">Oldest First</option>
-                </select>
+                <button
+                  type="button"
+                  onClick={() => setShowFilterSheet(true)}
+                  className={`mobile-filter-btn ${activeFilterCount > 0 ? "active" : ""}`}
+                  aria-label="Open filters"
+                >
+                  <SlidersIcon size={17} />
+                  {activeFilterCount > 0 && (
+                    <span className="mobile-filter-badge">{activeFilterCount}</span>
+                  )}
+                </button>
+                <div className="desktop-filters-only flex flex-wrap items-center gap-2">
+                  <select value={locationFilter} onChange={(e) => setLocationFilter(e.target.value)} style={{ width: "auto", padding: "7px 30px 7px 10px", fontSize: "0.8rem" }}>
+                    <option value="">All Locations</option>
+                    {uniqueLocations.map((loc) => <option key={loc} value={loc}>{loc}</option>)}
+                  </select>
+                  <select value={feedCategory} onChange={(e) => setFeedCategory(e.target.value)} style={{ width: "auto", padding: "7px 30px 7px 10px", fontSize: "0.8rem" }}>
+                    {["All", "Electronics", "Bottles", "ID Cards", "Bags", "Books", "Accessories", "Others"].map((c) => (
+                      <option key={c} value={c}>{c === "All" ? "All Categories" : c}</option>
+                    ))}
+                  </select>
+                  <select value={sortOrder} onChange={(e) => setSortOrder(e.target.value)} style={{ width: "auto", padding: "7px 30px 7px 10px", fontSize: "0.8rem" }}>
+                    <option value="newest">Newest First</option>
+                    <option value="oldest">Oldest First</option>
+                  </select>
+                </div>
               </div>
 
               {/* Clean Table Card */}
@@ -809,6 +826,118 @@ export default function Home() {
           </div>
         </div>
       </nav>
+
+      {/* Mobile Filter Sheet */}
+      {showFilterSheet && (
+        <div className="mobile-filter-sheet-backdrop" onClick={() => setShowFilterSheet(false)}>
+          <div className="mobile-filter-sheet" onClick={(e) => e.stopPropagation()}>
+            <div style={{ width: 38, height: 4, borderRadius: 999, background: "#cbd5e1", margin: "0 auto 14px" }} />
+            <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
+              <h3 style={{ margin: 0, fontSize: "1.02rem", fontWeight: 700, fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
+                Filter Items
+              </h3>
+              <div className="flex items-center gap-3">
+                {activeFilterCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLocationFilter("");
+                      setFeedCategory("All");
+                      setSortOrder("newest");
+                    }}
+                    style={{ background: "none", border: "none", color: "#0f766e", fontSize: "0.8rem", fontWeight: 600, cursor: "pointer" }}
+                  >
+                    Reset
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="modal-close"
+                  onClick={() => setShowFilterSheet(false)}
+                  aria-label="Close filters"
+                >
+                  <i className="fas fa-times"></i>
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--text-secondary)", marginBottom: 8 }}>
+                  Category
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {["All", "Electronics", "Bottles", "ID Cards", "Bags", "Books", "Accessories", "Others"].map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setFeedCategory(c)}
+                      className={`filter-chip ${feedCategory === c ? "active" : ""}`}
+                    >
+                      {c === "All" ? "All Categories" : c}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--text-secondary)", marginBottom: 8 }}>
+                  Location
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setLocationFilter("")}
+                    className={`filter-chip ${locationFilter === "" ? "active" : ""}`}
+                  >
+                    All Locations
+                  </button>
+                  {uniqueLocations.map((loc) => (
+                    <button
+                      key={loc}
+                      type="button"
+                      onClick={() => setLocationFilter(loc)}
+                      className={`filter-chip ${locationFilter === loc ? "active" : ""}`}
+                    >
+                      {loc}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--text-secondary)", marginBottom: 8 }}>
+                  Sort By
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {[
+                    { value: "newest", label: "Newest First" },
+                    { value: "oldest", label: "Oldest First" },
+                  ].map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setSortOrder(opt.value)}
+                      className={`filter-chip ${sortOrder === opt.value ? "active" : ""}`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowFilterSheet(false)}
+                className="btn-primary btn-full"
+                style={{ marginTop: 8, padding: "11px 16px", background: "#0f766e" }}
+              >
+                Show {visibleFoundItems.length} {visibleFoundItems.length === 1 ? "Item" : "Items"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Item Details Modal */}
       {detailItem && (
