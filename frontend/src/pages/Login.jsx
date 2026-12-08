@@ -132,15 +132,15 @@ export default function Login() {
         {/* Left Campus Image Panel */}
         <div style={{
           background: "#e8f2fc",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
+          minHeight: 220,
+          position: "relative",
+          overflow: "hidden",
           borderRight: "1px solid var(--border)",
         }}>
           <img
             src="/iiitd-campus.jpg"
             alt="IIIT Delhi Campus"
-            style={{ width: "100%", height: "auto", maxHeight: "100%", objectFit: "contain", display: "block" }}
+            style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center", display: "block" }}
           />
         </div>
 
