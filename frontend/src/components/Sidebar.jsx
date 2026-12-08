@@ -11,6 +11,7 @@ export default function Sidebar({ activeSection, onSectionChange }) {
     { id: "disputes", icon: "fa-gavel", title: "Disputes" },
     { id: "analytics", icon: "fa-chart-line", title: "Trends" },
     { id: "reports", icon: "fa-file-invoice", title: "Reports" },
+    { id: "chat", icon: "fa-comments", title: "Chat" },
   ];
 
   const handleLogout = () => {

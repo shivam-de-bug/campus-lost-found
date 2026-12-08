@@ -6,6 +6,7 @@ import Header from "../components/Header";
 import ReportForm from "../components/ReportForm";
 import { SkeletonGrid } from "../components/Skeleton";
 import ImageLightbox from "../components/ImageLightbox";
+import CampusChat from "../components/CampusChat";
 
 export default function Guard() {
   const navigate = useNavigate();
@@ -239,6 +240,9 @@ export default function Guard() {
             </div>
           </div>
         )}
+
+        {/* Chat */}
+        {activeTab === "chat" && <CampusChat />}
       </main>
 
       {/* Claim Modal */}
@@ -351,9 +355,9 @@ export default function Guard() {
             <i className="fas fa-clipboard-check"></i>
             <span>Logs</span>
           </button>
-          <button onClick={() => navigate("/")} className="nav-item">
-            <i className="fas fa-circle-arrow-left"></i>
-            <span>Exit Staff View</span>
+          <button onClick={() => setActiveTab("chat")} className={`nav-item ${activeTab === "chat" ? "active" : ""}`}>
+            <i className="fas fa-comments"></i>
+            <span>Chat</span>
           </button>
         </div>
 

@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import API from "../api/apiClient";
 import { useToast } from "../components/ToastContext";
 import Sidebar from "../components/Sidebar";
+import CampusChat from "../components/CampusChat";
 
 export default function Admin() {
   const navigate = useNavigate();
@@ -668,6 +669,9 @@ export default function Admin() {
               </div>
             </div>
           )}
+
+          {/* === CHAT === */}
+          {activeSection === "chat" && <CampusChat />}
         </div>
       </main>
 

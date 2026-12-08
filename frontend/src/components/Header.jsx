@@ -201,16 +201,6 @@ export default function Header() {
                     </Link>
                   )}
 
-                  {user.role === "admin" && (
-                    <Link
-                      to="/"
-                      onClick={() => setShowDropdown(false)}
-                      className="dropdown-item"
-                    >
-                      <i className="fas fa-home" style={{ width: 16 }}></i>Student Panel View
-                    </Link>
-                  )}
-
                   <div className="dropdown-divider"></div>
 
                   <button

@@ -22,7 +22,7 @@ function App() {
           <Route
             path="/"
             element={
-              <ProtectedRoute allowedRoles={["student", "guard", "admin"]}>
+              <ProtectedRoute allowedRoles={["student"]}>
                 <Home />
               </ProtectedRoute>
             }
