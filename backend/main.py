@@ -542,9 +542,6 @@ def update_item_status(filename: str, req: StatusRequest, user: dict = Depends(g
 
 @app.delete("/api/items/{filename}")
 def delete_item(filename: str, user: dict = Depends(get_current_user)):
-    if user["role"] != "admin":
-        raise HTTPException(status_code=403, detail="Only administrators can delete items")
-
     idx_to_remove = -1
     for i, item in enumerate(matcher.metadata):
         if item["filename"] == filename:
@@ -554,12 +551,17 @@ def delete_item(filename: str, user: dict = Depends(get_current_user)):
     if idx_to_remove == -1:
         raise HTTPException(status_code=404, detail="Item not found")
 
-    file_path = os.path.join(FOUND_DIR, filename)
-    if os.path.exists(file_path):
-        try:
-            os.remove(file_path)
-        except Exception as e:
-            print(f"Error removing file {file_path}: {e}")
+    target_item = matcher.metadata[idx_to_remove]
+    if user["role"] != "admin" and target_item.get("reported_by") != user["email"]:
+        raise HTTPException(status_code=403, detail="Only administrators or the reporter can delete this item")
+
+    for folder in (FOUND_DIR, LOST_DIR):
+        file_path = os.path.join(folder, filename)
+        if os.path.exists(file_path):
+            try:
+                os.remove(file_path)
+            except Exception as e:
+                print(f"Error removing file {file_path}: {e}")
 
     db.delete_item(filename)
     matcher.metadata.pop(idx_to_remove)
@@ -818,6 +820,8 @@ def start_claim_verification(req: ClaimStartRequest, user: dict = Depends(get_cu
     item = db.get_item_by_filename(req.item_filename)
     if not item:
         raise HTTPException(status_code=404, detail="Item not found")
+    if item.get("reported_by") == user["email"]:
+        raise HTTPException(status_code=403, detail="You cannot claim an item that you reported")
     questions = vlm.generate_verification_questions(item)
     claim_id = db.create_claim_verification({
         "item_filename": req.item_filename,

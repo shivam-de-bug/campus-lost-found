@@ -198,6 +198,21 @@ export default function Home() {
     }
   };
 
+  const handleRemoveReport = async (filename) => {
+    if (!confirm("Remove this report permanently?")) return;
+    setLoading(true);
+    try {
+      await API.deleteItem(filename);
+      toast.success("Report removed");
+      if (detailItem?.filename === filename) setDetailItem(null);
+      loadFoundItems();
+    } catch (error) {
+      toast.error("Error removing report: " + error.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const myReportedItems = foundItems.filter((item) => item.reported_by === currentUser.email);
   const myLostCount = myReportedItems.filter((i) => i.status === "lost").length;
   const myClosedCount = myReportedItems.filter((i) => i.status === "claimed" || i.status === "resolved").length;
@@ -380,7 +395,11 @@ export default function Home() {
                       <div key={idx} onClick={() => setDetailItem(item)} style={{ cursor: "pointer" }}>
                         <ItemCard
                           item={item}
-                          onClaimClick={item.status !== "lost" && item.status !== "claimed" ? () => setVerifyItem(item) : undefined}
+                          onClaimClick={
+                            item.status !== "lost" && item.status !== "claimed" && item.reported_by !== currentUser.email
+                              ? () => setVerifyItem(item)
+                              : undefined
+                          }
                         />
                       </div>
                     ))}
@@ -510,9 +529,11 @@ export default function Home() {
                           {item.confidence} ({Math.round(item.similarity * 100)}%)
                         </span>
                       </div>
-                      <button onClick={() => setVerifyItem(item)} className="btn-primary" style={{ fontSize: "0.75rem", padding: "6px 10px" }}>
-                        <i className="fas fa-shield-check"></i> Claim &amp; Verify
-                      </button>
+                      {item.reported_by !== currentUser.email && item.status !== "claimed" && (
+                        <button onClick={() => setVerifyItem(item)} className="btn-primary" style={{ fontSize: "0.75rem", padding: "6px 10px" }}>
+                          <i className="fas fa-shield-check"></i> Claim &amp; Verify
+                        </button>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -760,6 +781,16 @@ export default function Home() {
                           <i className="far fa-circle-check mr-1"></i> Resolved
                         </div>
                       )}
+                      {item.status !== "claimed" && (
+                        <button
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); handleRemoveReport(item.filename); }}
+                          className="btn-danger btn-full"
+                          style={{ marginTop: 10, padding: "7px 10px", fontSize: "0.74rem" }}
+                        >
+                          <i className="fas fa-trash-can mr-1"></i> Remove Report
+                        </button>
+                      )}
                     </div>
                   );
                 })
@@ -782,13 +813,21 @@ export default function Home() {
                   {myReportedItems.map((item, idx) => (
                     <div key={idx} className="flex flex-col gap-2" onClick={() => setDetailItem(item)} style={{ cursor: "pointer" }}>
                       <ItemCard item={item} />
-                      {item.status === "claimed" && (
+                      {item.status === "claimed" ? (
                         <button
                           onClick={(e) => { e.stopPropagation(); handleFlagDispute(item.filename); }}
                           className="btn-danger"
                           style={{ fontSize: "0.74rem", padding: "6px 10px" }}
                         >
                           <i className="fas fa-triangle-exclamation"></i> Dispute Claim
+                        </button>
+                      ) : (
+                        <button
+                          onClick={(e) => { e.stopPropagation(); handleRemoveReport(item.filename); }}
+                          className="btn-danger"
+                          style={{ fontSize: "0.74rem", padding: "6px 10px" }}
+                        >
+                          <i className="fas fa-trash-can"></i> Remove Report
                         </button>
                       )}
                     </div>
@@ -1043,12 +1082,20 @@ export default function Home() {
             </div>
             <div className="modal-body space-y-4">
               <ItemCard item={detailItem} />
-              {detailItem.status !== "lost" && detailItem.status !== "claimed" && (
+              {detailItem.status !== "lost" && detailItem.status !== "claimed" && detailItem.reported_by !== currentUser.email && (
                 <button
                   onClick={() => { setVerifyItem(detailItem); setDetailItem(null); }}
                   className="btn-primary btn-full"
                 >
                   <i className="fas fa-shield-check mr-1"></i> Claim &amp; Verify Ownership
+                </button>
+              )}
+              {detailItem.reported_by === currentUser.email && detailItem.status !== "claimed" && (
+                <button
+                  onClick={() => handleRemoveReport(detailItem.filename)}
+                  className="btn-danger btn-full"
+                >
+                  <i className="fas fa-trash-can mr-1"></i> Remove My Report
                 </button>
               )}
             </div>
