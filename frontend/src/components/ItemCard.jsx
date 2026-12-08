@@ -2,7 +2,7 @@ import { useState } from "react";
 import API from "../api/apiClient";
 import ImageLightbox from "./ImageLightbox";
 
-export default function ItemCard({ item, onClaimClick, hideImage = false }) {
+export default function ItemCard({ item, onClaimClick, hideImage = false, blurPreview = false }) {
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const imageUrl = item.image_url || (item.filename ? API.getImageUrl(item.filename) : null);
 
@@ -39,19 +39,43 @@ export default function ItemCard({ item, onClaimClick, hideImage = false }) {
     <>
       <div className="card animate-slide-up" style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", height: "100%" }}>
         <div>
-          {/* Image Display (hidden in privacy-preserving public browse) */}
+          {/* Image Display (hidden in privacy-preserving public browse, blurred in AI search) */}
           {!hideImage && (
-            <div className="item-img-container" onClick={() => imageUrl && setLightboxOpen(true)}>
+            <div
+              className="item-img-container"
+              style={{ cursor: blurPreview ? "default" : "pointer" }}
+              onClick={() => !blurPreview && imageUrl && setLightboxOpen(true)}
+            >
               {imageUrl ? (
                 <img
                   src={imageUrl}
-                  alt={item.description || "Found Item"}
+                  alt={blurPreview ? "Protected preview" : (item.description || "Found Item")}
+                  style={blurPreview ? { filter: "blur(14px)", transform: "scale(1.08)", pointerEvents: "none" } : undefined}
                   onError={(e) => {
                     e.target.style.display = "none";
                     e.target.nextElementSibling && (e.target.nextElementSibling.style.display = "flex");
                   }}
                 />
               ) : null}
+              {blurPreview && imageUrl && (
+                <div style={{
+                  position: "absolute",
+                  bottom: 8,
+                  left: "50%",
+                  transform: "translateX(-50%)",
+                  padding: "3px 10px",
+                  borderRadius: 999,
+                  background: "rgba(15, 23, 42, 0.72)",
+                  color: "#f8fafc",
+                  fontSize: "0.65rem",
+                  fontWeight: 600,
+                  whiteSpace: "nowrap",
+                  backdropFilter: "blur(4px)",
+                  zIndex: 2,
+                }}>
+                  <i className="fas fa-eye-slash mr-1"></i>Protected Preview
+                </div>
+              )}
               <div className="item-no-img" style={imageUrl ? { display: "none" } : {}}>
                 <i className="fas fa-image"></i>
                 <span>No Image</span>
@@ -116,8 +140,8 @@ export default function ItemCard({ item, onClaimClick, hideImage = false }) {
               </div>
             </div>
 
-            {/* AI Auto-Tags & Privacy Badge */}
-            {(parsedTags || item.privacy_blurred === 1) && (
+            {/* AI Auto-Tags & Privacy Badge (skip fine details when blurPreview/hideImage is active) */}
+            {!blurPreview && !hideImage && (parsedTags || item.privacy_blurred === 1) && (
               <div className="flex flex-wrap gap-1 mt-3">
                 {item.privacy_blurred === 1 && (
                   <span className="badge badge-info" style={{ fontSize: "0.6rem" }}>

@@ -139,12 +139,13 @@ class VLMService:
                 return cached
 
         prompt = (
-            "Analyze this lost-and-found item photo. Return ONLY a JSON object with keys: "
+            "Analyze this lost-and-found item photo carefully, including any small attached or surface details. Return ONLY a JSON object with keys: "
             '"brand" (string or "Unknown"), '
             '"color" (primary colors, string), '
-            '"visible_text" (any text/logos/stickers visible, string or "None"), '
+            '"visible_text" (any text/logos/labels visible, string or "None"), '
+            '"unique_marks" (specific stickers, decals, keychains, engravings, scratches, dents, patches, or distinctive markings, string or "None"), '
             '"condition" (e.g. "Good", "Scratched", "Worn", "New"), '
-            '"suggested_category" (one of: "Electronics", "Books", "Bags", "Keys", "ID Cards", "Bottles", "Accessories", "Others"), '
+            '"suggested_category" (one of: "Electronics", "Books", "Bags", "ID Cards", "Bottles", "Accessories", "Others"), '
             '"summary" (concise 5-10 word description).'
         )
         parts = [
@@ -304,10 +305,11 @@ class VLMService:
                 f"Item description: {item.get('description', 'N/A')}\n"
                 f"Category: {item.get('category', 'N/A')}\n"
                 f"Found location: {item.get('location', 'N/A')}\n"
-                f"VLM tags: {item.get('vlm_tags', 'N/A')}\n"
+                f"VLM tags (including unique_marks like stickers/keychains/scratches): {item.get('vlm_tags', 'N/A')}\n"
                 f"Private hidden detail (DO NOT reveal or hint at this in the questions!): {item.get('hidden_detail', 'None recorded')}\n\n"
+                "Inspect the attached photo carefully for any stickers, decals, keychains, engravings, wear, or markings. "
                 "Generate 4 short, specific questions to test whether a claimant is the true owner "
-                "(covering unique marks/stickers/contents, exact loss location/time, and distinguishing details). "
+                "(specifically probing unique marks/stickers/attachments visible in the photo or hidden detail without giving them away, plus loss location/time and brand/model details). "
                 "Return ONLY a JSON array of 4 question strings."
             )
             parts = [{"text": prompt}]
@@ -357,7 +359,17 @@ class VLMService:
                 'Return ONLY a JSON object: {"recommendation": "accept" | "reject" | "needs_more_review", '
                 '"confidence": <float 0.0-1.0>, "reasoning": "<2-3 sentence explanation for the admin>"}.'
             )
-            raw = self._call_gemini([{"text": prompt}], temperature=0.1)
+            parts = [{"text": prompt}]
+            fn = item.get("filename", "")
+            base_dir = os.path.dirname(os.path.abspath(__file__))
+            for folder in ("found_items", "lost_items"):
+                img_path = os.path.join(base_dir, folder, fn)
+                if fn and os.path.exists(img_path):
+                    b64, _, mime = self._encode_image(img_path)
+                    if b64:
+                        parts.append({"inline_data": {"mime_type": mime, "data": b64}})
+                        break
+            raw = self._call_gemini(parts, temperature=0.1)
             parsed = self._parse_json(raw)
             if isinstance(parsed, dict) and parsed.get("recommendation") in ["accept", "reject", "needs_more_review"]:
                 return {

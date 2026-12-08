@@ -520,7 +520,7 @@ export default function Home() {
                 <div className="grid grid-4">
                   {searchResults.map((item, idx) => (
                     <div key={idx} className="relative flex flex-col gap-2">
-                      <ItemCard item={item} />
+                      <ItemCard item={item} blurPreview={item.reported_by !== currentUser.email} />
                       <div className="match-badge">
                         <span className={`badge ${
                           item.confidence === "High" ? "badge-success"
