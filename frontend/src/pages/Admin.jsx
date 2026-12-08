@@ -41,6 +41,7 @@ export default function Admin() {
   const [disputeTab, setDisputeTab] = useState("all");
   const [inspectorCase, setInspectorCase] = useState(null);
   const [detailItem, setDetailItem] = useState(null);
+  const [expandedClaimId, setExpandedClaimId] = useState(null);
   const [resolutionClaimant, setResolutionClaimant] = useState("");
   const [resolutionRoll, setResolutionRoll] = useState("");
   const [actionLoading, setActionLoading] = useState(false);
@@ -714,6 +715,7 @@ export default function Admin() {
                 ) : (
                   <div className="space-y-4">
                     {claims.map((c) => {
+                      const isExpanded = expandedClaimId === c.id;
                       const qaList = (() => {
                         try {
                           const qs = JSON.parse(c.questions_json || "[]");
@@ -722,29 +724,40 @@ export default function Admin() {
                         } catch { return []; }
                       })();
                       return (
-                        <div key={c.id} style={{ padding: "var(--space-4)", borderRadius: "var(--radius-xl)", border: "1px solid var(--border)", background: "var(--bg-surface)" }}>
-                          <div className="flex justify-between items-start gap-4 flex-wrap">
-                            <div>
-                              <strong>{c.item_filename}</strong> · Claimant: {c.claimant_name} ({c.claimant_email})
-                              <div className="flex gap-2 mt-2 flex-wrap">
-                                <span className={`badge ${c.recommendation === "accept" ? "badge-success" : "badge-danger"}`}>
-                                  {c.recommendation === "accept" ? "AI: PASSED" : "AI: FAILED"}
-                                </span>
-                                <span className={`badge ${c.admin_decision === "approved" || c.admin_decision === "auto_approved" ? "badge-success" : c.admin_decision === "rejected" ? "badge-danger" : "badge-info"}`}>
-                                  Guard: {String(c.admin_decision || "pending").toUpperCase()}
-                                </span>
+                        <div key={c.id} style={{ borderRadius: "var(--radius-xl)", border: "1px solid var(--border)", background: "var(--bg-surface)", overflow: "hidden" }}>
+                          <div
+                            onClick={() => setExpandedClaimId(isExpanded ? null : c.id)}
+                            className="flex justify-between items-center gap-3 flex-wrap"
+                            style={{ padding: "12px 14px", cursor: "pointer" }}
+                          >
+                            <div style={{ minWidth: 0, flex: "1 1 240px" }}>
+                              <div className="truncate" style={{ fontWeight: 700, fontSize: "0.86rem" }}>
+                                {c.claimant_name} <span style={{ fontWeight: 400, color: "var(--text-muted)" }}>({c.claimant_email})</span>
                               </div>
+                              <div className="truncate" style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>{c.item_filename}</div>
                             </div>
-                            <span style={{ fontSize: "0.74rem", color: "var(--text-muted)", fontWeight: 600 }}>
-                              Handled by Security Guard Desk
-                            </span>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className={`badge ${c.recommendation === "accept" ? "badge-success" : "badge-danger"}`}>
+                                {c.recommendation === "accept" ? "AI: PASSED" : "AI: FAILED"}
+                              </span>
+                              <span className={`badge ${c.admin_decision === "approved" || c.admin_decision === "auto_approved" ? "badge-success" : c.admin_decision === "rejected" ? "badge-danger" : "badge-info"}`}>
+                                Guard: {String(c.admin_decision || "pending").toUpperCase()}
+                              </span>
+                              <span style={{ color: "var(--text-muted)", fontSize: "0.8rem", padding: "0 4px" }}>
+                                <i className={`fas ${isExpanded ? "fa-chevron-up" : "fa-chevron-down"}`}></i>
+                              </span>
+                            </div>
                           </div>
-                          {c.reasoning && <p style={{ fontSize: "0.8rem", color: "var(--text-secondary)", marginTop: 8 }}>{c.reasoning}</p>}
-                          {qaList.length > 0 && (
-                            <div className="mt-3 space-y-1" style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
-                              {qaList.map((pair, i) => (
-                                <div key={i}><strong>Q{i + 1}:</strong> {pair.q} — <em>{pair.a}</em></div>
-                              ))}
+                          {isExpanded && (
+                            <div style={{ padding: "12px 14px", borderTop: "1px solid var(--border)", background: "#ffffff" }} className="space-y-2">
+                              {c.reasoning && <p style={{ fontSize: "0.8rem", color: "var(--text-secondary)", margin: 0 }}>{c.reasoning}</p>}
+                              {qaList.length > 0 && (
+                                <div className="space-y-1" style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
+                                  {qaList.map((pair, i) => (
+                                    <div key={i}><strong>Q{i + 1}:</strong> {pair.q} — <em>{pair.a}</em></div>
+                                  ))}
+                                </div>
+                              )}
                             </div>
                           )}
                         </div>
