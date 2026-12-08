@@ -2,11 +2,15 @@ import { useState, useEffect } from "react";
 import API from "../api/apiClient";
 
 export default function ReportForm({ onSubmit, loading, onCancel, initialType = "found" }) {
+  const currentUser = API.getCurrentUser();
+  const defaultContact = currentUser?.role === "guard" ? "111111111" : (currentUser?.email || "");
+  const defaultLocation = currentUser?.role === "guard" ? "Main Gate" : "";
+
   const [reportType, setReportType] = useState(initialType);
   const [formData, setFormData] = useState({
     description: "",
-    location: "",
-    contact: "",
+    location: defaultLocation,
+    contact: defaultContact,
     category: "",
     hidden_detail: "",
     time_window: "",
@@ -43,8 +47,7 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
           setVlmTags(res.tags);
           setFormData((prev) => ({
             ...prev,
-            description: prev.description || res.tags.summary || "",
-            category: prev.category || res.tags.suggested_category || "",
+            category: res.tags.suggested_category || prev.category || "",
           }));
         }
       } catch (err) {
@@ -63,7 +66,14 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
       reportFile,
       reportType
     );
-    setFormData({ description: "", location: "", contact: "", category: "", hidden_detail: "", time_window: "" });
+    setFormData({
+      description: "",
+      location: defaultLocation,
+      contact: defaultContact,
+      category: "",
+      hidden_detail: "",
+      time_window: "",
+    });
     setReportFile(null);
     setPreviewUrl(null);
     setExtraFiles([]);

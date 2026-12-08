@@ -180,6 +180,39 @@ class LostAndFoundMatcher:
     # ------------------------------------------------------------------
     # Indexing
     # ------------------------------------------------------------------
+    def classify_category(self, img_path: str) -> str:
+        """Zero-shot SigLIP image classification into campus lost-and-found categories."""
+        prompts = {
+            "Electronics": "a photo of a smartphone, laptop, charger, power bank, headphones, earbuds, or electronic gadget",
+            "Bottles": "a photo of a water bottle, thermos, flask, or tumbler",
+            "ID Cards": "a photo of a student ID card, smart card, access badge, or identity card",
+            "Bags": "a photo of a backpack, school bag, handbag, laptop sleeve, or pouch",
+            "Books": "a photo of a book, notebook, textbook, diary, or study folder",
+            "Accessories": "a photo of a wallet, keys, umbrella, wristwatch, glasses, or personal accessory",
+        }
+        try:
+            img_emb = self.get_embedding(img_path)
+            if img_emb is None:
+                return "Others"
+            if not hasattr(self, "_cat_embs"):
+                self._cat_embs = {
+                    cat: self.get_text_embedding(prompt)
+                    for cat, prompt in prompts.items()
+                }
+            best_cat = "Others"
+            best_score = 0.0
+            for cat, txt_emb in self._cat_embs.items():
+                if txt_emb is None:
+                    continue
+                score = float((img_emb @ txt_emb.T)[0, 0])
+                if score > best_score:
+                    best_score = score
+                    best_cat = cat
+            return best_cat if best_score >= 0.05 else "Others"
+        except Exception as e:
+            print(f"Category classify warning: {e}")
+            return "Others"
+
     def add_found_item(self, img_path, location, contact, description="", category="", extra_img_paths=None):
         if img_path:
             all_paths = [img_path] + (extra_img_paths or [])

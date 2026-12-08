@@ -495,6 +495,8 @@ async def vlm_auto_tag(
             shutil.copyfileobj(file.file, f)
         blur_info = privacy.blur_sensitive_regions(tmp_path, category=category)
         tags = vlm.auto_tag_image(tmp_path)
+        if not tags.get("suggested_category") or tags.get("suggested_category") == "Others":
+            tags["suggested_category"] = matcher.classify_category(tmp_path)
         return {"tags": tags, "privacy": blur_info}
     finally:
         if os.path.exists(tmp_path):
