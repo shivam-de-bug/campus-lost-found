@@ -39,9 +39,19 @@ export default function QrLanding() {
   };
 
   return (
-    <div className="page flex flex-col justify-center items-center" style={{ padding: "var(--space-6)" }}>
-      <div className="card" style={{ maxWidth: 480, width: "100%", borderRadius: "var(--radius-2xl)" }}>
-        <div className="card-body" style={{ padding: "var(--space-6)" }}>
+    <div style={{
+      minHeight: "100vh",
+      width: "100%",
+      display: "flex",
+      flexDirection: "column",
+      justifyContent: "center",
+      alignItems: "center",
+      padding: "20px 14px",
+      background: "#f6f8f9",
+      boxSizing: "border-box",
+    }}>
+      <div className="card" style={{ maxWidth: 460, width: "100%", borderRadius: "var(--radius-2xl)", background: "#ffffff" }}>
+        <div className="card-body" style={{ padding: "22px 20px" }}>
           <div style={{ textAlign: "center", marginBottom: "var(--space-5)" }}>
             <span className="badge badge-info" style={{ marginBottom: 8 }}>404 Found · Anonymous QR Relay</span>
             <h2 style={{ margin: "6px 0 0", fontSize: "1.4rem", fontWeight: 800 }}>Found a Tagged Belonging?</h2>
@@ -66,7 +76,7 @@ export default function QrLanding() {
             </div>
           ) : (
             <>
-              <div style={{ background: "rgba(255,255,255,0.03)", border: "1px solid var(--border)", borderRadius: "var(--radius-lg)", padding: "var(--space-4)", marginBottom: "var(--space-5)" }}>
+              <div style={{ background: "#f8fafc", border: "1px solid var(--border)", borderRadius: "var(--radius-lg)", padding: 14, marginBottom: "var(--space-5)" }}>
                 {item.filename && (
                   <img
                     src={API.getRegistryImageUrl(item.filename)}
@@ -118,7 +128,7 @@ export default function QrLanding() {
                     placeholder="Phone or email if you want them to reach back"
                   />
                 </div>
-                <button type="submit" disabled={sending} className="btn-primary btn-full">
+                <button type="submit" disabled={sending} className="btn-primary btn-full" style={{ background: "#0f766e", height: 44 }}>
                   {sending ? "Sending Alert..." : "Notify Owner Anonymously"}
                 </button>
               </form>
