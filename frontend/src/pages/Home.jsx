@@ -89,10 +89,22 @@ export default function Home() {
       .map(([loc]) => loc.charAt(0).toUpperCase() + loc.slice(1));
   }, [foundItems]);
 
+  const loadNotifications = () => {
+    API.getNotifications().then((d) => setNotifications(d.notifications || [])).catch(() => {});
+  };
+
   useEffect(() => {
     loadFoundItems();
-    API.getNotifications().then((d) => setNotifications(d.notifications || [])).catch(() => {});
+    loadNotifications();
+    const timer = setInterval(loadNotifications, 15000);
+    return () => clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    if (activeTab === "alerts" || activeTab === "home") {
+      loadNotifications();
+    }
+  }, [activeTab]);
 
   const loadFoundItems = async () => {
     setLoading(true);
@@ -177,6 +189,7 @@ export default function Home() {
       }
       setActiveTab("my-reports");
       loadFoundItems();
+      loadNotifications();
     } catch (error) {
       toast.error("Error reporting item: " + error.message);
     } finally {

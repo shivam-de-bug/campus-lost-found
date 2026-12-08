@@ -90,16 +90,7 @@ class NotificationService:
                 lost_filename=lost_filename,
                 match_score=match_score,
             )
-            if self.send_email(user_email, f"[404 Found] {title}", message):
-                self.db.add_notification(
-                    user_email=user_email,
-                    channel="email",
-                    title=title,
-                    message=message,
-                    found_filename=found_filename,
-                    lost_filename=lost_filename,
-                    match_score=match_score,
-                )
+            self.send_email(user_email, f"[404 Found] {title}", message)
 
         tg_chat = chat_id or (self.db.get_chat_id_by_email(user_email) if user_email else None)
         if tg_chat and self.send_telegram(tg_chat, f"<b>{title}</b>\n{message}"):

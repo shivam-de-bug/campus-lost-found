@@ -470,7 +470,7 @@ class DatabaseManager:
     def get_notifications(self, user_email):
         with self.get_connection() as conn:
             cursor = conn.cursor()
-            cursor.execute("SELECT * FROM notifications WHERE user_email = ? ORDER BY created_at DESC LIMIT 50", (user_email,))
+            cursor.execute("SELECT * FROM notifications WHERE LOWER(user_email) = LOWER(?) ORDER BY created_at DESC LIMIT 50", (user_email,))
             return [dict(row) for row in cursor.fetchall()]
 
     def mark_notification_read(self, notif_id, user_email):
