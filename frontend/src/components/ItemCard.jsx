@@ -131,13 +131,6 @@ export default function ItemCard({ item, onClaimClick, hideImage = false, blurPr
                 <span className="info-row-icon"><i className="fas fa-calendar"></i></span>
                 <span>Logged: <span className="info-row-value">{displayDate}</span></span>
               </div>
-
-              <div className="info-row">
-                <span className="info-row-icon"><i className="fas fa-envelope"></i></span>
-                <span className="truncate" style={{ maxWidth: "calc(100% - 30px)" }}>
-                  Contact: <span style={{ color: "var(--accent)", fontWeight: 700, fontFamily: "'SF Mono', monospace" }}>{item.contact}</span>
-                </span>
-              </div>
             </div>
 
             {/* AI Auto-Tags & Privacy Badge (skip fine details when blurPreview/hideImage is active) */}
