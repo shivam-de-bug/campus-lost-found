@@ -123,11 +123,13 @@ export default function Login() {
       <div className="card animate-slide-up" style={{
         width: "100%",
         maxWidth: 1140,
-        borderRadius: 20,
+        borderRadius: 22,
         overflow: "hidden",
         display: "grid",
         gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
         padding: 0,
+        boxShadow: "0 20px 50px rgba(15, 23, 42, 0.1), 0 4px 14px rgba(15, 118, 110, 0.06)",
+        border: "1px solid #e2e8f0",
       }}>
         {/* Left Campus Image Panel */}
         <div style={{
@@ -135,13 +137,19 @@ export default function Login() {
           minHeight: 220,
           position: "relative",
           overflow: "hidden",
-          borderRight: "1px solid var(--border)",
+          borderRight: "1px solid #e2e8f0",
         }}>
           <img
             src="/iiitd-campus.jpg"
             alt="IIIT Delhi Campus"
             style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center", display: "block" }}
           />
+          <div style={{
+            position: "absolute",
+            inset: 0,
+            background: "linear-gradient(180deg, rgba(15, 118, 110, 0.04) 0%, rgba(15, 23, 42, 0.25) 100%)",
+            pointerEvents: "none",
+          }} />
         </div>
 
         {/* Right Campus Sign-In Panel */}
