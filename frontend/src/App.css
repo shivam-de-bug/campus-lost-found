@@ -2247,6 +2247,16 @@ input:focus, select:focus, textarea:focus {
     margin-top: 12px;
     padding-top: 4px;
   }
+
+  .registry-info-card {
+    position: fixed !important;
+    top: 124px !important;
+    left: 16px !important;
+    right: 16px !important;
+    width: auto !important;
+    max-width: none !important;
+    z-index: 1050 !important;
+  }
 }
 
 .mobile-hero-banner {

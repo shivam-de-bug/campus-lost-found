@@ -184,7 +184,7 @@ export default function RegistryPanel() {
 
               {showInfo && (
                 <div
-                  className="card animate-scale-in"
+                  className="card animate-scale-in registry-info-card"
                   style={{
                     position: "absolute",
                     top: 34,
