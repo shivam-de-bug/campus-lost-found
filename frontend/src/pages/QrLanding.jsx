@@ -53,7 +53,7 @@ export default function QrLanding() {
       <div className="card" style={{ maxWidth: 460, width: "100%", borderRadius: "var(--radius-2xl)", background: "#ffffff" }}>
         <div className="card-body" style={{ padding: "22px 20px" }}>
           <div style={{ textAlign: "center", marginBottom: "var(--space-5)" }}>
-            <span className="badge badge-info" style={{ marginBottom: 8 }}>404 Found · Anonymous QR Relay</span>
+            <span className="badge badge-info" style={{ marginBottom: 8 }}>404 Found · QR Tag Relay</span>
             <h2 style={{ margin: "6px 0 0", fontSize: "1.4rem", fontWeight: 800 }}>Found a Tagged Belonging?</h2>
           </div>
 
@@ -70,8 +70,8 @@ export default function QrLanding() {
                 <i className="fas fa-check-circle"></i>
               </div>
               <h3 style={{ margin: "0 0 8px" }}>Owner Notified!</h3>
-              <p style={{ color: "var(--text-muted)", fontSize: "0.9rem" }}>
-                Thank you for helping return <strong>{item.item_name}</strong>. No personal details were exposed.
+              <p style={{ color: "var(--text-muted)", fontSize: "0.9rem", lineHeight: 1.5 }}>
+                Thank you for helping return <strong>{item.item_name}</strong>. The owner has been informed of your scan and your campus details so they can coordinate the return.
               </p>
             </div>
           ) : (
@@ -128,8 +128,11 @@ export default function QrLanding() {
                     placeholder="Phone or email if you want them to reach back"
                   />
                 </div>
+                <p style={{ margin: 0, fontSize: "0.75rem", color: "var(--text-muted)", textAlign: "center" }}>
+                  Your campus identity is shared with the owner so they know who found the item.
+                </p>
                 <button type="submit" disabled={sending} className="btn-primary btn-full" style={{ background: "#0f766e", height: 44 }}>
-                  {sending ? "Sending Alert..." : "Notify Owner Anonymously"}
+                  {sending ? "Sending Alert..." : "Notify Owner"}
                 </button>
               </form>
             </>
