@@ -456,32 +456,14 @@ export default function Guard() {
       {/* Bottom Navigation */}
       <nav className="bottom-nav">
         {/* Brand Logo - Desktop Only */}
-        <div className="sidebar-brand">
-          <div style={{
-            background: "linear-gradient(135deg, var(--primary), #0f766e)",
-            color: "white",
-            width: 32,
-            height: 32,
-            borderRadius: "var(--radius-md)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            fontSize: "0.85rem",
-            boxShadow: "0 4px 12px var(--primary-glow)",
-          }}>
-            <i className="fas fa-search-plus"></i>
+        <div className="sidebar-brand" style={{ alignItems: "center", gap: 10 }}>
+          <img src="/logo.png" alt="404 Found" style={{ width: 32, height: 32, borderRadius: 8, objectFit: "contain", flexShrink: 0 }} />
+          <div>
+            <h1 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.02rem", fontWeight: 800, margin: 0, color: "#0f172a" }}>
+              404 Found
+            </h1>
+            <span style={{ fontSize: "0.66rem", color: "var(--text-muted)", display: "block" }}>IIITD Lost &amp; Found</span>
           </div>
-          <h1 style={{
-            fontFamily: "'Plus Jakarta Sans', sans-serif",
-            fontSize: "1.1rem",
-            fontWeight: 800,
-            margin: 0,
-            background: "linear-gradient(135deg, var(--text-primary), var(--primary-light))",
-            WebkitBackgroundClip: "text",
-            WebkitTextFillColor: "transparent",
-          }}>
-            404 Found
-          </h1>
         </div>
 
         {/* Navigation Links */}

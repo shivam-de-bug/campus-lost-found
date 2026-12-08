@@ -22,25 +22,14 @@ export default function Sidebar({ activeSection, onSectionChange }) {
   return (
     <nav className="bottom-nav">
       {/* Brand Logo - Desktop Only */}
-      <div className="sidebar-brand">
-        <img src="/logo.png" alt="404 Found Logo" style={{
-          width: 32,
-          height: 32,
-          borderRadius: "var(--radius-md)",
-          objectFit: "contain",
-          boxShadow: "0 4px 12px var(--primary-glow)",
-        }} />
-        <h1 style={{
-          fontFamily: "'Plus Jakarta Sans', sans-serif",
-          fontSize: "1.1rem",
-          fontWeight: 800,
-          margin: 0,
-          background: "linear-gradient(135deg, var(--text-primary), var(--primary-light))",
-          WebkitBackgroundClip: "text",
-          WebkitTextFillColor: "transparent",
-        }}>
-          404 Found
-        </h1>
+      <div className="sidebar-brand" style={{ alignItems: "center", gap: 10 }}>
+        <img src="/logo.png" alt="404 Found" style={{ width: 32, height: 32, borderRadius: 8, objectFit: "contain", flexShrink: 0 }} />
+        <div>
+          <h1 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.02rem", fontWeight: 800, margin: 0, color: "#0f172a" }}>
+            404 Found
+          </h1>
+          <span style={{ fontSize: "0.66rem", color: "var(--text-muted)", display: "block" }}>IIITD Lost &amp; Found</span>
+        </div>
       </div>
 
       {/* Navigation Links */}
