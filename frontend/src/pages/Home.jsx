@@ -372,6 +372,22 @@ export default function Home() {
                 </div>
               </div>
             )}
+
+            <div className="card mt-6" style={{ padding: "var(--space-4)", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+              <div>
+                <p style={{ margin: 0, fontWeight: 700, fontSize: "0.9rem" }}>Didn't find your item yet?</p>
+                <p style={{ margin: "2px 0 0", fontSize: "0.78rem", color: "var(--text-muted)" }}>
+                  Save a Lost Report so we automatically alert you via Email, Telegram, or In-App when a match is found.
+                </p>
+              </div>
+              <button
+                onClick={() => { setReportMode("lost"); setActiveTab("report"); }}
+                className="btn-primary"
+                style={{ padding: "8px 16px", fontSize: "0.8rem" }}
+              >
+                <i className="fas fa-flag mr-1"></i> Save as Lost Report
+              </button>
+            </div>
           </div>
         )}
 
@@ -543,14 +559,11 @@ export default function Home() {
           <button onClick={() => setActiveTab("lost")} className={`nav-item ${activeTab === "lost" ? "active" : ""}`}>
             <i className="fas fa-wand-magic-sparkles"></i><span>AI Search</span>
           </button>
-          <button onClick={() => { setReportMode("lost"); setActiveTab("report"); }} className={`nav-item ${activeTab === "report" && reportMode === "lost" ? "active" : ""}`}>
-            <i className="fas fa-flag"></i><span>Report Lost</span>
-          </button>
-          <button onClick={() => { setReportMode("found"); setActiveTab("report"); }} className={`nav-item ${activeTab === "report" && reportMode === "found" ? "active" : ""}`}>
-            <i className="fas fa-plus-circle"></i><span>Report Found</span>
+          <button onClick={() => setActiveTab("report")} className={`nav-item ${activeTab === "report" ? "active" : ""}`}>
+            <i className="fas fa-plus-circle"></i><span>Report</span>
           </button>
           <button onClick={() => setActiveTab("found")} className={`nav-item ${activeTab === "found" ? "active" : ""}`}>
-            <i className="fas fa-boxes-stacked"></i><span>Browse Items</span>
+            <i className="fas fa-boxes-stacked"></i><span>Browse</span>
           </button>
           <button onClick={() => setActiveTab("registry")} className={`nav-item ${activeTab === "registry" ? "active" : ""}`}>
             <i className="fas fa-qrcode"></i><span>QR Registry</span>
@@ -562,7 +575,7 @@ export default function Home() {
             <i className="fas fa-clipboard-list"></i><span>My Reports</span>
           </button>
           <button onClick={() => setActiveTab("chat")} className={`nav-item ${activeTab === "chat" ? "active" : ""}`}>
-            <i className="fas fa-comments"></i><span>Chat &amp; Support</span>
+            <i className="fas fa-comments"></i><span>Chat</span>
           </button>
         </div>
 
