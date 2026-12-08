@@ -2034,13 +2034,55 @@ input:focus, select:focus, textarea:focus {
   }
 
   .underline-tabs {
-    gap: 14px !important;
-    overflow-x: auto !important;
+    display: flex !important;
+    width: 100% !important;
+    gap: 4px !important;
+    padding: 4px !important;
+    border-radius: 12px !important;
+    background: #eef2f6 !important;
+    border-bottom: none !important;
+    overflow: hidden !important;
   }
 
   .underline-tab {
+    flex: 1 1 0 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 6px !important;
     white-space: nowrap !important;
-    font-size: 0.82rem !important;
+    font-size: 0.78rem !important;
+    font-weight: 600 !important;
+    padding: 8px 10px !important;
+    border-radius: 9px !important;
+    border: none !important;
+    border-bottom: none !important;
+    color: var(--text-secondary) !important;
+    background: transparent !important;
+  }
+
+  .underline-tab.active {
+    background: #0f766e !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 6px rgba(15, 118, 110, 0.24) !important;
+  }
+
+  /* Hide scrollbars cleanly on mobile */
+  html, body, main, .page, .sidebar-nav-links, .mobile-pill-row, .overflow-x-auto {
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
+  }
+
+  html::-webkit-scrollbar,
+  body::-webkit-scrollbar,
+  main::-webkit-scrollbar,
+  .page::-webkit-scrollbar,
+  .sidebar-nav-links::-webkit-scrollbar,
+  .mobile-pill-row::-webkit-scrollbar,
+  .overflow-x-auto::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
   }
 
   .desktop-hero-only {
