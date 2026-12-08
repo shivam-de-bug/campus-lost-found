@@ -247,7 +247,7 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
             </div>
 
             {/* Bottom Grid: Location, Category, Contact, Submit */}
-            <div className="grid gap-3 items-end" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))" }}>
+            <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", alignItems: "end" }}>
               <div>
                 <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, color: "var(--text-primary)", marginBottom: 6 }}>
                   {reportType === "found" ? "Location Found *" : "Approximate Location *"}
@@ -258,6 +258,7 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
                   value={formData.location}
                   onChange={handleChange}
                   placeholder="E.g., Library, LHC C01"
+                  style={{ height: 44 }}
                   required
                 />
               </div>
@@ -266,7 +267,7 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
                 <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, color: "var(--text-primary)", marginBottom: 6 }}>
                   Category *
                 </label>
-                <select name="category" value={formData.category} onChange={handleChange} required>
+                <select name="category" value={formData.category} onChange={handleChange} style={{ height: 44 }} required>
                   <option value="">Select Category</option>
                   {categories.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
@@ -282,17 +283,18 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
                   value={formData.contact}
                   onChange={handleChange}
                   placeholder="Phone or @iiitd.ac.in"
+                  style={{ height: 44 }}
                   required
                 />
               </div>
 
-              <div className="flex gap-2">
-                <button type="submit" disabled={loading || !consentAccepted} className="btn-primary flex-1" style={{ height: 42 }}>
+              <div className="flex gap-2" style={{ alignItems: "center" }}>
+                <button type="submit" disabled={loading || !consentAccepted} className="btn-primary flex-1" style={{ height: 44, whiteSpace: "nowrap", padding: "0 16px" }}>
                   <i className={loading ? "fas fa-circle-notch fa-spin" : "fas fa-paper-plane"}></i>
                   <span>{loading ? "Submitting..." : "Submit Report"}</span>
                 </button>
                 {onCancel && (
-                  <button type="button" onClick={onCancel} className="btn-secondary" style={{ height: 42, padding: "0 14px" }}>
+                  <button type="button" onClick={onCancel} className="btn-secondary" style={{ height: 44, whiteSpace: "nowrap", padding: "0 14px" }}>
                     Cancel
                   </button>
                 )}

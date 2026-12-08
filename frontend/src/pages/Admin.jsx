@@ -1223,10 +1223,10 @@ export default function Admin() {
                 <p style={{ margin: "0 0 14px", fontSize: "0.8rem", color: "var(--text-muted)" }}>
                   Create a custom CSV report by selecting the type and filters.
                 </p>
-                <div className="grid gap-3 items-end" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))" }}>
+                <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", alignItems: "end" }}>
                   <div>
                     <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, marginBottom: 6 }}>Report Type *</label>
-                    <select value={reportType} onChange={(e) => setReportType(e.target.value)}>
+                    <select value={reportType} onChange={(e) => setReportType(e.target.value)} style={{ height: 44 }}>
                       <option>Inventory Report</option>
                       <option>Recovery Summary</option>
                       <option>Disputes &amp; Claims</option>
@@ -1235,7 +1235,7 @@ export default function Admin() {
                   </div>
                   <div>
                     <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, marginBottom: 6 }}>Category</label>
-                    <select value={reportCat} onChange={(e) => setReportCat(e.target.value)}>
+                    <select value={reportCat} onChange={(e) => setReportCat(e.target.value)} style={{ height: 44 }}>
                       <option value="All">All Categories</option>
                       {["Electronics", "Bottles", "ID Cards", "Bags", "Books", "Accessories", "Others"].map((c) => (
                         <option key={c} value={c}>{c}</option>
@@ -1244,7 +1244,7 @@ export default function Admin() {
                   </div>
                   <div>
                     <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, marginBottom: 6 }}>Location</label>
-                    <select value={reportLoc} onChange={(e) => setReportLoc(e.target.value)}>
+                    <select value={reportLoc} onChange={(e) => setReportLoc(e.target.value)} style={{ height: 44 }}>
                       <option value="All">All Locations</option>
                       {uniqueLocations.map((loc) => <option key={loc} value={loc}>{loc}</option>)}
                     </select>
@@ -1264,7 +1264,7 @@ export default function Admin() {
                       handleDownloadSystemReport(newRep.name);
                     }}
                     className="btn-primary"
-                    style={{ height: 42, background: "#0f766e" }}
+                    style={{ height: 44, background: "#0f766e", whiteSpace: "nowrap" }}
                   >
                     <i className="fas fa-play mr-2"></i>Generate Report
                   </button>
