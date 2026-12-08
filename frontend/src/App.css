@@ -1617,12 +1617,45 @@ input[type="checkbox"] {
 }
 
 @media (max-width: 767px) {
+  .chat-workspace {
+    margin: -14px -12px -12px !important;
+    width: calc(100% + 24px) !important;
+    height: calc(100dvh - 122px) !important;
+    border-radius: 0 !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
   .chat-list-pane {
     width: 100% !important;
     border-right: none !important;
+    background: #ffffff !important;
+    padding: 0 !important;
   }
   .chat-window-pane {
     width: 100% !important;
+  }
+  .chat-messages-area {
+    background: #efeae2 !important;
+  }
+  .chat-input-bar {
+    padding: 8px 10px !important;
+    background: #f0f2f5 !important;
+    border-top: 1px solid #e2e8f0 !important;
+    gap: 8px !important;
+  }
+  .chat-input-bar input {
+    border-radius: 999px !important;
+    padding: 10px 16px !important;
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0 !important;
+  }
+  .chat-send-btn {
+    width: 42px !important;
+    height: 42px !important;
+    padding: 0 !important;
+    border-radius: 50% !important;
+    flex-shrink: 0 !important;
+    background: #0f766e !important;
   }
   .chat-back-btn {
     display: inline-flex !important;

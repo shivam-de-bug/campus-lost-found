@@ -55,7 +55,7 @@ export default function CampusChat() {
 
   return (
     <div className="animate-slide-up max-w-4xl mx-auto">
-      <div className="mb-4">
+      <div className="mb-4 desktop-only-block">
         <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.6rem", margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
           <i className="fas fa-comments" style={{ color: "var(--primary)" }}></i>
           Chat &amp; Support
@@ -67,16 +67,17 @@ export default function CampusChat() {
 
       <div className={`card chat-workspace view-${mobileChatView}`} style={{ borderRadius: "var(--radius-xl)" }}>
         <div className="chat-list-pane" style={{ background: "#f8fafc" }}>
-          <div style={{ padding: "0 var(--space-4) var(--space-3)", borderBottom: "1px solid var(--border)" }}>
-            <h3 style={{ fontSize: "0.95rem", margin: 0 }}>Chat Support</h3>
+          <div style={{ padding: "12px var(--space-4)", borderBottom: "1px solid var(--border)" }}>
+            <h3 style={{ fontSize: "1rem", fontWeight: 700, margin: 0 }}>Chats</h3>
           </div>
-          <div style={{ flex: 1, overflowY: "auto", marginTop: "var(--space-2)" }}>
+          <div style={{ flex: 1, overflowY: "auto" }}>
             {chatThreads.map((t) => (
               <div
                 key={t.thread_id}
                 onClick={() => selectThread(t.thread_id)}
+                className="flex items-center gap-3"
                 style={{
-                  padding: "var(--space-3) var(--space-4)",
+                  padding: "12px var(--space-4)",
                   background: activeThread === t.thread_id ? "#f0fdfa" : "transparent",
                   cursor: "pointer",
                   borderBottom: "1px solid var(--border-subtle)",
@@ -84,35 +85,48 @@ export default function CampusChat() {
                   transition: "background var(--transition-fast)",
                 }}
               >
-                <div className="flex justify-between items-center">
-                  <span style={{ fontSize: "0.82rem", fontWeight: 700, color: activeThread === t.thread_id ? "var(--primary)" : "var(--text-primary)" }}>
-                    {t.name}
-                  </span>
-                  <span className="badge badge-info" style={{ fontSize: "0.6rem" }}>{t.count}</span>
+                <div style={{
+                  width: 40, height: 40, borderRadius: "50%", background: "#0f766e", color: "#ffffff",
+                  display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: "0.9rem", flexShrink: 0
+                }}>
+                  {(t.name || "C").charAt(0).toUpperCase()}
                 </div>
-                <p style={{ fontSize: "0.72rem", color: "var(--text-muted)", marginTop: 4 }} className="truncate">{t.last_msg}</p>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div className="flex justify-between items-center gap-2">
+                    <span className="truncate" style={{ fontSize: "0.86rem", fontWeight: 700, color: activeThread === t.thread_id ? "var(--primary)" : "var(--text-primary)" }}>
+                      {t.name}
+                    </span>
+                    <span className="badge badge-info" style={{ fontSize: "0.62rem", flexShrink: 0 }}>{t.count}</span>
+                  </div>
+                  <p style={{ fontSize: "0.75rem", color: "var(--text-muted)", margin: "2px 0 0" }} className="truncate">{t.last_msg}</p>
+                </div>
               </div>
             ))}
           </div>
         </div>
 
         <div className="chat-window-pane">
-          <div style={{ padding: "var(--space-4)", borderBottom: "1px solid var(--border)", display: "flex", alignItems: "center", gap: 12, background: "#ffffff" }}>
+          <div style={{ padding: "10px 14px", borderBottom: "1px solid var(--border)", display: "flex", alignItems: "center", gap: 10, background: "#ffffff" }}>
             <button onClick={() => setMobileChatView("list")} className="chat-back-btn">
               <i className="fas fa-arrow-left"></i>
             </button>
-            <div style={{ width: 10, height: 10, borderRadius: "50%", background: "var(--success)" }}></div>
-            <div>
-              <span style={{ fontSize: "0.88rem", fontWeight: 700, color: "var(--text-primary)", display: "block" }}>
+            <div style={{
+              width: 34, height: 34, borderRadius: "50%", background: "#0f766e", color: "#ffffff",
+              display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: "0.82rem", flexShrink: 0
+            }}>
+              {(chatThreads.find((t) => t.thread_id === activeThread)?.name || "C").charAt(0).toUpperCase()}
+            </div>
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <span className="truncate" style={{ fontSize: "0.9rem", fontWeight: 700, color: "var(--text-primary)", display: "block" }}>
                 {chatThreads.find((t) => t.thread_id === activeThread)?.name || "Campus Desk"}
               </span>
-              <span style={{ fontSize: "0.68rem", color: "var(--success)", fontWeight: 600 }}>Online</span>
+              <span style={{ fontSize: "0.7rem", color: "var(--success)", fontWeight: 600 }}>● Online</span>
             </div>
           </div>
 
-          <div style={{ flex: 1, overflowY: "auto", padding: "var(--space-4)", display: "flex", flexDirection: "column", gap: 12, background: "#ffffff" }}>
+          <div className="chat-messages-area" style={{ flex: 1, overflowY: "auto", padding: "14px", display: "flex", flexDirection: "column", gap: 10, background: "#ffffff" }}>
             {chatMessages.length === 0 ? (
-              <p style={{ textAlign: "center", color: "var(--text-muted)", fontSize: "0.82rem", marginTop: 24 }}>
+              <p style={{ textAlign: "center", color: "var(--text-muted)", fontSize: "0.82rem", margin: "auto" }}>
                 No messages yet. Start the conversation below!
               </p>
             ) : chatMessages.map((m) => {
@@ -122,18 +136,18 @@ export default function CampusChat() {
                   key={m.id}
                   style={{
                     alignSelf: isMine ? "flex-end" : "flex-start",
-                    background: isMine ? "#0f766e" : "#f1f5f9",
+                    background: isMine ? "#0f766e" : "#ffffff",
                     color: isMine ? "#ffffff" : "#0f172a",
-                    padding: "10px 14px",
+                    padding: "9px 13px",
                     borderRadius: isMine ? "14px 2px 14px 14px" : "2px 14px 14px 14px",
-                    maxWidth: "78%",
-                    boxShadow: "0 1px 2px rgba(15,23,42,0.06)",
+                    maxWidth: "80%",
+                    boxShadow: "0 1px 2px rgba(15,23,42,0.08)",
                   }}
                 >
                   <p style={{ fontSize: "0.66rem", fontWeight: 700, opacity: 0.8, margin: "0 0 2px" }}>
                     {m.sender_name} ({m.sender_role})
                   </p>
-                  <p style={{ fontSize: "0.84rem", margin: 0 }}>{m.body}</p>
+                  <p style={{ fontSize: "0.86rem", margin: 0, lineHeight: 1.4 }}>{m.body}</p>
                   <span style={{ fontSize: "0.6rem", opacity: 0.75, display: "block", marginTop: 4, textAlign: "right" }}>
                     {new Date(m.created_at * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                   </span>
@@ -142,15 +156,15 @@ export default function CampusChat() {
             })}
           </div>
 
-          <form onSubmit={handleSendChat} style={{ padding: "var(--space-4)", borderTop: "1px solid var(--border)", display: "flex", gap: 12, background: "#f8fafc" }}>
+          <form onSubmit={handleSendChat} className="chat-input-bar" style={{ padding: "var(--space-4)", borderTop: "1px solid var(--border)", display: "flex", gap: 12, background: "#f8fafc", alignItems: "center" }}>
             <input
               type="text"
               placeholder="Type a message..."
-              style={{ flex: 1 }}
+              style={{ flex: 1, minWidth: 0 }}
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
             />
-            <button type="submit" disabled={sendingChat || !chatInput.trim()} className="btn-primary" style={{ padding: "0 var(--space-4)" }}>
+            <button type="submit" disabled={sendingChat || !chatInput.trim()} className="btn-primary chat-send-btn" style={{ padding: "0 var(--space-4)" }}>
               <i className={sendingChat ? "fas fa-circle-notch fa-spin" : "fas fa-paper-plane"}></i>
             </button>
           </form>
