@@ -3,6 +3,7 @@ import os
 import json
 import time
 
+
 class DatabaseManager:
     def __init__(self, db_path):
         self.db_path = db_path
@@ -13,10 +14,18 @@ class DatabaseManager:
         conn.row_factory = sqlite3.Row
         return conn
 
+    def _ensure_columns(self, cursor, table_name, columns_spec):
+        """Safely add missing columns to an existing SQLite table."""
+        cursor.execute(f"PRAGMA table_info({table_name})")
+        existing = {row[1] for row in cursor.fetchall()}
+        for col_name, col_def in columns_spec.items():
+            if col_name not in existing:
+                cursor.execute(f"ALTER TABLE {table_name} ADD COLUMN {col_name} {col_def}")
+
     def _init_db(self):
         with self.get_connection() as conn:
             cursor = conn.cursor()
-            # Create users table
+            # Users table
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS users (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -29,7 +38,7 @@ class DatabaseManager:
                     created_at INTEGER NOT NULL
                 )
             """)
-            # Create items table
+            # Items table (found & lost reports)
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS items (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -46,14 +55,109 @@ class DatabaseManager:
                     handed_over_by TEXT
                 )
             """)
+            self._ensure_columns(cursor, "items", {
+                "vlm_tags": "TEXT",
+                "hidden_detail": "TEXT",
+                "extra_photos": "TEXT",
+                "time_window": "TEXT",
+                "claimed_at": "INTEGER",
+                "telegram_chat_id": "TEXT",
+                "privacy_blurred": "INTEGER DEFAULT 0",
+            })
+
+            # VLM response cache
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS vlm_cache (
+                    cache_key TEXT PRIMARY KEY,
+                    task TEXT NOT NULL,
+                    response_json TEXT NOT NULL,
+                    created_at INTEGER NOT NULL
+                )
+            """)
+
+            # Belongings Registry with QR Tags
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS registry_items (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    qr_token TEXT UNIQUE NOT NULL,
+                    owner_email TEXT NOT NULL,
+                    owner_name TEXT NOT NULL,
+                    item_name TEXT NOT NULL,
+                    category TEXT,
+                    notes TEXT,
+                    filename TEXT,
+                    vlm_tags TEXT,
+                    telegram_chat_id TEXT,
+                    scan_count INTEGER DEFAULT 0,
+                    created_at INTEGER NOT NULL
+                )
+            """)
+
+            # Anonymous QR scans / contact relay
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS qr_scans (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    qr_token TEXT NOT NULL,
+                    finder_message TEXT,
+                    finder_location TEXT,
+                    finder_contact TEXT,
+                    notified INTEGER DEFAULT 0,
+                    created_at INTEGER NOT NULL
+                )
+            """)
+
+            # Agentic Claim Verification sessions
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS claim_verifications (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    item_filename TEXT NOT NULL,
+                    claimant_email TEXT NOT NULL,
+                    claimant_name TEXT NOT NULL,
+                    questions_json TEXT NOT NULL,
+                    answers_json TEXT,
+                    recommendation TEXT DEFAULT 'pending',
+                    confidence REAL DEFAULT 0.0,
+                    reasoning TEXT,
+                    admin_decision TEXT DEFAULT 'pending',
+                    decided_by TEXT,
+                    created_at INTEGER NOT NULL,
+                    updated_at INTEGER NOT NULL
+                )
+            """)
+
+            # Proactive notifications & audit log
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS notifications (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_email TEXT NOT NULL,
+                    channel TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    message TEXT NOT NULL,
+                    found_filename TEXT,
+                    lost_filename TEXT,
+                    match_score REAL,
+                    is_read INTEGER DEFAULT 0,
+                    created_at INTEGER NOT NULL
+                )
+            """)
+
+            # Telegram chat state & user linking
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS user_telegram (
+                    chat_id TEXT PRIMARY KEY,
+                    user_email TEXT,
+                    state_json TEXT,
+                    updated_at INTEGER NOT NULL
+                )
+            """)
+
             conn.commit()
 
     def migrate_from_json(self, users_file, metadata_file):
         """Migrate existing data from JSON if the DB is empty."""
         with self.get_connection() as conn:
             cursor = conn.cursor()
-            
-            # Check if users exist
+
             cursor.execute("SELECT COUNT(*) FROM users")
             if cursor.fetchone()[0] == 0 and os.path.exists(users_file):
                 print("Migrating users from JSON to SQLite...")
@@ -67,8 +171,7 @@ class DatabaseManager:
                             """, (u["name"], u["email"], u["password_hash"], u["salt"], u["role"], u.get("roll_number", "N/A"), u["created_at"]))
                     except Exception as e:
                         print(f"Error migrating users: {e}")
-            
-            # Check if items exist
+
             cursor.execute("SELECT COUNT(*) FROM items")
             if cursor.fetchone()[0] == 0 and os.path.exists(metadata_file):
                 print("Migrating items from JSON to SQLite...")
@@ -86,7 +189,7 @@ class DatabaseManager:
                             ))
                     except Exception as e:
                         print(f"Error migrating items: {e}")
-                        
+
             conn.commit()
 
     # --- User operations ---
@@ -129,24 +232,43 @@ class DatabaseManager:
     def add_item(self, item_dict):
         with self.get_connection() as conn:
             cursor = conn.cursor()
+            vlm_tags = item_dict.get("vlm_tags")
+            if isinstance(vlm_tags, dict):
+                vlm_tags = json.dumps(vlm_tags)
+            extra_photos = item_dict.get("extra_photos")
+            if isinstance(extra_photos, list):
+                extra_photos = json.dumps(extra_photos)
+
             cursor.execute("""
-                INSERT INTO items (filename, location, contact, description, category, status, timestamp, reported_by, claimed_by, claimed_by_name, handed_over_by)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO items (
+                    filename, location, contact, description, category, status,
+                    timestamp, reported_by, claimed_by, claimed_by_name, handed_over_by,
+                    vlm_tags, hidden_detail, extra_photos, time_window, claimed_at,
+                    telegram_chat_id, privacy_blurred
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
-                item_dict["filename"], item_dict["location"], item_dict["contact"], item_dict.get("description", ""), item_dict.get("category", ""),
-                item_dict.get("status", "held"), item_dict.get("timestamp", int(time.time())), item_dict.get("reported_by", "anonymous"),
-                item_dict.get("claimed_by"), item_dict.get("claimed_by_name"), item_dict.get("handed_over_by")
+                item_dict["filename"], item_dict["location"], item_dict["contact"],
+                item_dict.get("description", ""), item_dict.get("category", ""),
+                item_dict.get("status", "held"), item_dict.get("timestamp", int(time.time())),
+                item_dict.get("reported_by", "anonymous"), item_dict.get("claimed_by"),
+                item_dict.get("claimed_by_name"), item_dict.get("handed_over_by"),
+                vlm_tags, item_dict.get("hidden_detail"), extra_photos,
+                item_dict.get("time_window"), item_dict.get("claimed_at"),
+                item_dict.get("telegram_chat_id"), int(item_dict.get("privacy_blurred", 0))
             ))
             conn.commit()
 
     def update_item_status(self, filename, status, claimed_by, claimed_by_name, handed_over_by):
         with self.get_connection() as conn:
             cursor = conn.cursor()
+            claimed_at = int(time.time()) if status == "claimed" else None
             cursor.execute("""
                 UPDATE items
-                SET status = ?, claimed_by = ?, claimed_by_name = ?, handed_over_by = ?
+                SET status = ?, claimed_by = ?, claimed_by_name = ?, handed_over_by = ?,
+                    claimed_at = COALESCE(?, claimed_at)
                 WHERE filename = ?
-            """, (status, claimed_by, claimed_by_name, handed_over_by, filename))
+            """, (status, claimed_by, claimed_by_name, handed_over_by, claimed_at, filename))
             conn.commit()
             return cursor.rowcount > 0
 
@@ -175,4 +297,194 @@ class DatabaseManager:
             cursor = conn.cursor()
             placeholders = ','.join('?' for _ in filenames)
             cursor.execute(f"DELETE FROM items WHERE filename IN ({placeholders})", tuple(filenames))
+            conn.commit()
+
+    # --- VLM Cache ---
+    def get_vlm_cache(self, cache_key):
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT response_json FROM vlm_cache WHERE cache_key = ?", (cache_key,))
+            row = cursor.fetchone()
+            return json.loads(row[0]) if row else None
+
+    def set_vlm_cache(self, cache_key, task, response_data):
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("""
+                INSERT OR REPLACE INTO vlm_cache (cache_key, task, response_json, created_at)
+                VALUES (?, ?, ?, ?)
+            """, (cache_key, task, json.dumps(response_data), int(time.time())))
+            conn.commit()
+
+    # --- Belongings Registry & QR ---
+    def add_registry_item(self, item_dict):
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            vlm_tags = item_dict.get("vlm_tags")
+            if isinstance(vlm_tags, dict):
+                vlm_tags = json.dumps(vlm_tags)
+            cursor.execute("""
+                INSERT INTO registry_items (
+                    qr_token, owner_email, owner_name, item_name, category,
+                    notes, filename, vlm_tags, telegram_chat_id, scan_count, created_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+            """, (
+                item_dict["qr_token"], item_dict["owner_email"], item_dict["owner_name"],
+                item_dict["item_name"], item_dict.get("category", ""),
+                item_dict.get("notes", ""), item_dict.get("filename"),
+                vlm_tags, item_dict.get("telegram_chat_id"),
+                item_dict.get("created_at", int(time.time()))
+            ))
+            conn.commit()
+
+    def get_registry_items(self, owner_email=None):
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            if owner_email:
+                cursor.execute("SELECT * FROM registry_items WHERE owner_email = ? ORDER BY created_at DESC", (owner_email,))
+            else:
+                cursor.execute("SELECT * FROM registry_items ORDER BY created_at DESC")
+            return [dict(row) for row in cursor.fetchall()]
+
+    def get_registry_by_token(self, qr_token):
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM registry_items WHERE qr_token = ?", (qr_token,))
+            row = cursor.fetchone()
+            return dict(row) if row else None
+
+    def delete_registry_item(self, qr_token, owner_email):
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("DELETE FROM registry_items WHERE qr_token = ? AND owner_email = ?", (qr_token, owner_email))
+            conn.commit()
+            return cursor.rowcount > 0
+
+    def record_qr_scan(self, qr_token, finder_message, finder_location, finder_contact, notified=0):
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("UPDATE registry_items SET scan_count = scan_count + 1 WHERE qr_token = ?", (qr_token,))
+            cursor.execute("""
+                INSERT INTO qr_scans (qr_token, finder_message, finder_location, finder_contact, notified, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (qr_token, finder_message, finder_location, finder_contact, notified, int(time.time())))
+            conn.commit()
+
+    def get_qr_scans(self, qr_token=None):
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            if qr_token:
+                cursor.execute("SELECT * FROM qr_scans WHERE qr_token = ? ORDER BY created_at DESC", (qr_token,))
+            else:
+                cursor.execute("SELECT * FROM qr_scans ORDER BY created_at DESC")
+            return [dict(row) for row in cursor.fetchall()]
+
+    # --- Agentic Claim Verification ---
+    def create_claim_verification(self, data):
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            now = int(time.time())
+            cursor.execute("""
+                INSERT INTO claim_verifications (
+                    item_filename, claimant_email, claimant_name, questions_json,
+                    recommendation, confidence, reasoning, admin_decision, created_at, updated_at
+                )
+                VALUES (?, ?, ?, ?, 'pending', 0.0, '', 'pending', ?, ?)
+            """, (
+                data["item_filename"], data["claimant_email"], data["claimant_name"],
+                json.dumps(data["questions"]), now, now
+            ))
+            conn.commit()
+            return cursor.lastrowid
+
+    def update_claim_evaluation(self, claim_id, answers, recommendation, confidence, reasoning):
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("""
+                UPDATE claim_verifications
+                SET answers_json = ?, recommendation = ?, confidence = ?, reasoning = ?, updated_at = ?
+                WHERE id = ?
+            """, (json.dumps(answers), recommendation, confidence, reasoning, int(time.time()), claim_id))
+            conn.commit()
+            return cursor.rowcount > 0
+
+    def decide_claim(self, claim_id, decision, admin_email):
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("""
+                UPDATE claim_verifications
+                SET admin_decision = ?, decided_by = ?, updated_at = ?
+                WHERE id = ?
+            """, (decision, admin_email, int(time.time()), claim_id))
+            conn.commit()
+            return cursor.rowcount > 0
+
+    def get_claim_verification(self, claim_id):
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM claim_verifications WHERE id = ?", (claim_id,))
+            row = cursor.fetchone()
+            return dict(row) if row else None
+
+    def get_claim_verifications(self, item_filename=None, claimant_email=None):
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            if item_filename:
+                cursor.execute("SELECT * FROM claim_verifications WHERE item_filename = ? ORDER BY created_at DESC", (item_filename,))
+            elif claimant_email:
+                cursor.execute("SELECT * FROM claim_verifications WHERE claimant_email = ? ORDER BY created_at DESC", (claimant_email,))
+            else:
+                cursor.execute("SELECT * FROM claim_verifications ORDER BY created_at DESC")
+            return [dict(row) for row in cursor.fetchall()]
+
+    # --- Notifications ---
+    def add_notification(self, user_email, channel, title, message, found_filename=None, lost_filename=None, match_score=None):
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("""
+                INSERT INTO notifications (user_email, channel, title, message, found_filename, lost_filename, match_score, is_read, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)
+            """, (user_email, channel, title, message, found_filename, lost_filename, match_score, int(time.time())))
+            conn.commit()
+            return cursor.lastrowid
+
+    def get_notifications(self, user_email):
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM notifications WHERE user_email = ? ORDER BY created_at DESC LIMIT 50", (user_email,))
+            return [dict(row) for row in cursor.fetchall()]
+
+    def mark_notification_read(self, notif_id, user_email):
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("UPDATE notifications SET is_read = 1 WHERE id = ? AND user_email = ?", (notif_id, user_email))
+            conn.commit()
+            return cursor.rowcount > 0
+
+    # --- Telegram State ---
+    def get_telegram_user(self, chat_id):
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM user_telegram WHERE chat_id = ?", (str(chat_id),))
+            row = cursor.fetchone()
+            return dict(row) if row else None
+
+    def get_chat_id_by_email(self, email):
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT chat_id FROM user_telegram WHERE user_email = ?", (email,))
+            row = cursor.fetchone()
+            return row[0] if row else None
+
+    def upsert_telegram_user(self, chat_id, user_email=None, state_dict=None):
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            existing = self.get_telegram_user(chat_id)
+            email_val = user_email if user_email is not None else (existing["user_email"] if existing else None)
+            state_val = json.dumps(state_dict) if state_dict is not None else (existing["state_json"] if existing else "{}")
+            cursor.execute("""
+                INSERT OR REPLACE INTO user_telegram (chat_id, user_email, state_json, updated_at)
+                VALUES (?, ?, ?, ?)
+            """, (str(chat_id), email_val, state_val, int(time.time())))
             conn.commit()

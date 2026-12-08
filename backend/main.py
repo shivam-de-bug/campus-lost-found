@@ -1,16 +1,18 @@
-from fastapi import FastAPI, UploadFile, File, Form, Depends, HTTPException, Header
-from typing import Optional
+from fastapi import FastAPI, UploadFile, File, Form, Depends, HTTPException, Header, Request
+from typing import Optional, List
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel
-import shutil, os, sys, time, logging
+import shutil, os, sys, time, logging, io, uuid
 import uvicorn
 import hashlib
 import hmac
 import base64
 import json
+import httpx
+import qrcode
 
 # Use the current directory as base
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -19,13 +21,18 @@ FRONTEND_DIR = os.path.join(os.path.dirname(BASE_DIR), "frontend")
 from matcher_siglip import LostAndFoundMatcher
 from storage_manager import StorageManager
 from database import DatabaseManager
+from privacy import PrivacyProtector
+from vlm_service import VLMService
+from notifications import NotificationService
+from telegram_bot import TelegramBotHandler
+from analytics import compute_analytics
 
-app = FastAPI()
+app = FastAPI(title="404 Found - Smart Campus Lost & Found API")
 
 # Add CORS Middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"], # Allow all for now, can restrict to Vercel URL later
+    allow_origins=["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -34,12 +41,14 @@ app.add_middleware(
 # Ensure directories exist locally
 FOUND_DIR = os.path.join(BASE_DIR, "found_items")
 LOST_DIR = os.path.join(BASE_DIR, "lost_items")
+REGISTRY_DIR = os.path.join(BASE_DIR, "registry_items")
 STATIC_DIR = os.path.join(FRONTEND_DIR, "static")
 DIST_ASSETS_DIR = os.path.join(FRONTEND_DIR, "dist", "assets")
 USERS_FILE = os.path.join(BASE_DIR, "users.json")
 
 os.makedirs(FOUND_DIR, exist_ok=True)
 os.makedirs(LOST_DIR, exist_ok=True)
+os.makedirs(REGISTRY_DIR, exist_ok=True)
 os.makedirs(STATIC_DIR, exist_ok=True)
 os.makedirs(DIST_ASSETS_DIR, exist_ok=True)
 
@@ -52,30 +61,42 @@ storage.download_data(BASE_DIR)
 matcher = LostAndFoundMatcher()
 matcher.load(path=BASE_DIR)
 
+privacy = PrivacyProtector()
+vlm = VLMService(db=db)
+notifier = NotificationService(db=db)
+tg_handler = TelegramBotHandler(db, matcher, vlm, privacy, notifier, BASE_DIR)
+
 # Mount Static Directories
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 app.mount("/found_items", StaticFiles(directory=FOUND_DIR), name="found_items")
+app.mount("/registry_items", StaticFiles(directory=REGISTRY_DIR), name="registry_items")
 app.mount("/assets", StaticFiles(directory=DIST_ASSETS_DIR), name="assets")
 
 # JWT security setup
 security = HTTPBearer()
-SECRET_KEY = "campus-lost-found-secret-key-12345"
+SECRET_KEY = os.environ.get("JWT_SECRET_KEY", "campus-lost-found-secret-key-12345")
+ALLOWED_EMAIL_DOMAIN = os.environ.get("ALLOWED_EMAIL_DOMAIN", "iiitd.ac.in").strip().lower()
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+PUBLIC_FRONTEND_URL = os.environ.get("PUBLIC_FRONTEND_URL", "https://campus-lost-found.vercel.app").rstrip("/")
+
 
 # Cryptography helpers
 def hash_password(password: str, salt: str = None) -> tuple[str, str]:
     if not salt:
         salt = os.urandom(16).hex()
     pw_hash = hashlib.pbkdf2_hmac(
-        'sha256',
-        password.encode('utf-8'),
+        "sha256",
+        password.encode("utf-8"),
         bytes.fromhex(salt),
-        100000 # 100k iterations
+        100000,
     ).hex()
     return pw_hash, salt
+
 
 def verify_password(password: str, pw_hash: str, salt: str) -> bool:
     test_hash, _ = hash_password(password, salt)
     return test_hash == pw_hash
+
 
 def generate_token(user_data: dict) -> str:
     payload = {
@@ -83,7 +104,7 @@ def generate_token(user_data: dict) -> str:
         "role": user_data["role"],
         "name": user_data["name"],
         "roll_number": user_data.get("roll_number", "N/A"),
-        "exp": time.time() + 86400  # 24 hours expiry
+        "exp": time.time() + 86400,
     }
     header = {"alg": "HS256", "typ": "JWT"}
     header_b64 = base64.urlsafe_b64encode(json.dumps(header).encode()).decode().rstrip("=")
@@ -92,6 +113,7 @@ def generate_token(user_data: dict) -> str:
     sig = hmac.new(SECRET_KEY.encode(), msg, hashlib.sha256).digest()
     sig_b64 = base64.urlsafe_b64encode(sig).decode().rstrip("=")
     return f"{header_b64}.{payload_b64}.{sig_b64}"
+
 
 def verify_token(token: str) -> dict | None:
     try:
@@ -114,7 +136,7 @@ def verify_token(token: str) -> dict | None:
     except Exception:
         return None
 
-# User Database Helper functions
+
 def ensure_default_users():
     users = db.get_users()
     if not users:
@@ -128,10 +150,10 @@ def ensure_default_users():
                 "salt": salt,
                 "role": role,
                 "roll_number": "2023504" if role == "student" else "N/A",
-                "created_at": int(time.time())
+                "created_at": int(time.time()),
             })
 
-# Authentication Dependencies
+
 def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)) -> dict:
     token = credentials.credentials
     payload = verify_token(token)
@@ -139,7 +161,8 @@ def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(securit
         raise HTTPException(status_code=401, detail="Session expired or invalid token")
     return payload
 
-# Pydantic models for JSON endpoints
+
+# Pydantic models
 class RegisterRequest(BaseModel):
     email: str
     password: str
@@ -147,40 +170,63 @@ class RegisterRequest(BaseModel):
     roll_number: str = "N/A"
     role: str = "student"
 
+
 class LoginRequest(BaseModel):
     email: str
     password: str
+
+
+class GoogleAuthRequest(BaseModel):
+    id_token: str
+
 
 class StatusRequest(BaseModel):
     status: str
     claimed_by: Optional[str] = None
     claimed_by_name: Optional[str] = None
 
+
+class ClaimStartRequest(BaseModel):
+    item_filename: str
+
+
+class ClaimSubmitRequest(BaseModel):
+    answers: List[str]
+
+
+class ClaimDecisionRequest(BaseModel):
+    decision: str  # "approved" | "rejected"
+
+
+class QRNotifyRequest(BaseModel):
+    message: str = ""
+    location: str = ""
+    contact: str = ""
+
+
 @app.on_event("startup")
 async def startup_event():
-    print("="*50)
-    print("404 FOUND BACKEND STARTING")
+    print("=" * 50)
+    print("404 FOUND BACKEND STARTING (Semester 3)")
     print(f"BASE_DIR: {BASE_DIR}")
-    print(f"FOUND_DIR: {FOUND_DIR}")
-    
-    # Migrate from JSON to SQLite if applicable
+    print(f"VLM Gemini Configured: {vlm.is_configured()}")
+
     db.migrate_from_json(USERS_FILE, os.path.join(BASE_DIR, "metadata.json"))
     ensure_default_users()
-    
+
     print(f"Registered Users count: {len(db.get_users())}")
-    
-    # Auto-cleanup older or claimed items
+
+    # Auto-cleanup older or claimed items (30-day archive window)
     now = int(time.time())
     thirty_days = 30 * 24 * 60 * 60
     items = db.get_items()
     pruned = False
     valid_items = []
-    
+
     for item in items:
-        # Check pruning condition
         is_claimed = item.get("status") == "claimed"
         is_old = (now - item.get("timestamp", now)) > thirty_days
-        
+
         if is_claimed or is_old:
             print(f"Pruning item {item['filename']} (claimed: {is_claimed}, old: {is_old})")
             db.delete_item(item["filename"])
@@ -193,29 +239,31 @@ async def startup_event():
             pruned = True
         else:
             valid_items.append(item)
-            
+
     matcher.metadata = valid_items
-    
+
     if len(matcher.metadata) != matcher.index.ntotal:
         print(f"Index mismatch detected! Metadata length: {len(matcher.metadata)}, Index length: {matcher.index.ntotal}")
-        pruned = True # Force rebuild
+        pruned = True
     if pruned:
-        print("Items pruned. Rebuilding FAISS index...")
+        print("Rebuilding FAISS index...")
         matcher.rebuild_index(BASE_DIR)
         matcher.save(path=BASE_DIR)
         storage.upload_data(BASE_DIR)
-        
-    print(f"Items currently in database: {len(matcher.metadata)}")
-    print("="*50)
 
-# Authentication endpoints
+    print(f"Items currently in database: {len(matcher.metadata)}")
+    print("=" * 50)
+
+
+# ======================================================================
+# Authentication Endpoints (Password + Google OAuth @iiitd.ac.in)
+# ======================================================================
 @app.post("/api/auth/register")
 def register(req: RegisterRequest):
     email = req.email.strip().lower()
-    
     if db.get_user_by_email(email):
         raise HTTPException(status_code=400, detail="Email is already registered")
-        
+
     pw_hash, salt = hash_password(req.password)
     new_user = {
         "name": req.name.strip(),
@@ -224,10 +272,9 @@ def register(req: RegisterRequest):
         "salt": salt,
         "role": req.role.strip() if req.role in ["student", "guard", "admin"] else "student",
         "roll_number": req.roll_number.strip() if req.roll_number else "N/A",
-        "created_at": int(time.time())
+        "created_at": int(time.time()),
     }
     db.add_user(new_user)
-    
     token = generate_token(new_user)
     return {
         "token": token,
@@ -235,21 +282,18 @@ def register(req: RegisterRequest):
             "name": new_user["name"],
             "email": new_user["email"],
             "role": new_user["role"],
-            "roll_number": new_user["roll_number"]
-        }
+            "roll_number": new_user["roll_number"],
+        },
     }
+
 
 @app.post("/api/auth/login")
 def login(req: LoginRequest):
     email = req.email.strip().lower()
-    
     user = db.get_user_by_email(email)
-    if not user:
+    if not user or not verify_password(req.password, user["password_hash"], user["salt"]):
         raise HTTPException(status_code=400, detail="Invalid email or password")
-        
-    if not verify_password(req.password, user["password_hash"], user["salt"]):
-        raise HTTPException(status_code=400, detail="Invalid email or password")
-        
+
     token = generate_token(user)
     return {
         "token": token,
@@ -257,13 +301,62 @@ def login(req: LoginRequest):
             "name": user["name"],
             "email": user["email"],
             "role": user["role"],
-            "roll_number": user["roll_number"]
-        }
+            "roll_number": user["roll_number"],
+        },
     }
+
+
+@app.post("/api/auth/google")
+def google_oauth_login(req: GoogleAuthRequest):
+    """Verifies Google ID token and restricts access to @iiitd.ac.in accounts."""
+    try:
+        with httpx.Client(timeout=10.0) as client:
+            resp = client.get("https://oauth2.googleapis.com/tokeninfo", params={"id_token": req.id_token})
+            if resp.status_code != 200:
+                raise HTTPException(status_code=401, detail="Invalid Google ID token")
+            info = resp.json()
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Google verification error: {e}")
+
+    if GOOGLE_CLIENT_ID and info.get("aud") != GOOGLE_CLIENT_ID:
+        raise HTTPException(status_code=401, detail="Google token audience mismatch")
+
+    email = (info.get("email") or "").strip().lower()
+    if not email.endswith(f"@{ALLOWED_EMAIL_DOMAIN}"):
+        raise HTTPException(status_code=403, detail=f"Only @{ALLOWED_EMAIL_DOMAIN} accounts are permitted")
+
+    user = db.get_user_by_email(email)
+    if not user:
+        pw_hash, salt = hash_password(uuid.uuid4().hex)
+        user = {
+            "name": info.get("name") or email.split("@")[0],
+            "email": email,
+            "password_hash": pw_hash,
+            "salt": salt,
+            "role": "student",
+            "roll_number": "N/A",
+            "created_at": int(time.time()),
+        }
+        db.add_user(user)
+
+    token = generate_token(user)
+    return {
+        "token": token,
+        "user": {
+            "name": user["name"],
+            "email": user["email"],
+            "role": user["role"],
+            "roll_number": user["roll_number"],
+        },
+    }
+
 
 @app.get("/api/auth/me")
 def get_me(user: dict = Depends(get_current_user)):
     return {"user": user}
+
 
 @app.get("/api/users")
 def get_users(user: dict = Depends(get_current_user)):
@@ -272,26 +365,53 @@ def get_users(user: dict = Depends(get_current_user)):
     return {"users": db.get_users()}
 
 
-# Item management endpoints (Auth restricted)
+# ======================================================================
+# VLM Auto-Tagging & Privacy Endpoint
+# ======================================================================
+@app.post("/api/vlm/auto-tag")
+async def vlm_auto_tag(
+    file: UploadFile = File(...),
+    category: str = Form(""),
+):
+    """Applies CPU privacy blur first, then extracts structured VLM tags (with cache & fallback)."""
+    os.makedirs(LOST_DIR, exist_ok=True)
+    tmp_path = os.path.join(LOST_DIR, f"preview_{int(time.time())}_{file.filename.replace(' ', '_')}")
+    try:
+        with open(tmp_path, "wb") as f:
+            shutil.copyfileobj(file.file, f)
+        blur_info = privacy.blur_sensitive_regions(tmp_path, category=category)
+        tags = vlm.auto_tag_image(tmp_path)
+        return {"tags": tags, "privacy": blur_info}
+    finally:
+        if os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except Exception:
+                pass
+
+
+# ======================================================================
+# Item Management Endpoints (Auth restricted)
+# ======================================================================
 @app.post("/api/items/{filename}/status")
 def update_item_status(filename: str, req: StatusRequest, user: dict = Depends(get_current_user)):
     if user["role"] not in ["admin", "guard"]:
         raise HTTPException(status_code=403, detail="Permission denied")
-        
+
     updated = db.update_item_status(filename, req.status, req.claimed_by, req.claimed_by_name, user["email"])
     if not updated:
         raise HTTPException(status_code=404, detail="Item not found")
-        
-    # Update memory metadata
+
     for item in matcher.metadata:
         if item["filename"] == filename:
             item["status"] = req.status
             item["claimed_by"] = req.claimed_by
             item["claimed_by_name"] = req.claimed_by_name
             item["handed_over_by"] = user["email"]
+            if req.status == "claimed":
+                item["claimed_at"] = int(time.time())
             break
 
-    # Automatically waive off any 'lost' requests filed by this student
     if req.status == "claimed" and req.claimed_by:
         resolved_count = db.resolve_lost_requests(req.claimed_by)
         if resolved_count > 0:
@@ -299,45 +419,42 @@ def update_item_status(filename: str, req: StatusRequest, user: dict = Depends(g
                 if item.get("status") == "lost" and item.get("reported_by") == req.claimed_by:
                     item["status"] = "resolved"
 
-    # We do not need to save matcher since we don't save metadata.json anymore
-    # but let's just trigger sync
     storage.upload_data(BASE_DIR)
     return {"status": "success", "message": f"Item {filename} updated successfully"}
+
 
 @app.delete("/api/items/{filename}")
 def delete_item(filename: str, user: dict = Depends(get_current_user)):
     if user["role"] != "admin":
         raise HTTPException(status_code=403, detail="Only administrators can delete items")
-        
+
     idx_to_remove = -1
     for i, item in enumerate(matcher.metadata):
         if item["filename"] == filename:
             idx_to_remove = i
             break
-            
+
     if idx_to_remove == -1:
         raise HTTPException(status_code=404, detail="Item not found")
-        
-    # Delete file
+
     file_path = os.path.join(FOUND_DIR, filename)
     if os.path.exists(file_path):
         try:
             os.remove(file_path)
         except Exception as e:
             print(f"Error removing file {file_path}: {e}")
-            
-    # Remove from DB and memory
+
     db.delete_item(filename)
     matcher.metadata.pop(idx_to_remove)
-    
-    # Rebuild FAISS index
     matcher.rebuild_index(BASE_DIR)
-            
     matcher.save(path=BASE_DIR)
     storage.upload_data(BASE_DIR)
     return {"status": "success", "message": f"Item {filename} deleted successfully"}
 
-# Lost & Found Core Operations (Requires Auth)
+
+# ======================================================================
+# Core Lost & Found Operations
+# ======================================================================
 @app.post("/report-found")
 async def report_found(
     file: UploadFile = File(...),
@@ -345,56 +462,89 @@ async def report_found(
     contact: str = Form(...),
     description: str = Form(""),
     category: str = Form(""),
-    authorization: str = Header(None) # Optional check to attach reporter details
+    hidden_detail: str = Form(""),
+    vlm_tags: str = Form(""),
+    extra_files: List[UploadFile] = File(default=[]),
+    authorization: str = Header(None),
 ):
     try:
-        # Resolve reporter
         reported_by = "anonymous"
         if authorization and authorization.startswith("Bearer "):
-            token = authorization.split(" ")[1]
-            payload = verify_token(token)
+            payload = verify_token(authorization.split(" ")[1])
             if payload:
                 reported_by = payload["email"]
 
-        # Create directory if it doesn't exist
         os.makedirs(FOUND_DIR, exist_ok=True)
-        
-        # Save file with a safe name
         timestamp = int(time.time())
         safe_filename = f"{timestamp}_{file.filename.replace(' ', '_')}"
         save_path = os.path.join(FOUND_DIR, safe_filename)
-        
-        print(f"DEBUG: Saving reported item to: {os.path.abspath(save_path)}")
+
         with open(save_path, "wb") as f:
             shutil.copyfileobj(file.file, f)
-        
-        file_size = os.path.getsize(save_path)
-        print(f"DEBUG: File saved successfully. Size: {file_size} bytes")
-        
-        print(f"DEBUG: Adding to matcher...")
-        matcher.add_found_item(save_path, location, contact, description, category)
-        
-        # Attach additional fields in memory
-        matcher.metadata[-1]["status"] = "held"
-        matcher.metadata[-1]["timestamp"] = timestamp
-        matcher.metadata[-1]["reported_by"] = reported_by
-        matcher.metadata[-1]["claimed_by"] = None
-        matcher.metadata[-1]["claimed_by_name"] = None
-        
-        # Save to DB
-        db.add_item(matcher.metadata[-1])
+
+        # Privacy Protection: blur faces & ID numbers before storage/VLM
+        blur_info = privacy.blur_sensitive_regions(save_path, category=category)
+
+        # Optional extra photos (2-3 photo pooling)
+        extra_paths = []
+        extra_names = []
+        for idx, ef in enumerate(extra_files[:2]):
+            if ef and ef.filename:
+                ef_name = f"{timestamp}_extra{idx}_{ef.filename.replace(' ', '_')}"
+                ef_path = os.path.join(FOUND_DIR, ef_name)
+                with open(ef_path, "wb") as f:
+                    shutil.copyfileobj(ef.file, f)
+                privacy.blur_sensitive_regions(ef_path, category=category)
+                extra_paths.append(ef_path)
+                extra_names.append(ef_name)
+
+        # VLM Auto-tagging if not already passed from frontend
+        parsed_tags = {}
+        if vlm_tags and vlm_tags.strip():
+            try:
+                parsed_tags = json.loads(vlm_tags)
+            except Exception:
+                parsed_tags = {}
+        if not parsed_tags:
+            parsed_tags = vlm.auto_tag_image(save_path)
+        if not description.strip() and parsed_tags.get("summary"):
+            description = parsed_tags["summary"]
+        if not category.strip() and parsed_tags.get("suggested_category"):
+            category = parsed_tags["suggested_category"]
+
+        matcher.add_found_item(save_path, location, contact, description, category, extra_img_paths=extra_paths)
+
+        item_meta = matcher.metadata[-1]
+        item_meta["status"] = "held"
+        item_meta["timestamp"] = timestamp
+        item_meta["reported_by"] = reported_by
+        item_meta["claimed_by"] = None
+        item_meta["claimed_by_name"] = None
+        item_meta["vlm_tags"] = json.dumps(parsed_tags)
+        item_meta["hidden_detail"] = hidden_detail.strip()
+        item_meta["extra_photos"] = json.dumps(extra_names)
+        item_meta["privacy_blurred"] = 1 if blur_info.get("blurred") else 0
+
+        db.add_item(item_meta)
         matcher.save(path=BASE_DIR)
-        
-        # Persist to Hugging Face Hub
+
+        # Proactive Matching against open lost reports + QR registry
+        proactive_alerts = notifier.check_found_against_lost_and_registry(item_meta, matcher, BASE_DIR)
         storage.upload_data(BASE_DIR)
-        
-        print(f"DEBUG: Report success")
-        return {"status": "success", "filename": safe_filename}
+
+        return {
+            "status": "success",
+            "filename": safe_filename,
+            "vlm_tags": parsed_tags,
+            "privacy": blur_info,
+            "proactive_alerts": len(proactive_alerts),
+        }
     except Exception as e:
         print(f"CRITICAL ERROR in report_found: {str(e)}")
         import traceback
         traceback.print_exc()
         return JSONResponse(status_code=500, content={"error": str(e)})
+
 
 @app.post("/report-lost")
 async def report_lost(
@@ -402,158 +552,415 @@ async def report_lost(
     contact: str = Form(...),
     description: str = Form(""),
     category: str = Form(""),
+    time_window: str = Form(""),
     file: UploadFile = File(None),
-    authorization: str = Header(None)
+    authorization: str = Header(None),
 ):
     try:
         reported_by = "anonymous"
         if authorization and authorization.startswith("Bearer "):
-            token = authorization.split(" ")[1]
-            payload = verify_token(token)
+            payload = verify_token(authorization.split(" ")[1])
             if payload:
                 reported_by = payload["email"]
 
         os.makedirs(LOST_DIR, exist_ok=True)
-        
         timestamp = int(time.time())
         save_path = None
-        
+
         if file and file.filename:
             safe_filename = f"lost_{timestamp}_{file.filename.replace(' ', '_')}"
             save_path = os.path.join(LOST_DIR, safe_filename)
             with open(save_path, "wb") as f:
                 shutil.copyfileobj(file.file, f)
-        
+            privacy.blur_sensitive_regions(save_path, category=category)
+
         matcher.add_found_item(save_path, location, contact, description, category)
-        
-        matcher.metadata[-1]["status"] = "lost"
-        matcher.metadata[-1]["timestamp"] = timestamp
-        matcher.metadata[-1]["reported_by"] = reported_by
-        matcher.metadata[-1]["claimed_by"] = None
-        matcher.metadata[-1]["claimed_by_name"] = None
-        
-        db.add_item(matcher.metadata[-1])
+        item_meta = matcher.metadata[-1]
+        item_meta["status"] = "lost"
+        item_meta["timestamp"] = timestamp
+        item_meta["reported_by"] = reported_by
+        item_meta["claimed_by"] = None
+        item_meta["claimed_by_name"] = None
+        item_meta["time_window"] = time_window
+
+        db.add_item(item_meta)
         matcher.save(path=BASE_DIR)
-        
+
+        # Immediately check against existing found items
+        immediate_matches = notifier.check_lost_against_found(item_meta, matcher, BASE_DIR)
         storage.upload_data(BASE_DIR)
-        
-        return {"status": "success", "filename": matcher.metadata[-1]["filename"]}
+
+        return {
+            "status": "success",
+            "filename": item_meta["filename"],
+            "immediate_matches": immediate_matches,
+        }
     except Exception as e:
         print(f"CRITICAL ERROR in report_lost: {str(e)}")
         import traceback
         traceback.print_exc()
         return JSONResponse(status_code=500, content={"error": str(e)})
 
+
 @app.post("/search-lost")
 async def search_lost(
     file: UploadFile = File(None),
     text_query: str = Form(""),
-    authorization: str = Header(None) # check token
+    location: str = Form(""),
+    category: str = Form(""),
+    use_rerank: bool = Form(True),
+    authorization: str = Header(None),
 ):
-    # Enforce authentication for search
     token = None
     if authorization and authorization.startswith("Bearer "):
         token = authorization.split(" ")[1]
-    
+
     if not token or not verify_token(token):
-         raise HTTPException(status_code=401, detail="Authentication required to perform search")
+        raise HTTPException(status_code=401, detail="Authentication required to perform search")
 
     try:
         os.makedirs(LOST_DIR, exist_ok=True)
-        results = []
-        
-        if text_query and text_query.strip():
-            print(f"DEBUG: Searching by text: {text_query}")
-            results = matcher.find_matches_by_text(text_query)
-        elif file and file.filename:
-            save_path = os.path.join(LOST_DIR, file.filename)
-            print(f"DEBUG: Saving search query image to {save_path}")
+        save_path = None
+
+        if file and file.filename:
+            save_path = os.path.join(LOST_DIR, f"q_{int(time.time())}_{file.filename.replace(' ', '_')}")
             with open(save_path, "wb") as f:
                 shutil.copyfileobj(file.file, f)
-            results = matcher.find_matches_by_image(save_path)
-        else:
+            privacy.blur_sensitive_regions(save_path, category=category)
+
+        if not (text_query and text_query.strip()) and not save_path:
             return JSONResponse(status_code=400, content={"error": "Provide image or text"})
-        
-        # Filter results: only active/held/disputed items, don't show claimed items to student
-        # Also do not show items with status "lost" (reported lost by someone)
+
         user_payload = verify_token(token)
         is_student = user_payload and user_payload["role"] == "student"
-        
-        if is_student:
-            results = [r for r in results if r.get("status", "held") not in ["claimed", "lost"]]
-        else:
-            results = [r for r in results if r.get("status", "held") != "lost"]
-            
-        print(f"DEBUG: Found {len(results)} matches")
-        return {"matches": results}
+        exclude = ("claimed", "lost", "resolved") if is_student else ("lost", "resolved")
+
+        # Hybrid retrieval returns top 20 candidates
+        candidates = matcher.hybrid_search(
+            text_query=text_query,
+            img_path=save_path,
+            location=location,
+            category=category,
+            top_k=20,
+            candidate_k=20,
+            base_dir=BASE_DIR,
+            status_exclude=exclude,
+        )
+
+        # VLM re-ranking on top 5 (with automatic fallback to hybrid scoring)
+        reranked = False
+        if use_rerank and candidates:
+            candidates, reranked = vlm.rerank_candidates(
+                query_text=text_query,
+                query_img_path=save_path,
+                candidates=candidates,
+                found_dir=FOUND_DIR,
+                top_n=5,
+            )
+
+        return {"matches": candidates[:5], "reranked": reranked}
     except Exception as e:
         print(f"CRITICAL ERROR in search_lost: {str(e)}")
         import traceback
         traceback.print_exc()
         return JSONResponse(status_code=500, content={"error": str(e)})
 
+
 @app.get("/all-found")
 def all_found(authorization: str = Header(None)):
-    # Optional filtering: Students only see non-claimed items by default unless they are admin/guard
     is_privileged = False
     if authorization and authorization.startswith("Bearer "):
-        token = authorization.split(" ")[1]
-        payload = verify_token(token)
+        payload = verify_token(authorization.split(" ")[1])
         if payload and payload["role"] in ["admin", "guard"]:
             is_privileged = True
-            
-    items = matcher.metadata
+
+    raw_items = matcher.metadata
     if not is_privileged:
-        items = [i for i in items if i.get("status", "held") not in ["claimed", "resolved"]]
+        filtered = [i for i in raw_items if i.get("status", "held") not in ["claimed", "resolved"]]
     else:
-        items = [i for i in items if i.get("status", "held") != "resolved"]
-        
-    return JSONResponse({"items": items, "total": len(items)})
+        filtered = [i for i in raw_items if i.get("status", "held") != "resolved"]
+
+    # Never expose private hidden_detail to non-privileged users
+    safe_items = []
+    for item in filtered:
+        copy_item = dict(item)
+        has_hidden = bool(copy_item.get("hidden_detail"))
+        if not is_privileged:
+            copy_item.pop("hidden_detail", None)
+        copy_item["has_hidden_detail"] = has_hidden
+        safe_items.append(copy_item)
+
+    return JSONResponse({"items": safe_items, "total": len(safe_items)})
+
+
+# ======================================================================
+# Agentic Claim Verification Endpoints (Section 4.5)
+# ======================================================================
+@app.post("/api/claims/start")
+def start_claim_verification(req: ClaimStartRequest, user: dict = Depends(get_current_user)):
+    item = db.get_item_by_filename(req.item_filename)
+    if not item:
+        raise HTTPException(status_code=404, detail="Item not found")
+    questions = vlm.generate_verification_questions(item)
+    claim_id = db.create_claim_verification({
+        "item_filename": req.item_filename,
+        "claimant_email": user["email"],
+        "claimant_name": user["name"],
+        "questions": questions,
+    })
+    return {"claim_id": claim_id, "questions": questions, "item_filename": req.item_filename}
+
+
+@app.post("/api/claims/{claim_id}/submit")
+def submit_claim_answers(claim_id: int, req: ClaimSubmitRequest, user: dict = Depends(get_current_user)):
+    claim = db.get_claim_verification(claim_id)
+    if not claim:
+        raise HTTPException(status_code=404, detail="Claim session not found")
+    if claim["claimant_email"] != user["email"] and user["role"] != "admin":
+        raise HTTPException(status_code=403, detail="Not authorized for this claim")
+
+    item = db.get_item_by_filename(claim["item_filename"])
+    if not item:
+        raise HTTPException(status_code=404, detail="Item not found")
+
+    questions = json.loads(claim["questions_json"])
+    eval_res = vlm.evaluate_claim(item, questions, req.answers)
+    db.update_claim_evaluation(
+        claim_id,
+        req.answers,
+        eval_res["recommendation"],
+        eval_res["confidence"],
+        eval_res["reasoning"],
+    )
+    return {"claim_id": claim_id, **eval_res}
+
+
+@app.get("/api/claims")
+def list_claims(user: dict = Depends(get_current_user)):
+    if user["role"] in ["admin", "guard"]:
+        claims = db.get_claim_verifications()
+    else:
+        claims = db.get_claim_verifications(claimant_email=user["email"])
+    return {"claims": claims}
+
+
+@app.post("/api/claims/{claim_id}/decide")
+def decide_claim(claim_id: int, req: ClaimDecisionRequest, user: dict = Depends(get_current_user)):
+    if user["role"] != "admin":
+        raise HTTPException(status_code=403, detail="Only admins make the final claim decision")
+    if req.decision not in ("approved", "rejected"):
+        raise HTTPException(status_code=400, detail="Decision must be 'approved' or 'rejected'")
+
+    claim = db.get_claim_verification(claim_id)
+    if not claim:
+        raise HTTPException(status_code=404, detail="Claim not found")
+
+    db.decide_claim(claim_id, req.decision, user["email"])
+
+    if req.decision == "approved":
+        db.update_item_status(
+            claim["item_filename"],
+            "claimed",
+            claim["claimant_email"],
+            claim["claimant_name"],
+            user["email"],
+        )
+        for item in matcher.metadata:
+            if item["filename"] == claim["item_filename"]:
+                item["status"] = "claimed"
+                item["claimed_by"] = claim["claimant_email"]
+                item["claimed_by_name"] = claim["claimant_name"]
+                item["claimed_at"] = int(time.time())
+                break
+        db.resolve_lost_requests(claim["claimant_email"])
+        notifier.notify_user(
+            user_email=claim["claimant_email"],
+            title="Claim Approved!",
+            message=f"Your ownership claim for '{claim['item_filename']}' was approved by Admin. Please collect it from the Security Desk.",
+            found_filename=claim["item_filename"],
+        )
+    else:
+        notifier.notify_user(
+            user_email=claim["claimant_email"],
+            title="Claim Not Approved",
+            message=f"Your ownership claim for '{claim['item_filename']}' could not be verified by Admin.",
+            found_filename=claim["item_filename"],
+        )
+
+    storage.upload_data(BASE_DIR)
+    return {"status": "success", "decision": req.decision}
+
+
+# ======================================================================
+# Belongings Registry & QR Tags Endpoints (Section 4.6)
+# ======================================================================
+@app.post("/api/registry")
+async def register_belonging(
+    item_name: str = Form(...),
+    category: str = Form("Others"),
+    notes: str = Form(""),
+    file: UploadFile = File(None),
+    user: dict = Depends(get_current_user),
+):
+    os.makedirs(REGISTRY_DIR, exist_ok=True)
+    qr_token = uuid.uuid4().hex[:10]
+    filename = None
+    vlm_tags = {}
+
+    if file and file.filename:
+        filename = f"reg_{qr_token}_{file.filename.replace(' ', '_')}"
+        save_path = os.path.join(REGISTRY_DIR, filename)
+        with open(save_path, "wb") as f:
+            shutil.copyfileobj(file.file, f)
+        privacy.blur_sensitive_regions(save_path, category=category)
+        vlm_tags = vlm.auto_tag_image(save_path)
+
+    chat_id = db.get_chat_id_by_email(user["email"])
+    db.add_registry_item({
+        "qr_token": qr_token,
+        "owner_email": user["email"],
+        "owner_name": user["name"],
+        "item_name": item_name.strip(),
+        "category": category.strip(),
+        "notes": notes.strip(),
+        "filename": filename,
+        "vlm_tags": vlm_tags,
+        "telegram_chat_id": chat_id,
+    })
+    storage.upload_data(BASE_DIR)
+    return {
+        "status": "success",
+        "qr_token": qr_token,
+        "qr_url": f"{PUBLIC_FRONTEND_URL}/qr/{qr_token}",
+        "vlm_tags": vlm_tags,
+    }
+
+
+@app.get("/api/registry")
+def list_registry(user: dict = Depends(get_current_user)):
+    items = db.get_registry_items(owner_email=None if user["role"] == "admin" else user["email"])
+    return {"items": items}
+
+
+@app.delete("/api/registry/{qr_token}")
+def remove_registry_item(qr_token: str, user: dict = Depends(get_current_user)):
+    ok = db.delete_registry_item(qr_token, user["email"])
+    if not ok:
+        raise HTTPException(status_code=404, detail="Registered item not found")
+    return {"status": "success"}
+
+
+@app.get("/api/registry/{qr_token}/qr.png")
+def get_qr_png(qr_token: str, base_url: Optional[str] = None):
+    reg = db.get_registry_by_token(qr_token)
+    if not reg:
+        raise HTTPException(status_code=404, detail="QR token not found")
+    target_url = f"{(base_url or PUBLIC_FRONTEND_URL).rstrip('/')}/qr/{qr_token}"
+    img = qrcode.make(target_url)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return Response(content=buf.getvalue(), media_type="image/png")
+
+
+@app.get("/api/qr/{qr_token}")
+def get_qr_landing_info(qr_token: str):
+    """Public QR scan landing endpoint: returns item info WITHOUT exposing owner email/phone."""
+    reg = db.get_registry_by_token(qr_token)
+    if not reg:
+        raise HTTPException(status_code=404, detail="QR tag not found")
+    return {
+        "qr_token": qr_token,
+        "item_name": reg["item_name"],
+        "category": reg["category"],
+        "notes": reg["notes"],
+        "filename": reg["filename"],
+    }
+
+
+@app.post("/api/qr/{qr_token}/notify")
+def notify_qr_owner(qr_token: str, req: QRNotifyRequest):
+    """Anonymous contact relay: notifies owner via Email/Telegram/In-App without revealing owner details."""
+    reg = db.get_registry_by_token(qr_token)
+    if not reg:
+        raise HTTPException(status_code=404, detail="QR tag not found")
+
+    msg = (
+        f"Someone scanned the QR tag on your '{reg['item_name']}'!\n"
+        f"Location: {req.location or 'Not specified'}\n"
+        f"Finder message: {req.message or 'No message'}\n"
+        f"Finder contact (optional): {req.contact or 'Anonymous'}"
+    )
+    notifier.notify_user(
+        user_email=reg["owner_email"],
+        title=f"QR Tag Scanned: {reg['item_name']}",
+        message=msg,
+        chat_id=reg.get("telegram_chat_id"),
+    )
+    db.record_qr_scan(qr_token, req.message, req.location, req.contact, notified=1)
+    return {"status": "success", "message": "Owner notified anonymously!"}
+
+
+# ======================================================================
+# Notifications, Telegram Bot & Loss Analytics
+# ======================================================================
+@app.get("/api/notifications")
+def get_notifications(user: dict = Depends(get_current_user)):
+    return {"notifications": db.get_notifications(user["email"])}
+
+
+@app.post("/api/notifications/{notif_id}/read")
+def mark_notification_read(notif_id: int, user: dict = Depends(get_current_user)):
+    db.mark_notification_read(notif_id, user["email"])
+    return {"status": "success"}
+
+
+@app.post("/api/telegram/webhook")
+async def telegram_webhook(request: Request):
+    update = await request.json()
+    return tg_handler.handle_update(update)
+
+
+@app.get("/api/telegram/status")
+def telegram_status():
+    return {"configured": bool(tg_handler.token)}
+
+
+@app.get("/api/analytics")
+def get_analytics(user: dict = Depends(get_current_user)):
+    if user["role"] not in ["admin", "guard"]:
+        raise HTTPException(status_code=403, detail="Permission denied")
+    return compute_analytics(db)
+
 
 # Serve single page React app for all other routes (SPA routing support)
 @app.get("/{catchall:path}", response_class=HTMLResponse)
 def serve_spa(catchall: str):
-    # Bypass API routes
-    if catchall.startswith("api/") or catchall.startswith("found_items/") or catchall.startswith("static/") or catchall.startswith("assets/"):
+    if catchall.startswith("api/") or catchall.startswith("found_items/") or catchall.startswith("registry_items/") or catchall.startswith("static/") or catchall.startswith("assets/"):
         return JSONResponse(status_code=404, content={"detail": "Not found"})
-        
-    # 1. Try to serve from built dist directory (Production)
+
     dist_index = os.path.join(FRONTEND_DIR, "dist", "index.html")
     if os.path.exists(dist_index):
         with open(dist_index, encoding="utf-8") as f:
             return f.read()
-            
-    # 2. Try to serve from source directory (Development fallback)
+
     index_path = os.path.join(FRONTEND_DIR, "index.html")
     if os.path.exists(index_path):
         with open(index_path, encoding="utf-8") as f:
             return f.read()
-            
-    # Fallback status page for backend-only deployments (like Hugging Face Spaces)
+
     return HTMLResponse(
         """
         <html>
-            <head>
-                <title>404 Found - Backend API</title>
-                <style>
-                    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; text-align: center; padding: 50px; background-color: #f8f9fa; color: #333; }
-                    .container { max-width: 600px; margin: 0 auto; background: white; padding: 40px; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
-                    h1 { color: #0070f3; }
-                    p { font-size: 1.1em; line-height: 1.6; }
-                    .url { font-weight: bold; color: #d11a2a; word-break: break-all; }
-                </style>
-            </head>
-            <body>
-                <div class="container">
-                    <h1>404 Found API is Online ⚡</h1>
-                    <p>This Hugging Face Space hosts only the **Backend API services**.</p>
-                    <p>To use the application, please open the <strong>Vercel Frontend URL</strong> instead.</p>
-                </div>
+            <head><title>404 Found - Backend API</title></head>
+            <body style="font-family:sans-serif;text-align:center;padding:50px;">
+                <h1>404 Found API is Online</h1>
+                <p>Semester 3 Backend Services Running.</p>
             </body>
         </html>
         """,
-        status_code=200
+        status_code=200,
     )
+
 
 if __name__ == "__main__":
     uvicorn.run(app, host="0.0.0.0", port=7860)

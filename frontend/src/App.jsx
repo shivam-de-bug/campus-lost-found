@@ -5,6 +5,7 @@ import Home from "./pages/Home";
 import Admin from "./pages/Admin";
 import Guard from "./pages/Guard";
 import Login from "./pages/Login";
+import QrLanding from "./pages/QrLanding";
 import ProtectedRoute from "./components/ProtectedRoute";
 import "./App.css";
 
@@ -13,8 +14,9 @@ function App() {
     <ToastProvider>
       <BrowserRouter>
         <Routes>
-          {/* Public login route */}
+          {/* Public login & QR scan landing routes */}
           <Route path="/login" element={<Login />} />
+          <Route path="/qr/:token" element={<QrLanding />} />
 
           {/* User / Student Home route */}
           <Route

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import API from "../api/apiClient";
 
 export default function ReportForm({ onSubmit, loading, onCancel }) {
   const [reportType, setReportType] = useState("found");
@@ -7,18 +8,23 @@ export default function ReportForm({ onSubmit, loading, onCancel }) {
     location: "",
     contact: "",
     category: "",
+    hidden_detail: "",
+    time_window: "",
   });
   const [reportFile, setReportFile] = useState(null);
-  const [previewUrl, setPreviewUrl] = useState(null);
+  const [extraFiles, setExtraFiles] = useState([]);
+  const [vlmTags, setVlmTags] = useState(null);
+  const [tagging, setTagging] = useState(false);
+  const [consentAccepted, setConsentAccepted] = useState(true);
 
   const categories = [
     { name: "Electronics", icon: "fa-laptop" },
-    { name: "Clothing", icon: "fa-shirt" },
-    { name: "Accessories", icon: "fa-glasses" },
-    { name: "Documents", icon: "fa-file-alt" },
+    { name: "Bottles", icon: "fa-bottle-water" },
+    { name: "ID Cards", icon: "fa-id-card" },
     { name: "Bags", icon: "fa-bag-shopping" },
-    { name: "Footwear", icon: "fa-shoe-prints" },
-    { name: "Other", icon: "fa-ellipsis" },
+    { name: "Books", icon: "fa-book" },
+    { name: "Accessories", icon: "fa-glasses" },
+    { name: "Others", icon: "fa-ellipsis" },
   ];
 
   const handleChange = (e) => {
@@ -26,23 +32,42 @@ export default function ReportForm({ onSubmit, loading, onCancel }) {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleFileChange = (e) => {
+  const handleFileChange = async (e) => {
     const file = e.target.files?.[0] || null;
     setReportFile(file);
-    if (file) {
-      const url = URL.createObjectURL(file);
-      setPreviewUrl(url);
-    } else {
-      setPreviewUrl(null);
+    setVlmTags(null);
+    if (file && reportType === "found") {
+      setTagging(true);
+      try {
+        const res = await API.autoTagImage(file, formData.category);
+        if (res?.tags) {
+          setVlmTags(res.tags);
+          setFormData((prev) => ({
+            ...prev,
+            description: prev.description || res.tags.summary || "",
+            category: prev.category || res.tags.suggested_category || "",
+          }));
+        }
+      } catch (err) {
+        console.warn("Auto-tag skipped:", err);
+      } finally {
+        setTagging(false);
+      }
     }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    await onSubmit(formData, reportFile, reportType);
-    setFormData({ description: "", location: "", contact: "", category: "" });
+    if (!consentAccepted) return;
+    await onSubmit(
+      { ...formData, vlm_tags: vlmTags ? JSON.stringify(vlmTags) : "", extraFiles },
+      reportFile,
+      reportType
+    );
+    setFormData({ description: "", location: "", contact: "", category: "", hidden_detail: "", time_window: "" });
     setReportFile(null);
-    setPreviewUrl(null);
+    setExtraFiles([]);
+    setVlmTags(null);
   };
 
   return (
@@ -85,24 +110,52 @@ export default function ReportForm({ onSubmit, loading, onCancel }) {
                 <input
                   type="file"
                   accept="image/*"
-                  onChange={(e) => setReportFile(e.target.files?.[0] || null)}
+                  onChange={handleFileChange}
                   required={reportType === "found"}
                   style={{ display: "none" }}
                 />
                 <div className="upload-zone-icon">
-                  <i className="fas fa-camera"></i>
+                  <i className={tagging ? "fas fa-wand-magic-sparkles fa-spin" : "fas fa-camera"}></i>
                 </div>
-                {reportFile ? (
+                {tagging ? (
+                  <p style={{ color: "var(--primary-light)", fontSize: "0.8rem", fontWeight: 700 }}>
+                    Applying privacy blur & AI auto-tagging...
+                  </p>
+                ) : reportFile ? (
                   <p style={{ color: "var(--primary-light)", fontSize: "0.8rem", fontWeight: 700 }}>{reportFile.name}</p>
                 ) : (
                   <>
                     <p style={{ color: "var(--text-primary)", fontSize: "0.8rem", fontWeight: 700 }}>Choose an image of the item</p>
-                    <p style={{ fontSize: "0.65rem", color: "var(--text-muted)", marginTop: 4 }}>Image matches best when item is centered</p>
+                    <p style={{ fontSize: "0.65rem", color: "var(--text-muted)", marginTop: 4 }}>
+                      Faces & ID numbers are blurred automatically before storage or AI tagging
+                    </p>
                   </>
                 )}
               </div>
             </label>
+
+            {vlmTags && (
+              <div style={{ marginTop: 10, padding: "10px 12px", borderRadius: 10, background: "rgba(59,130,246,0.08)", border: "1px solid rgba(59,130,246,0.25)", fontSize: "0.75rem" }}>
+                <strong>AI Auto-Tags ({vlmTags.source}):</strong>{" "}
+                Brand: {vlmTags.brand} · Color: {vlmTags.color} · Condition: {vlmTags.condition}
+                {vlmTags.visible_text && vlmTags.visible_text !== "None" ? ` · Text: ${vlmTags.visible_text}` : ""}
+              </div>
+            )}
           </div>
+
+          {reportType === "found" && (
+            <div>
+              <label style={{ display: "block", fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-muted)", marginBottom: 6 }}>
+                Additional Angles (Optional, up to 2 extra photos)
+              </label>
+              <input
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={(e) => setExtraFiles(Array.from(e.target.files || []).slice(0, 2))}
+              />
+            </div>
+          )}
 
           {/* Description */}
           <div>
@@ -122,7 +175,23 @@ export default function ReportForm({ onSubmit, loading, onCancel }) {
             </div>
           </div>
 
-          {/* Category — Visual Grid */}
+          {/* Hidden Intake Detail (Found Only - for Agentic Claim Verification) */}
+          {reportType === "found" && (
+            <div>
+              <label style={{ display: "block", fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-muted)", marginBottom: 6 }}>
+                Private Verification Detail (Never shown publicly)
+              </label>
+              <input
+                type="text"
+                name="hidden_detail"
+                value={formData.hidden_detail}
+                onChange={handleChange}
+                placeholder="E.g., lockscreen wallpaper, sticker inside lid, scratch on bottom..."
+              />
+            </div>
+          )}
+
+          {/* Category */}
           <div>
             <label style={{ display: "block", fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-muted)", marginBottom: 8 }}>
               Category <span style={{ color: "var(--danger)" }}>*</span>
@@ -132,7 +201,7 @@ export default function ReportForm({ onSubmit, loading, onCancel }) {
                 <button
                   key={cat.name}
                   type="button"
-                  onClick={() => setFormData(prev => ({ ...prev, category: cat.name }))}
+                  onClick={() => setFormData((prev) => ({ ...prev, category: cat.name }))}
                   className={formData.category === cat.name ? "role-card active" : "role-card"}
                   style={{ padding: "var(--space-3) var(--space-2)" }}
                 >
@@ -141,7 +210,6 @@ export default function ReportForm({ onSubmit, loading, onCancel }) {
                 </button>
               ))}
             </div>
-            {/* Hidden input for form validation */}
             <input type="hidden" name="category" value={formData.category} required />
           </div>
 
@@ -157,11 +225,26 @@ export default function ReportForm({ onSubmit, loading, onCancel }) {
                 name="location"
                 value={formData.location}
                 onChange={handleChange}
-                placeholder="E.g., Library 2nd floor, Student Center tables..."
+                placeholder="E.g., Library 2nd floor, LHC C01..."
                 required
               />
             </div>
           </div>
+
+          {reportType === "lost" && (
+            <div>
+              <label style={{ display: "block", fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-muted)", marginBottom: 6 }}>
+                Approximate Time Window
+              </label>
+              <input
+                type="text"
+                name="time_window"
+                value={formData.time_window}
+                onChange={handleChange}
+                placeholder="E.g., Today 10:00 AM - 12:30 PM"
+              />
+            </div>
+          )}
 
           {/* Contact */}
           <div>
@@ -175,17 +258,31 @@ export default function ReportForm({ onSubmit, loading, onCancel }) {
                 name="contact"
                 value={formData.contact}
                 onChange={handleChange}
-                placeholder="E.g., phone number or email address..."
+                placeholder="E.g., phone number or @iiitd.ac.in email..."
                 required
               />
             </div>
           </div>
 
+          {/* Privacy Consent Notice (DPDP Act) */}
+          <label className="flex items-start gap-2" style={{ fontSize: "0.75rem", color: "var(--text-muted)", cursor: "pointer" }}>
+            <input
+              type="checkbox"
+              checked={consentAccepted}
+              onChange={(e) => setConsentAccepted(e.target.checked)}
+              required
+              style={{ width: "auto", marginTop: 2 }}
+            />
+            <span>
+              I consent to storing this report for campus lost-and-found recovery (30-day retention). Faces and visible ID numbers are blurred automatically before storage or AI processing.
+            </span>
+          </label>
+
           {/* Action Buttons */}
           <div className="flex gap-4" style={{ paddingTop: "var(--space-2)" }}>
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || !consentAccepted}
               className="btn-success flex-1 btn-lg"
             >
               {loading ? (

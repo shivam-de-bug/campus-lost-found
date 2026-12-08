@@ -10,6 +10,8 @@ export default function Admin() {
   const [activeSection, setActiveSection] = useState("dashboard");
   const [items, setItems] = useState([]);
   const [users, setUsers] = useState([]);
+  const [claims, setClaims] = useState([]);
+  const [analyticsData, setAnalyticsData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [stats, setStats] = useState({ total: 0, held: 0, claimed: 0, disputed: 0, activeUsers: 0, matchRate: 92 });
 
@@ -52,6 +54,14 @@ export default function Admin() {
         usersList = usersData.users || [];
         setUsers(usersList);
       } catch (err) { console.error("Could not load users:", err); }
+      try {
+        const claimsRes = await API.getClaims();
+        setClaims(claimsRes.claims || []);
+      } catch (err) { console.error("Could not load claims:", err); }
+      try {
+        const analyticsRes = await API.getAnalytics();
+        setAnalyticsData(analyticsRes);
+      } catch (err) { console.error("Could not load analytics:", err); }
       setStats({
         total: allItems.length,
         held: allItems.filter(i => i.status === "held" || !i.status).length,
@@ -98,6 +108,19 @@ export default function Admin() {
       loadDashboardData();
     } catch (error) { toast.error("Error resolving dispute: " + error.message); }
     finally { setActionLoading(false); }
+  };
+
+  const handleDecideClaim = async (claimId, decision) => {
+    setActionLoading(true);
+    try {
+      await API.decideClaim(claimId, decision);
+      toast.success(`Claim ${decision.toUpperCase()}!`);
+      loadDashboardData();
+    } catch (error) {
+      toast.error("Error recording claim decision: " + error.message);
+    } finally {
+      setActionLoading(false);
+    }
   };
 
   const handleLogout = () => { API.logout(); navigate("/login"); };
@@ -307,6 +330,62 @@ export default function Admin() {
                   </div>
                 )}
               </div>
+
+              {/* AI Agent Claim Verifications (Admin Final Decision) */}
+              <div className="card-body" style={{ padding: "var(--space-6)", borderTop: "1px solid var(--border)" }}>
+                <div className="section-header mb-4">
+                  <i className="fas fa-robot"></i>
+                  <h3>AI Agent Claim Verifications</h3>
+                </div>
+                {claims.length === 0 ? (
+                  <p style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>No ownership verification claims submitted yet.</p>
+                ) : (
+                  <div className="space-y-4">
+                    {claims.map((c) => {
+                      const qaList = (() => {
+                        try {
+                          const qs = JSON.parse(c.questions_json || "[]");
+                          const ans = JSON.parse(c.answers_json || "[]");
+                          return qs.map((q, idx) => ({ q, a: ans[idx] || "Pending" }));
+                        } catch { return []; }
+                      })();
+                      return (
+                        <div key={c.id} style={{ padding: "var(--space-4)", borderRadius: "var(--radius-xl)", border: "1px solid var(--border)", background: "var(--bg-surface)" }}>
+                          <div className="flex justify-between items-start gap-4 flex-wrap">
+                            <div>
+                              <strong>{c.item_filename}</strong> · Claimant: {c.claimant_name} ({c.claimant_email})
+                              <div className="flex gap-2 mt-2">
+                                <span className={`badge ${c.recommendation === "accept" ? "badge-success" : c.recommendation === "reject" ? "badge-danger" : "badge-warning"}`}>
+                                  Agent: {String(c.recommendation || "pending").toUpperCase()} ({Math.round((c.confidence || 0) * 100)}%)
+                                </span>
+                                <span className="badge badge-info">Admin: {String(c.admin_decision || "pending").toUpperCase()}</span>
+                              </div>
+                            </div>
+                            {c.admin_decision === "pending" && (
+                              <div className="flex gap-2">
+                                <button disabled={actionLoading} onClick={() => handleDecideClaim(c.id, "approved")} className="btn-success" style={{ padding: "6px 12px", fontSize: "0.75rem" }}>
+                                  Approve Claim
+                                </button>
+                                <button disabled={actionLoading} onClick={() => handleDecideClaim(c.id, "rejected")} className="btn-danger" style={{ padding: "6px 12px", fontSize: "0.75rem" }}>
+                                  Reject Claim
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                          {c.reasoning && <p style={{ fontSize: "0.8rem", color: "var(--text-secondary)", marginTop: 8 }}>{c.reasoning}</p>}
+                          {qaList.length > 0 && (
+                            <div className="mt-3 space-y-1" style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
+                              {qaList.map((pair, i) => (
+                                <div key={i}><strong>Q{i + 1}:</strong> {pair.q} — <em>{pair.a}</em></div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
@@ -355,12 +434,134 @@ export default function Admin() {
                   </div>
                 )}
               </div>
+
+              {/* AI Agent Claim Verifications (Admin Final Decision) */}
+              <div className="card-body" style={{ padding: "var(--space-6)", borderTop: "1px solid var(--border)" }}>
+                <div className="section-header mb-4">
+                  <i className="fas fa-robot"></i>
+                  <h3>AI Agent Claim Verifications</h3>
+                </div>
+                {claims.length === 0 ? (
+                  <p style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>No ownership verification claims submitted yet.</p>
+                ) : (
+                  <div className="space-y-4">
+                    {claims.map((c) => {
+                      const qaList = (() => {
+                        try {
+                          const qs = JSON.parse(c.questions_json || "[]");
+                          const ans = JSON.parse(c.answers_json || "[]");
+                          return qs.map((q, idx) => ({ q, a: ans[idx] || "Pending" }));
+                        } catch { return []; }
+                      })();
+                      return (
+                        <div key={c.id} style={{ padding: "var(--space-4)", borderRadius: "var(--radius-xl)", border: "1px solid var(--border)", background: "var(--bg-surface)" }}>
+                          <div className="flex justify-between items-start gap-4 flex-wrap">
+                            <div>
+                              <strong>{c.item_filename}</strong> · Claimant: {c.claimant_name} ({c.claimant_email})
+                              <div className="flex gap-2 mt-2">
+                                <span className={`badge ${c.recommendation === "accept" ? "badge-success" : c.recommendation === "reject" ? "badge-danger" : "badge-warning"}`}>
+                                  Agent: {String(c.recommendation || "pending").toUpperCase()} ({Math.round((c.confidence || 0) * 100)}%)
+                                </span>
+                                <span className="badge badge-info">Admin: {String(c.admin_decision || "pending").toUpperCase()}</span>
+                              </div>
+                            </div>
+                            {c.admin_decision === "pending" && (
+                              <div className="flex gap-2">
+                                <button disabled={actionLoading} onClick={() => handleDecideClaim(c.id, "approved")} className="btn-success" style={{ padding: "6px 12px", fontSize: "0.75rem" }}>
+                                  Approve Claim
+                                </button>
+                                <button disabled={actionLoading} onClick={() => handleDecideClaim(c.id, "rejected")} className="btn-danger" style={{ padding: "6px 12px", fontSize: "0.75rem" }}>
+                                  Reject Claim
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                          {c.reasoning && <p style={{ fontSize: "0.8rem", color: "var(--text-secondary)", marginTop: 8 }}>{c.reasoning}</p>}
+                          {qaList.length > 0 && (
+                            <div className="mt-3 space-y-1" style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
+                              {qaList.map((pair, i) => (
+                                <div key={i}><strong>Q{i + 1}:</strong> {pair.q} — <em>{pair.a}</em></div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
           {/* === ANALYTICS === */}
           {activeSection === "analytics" && (
-            <div className="grid grid-2 animate-slide-up">
+            <div className="space-y-6 animate-slide-up">
+              {analyticsData && (
+                <>
+                  <div className="grid grid-4">
+                    <div className="card" style={{ padding: "var(--space-4)" }}>
+                      <span className="stat-label">Recovery Rate</span>
+                      <div style={{ fontSize: "1.6rem", fontWeight: 800, color: "var(--success)" }}>{analyticsData.summary.recovery_rate_pct}%</div>
+                    </div>
+                    <div className="card" style={{ padding: "var(--space-4)" }}>
+                      <span className="stat-label">Avg Recovery Time</span>
+                      <div style={{ fontSize: "1.6rem", fontWeight: 800 }}>
+                        {analyticsData.summary.avg_recovery_hours != null ? `${analyticsData.summary.avg_recovery_hours}h` : "N/A"}
+                      </div>
+                    </div>
+                    <div className="card" style={{ padding: "var(--space-4)" }}>
+                      <span className="stat-label">QR Registry Items</span>
+                      <div style={{ fontSize: "1.6rem", fontWeight: 800, color: "var(--primary-light)" }}>{analyticsData.summary.registered_belongings}</div>
+                    </div>
+                    <div className="card" style={{ padding: "var(--space-4)" }}>
+                      <span className="stat-label">QR Scans / Claims</span>
+                      <div style={{ fontSize: "1.6rem", fontWeight: 800 }}>{analyticsData.summary.qr_scans} / {analyticsData.summary.verification_sessions}</div>
+                    </div>
+                  </div>
+
+                  {analyticsData.suggestions?.length > 0 && (
+                    <div className="card" style={{ padding: "var(--space-5)", borderLeft: "4px solid var(--primary)" }}>
+                      <h3 style={{ margin: "0 0 8px", fontSize: "0.95rem" }}>
+                        <i className="fas fa-lightbulb" style={{ color: "var(--warning)", marginRight: 8 }}></i>
+                        Recommended Institutional Actions
+                      </h3>
+                      <ul style={{ margin: 0, paddingLeft: 18, fontSize: "0.85rem", color: "var(--text-secondary)" }}>
+                        {analyticsData.suggestions.map((s, idx) => <li key={idx} style={{ marginBottom: 4 }}>{s}</li>)}
+                      </ul>
+                    </div>
+                  )}
+
+                  {analyticsData.heatmap?.length > 0 && (
+                    <div className="card" style={{ padding: "var(--space-5)", overflowX: "auto" }}>
+                      <h3 style={{ margin: "0 0 12px", fontSize: "0.95rem" }}>Loss Heatmap (Location × Time of Day)</h3>
+                      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.78rem" }}>
+                        <thead>
+                          <tr style={{ textAlign: "left", borderBottom: "1px solid var(--border)" }}>
+                            <th style={{ padding: 8 }}>Location</th>
+                            <th style={{ padding: 8 }}>Total</th>
+                            <th style={{ padding: 8 }}>Time Distribution</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {analyticsData.heatmap.map((row, i) => (
+                            <tr key={i} style={{ borderBottom: "1px solid var(--border-subtle)" }}>
+                              <td style={{ padding: 8, fontWeight: 700 }}>{row.location}</td>
+                              <td style={{ padding: 8 }}>{row.total}</td>
+                              <td style={{ padding: 8 }}>
+                                {Object.entries(row.buckets).map(([b, c]) => (
+                                  <span key={b} className="badge badge-info" style={{ marginRight: 6 }}>{b}: {c}</span>
+                                ))}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </>
+              )}
+
+              <div className="grid grid-2">
               {/* Pie Chart */}
               <div className="card">
                 <div className="card-body" style={{ padding: "var(--space-6)" }}>
@@ -428,6 +629,7 @@ export default function Admin() {
                     </div>
                   )}
                 </div>
+              </div>
               </div>
             </div>
           )}

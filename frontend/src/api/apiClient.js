@@ -155,19 +155,26 @@ const API = {
   async searchLost(searchData) {
     try {
       const formData = new FormData();
-      
+
       if (searchData.file) {
         formData.append("file", searchData.file);
-      } else if (searchData.text_query) {
+      }
+      if (searchData.text_query) {
         formData.append("text_query", searchData.text_query);
+      }
+      if (searchData.location) {
+        formData.append("location", searchData.location);
+      }
+      if (searchData.category) {
+        formData.append("category", searchData.category);
       }
 
       const response = await fetch(`${this.baseURL}/search-lost`, {
         method: "POST",
-        headers: this.getHeaders(), // Appends authorization token
+        headers: this.getHeaders(),
         body: formData,
       });
-      
+
       if (!response.ok) {
         const err = await response.json();
         throw new Error(err.detail || `HTTP ${response.status}`);
@@ -225,6 +232,163 @@ const API = {
   // Helper to get image URL for found items
   getImageUrl(filename) {
     return `${this.baseURL}/found_items/${filename}`;
+  },
+
+  getRegistryImageUrl(filename) {
+    return `${this.baseURL}/registry_items/${filename}`;
+  },
+
+  // --- Semester 3 Endpoints ---
+  async googleLogin(idToken) {
+    const response = await fetch(`${this.baseURL}/api/auth/google`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id_token: idToken }),
+    });
+    if (!response.ok) {
+      const err = await response.json();
+      throw new Error(err.detail || "Google sign-in failed");
+    }
+    const data = await response.json();
+    if (data.token) {
+      localStorage.setItem("token", data.token);
+      localStorage.setItem("user", JSON.stringify(data.user));
+    }
+    return data;
+  },
+
+  async autoTagImage(file, category = "") {
+    const formData = new FormData();
+    formData.append("file", file);
+    if (category) formData.append("category", category);
+    const response = await fetch(`${this.baseURL}/api/vlm/auto-tag`, {
+      method: "POST",
+      headers: this.getHeaders(),
+      body: formData,
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return await response.json();
+  },
+
+  async startClaim(itemFilename) {
+    const response = await fetch(`${this.baseURL}/api/claims/start`, {
+      method: "POST",
+      headers: this.getHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ item_filename: itemFilename }),
+    });
+    if (!response.ok) {
+      const err = await response.json();
+      throw new Error(err.detail || "Failed to start verification");
+    }
+    return await response.json();
+  },
+
+  async submitClaim(claimId, answers) {
+    const response = await fetch(`${this.baseURL}/api/claims/${claimId}/submit`, {
+      method: "POST",
+      headers: this.getHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ answers }),
+    });
+    if (!response.ok) {
+      const err = await response.json();
+      throw new Error(err.detail || "Failed to submit claim answers");
+    }
+    return await response.json();
+  },
+
+  async getClaims() {
+    const response = await fetch(`${this.baseURL}/api/claims`, {
+      headers: this.getHeaders(),
+    });
+    if (!response.ok) return { claims: [] };
+    return await response.json();
+  },
+
+  async decideClaim(claimId, decision) {
+    const response = await fetch(`${this.baseURL}/api/claims/${claimId}/decide`, {
+      method: "POST",
+      headers: this.getHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ decision }),
+    });
+    if (!response.ok) {
+      const err = await response.json();
+      throw new Error(err.detail || "Failed to record decision");
+    }
+    return await response.json();
+  },
+
+  async registerBelonging(formData) {
+    const response = await fetch(`${this.baseURL}/api/registry`, {
+      method: "POST",
+      headers: this.getHeaders(),
+      body: formData,
+    });
+    if (!response.ok) {
+      const err = await response.json();
+      throw new Error(err.detail || "Failed to register item");
+    }
+    return await response.json();
+  },
+
+  async getRegistry() {
+    const response = await fetch(`${this.baseURL}/api/registry`, {
+      headers: this.getHeaders(),
+    });
+    if (!response.ok) return { items: [] };
+    return await response.json();
+  },
+
+  async deleteRegistryItem(qrToken) {
+    const response = await fetch(`${this.baseURL}/api/registry/${qrToken}`, {
+      method: "DELETE",
+      headers: this.getHeaders(),
+    });
+    if (!response.ok) throw new Error("Failed to delete registry item");
+    return await response.json();
+  },
+
+  getQrPngUrl(qrToken) {
+    const origin = encodeURIComponent(window.location.origin);
+    return `${this.baseURL}/api/registry/${qrToken}/qr.png?base_url=${origin}`;
+  },
+
+  async getQrPublicInfo(qrToken) {
+    const response = await fetch(`${this.baseURL}/api/qr/${qrToken}`);
+    if (!response.ok) throw new Error("QR tag not found");
+    return await response.json();
+  },
+
+  async notifyQrOwner(qrToken, payload) {
+    const response = await fetch(`${this.baseURL}/api/qr/${qrToken}/notify`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok) throw new Error("Failed to send notification");
+    return await response.json();
+  },
+
+  async getNotifications() {
+    const response = await fetch(`${this.baseURL}/api/notifications`, {
+      headers: this.getHeaders(),
+    });
+    if (!response.ok) return { notifications: [] };
+    return await response.json();
+  },
+
+  async markNotificationRead(notifId) {
+    await fetch(`${this.baseURL}/api/notifications/${notifId}/read`, {
+      method: "POST",
+      headers: this.getHeaders(),
+    });
+  },
+
+  async getAnalytics() {
+    const response = await fetch(`${this.baseURL}/api/analytics`, {
+      headers: this.getHeaders(),
+    });
+    if (!response.ok) throw new Error("Failed to load analytics");
+    return await response.json();
   },
 };
 

@@ -1,0 +1,354 @@
+import os
+import json
+import time
+import base64
+import hashlib
+import httpx
+
+
+class VLMService:
+    """
+    Gemini Free API wrapper for:
+      1. Auto-tagging uploaded photos (brand, colour, visible text, condition)
+      2. Re-ranking top hybrid-retrieval candidates
+      3. Agentic claim verification (question generation + answer evaluation)
+    All responses are cached in SQLite (vlm_cache) and fall back gracefully if
+    GEMINI_API_KEY is missing, rate-limited, or offline.
+    """
+
+    def __init__(self, db=None):
+        self.db = db
+        self.api_key = os.environ.get("GEMINI_API_KEY", "").strip()
+        self.model = os.environ.get("GEMINI_MODEL", "gemini-2.0-flash").strip()
+        self.timeout = float(os.environ.get("VLM_TIMEOUT_SEC", "15"))
+
+    def is_configured(self) -> bool:
+        return bool(self.api_key)
+
+    def _hash_bytes(self, data: bytes) -> str:
+        return hashlib.sha256(data).hexdigest()
+
+    def _hash_str(self, text: str) -> str:
+        return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+    def _encode_image(self, img_path: str):
+        if not img_path or not os.path.exists(img_path):
+            return None, None
+        ext = os.path.splitext(img_path)[1].lower()
+        mime = "image/png" if ext == ".png" else "image/jpeg"
+        with open(img_path, "rb") as f:
+            raw = f.read()
+        return base64.b64encode(raw).decode("utf-8"), raw, mime
+
+    def _call_gemini(self, parts: list, temperature: float = 0.2) -> str | None:
+        if not self.api_key:
+            return None
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent?key={self.api_key}"
+        payload = {
+            "contents": [{"parts": parts}],
+            "generationConfig": {
+                "temperature": temperature,
+                "responseMimeType": "application/json",
+            },
+        }
+        try:
+            with httpx.Client(timeout=self.timeout) as client:
+                resp = client.post(url, json=payload)
+                if resp.status_code != 200:
+                    print(f"VLM_WARN: Gemini returned {resp.status_code}: {resp.text[:200]}")
+                    return None
+                data = resp.json()
+                candidates = data.get("candidates", [])
+                if not candidates:
+                    return None
+                text = candidates[0]["content"]["parts"][0]["text"]
+                return text
+        except Exception as e:
+            print(f"VLM_WARN: Gemini call failed: {e}")
+            return None
+
+    def _parse_json(self, raw_text: str):
+        if not raw_text:
+            return None
+        cleaned = raw_text.strip()
+        if cleaned.startswith("```"):
+            lines = cleaned.splitlines()
+            if lines and lines[0].startswith("```"):
+                lines = lines[1:]
+            if lines and lines[-1].startswith("```"):
+                lines = lines[:-1]
+            cleaned = "\n".join(lines).strip()
+        try:
+            return json.loads(cleaned)
+        except Exception:
+            return None
+
+    # ------------------------------------------------------------------
+    # 1. Auto-Tagging at Upload
+    # ------------------------------------------------------------------
+    def auto_tag_image(self, img_path: str) -> dict:
+        encoded = self._encode_image(img_path)
+        if not encoded or encoded[0] is None:
+            return self._fallback_tags(img_path)
+        b64, raw, mime = encoded
+        cache_key = f"auto_tag:{self._hash_bytes(raw)}"
+
+        if self.db:
+            cached = self.db.get_vlm_cache(cache_key)
+            if cached:
+                cached["cached"] = True
+                return cached
+
+        prompt = (
+            "Analyze this lost-and-found item photo. Return ONLY a JSON object with keys: "
+            '"brand" (string or "Unknown"), '
+            '"color" (primary colors, string), '
+            '"visible_text" (any text/logos/stickers visible, string or "None"), '
+            '"condition" (e.g. "Good", "Scratched", "Worn", "New"), '
+            '"suggested_category" (one of: "Electronics", "Books", "Bags", "Keys", "ID Cards", "Bottles", "Accessories", "Others"), '
+            '"summary" (concise 5-10 word description).'
+        )
+        parts = [
+            {"text": prompt},
+            {"inline_data": {"mime_type": mime, "data": b64}},
+        ]
+        raw_resp = self._call_gemini(parts)
+        parsed = self._parse_json(raw_resp)
+        if isinstance(parsed, dict) and "summary" in parsed:
+            parsed["source"] = "gemini"
+            parsed["cached"] = False
+            if self.db:
+                self.db.set_vlm_cache(cache_key, "auto_tag", parsed)
+            return parsed
+
+        return self._fallback_tags(img_path)
+
+    def _fallback_tags(self, img_path: str) -> dict:
+        """Lightweight offline fallback when Gemini API is unavailable."""
+        dominant_color = "Unknown"
+        try:
+            from PIL import Image
+            import numpy as np
+
+            if img_path and os.path.exists(img_path):
+                img = Image.open(img_path).convert("RGB").resize((32, 32))
+                arr = np.array(img).mean(axis=(0, 1))
+                r, g, b = arr
+                if max(r, g, b) < 65:
+                    dominant_color = "Black"
+                elif min(r, g, b) > 195:
+                    dominant_color = "White"
+                elif r > g + 35 and r > b + 35:
+                    dominant_color = "Red"
+                elif b > r + 30 and b > g + 20:
+                    dominant_color = "Blue"
+                elif g > r + 25 and g > b + 25:
+                    dominant_color = "Green"
+                else:
+                    dominant_color = "Grey/Neutral"
+        except Exception:
+            pass
+        return {
+            "brand": "Unknown",
+            "color": dominant_color,
+            "visible_text": "None",
+            "condition": "Unknown",
+            "suggested_category": "Others",
+            "summary": f"{dominant_color} item",
+            "source": "fallback",
+            "cached": False,
+        }
+
+    # ------------------------------------------------------------------
+    # 2. VLM Re-Ranking of Top Hybrid Candidates
+    # ------------------------------------------------------------------
+    def rerank_candidates(self, query_text: str, query_img_path: str, candidates: list, found_dir: str, top_n: int = 5) -> tuple[list, bool]:
+        """
+        Reorders top_n candidates using Gemini VLM same-item judgement.
+        Returns (reordered_candidates, was_reranked).
+        """
+        if not candidates or not self.api_key:
+            return candidates, False
+
+        head = candidates[:top_n]
+        tail = candidates[top_n:]
+
+        cand_keys = [c.get("filename", "") for c in head]
+        q_img_hash = ""
+        q_b64, q_mime = None, None
+        if query_img_path and os.path.exists(query_img_path):
+            q_b64, q_raw, q_mime = self._encode_image(query_img_path)
+            q_img_hash = self._hash_bytes(q_raw)
+
+        cache_key = f"rerank:{self._hash_str(f'{query_text}|{q_img_hash}|{cand_keys}')}"
+        scores_map = None
+
+        if self.db:
+            cached = self.db.get_vlm_cache(cache_key)
+            if isinstance(cached, dict):
+                scores_map = cached
+
+        if scores_map is None:
+            parts = []
+            prompt_lines = [
+                "You are a campus lost-and-found matching judge.",
+                f"Lost item query text: '{query_text or 'N/A'}'.",
+                "Compare the query against each candidate below and estimate the probability (0.0 to 1.0) that each candidate is the SAME physical item.",
+                'Return ONLY a JSON object mapping each candidate filename to a float score between 0.0 and 1.0, e.g. {"file1.jpg": 0.85}.',
+                "\nCandidates:",
+            ]
+            for idx, c in enumerate(head, 1):
+                prompt_lines.append(
+                    f"{idx}. filename={c.get('filename')}, category={c.get('category')}, "
+                    f"location={c.get('location')}, description={c.get('description')}, vlm_tags={c.get('vlm_tags')}"
+                )
+            parts.append({"text": "\n".join(prompt_lines)})
+
+            if q_b64:
+                parts.append({"text": "Query image:"})
+                parts.append({"inline_data": {"mime_type": q_mime, "data": q_b64}})
+
+            for c in head:
+                c_path = os.path.join(found_dir, c.get("filename", ""))
+                if os.path.exists(c_path):
+                    cb64, _, cmime = self._encode_image(c_path)
+                    if cb64:
+                        parts.append({"text": f"Candidate {c.get('filename')}:"})
+                        parts.append({"inline_data": {"mime_type": cmime, "data": cb64}})
+
+            raw_resp = self._call_gemini(parts, temperature=0.1)
+            parsed = self._parse_json(raw_resp)
+            if isinstance(parsed, dict):
+                scores_map = parsed
+                if self.db:
+                    self.db.set_vlm_cache(cache_key, "rerank", scores_map)
+
+        if not isinstance(scores_map, dict):
+            return candidates, False
+
+        for c in head:
+            fn = c.get("filename", "")
+            vlm_score = float(scores_map.get(fn, c.get("similarity", 0.5)))
+            vlm_score = max(0.0, min(1.0, vlm_score))
+            c["vlm_rerank_score"] = round(vlm_score, 4)
+            base_sim = float(c.get("similarity", 0.5))
+            blended = 0.55 * base_sim + 0.45 * vlm_score
+            c["similarity"] = round(min(0.99, blended), 4)
+            if c["similarity"] >= 0.75:
+                c["confidence"] = "High"
+            elif c["similarity"] >= 0.48:
+                c["confidence"] = "Medium"
+            else:
+                c["confidence"] = "Low"
+
+        head.sort(key=lambda x: x.get("similarity", 0.0), reverse=True)
+        combined = head + tail
+        for i, item in enumerate(combined, 1):
+            item["rank"] = i
+        return combined, True
+
+    # ------------------------------------------------------------------
+    # 3. Agentic Claim Verification
+    # ------------------------------------------------------------------
+    def generate_verification_questions(self, item: dict) -> list[str]:
+        """Generates 4 ownership verification questions without leaking hidden_detail."""
+        fn = item.get("filename", "")
+        cache_key = f"verify_q:{self._hash_str(fn + '|' + str(item.get('hidden_detail', '')))}"
+        if self.db:
+            cached = self.db.get_vlm_cache(cache_key)
+            if isinstance(cached, list) and len(cached) >= 3:
+                return cached
+
+        if self.api_key:
+            prompt = (
+                "You are an ownership verification agent for a campus lost-and-found system.\n"
+                f"Item description: {item.get('description', 'N/A')}\n"
+                f"Category: {item.get('category', 'N/A')}\n"
+                f"Found location: {item.get('location', 'N/A')}\n"
+                f"VLM tags: {item.get('vlm_tags', 'N/A')}\n"
+                f"Private hidden detail (DO NOT reveal or hint at this in the questions!): {item.get('hidden_detail', 'None recorded')}\n\n"
+                "Generate 4 short, specific questions to test whether a claimant is the true owner "
+                "(covering unique marks/stickers/contents, exact loss location/time, and distinguishing details). "
+                "Return ONLY a JSON array of 4 question strings."
+            )
+            raw = self._call_gemini([{"text": prompt}], temperature=0.3)
+            parsed = self._parse_json(raw)
+            if isinstance(parsed, list) and len(parsed) >= 3:
+                questions = [str(q) for q in parsed[:5]]
+                if self.db:
+                    self.db.set_vlm_cache(cache_key, "verify_questions", questions)
+                return questions
+
+        # Fallback deterministic questions
+        cat = item.get("category") or "item"
+        return [
+            f"Where and approximately what time did you lose this {cat}?",
+            "Describe any unique marks, scratches, stickers, wallpaper, or personal contents inside/on the item.",
+            "What is the exact brand, model, or colour shade of the item?",
+            "Is there any other identifying detail only the true owner would know?",
+        ]
+
+    def evaluate_claim(self, item: dict, questions: list[str], answers: list[str]) -> dict:
+        """
+        Evaluates claimant answers against hidden_detail, VLM tags, and item metadata.
+        Returns {recommendation: 'accept'|'reject'|'needs_more_review', confidence: float, reasoning: str}.
+        """
+        qa_pairs = [{"q": q, "a": a} for q, a in zip(questions, answers)]
+        if self.api_key:
+            prompt = (
+                "You are an ownership verification agent advising a human campus admin.\n"
+                f"Item metadata: description='{item.get('description')}', category='{item.get('category')}', "
+                f"found_location='{item.get('location')}', vlm_tags={item.get('vlm_tags')}.\n"
+                f"PRIVATE HIDDEN DETAIL recorded at intake: '{item.get('hidden_detail', 'None')}'\n"
+                f"Claimant Q&A: {json.dumps(qa_pairs)}\n\n"
+                "Compare the claimant's answers carefully against the hidden detail, VLM tags, and found location. "
+                "Be strict against generic answers that only repeat the public listing.\n"
+                'Return ONLY a JSON object: {"recommendation": "accept" | "reject" | "needs_more_review", '
+                '"confidence": <float 0.0-1.0>, "reasoning": "<2-3 sentence explanation for the admin>"}.'
+            )
+            raw = self._call_gemini([{"text": prompt}], temperature=0.1)
+            parsed = self._parse_json(raw)
+            if isinstance(parsed, dict) and parsed.get("recommendation") in ["accept", "reject", "needs_more_review"]:
+                return {
+                    "recommendation": parsed["recommendation"],
+                    "confidence": round(float(parsed.get("confidence", 0.5)), 2),
+                    "reasoning": str(parsed.get("reasoning", "")),
+                }
+
+        # Deterministic fallback evaluator
+        hidden = (item.get("hidden_detail") or "").lower().strip()
+        joined_answers = " ".join(answers).lower()
+        answer_words = {w.strip(".,!?") for w in joined_answers.split() if len(w.strip(".,!?")) > 2}
+
+        if not hidden:
+            if len(joined_answers.strip()) >= 25:
+                return {
+                    "recommendation": "needs_more_review",
+                    "confidence": 0.55,
+                    "reasoning": "No hidden intake detail was recorded; claimant provided detailed answers for manual admin review.",
+                }
+            return {
+                "recommendation": "reject",
+                "confidence": 0.72,
+                "reasoning": "Claimant answers are too brief or vague to establish ownership.",
+            }
+
+        hidden_words = {w.strip(".,!?") for w in hidden.split() if len(w.strip(".,!?")) > 2}
+        overlap = len(hidden_words & answer_words) / max(1, len(hidden_words))
+        if overlap >= 0.45:
+            return {
+                "recommendation": "accept",
+                "confidence": round(min(0.95, 0.65 + overlap * 0.3), 2),
+                "reasoning": f"Claimant answers match key elements of the private hidden detail ({int(overlap*100)}% keyword overlap).",
+            }
+        elif overlap >= 0.2:
+            return {
+                "recommendation": "needs_more_review",
+                "confidence": 0.52,
+                "reasoning": "Partial overlap with hidden intake detail; human admin verification recommended.",
+            }
+        return {
+            "recommendation": "reject",
+            "confidence": 0.78,
+            "reasoning": "Claimant answers did not match the private hidden detail recorded at intake.",
+        }

@@ -7,6 +7,8 @@ import SearchBar from "../components/SearchBar";
 import ReportForm from "../components/ReportForm";
 import ItemCard from "../components/ItemCard";
 import { SkeletonGrid } from "../components/Skeleton";
+import RegistryPanel from "../components/RegistryPanel";
+import ClaimVerifyModal from "../components/ClaimVerifyModal";
 
 export default function Home() {
   const toast = useToast();
@@ -15,6 +17,8 @@ export default function Home() {
   const [searchResults, setSearchResults] = useState([]);
   const [loading, setLoading] = useState(false);
   const [mobileChatView, setMobileChatView] = useState("list");
+  const [verifyItem, setVerifyItem] = useState(null);
+  const [notifications, setNotifications] = useState([]);
 
   const currentUser = API.getCurrentUser() || { email: "anonymous" };
 
@@ -34,6 +38,7 @@ export default function Home() {
 
   useEffect(() => {
     loadFoundItems();
+    API.getNotifications().then(d => setNotifications(d.notifications || [])).catch(() => {});
   }, []);
 
   const loadFoundItems = async () => {
@@ -93,14 +98,29 @@ export default function Home() {
     form.append("contact", formData.contact);
     form.append("description", formData.description);
     form.append("category", formData.category);
+    if (reportType === "found") {
+      if (formData.hidden_detail) form.append("hidden_detail", formData.hidden_detail);
+      if (formData.vlm_tags) form.append("vlm_tags", formData.vlm_tags);
+      (formData.extraFiles || []).forEach((ef) => form.append("extra_files", ef));
+    } else if (formData.time_window) {
+      form.append("time_window", formData.time_window);
+    }
     setLoading(true);
     try {
       if (reportType === "found") {
-        await API.reportFound(form);
-        toast.success("Found item reported successfully!");
+        const res = await API.reportFound(form);
+        toast.success(
+          res.proactive_alerts > 0
+            ? `Found item reported! Sent ${res.proactive_alerts} proactive match alert(s).`
+            : "Found item reported successfully!"
+        );
       } else {
-        await API.reportLost(form);
-        toast.success("Lost item reported successfully!");
+        const res = await API.reportLost(form);
+        if (res.immediate_matches && res.immediate_matches.length > 0) {
+          toast.success(`Lost report filed & found ${res.immediate_matches.length} immediate match(es)!`);
+        } else {
+          toast.success("Lost item reported! We'll alert you when a match is found.");
+        }
       }
       setActiveTab("my-reports");
       loadFoundItems();
@@ -189,7 +209,18 @@ export default function Home() {
             ) : (
               <div className="grid grid-4">
                 {foundItems.map((item, idx) => (
-                  <ItemCard key={idx} item={item} />
+                  <div key={idx} className="flex flex-col gap-2">
+                    <ItemCard item={item} />
+                    {item.status !== "lost" && item.status !== "claimed" && (
+                      <button
+                        onClick={() => setVerifyItem(item)}
+                        className="btn-secondary"
+                        style={{ fontSize: "0.75rem", padding: "6px 10px" }}
+                      >
+                        <i className="fas fa-shield-check"></i> Claim & Verify
+                      </button>
+                    )}
+                  </div>
                 ))}
               </div>
             )}
@@ -216,7 +247,7 @@ export default function Home() {
                 </div>
                 <div className="grid grid-4">
                   {searchResults.map((item, idx) => (
-                    <div key={idx} className="relative">
+                    <div key={idx} className="relative flex flex-col gap-2">
                       <ItemCard item={item} />
                       <div className="match-badge">
                         <span className={`badge ${
@@ -227,6 +258,13 @@ export default function Home() {
                           {item.confidence} ({Math.round(item.similarity * 100)}%)
                         </span>
                       </div>
+                      <button
+                        onClick={() => setVerifyItem(item)}
+                        className="btn-primary"
+                        style={{ fontSize: "0.75rem", padding: "6px 10px" }}
+                      >
+                        <i className="fas fa-shield-check"></i> Claim & Verify
+                      </button>
                     </div>
                   ))}
                 </div>
@@ -240,6 +278,42 @@ export default function Home() {
                 <p>Upload an image of your lost item or describe it in natural language. The SigLIP neural network will find matching items.</p>
               </div>
             )}
+          </div>
+        )}
+
+        {/* Belongings Registry & QR Tab */}
+        {activeTab === "registry" && (
+          <div className="animate-slide-up">
+            <RegistryPanel />
+          </div>
+        )}
+
+        {/* Proactive Alerts Tab */}
+        {activeTab === "alerts" && (
+          <div className="animate-slide-up">
+            <div className="card">
+              <div className="card-body" style={{ padding: "var(--space-6)" }}>
+                <div className="section-header" style={{ marginBottom: "var(--space-4)" }}>
+                  <i className="fas fa-bell"></i>
+                  <h3>Proactive Match Alerts</h3>
+                </div>
+                {notifications.length === 0 ? (
+                  <p style={{ color: "var(--text-muted)" }}>No proactive alerts yet. File a lost report or register your belongings with QR tags!</p>
+                ) : (
+                  <div className="space-y-3">
+                    {notifications.map((n) => (
+                      <div key={n.id} style={{ padding: 12, borderRadius: 10, border: "1px solid var(--border)", background: n.is_read ? "transparent" : "rgba(59,130,246,0.06)" }}>
+                        <div className="flex justify-between items-center">
+                          <strong>{n.title}</strong>
+                          <span className="badge badge-info">{n.channel}</span>
+                        </div>
+                        <p style={{ margin: "6px 0 0", fontSize: "0.85rem", color: "var(--text-secondary)" }}>{n.message}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         )}
 
@@ -453,6 +527,22 @@ export default function Home() {
 
 
           <button
+            onClick={() => { setActiveTab("registry"); setSearchResults([]); }}
+            className={`nav-item ${activeTab === "registry" ? "active" : ""}`}
+          >
+            <i className="fas fa-qrcode"></i>
+            <span>QR Registry</span>
+          </button>
+
+          <button
+            onClick={() => { setActiveTab("alerts"); setSearchResults([]); }}
+            className={`nav-item ${activeTab === "alerts" ? "active" : ""}`}
+          >
+            <i className="fas fa-bell"></i>
+            <span>Alerts</span>
+          </button>
+
+          <button
             onClick={() => { setActiveTab("my-reports"); setSearchResults([]); }}
             className={`nav-item ${activeTab === "my-reports" ? "active" : ""}`}
           >
@@ -509,6 +599,14 @@ export default function Home() {
           </button>
         </div>
       </nav>
+
+      {verifyItem && (
+        <ClaimVerifyModal
+          item={verifyItem}
+          onClose={() => setVerifyItem(null)}
+          onSubmitted={loadFoundItems}
+        />
+      )}
     </div>
   );
 }

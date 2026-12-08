@@ -13,3 +13,7 @@ protobuf
 timm
 ftfy
 huggingface_hub
+opencv-python-headless
+qrcode[pil]
+httpx
+numpy
