@@ -94,8 +94,9 @@
 
 /* ---- Typography ---- */
 h1, h2, h3, h4, h5, h6 {
-  font-family: 'Space Grotesk', 'Inter', sans-serif;
+  font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, sans-serif;
   font-weight: 700;
+  letter-spacing: -0.02em;
   line-height: 1.2;
   color: var(--text-primary);
 }
@@ -1719,6 +1720,53 @@ input[type="checkbox"] {
 .tab-switcher button.active {
   background: #1e3a8a !important;
   color: #ffffff !important;
+}
+
+/* Smooth Typography, Focus Rings & Micro-Interactions */
+body, button, input, select, textarea {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+input, select, textarea {
+  border-radius: 10px !important;
+  transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease !important;
+}
+
+input:focus, select:focus, textarea:focus {
+  border-color: #2563eb !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14) !important;
+  outline: none !important;
+}
+
+.card {
+  border-radius: 16px !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 20px rgba(15, 23, 42, 0.04) !important;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1), border-color 240ms ease !important;
+}
+
+.card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06), 0 12px 28px rgba(15, 23, 42, 0.07) !important;
+}
+
+.item-img-container img {
+  transition: transform 350ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.item-img-container:hover img {
+  transform: scale(1.03);
+}
+
+.btn-primary, .btn-secondary, .btn-success, .btn-danger {
+  border-radius: 10px !important;
+  font-weight: 600 !important;
+  letter-spacing: -0.01em;
+  transition: all 180ms cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.nav-item {
+  transition: background-color 180ms ease, color 180ms ease, transform 180ms ease !important;
 }
 
 .btn-primary, .btn-secondary, .btn-success, .btn-danger {
