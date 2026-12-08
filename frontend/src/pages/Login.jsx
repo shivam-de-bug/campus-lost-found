@@ -115,22 +115,30 @@ export default function Login() {
     }}>
       <div className="card animate-slide-up" style={{
         width: "100%",
-        maxWidth: 760,
+        maxWidth: 1140,
         borderRadius: 20,
         overflow: "hidden",
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))",
         padding: 0,
       }}>
-        {/* Top Full-Image Campus Banner (uncropped) */}
-        <div style={{ width: "100%", background: "#f8fafc", borderBottom: "1px solid var(--border)" }}>
+        {/* Left Visual Campus Panel (side-by-side, full uncropped image, no badges) */}
+        <div style={{
+          background: "#e8f2fc",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          borderRight: "1px solid var(--border)",
+        }}>
           <img
             src="/iiitd-campus.jpg"
             alt="IIIT Delhi Campus"
-            style={{ width: "100%", height: "auto", display: "block" }}
+            style={{ width: "100%", height: "auto", maxHeight: "100%", objectFit: "contain", display: "block" }}
           />
         </div>
 
-        {/* Auth Form Panel */}
-        <div style={{ padding: "28px 32px", background: "#ffffff", maxWidth: 460, margin: "0 auto", width: "100%" }}>
+        {/* Right Auth Form Panel */}
+        <div style={{ padding: "32px 28px", background: "#ffffff" }}>
           <div className="tab-switcher mb-5" style={{ width: "100%", maxWidth: "100%" }}>
             <button
               type="button"
