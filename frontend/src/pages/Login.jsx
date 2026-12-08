@@ -115,63 +115,22 @@ export default function Login() {
     }}>
       <div className="card animate-slide-up" style={{
         width: "100%",
-        maxWidth: 980,
+        maxWidth: 760,
         borderRadius: 20,
         overflow: "hidden",
-        display: "grid",
-        gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
         padding: 0,
       }}>
-        {/* Left Visual Campus Panel */}
-        <div style={{
-          position: "relative",
-          minHeight: 280,
-          backgroundImage: "url('/iiitd-campus.jpg')",
-          backgroundSize: "cover",
-          backgroundPosition: "center",
-          display: "flex",
-          flexDirection: "column",
-          justifyContent: "flex-end",
-          padding: 28,
-        }}>
-          <div style={{
-            position: "absolute",
-            inset: 0,
-            background: "linear-gradient(180deg, rgba(15,23,42,0.12) 0%, rgba(15,23,42,0.82) 100%)",
-          }} />
-          <div style={{ position: "relative", zIndex: 1, color: "#ffffff" }}>
-            <div className="flex items-center gap-2 mb-3">
-              <img src="/logo.png" alt="404 Found" style={{ width: 34, height: 34, borderRadius: 8, background: "white", padding: 2 }} />
-              <span style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontWeight: 800, fontSize: "1.15rem" }}>
-                404 Found
-              </span>
-            </div>
-            <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", color: "#ffffff", fontSize: "1.55rem", fontWeight: 800, margin: "0 0 8px", lineHeight: 1.2 }}>
-              IIITD Smart Lost &amp; Found
-            </h2>
-            <p style={{ color: "rgba(255,255,255,0.85)", fontSize: "0.84rem", margin: "0 0 16px" }}>
-              AI-assisted multimodal item recovery, QR belongings registry, and verified Security Desk handovers.
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {["SigLIP2 + Gemini VLM", "QR Registry", "AI Verification"].map((tag) => (
-                <span key={tag} style={{
-                  fontSize: "0.7rem",
-                  fontWeight: 600,
-                  padding: "4px 10px",
-                  borderRadius: 999,
-                  background: "rgba(255,255,255,0.16)",
-                  backdropFilter: "blur(6px)",
-                  border: "1px solid rgba(255,255,255,0.25)",
-                }}>
-                  {tag}
-                </span>
-              ))}
-            </div>
-          </div>
+        {/* Top Full-Image Campus Banner (uncropped) */}
+        <div style={{ width: "100%", background: "#f8fafc", borderBottom: "1px solid var(--border)" }}>
+          <img
+            src="/iiitd-campus.jpg"
+            alt="IIIT Delhi Campus"
+            style={{ width: "100%", height: "auto", display: "block" }}
+          />
         </div>
 
-        {/* Right Auth Form Panel */}
-        <div style={{ padding: "32px 28px", background: "#ffffff" }}>
+        {/* Auth Form Panel */}
+        <div style={{ padding: "28px 32px", background: "#ffffff", maxWidth: 460, margin: "0 auto", width: "100%" }}>
           <div className="tab-switcher mb-5" style={{ width: "100%", maxWidth: "100%" }}>
             <button
               type="button"
