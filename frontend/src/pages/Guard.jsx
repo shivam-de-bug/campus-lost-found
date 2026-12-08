@@ -8,7 +8,7 @@ import ReportForm from "../components/ReportForm";
 import { SkeletonGrid } from "../components/Skeleton";
 import ImageLightbox from "../components/ImageLightbox";
 import CampusChat from "../components/CampusChat";
-import { BoxIcon, PlusCircleIcon, ClipboardCheckIcon, ChatIcon } from "../components/Icons";
+import { BoxIcon, PlusCircleIcon, ClipboardCheckIcon, ChatIcon, ShieldCheckIcon } from "../components/Icons";
 
 export default function Guard() {
   const navigate = useNavigate();
@@ -154,21 +154,24 @@ export default function Guard() {
         {activeTab === "inventory" && (
           <div className="flex justify-between items-start flex-wrap gap-4 mb-6 animate-slide-up">
             <div>
-              <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "clamp(1.3rem, 4vw, 1.8rem)", margin: 0 }}>
-                <i className="fas fa-user-shield mr-2 text-violet"></i>Security Staff Panel
+              <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "clamp(1.3rem, 4vw, 1.8rem)", margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
+                <span style={{ width: 38, height: 38, borderRadius: 10, background: "#f0fdfa", color: "#0f766e", display: "inline-flex", alignItems: "center", justifyContent: "center", border: "1px solid #ccfbf1" }}>
+                  <ShieldCheckIcon size={20} />
+                </span>
+                Security Staff Panel
               </h2>
-              <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", marginTop: "var(--space-1)" }}>
+              <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", marginTop: 6 }}>
                 Campus Gate Inventory &amp; Verified Handover
               </p>
             </div>
             <div className="flex gap-3">
-              <div className="stat-card" style={{ padding: "var(--space-3) var(--space-5)", textAlign: "center", minWidth: 100 }}>
+              <div className="stat-card" style={{ padding: "12px 22px", textAlign: "center", minWidth: 106, background: "#f0fdf4", borderColor: "#bbf7d0" }}>
                 <span className="stat-label">Held</span>
-                <span className="stat-value" style={{ fontSize: "1.5rem" }}>{stats.held}</span>
+                <span className="stat-value" style={{ fontSize: "1.5rem", color: "#0f766e" }}>{stats.held}</span>
               </div>
-              <div className="stat-card" style={{ padding: "var(--space-3) var(--space-5)", textAlign: "center", minWidth: 100 }}>
+              <div className="stat-card" style={{ padding: "12px 22px", textAlign: "center", minWidth: 106, background: "#fefce8", borderColor: "#fde68a" }}>
                 <span className="stat-label">Claimed</span>
-                <span className="stat-value text-success" style={{ fontSize: "1.5rem" }}>{stats.claimed}</span>
+                <span className="stat-value" style={{ fontSize: "1.5rem", color: "#b45309" }}>{stats.claimed}</span>
               </div>
             </div>
           </div>

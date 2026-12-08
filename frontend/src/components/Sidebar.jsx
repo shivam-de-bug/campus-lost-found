@@ -1,17 +1,25 @@
 import { Link, useNavigate } from "react-router-dom";
 import API from "../api/apiClient";
+import {
+  DashboardIcon,
+  BoxIcon,
+  GavelIcon,
+  TrendingUpIcon,
+  FileTextIcon,
+  ChatIcon,
+} from "./Icons";
 
 export default function Sidebar({ activeSection, onSectionChange }) {
   const navigate = useNavigate();
   const user = API.getCurrentUser() || { name: "Admin", email: "admin@iiitd.ac.in", role: "admin" };
 
   const sections = [
-    { id: "dashboard", icon: "fa-chart-pie", title: "Dashboard" },
-    { id: "items", icon: "fa-boxes-stacked", title: "Items" },
-    { id: "disputes", icon: "fa-gavel", title: "Disputes" },
-    { id: "analytics", icon: "fa-chart-line", title: "Trends" },
-    { id: "reports", icon: "fa-file-invoice", title: "Reports" },
-    { id: "chat", icon: "fa-comments", title: "Chat" },
+    { id: "dashboard", Icon: DashboardIcon, title: "Dashboard" },
+    { id: "items", Icon: BoxIcon, title: "Items" },
+    { id: "disputes", Icon: GavelIcon, title: "Disputes" },
+    { id: "analytics", Icon: TrendingUpIcon, title: "Trends" },
+    { id: "reports", Icon: FileTextIcon, title: "Reports" },
+    { id: "chat", Icon: ChatIcon, title: "Chat" },
   ];
 
   const handleLogout = () => {
@@ -36,16 +44,19 @@ export default function Sidebar({ activeSection, onSectionChange }) {
       <div className="sidebar-nav-links">
 
         {/* Admin Sections */}
-        {sections.map((section) => (
-          <button
-            key={section.id}
-            onClick={() => onSectionChange(section.id)}
-            className={`nav-item ${activeSection === section.id ? "active" : ""}`}
-          >
-            <i className={`fas ${section.icon}`}></i>
-            <span>{section.title}</span>
-          </button>
-        ))}
+        {sections.map((section) => {
+          const IconComp = section.Icon;
+          return (
+            <button
+              key={section.id}
+              onClick={() => onSectionChange(section.id)}
+              className={`nav-item ${activeSection === section.id ? "active" : ""}`}
+            >
+              <IconComp />
+              <span>{section.title}</span>
+            </button>
+          );
+        })}
       </div>
 
       {/* User Profile & Logout - Desktop Only */}

@@ -5,6 +5,20 @@ import API from "../api/apiClient";
 import { useToast } from "../components/ToastContext";
 import Sidebar from "../components/Sidebar";
 import CampusChat from "../components/CampusChat";
+import {
+  BoxIcon,
+  UsersIcon,
+  GavelIcon,
+  CheckCircleIcon,
+  TrendingUpIcon,
+  ClockIcon,
+  BoltIcon,
+  FileTextIcon,
+  DownloadIcon,
+  TrashIcon,
+  UndoIcon,
+  ShieldCheckIcon,
+} from "../components/Icons";
 
 export default function Admin() {
   const navigate = useNavigate();
@@ -302,24 +316,27 @@ export default function Admin() {
               {/* 4 KPI Cards */}
               <div className="grid grid-4">
                 {[
-                  { label: "Total Items", value: stats.total, icon: "fa-box", color: "var(--primary-subtle)", iconColor: "var(--primary-light)", meta: `${stats.held} active held` },
-                  { label: "Active Users", value: stats.activeUsers, icon: "fa-users", color: "var(--info-subtle)", iconColor: "#0f766e", meta: "Registered members" },
-                  { label: "Open Disputes", value: stats.disputed, icon: "fa-gavel", color: "var(--danger-subtle)", iconColor: "var(--danger)", meta: "Requires review" },
-                  { label: "Recovery Rate", value: `${stats.total > 0 ? Math.round((stats.claimed / stats.total) * 100) : 0}%`, icon: "fa-circle-check", color: "var(--success-subtle)", iconColor: "var(--success)", meta: `${stats.claimed} handed over` },
-                ].map((s, i) => (
-                  <div key={i} className="stat-card">
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <p className="stat-label">{s.label}</p>
-                        <p className="stat-value">{s.value}</p>
+                  { label: "Total Items", value: stats.total, Icon: BoxIcon, color: "var(--primary-subtle)", iconColor: "#0f766e", meta: `${stats.held} active held` },
+                  { label: "Active Users", value: stats.activeUsers, Icon: UsersIcon, color: "var(--info-subtle)", iconColor: "#0f766e", meta: "Registered members" },
+                  { label: "Open Disputes", value: stats.disputed, Icon: GavelIcon, color: "var(--danger-subtle)", iconColor: "var(--danger)", meta: "Requires review" },
+                  { label: "Recovery Rate", value: `${stats.total > 0 ? Math.round((stats.claimed / stats.total) * 100) : 0}%`, Icon: CheckCircleIcon, color: "var(--success-subtle)", iconColor: "var(--success)", meta: `${stats.claimed} handed over` },
+                ].map((s, i) => {
+                  const StatIcon = s.Icon;
+                  return (
+                    <div key={i} className="stat-card">
+                      <div className="flex justify-between items-start">
+                        <div>
+                          <p className="stat-label">{s.label}</p>
+                          <p className="stat-value">{s.value}</p>
+                        </div>
+                        <div className="stat-icon" style={{ background: s.color, color: s.iconColor }}>
+                          <StatIcon size={20} />
+                        </div>
                       </div>
-                      <div className="stat-icon" style={{ background: s.color, color: s.iconColor }}>
-                        <i className={`fas ${s.icon}`}></i>
-                      </div>
+                      <p className="stat-meta"><span style={{ color: s.iconColor, fontWeight: 700 }}>{s.meta}</span></p>
                     </div>
-                    <p className="stat-meta"><span style={{ color: s.iconColor, fontWeight: 700 }}>{s.meta}</span></p>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
               {/* Chart + Recent Activity Split */}
@@ -594,22 +611,22 @@ export default function Admin() {
                             <td onClick={(e) => e.stopPropagation()}>
                               <div className="flex gap-2 justify-center">
                                 {item.status !== "claimed" && (
-                                  <button onClick={() => handleUpdateStatus(item.filename, "claimed", "Verified Owner", "CLAIMED_BY_ADMIN")} className="btn-icon" style={{ color: "var(--success)", background: "var(--success-subtle)", borderColor: "rgba(16,185,129,0.15)" }} title="Mark Claimed">
-                                    <i className="fas fa-circle-check"></i>
+                                  <button onClick={() => handleUpdateStatus(item.filename, "claimed", "Verified Owner", "CLAIMED_BY_ADMIN")} className="btn-icon" style={{ color: "var(--success)", background: "var(--success-subtle)", borderColor: "rgba(16,185,129,0.18)" }} title="Mark Claimed">
+                                    <CheckCircleIcon size={15} />
                                   </button>
                                 )}
                                 {(item.status === "held" || !item.status) && (
-                                  <button onClick={() => handleUpdateStatus(item.filename, "disputed")} className="btn-icon" style={{ color: "var(--danger)", background: "var(--danger-subtle)", borderColor: "rgba(239,68,68,0.15)" }} title="Flag Disputed">
-                                    <i className="fas fa-gavel"></i>
+                                  <button onClick={() => handleUpdateStatus(item.filename, "disputed")} className="btn-icon" style={{ color: "var(--danger)", background: "var(--danger-subtle)", borderColor: "rgba(239,68,68,0.18)" }} title="Flag Disputed">
+                                    <GavelIcon size={15} />
                                   </button>
                                 )}
                                 {(item.status === "disputed" || item.status === "claimed") && (
                                   <button onClick={() => handleUpdateStatus(item.filename, "held")} className="btn-icon" title="Restore Held">
-                                    <i className="fas fa-undo"></i>
+                                    <UndoIcon />
                                   </button>
                                 )}
-                                <button onClick={() => handleDeleteItem(item.filename)} className="btn-icon" style={{ color: "var(--danger)", background: "var(--danger-subtle)", borderColor: "rgba(239,68,68,0.15)" }} title="Delete Item">
-                                  <i className="fas fa-trash-can"></i>
+                                <button onClick={() => handleDeleteItem(item.filename)} className="btn-icon" style={{ color: "var(--danger)", background: "var(--danger-subtle)", borderColor: "rgba(239,68,68,0.18)" }} title="Delete Item">
+                                  <TrashIcon />
                                 </button>
                               </div>
                             </td>

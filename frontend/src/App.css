@@ -2350,6 +2350,23 @@ input:focus, select:focus, textarea:focus {
   display: none;
 }
 
+.stat-card {
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+}
+
+.stat-card:hover {
+  border-color: #99f6e4;
+  box-shadow: 0 6px 18px rgba(15, 118, 110, 0.08);
+}
+
+.data-table tbody tr {
+  transition: background-color 150ms ease;
+}
+
+.data-table tbody tr:hover {
+  background-color: #f8fafc;
+}
+
 .desktop-campus-blend {
   position: relative;
   height: 195px;
