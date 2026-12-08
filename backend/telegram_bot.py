@@ -547,6 +547,6 @@ class TelegramBotHandler:
             chat_id,
             "<b>Verification Submitted!</b>\n"
             f"AI Verification: <b>{verdict_text}</b>\n"
-            "An admin will review and finalize your claim shortly.",
+            "A Security Guard will review and finalize your claim shortly.",
             inline_markup=START_INLINE,
         )

@@ -687,21 +687,9 @@ export default function Admin() {
                             </td>
                             <td onClick={(e) => e.stopPropagation()}>
                               <div className="flex gap-2 justify-center">
-                                {item.status !== "claimed" && (
-                                  <button onClick={() => handleUpdateStatus(item.filename, "claimed", "Verified Owner", "CLAIMED_BY_ADMIN")} className="btn-icon" style={{ color: "var(--success)", background: "var(--success-subtle)", borderColor: "rgba(16,185,129,0.18)" }} title="Mark Claimed">
-                                    <CheckCircleIcon size={15} />
-                                  </button>
-                                )}
-                                {(item.status === "held" || !item.status) && (
-                                  <button onClick={() => handleUpdateStatus(item.filename, "disputed")} className="btn-icon" style={{ color: "var(--danger)", background: "var(--danger-subtle)", borderColor: "rgba(239,68,68,0.18)" }} title="Flag Disputed">
-                                    <GavelIcon size={15} />
-                                  </button>
-                                )}
-                                {(item.status === "disputed" || item.status === "claimed") && (
-                                  <button onClick={() => handleUpdateStatus(item.filename, "held")} className="btn-icon" title="Restore Held">
-                                    <UndoIcon />
-                                  </button>
-                                )}
+                                <button onClick={() => setDetailItem(item)} className="btn-icon" title="View Details">
+                                  <i className="fas fa-eye" style={{ fontSize: "0.8rem" }}></i>
+                                </button>
                                 <button onClick={() => handleDeleteItem(item.filename)} className="btn-icon" style={{ color: "var(--danger)", background: "var(--danger-subtle)", borderColor: "rgba(239,68,68,0.18)" }} title="Delete Item">
                                   <TrashIcon />
                                 </button>
@@ -715,11 +703,11 @@ export default function Admin() {
                 )}
               </div>
 
-              {/* AI Agent Claim Verifications (Admin Final Decision) */}
+              {/* AI Agent Claim Verifications (Monitoring Only — Guard Finalizes) */}
               <div className="card-body" style={{ padding: "var(--space-6)", borderTop: "1px solid var(--border)" }}>
                 <div className="section-header mb-4">
                   <i className="fas fa-robot"></i>
-                  <h3>AI Agent Claim Verifications</h3>
+                  <h3>AI Agent Claim Verifications (Monitoring)</h3>
                 </div>
                 {claims.length === 0 ? (
                   <p style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>No ownership verification claims submitted yet.</p>
@@ -743,23 +731,13 @@ export default function Admin() {
                                   {c.recommendation === "accept" ? "AI: PASSED" : "AI: FAILED"}
                                 </span>
                                 <span className={`badge ${c.admin_decision === "approved" || c.admin_decision === "auto_approved" ? "badge-success" : c.admin_decision === "rejected" ? "badge-danger" : "badge-info"}`}>
-                                  Admin: {String(c.admin_decision || "pending").toUpperCase()}
+                                  Guard: {String(c.admin_decision || "pending").toUpperCase()}
                                 </span>
                               </div>
                             </div>
-                            {(!c.admin_decision || c.admin_decision === "pending") && (
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <span style={{ fontSize: "0.75rem", fontWeight: 600, color: "var(--text-secondary)" }}>
-                                  Approve or reject?
-                                </span>
-                                <button disabled={actionLoading} onClick={() => handleDecideClaim(c.id, "approved")} className="btn-success" style={{ padding: "6px 12px", fontSize: "0.75rem" }}>
-                                  Approve Claim
-                                </button>
-                                <button disabled={actionLoading} onClick={() => handleDecideClaim(c.id, "rejected")} className="btn-danger" style={{ padding: "6px 12px", fontSize: "0.75rem" }}>
-                                  Reject Claim
-                                </button>
-                              </div>
-                            )}
+                            <span style={{ fontSize: "0.74rem", color: "var(--text-muted)", fontWeight: 600 }}>
+                              Handled by Security Guard Desk
+                            </span>
                           </div>
                           {c.reasoning && <p style={{ fontSize: "0.8rem", color: "var(--text-secondary)", marginTop: 8 }}>{c.reasoning}</p>}
                           {qaList.length > 0 && (
@@ -922,13 +900,8 @@ export default function Admin() {
                           <p style={{ margin: "2px 0 0", fontSize: "0.75rem", color: "var(--text-muted)" }}>{inspectorCase.data.location}</p>
                         </div>
                       </div>
-                      <div className="flex gap-2">
-                        <button onClick={() => setSelectedDispute(inspectorCase.data)} className="btn-primary flex-1" style={{ padding: "8px 12px", fontSize: "0.78rem", background: "#0f766e" }}>
-                          Resolve Dispute
-                        </button>
-                        <button onClick={() => { handleUpdateStatus(inspectorCase.data.filename, "held"); setInspectorCase(null); }} className="btn-secondary flex-1" style={{ padding: "8px 12px", fontSize: "0.78rem" }}>
-                          Restore Held
-                        </button>
+                      <div style={{ padding: "10px 12px", borderRadius: 10, background: "#fef2f2", border: "1px solid #fecaca", fontSize: "0.78rem", color: "#991b1b" }}>
+                        Dispute resolution and handover are handled by the Security Guard Desk.
                       </div>
                     </div>
                   ) : (
@@ -959,21 +932,9 @@ export default function Admin() {
                               ))}
                             </div>
                           )}
-                          {(!c.admin_decision || c.admin_decision === "pending") && (
-                            <div className="space-y-2 pt-1">
-                              <div style={{ fontSize: "0.78rem", fontWeight: 600, color: "var(--text-primary)" }}>
-                                Do you want to approve or reject this claim?
-                              </div>
-                              <div className="flex gap-2">
-                                <button disabled={actionLoading} onClick={() => handleDecideClaim(c.id, "approved")} className="btn-success flex-1" style={{ padding: "8px 12px", fontSize: "0.78rem" }}>
-                                  Approve Claim
-                                </button>
-                                <button disabled={actionLoading} onClick={() => handleDecideClaim(c.id, "rejected")} className="btn-danger flex-1" style={{ padding: "8px 12px", fontSize: "0.78rem" }}>
-                                  Reject Claim
-                                </button>
-                              </div>
-                            </div>
-                          )}
+                          <div style={{ padding: "10px 12px", borderRadius: 10, background: "#f8fafc", border: "1px solid #e2e8f0", fontSize: "0.78rem", color: "var(--text-secondary)" }}>
+                            Guard Decision: <strong>{String(c.admin_decision || "pending").toUpperCase()}</strong>
+                          </div>
                         </div>
                       );
                     })()
@@ -1394,8 +1355,6 @@ export default function Admin() {
           item={detailItem}
           onClose={() => setDetailItem(null)}
           role="admin"
-          onAdminMarkClaimed={(it) => handleUpdateStatus(it.filename, "claimed", "Verified Owner", "CLAIMED_BY_ADMIN")}
-          onAdminFlagDisputed={(it) => handleUpdateStatus(it.filename, "disputed")}
           onAdminDelete={(it) => handleDeleteItem(it.filename)}
         />
       )}

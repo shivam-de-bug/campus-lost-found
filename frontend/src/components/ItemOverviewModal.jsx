@@ -480,7 +480,7 @@ export default function ItemOverviewModal({
 
           {role === "guard" && (
             <>
-              {(item.status === "held" || !item.status) && onGuardHandover ? (
+              {(item.status === "held" || item.status === "disputed" || !item.status) && onGuardHandover ? (
                 <button
                   type="button"
                   onClick={() => {
@@ -490,7 +490,8 @@ export default function ItemOverviewModal({
                   className="btn-primary"
                   style={{ flex: 1, background: "#0f766e", borderRadius: 10, padding: "10px 14px" }}
                 >
-                  <i className="fas fa-hand-holding-hand mr-1"></i> Process Claim Handover
+                  <i className={`fas ${item.status === "disputed" ? "fa-gavel" : "fa-hand-holding-hand"} mr-1`}></i>
+                  {item.status === "disputed" ? "Resolve Dispute" : "Process Claim Handover"}
                 </button>
               ) : (
                 <button

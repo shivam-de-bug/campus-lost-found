@@ -122,7 +122,7 @@ export default function ClaimVerifyModal({ item, onClose, onSubmitted }) {
                   <i className="fas fa-user-shield mr-2"></i>In-Person Verification Required
                 </p>
                 <p style={{ margin: "6px 0 0", fontSize: "0.85rem", lineHeight: 1.5 }}>
-                  {blockedReason || "You have already attempted the AI interview for this item. Please claim it by meeting an Admin or Security Guard in person with your campus ID."}
+                  {blockedReason || "You have already attempted the AI interview for this item. Please claim it by meeting a Security Guard in person with your campus ID."}
                 </p>
               </div>
               <button onClick={onClose} className="btn-primary btn-full" style={{ background: "#0f766e" }}>Close</button>
@@ -145,8 +145,8 @@ export default function ClaimVerifyModal({ item, onClose, onSubmitted }) {
                 {result.auto_approved
                   ? "Your ownership verification is approved! Please visit the Security Desk with your student ID for physical handover."
                   : result.recommendation === "reject"
-                  ? "Please claim this item in person by meeting an Admin or Security Guard with your campus ID."
-                  : "Your claim has been routed to the Campus Admin or Security Guard for in-person verification."}
+                  ? "Please claim this item in person by meeting a Security Guard with your campus ID."
+                  : "Your claim has been routed to the Security Guard for verification."}
               </p>
               <button onClick={onClose} className="btn-secondary btn-full">Done</button>
             </div>

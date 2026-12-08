@@ -529,8 +529,8 @@ async def vlm_auto_tag(
 # ======================================================================
 @app.post("/api/items/{filename}/status")
 def update_item_status(filename: str, req: StatusRequest, user: dict = Depends(get_current_user)):
-    if user["role"] not in ["admin", "guard"] and req.status != "disputed":
-        raise HTTPException(status_code=403, detail="Permission denied")
+    if user["role"] != "guard" and req.status != "disputed":
+        raise HTTPException(status_code=403, detail="Only Security Guards can process handovers and item status changes")
 
     updated = db.update_item_status(filename, req.status, req.claimed_by, req.claimed_by_name, user["email"])
     if not updated:
@@ -577,7 +577,7 @@ def raise_item_dispute(filename: str, req: Optional[DisputeRequest] = None, user
 
     reason_text = f" Reason: {req.reason.strip()}" if (req and req.reason and req.reason.strip()) else ""
     for u in db.get_all_users():
-        if u.get("role") == "admin":
+        if u.get("role") in ("guard", "admin"):
             notifier.notify_user(
                 user_email=u["email"],
                 title=f"Dispute Raised: {item.get('description') or filename}",
@@ -938,8 +938,8 @@ def list_claims(user: dict = Depends(get_current_user)):
 
 @app.post("/api/claims/{claim_id}/decide")
 def decide_claim(claim_id: int, req: ClaimDecisionRequest, user: dict = Depends(get_current_user)):
-    if user["role"] != "admin":
-        raise HTTPException(status_code=403, detail="Only admins make the final claim decision")
+    if user["role"] != "guard":
+        raise HTTPException(status_code=403, detail="Only Security Guards verify and decide claims")
     if req.decision not in ("approved", "rejected"):
         raise HTTPException(status_code=400, detail="Decision must be 'approved' or 'rejected'")
 

@@ -9,7 +9,7 @@ import { SkeletonGrid } from "../components/Skeleton";
 import ImageLightbox from "../components/ImageLightbox";
 import CampusChat from "../components/CampusChat";
 import ItemOverviewModal from "../components/ItemOverviewModal";
-import { BoxIcon, PlusCircleIcon, ClipboardCheckIcon, ChatIcon, ShieldCheckIcon } from "../components/Icons";
+import { BoxIcon, PlusCircleIcon, ClipboardCheckIcon, ChatIcon, ShieldCheckIcon, GavelIcon } from "../components/Icons";
 
 export default function Guard() {
   const navigate = useNavigate();
@@ -19,6 +19,7 @@ export default function Guard() {
   const [activeTab, setActiveTab] = useState("inventory");
   const [selectedItem, setSelectedItem] = useState(null);
   const [detailItem, setDetailItem] = useState(null);
+  const [claims, setClaims] = useState([]);
   const [lightboxImg, setLightboxImg] = useState(null);
 
   const [claimantName, setClaimantName] = useState("");
@@ -40,9 +41,13 @@ export default function Guard() {
   const loadInventory = async () => {
     setLoading(true);
     try {
-      const data = await API.getAllFound();
+      const [data, claimsData] = await Promise.all([
+        API.getAllFound(),
+        API.getClaims().catch(() => ({ claims: [] })),
+      ]);
       const allItems = data.items || [];
       setItems(allItems);
+      setClaims(claimsData.claims || []);
       setStats({
         held: allItems.filter(i => i.status === "held" || !i.status).length,
         claimed: allItems.filter(i => i.status === "claimed").length,
@@ -50,6 +55,19 @@ export default function Guard() {
     } catch (error) {
       console.error("Error loading items:", error);
     } finally { setLoading(false); }
+  };
+
+  const handleDecideClaim = async (claimId, decision) => {
+    setActionLoading(true);
+    try {
+      await API.decideClaim(claimId, decision);
+      toast.success(`Claim ${decision} successfully!`);
+      loadInventory();
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setActionLoading(false);
+    }
   };
 
   const handleReportIntake = async (formData, reportFile, reportType = "found") => {
@@ -388,6 +406,127 @@ export default function Guard() {
           </div>
         )}
 
+        {/* Claims & Disputes Tab */}
+        {activeTab === "disputes" && (
+          <div className="space-y-6 animate-slide-up">
+            <div>
+              <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.6rem", margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
+                <GavelIcon size={22} />
+                Claims &amp; Disputes
+              </h2>
+              <p style={{ color: "var(--text-muted)", fontSize: "0.84rem", margin: "4px 0 0" }}>
+                Verify ownership claims and resolve disputed items at the Security Desk.
+              </p>
+            </div>
+
+            {/* Flagged Disputes */}
+            <div className="card" style={{ padding: "var(--space-5)" }}>
+              <div className="section-header">
+                <i className="fas fa-triangle-exclamation text-danger"></i>
+                <h3>Flagged Disputes ({items.filter((i) => i.status === "disputed").length})</h3>
+              </div>
+              {items.filter((i) => i.status === "disputed").length === 0 ? (
+                <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", margin: 0 }}>No open disputes right now.</p>
+              ) : (
+                <div className="space-y-3">
+                  {items.filter((i) => i.status === "disputed").map((item, idx) => (
+                    <div
+                      key={idx}
+                      onClick={() => setDetailItem(item)}
+                      className="flex items-center justify-between gap-3 flex-wrap"
+                      style={{ padding: "12px 14px", borderRadius: 12, border: "1px solid #fecaca", background: "#fef2f2", cursor: "pointer" }}
+                    >
+                      <div className="flex items-center gap-3" style={{ minWidth: 0 }}>
+                        <img
+                          src={API.getImageUrl(item.filename)}
+                          alt=""
+                          style={{ width: 46, height: 46, borderRadius: 9, objectFit: "cover", border: "1px solid var(--border)" }}
+                          onError={(e) => { e.target.src = "/placeholder.svg"; }}
+                        />
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontWeight: 700, fontSize: "0.88rem" }} className="truncate">{item.description || "Disputed Item"}</div>
+                          <div style={{ fontSize: "0.74rem", color: "var(--text-muted)" }}>{item.location} · {item.category || "Others"}</div>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedItem(item);
+                        }}
+                        className="btn-primary"
+                        style={{ padding: "7px 14px", fontSize: "0.78rem", background: "#0f766e" }}
+                      >
+                        <i className="fas fa-gavel mr-1"></i> Resolve Dispute
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* AI Agent Claim Verifications */}
+            <div className="card" style={{ padding: "var(--space-5)" }}>
+              <div className="section-header">
+                <i className="fas fa-shield-check" style={{ color: "#0f766e" }}></i>
+                <h3>Ownership Claim Verifications ({claims.length})</h3>
+              </div>
+              {claims.length === 0 ? (
+                <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", margin: 0 }}>No ownership claims submitted yet.</p>
+              ) : (
+                <div className="space-y-3">
+                  {claims.map((c) => {
+                    const qaList = (() => {
+                      try {
+                        const qs = JSON.parse(c.questions_json || "[]");
+                        const ans = JSON.parse(c.answers_json || "[]");
+                        return qs.map((q, idx) => ({ q, a: ans[idx] || "Pending" }));
+                      } catch { return []; }
+                    })();
+                    return (
+                      <div key={c.id} style={{ padding: "var(--space-4)", borderRadius: 12, border: "1px solid var(--border)", background: "var(--bg-surface)" }}>
+                        <div className="flex justify-between items-start gap-4 flex-wrap">
+                          <div>
+                            <strong>{c.item_filename}</strong> · Claimant: {c.claimant_name} ({c.claimant_email})
+                            <div className="flex gap-2 mt-2 flex-wrap">
+                              <span className={`badge ${c.recommendation === "accept" ? "badge-success" : "badge-danger"}`}>
+                                {c.recommendation === "accept" ? "AI: PASSED" : "AI: FAILED"}
+                              </span>
+                              <span className={`badge ${c.admin_decision === "approved" || c.admin_decision === "auto_approved" ? "badge-success" : c.admin_decision === "rejected" ? "badge-danger" : "badge-info"}`}>
+                                Guard: {String(c.admin_decision || "pending").toUpperCase()}
+                              </span>
+                            </div>
+                          </div>
+                          {(!c.admin_decision || c.admin_decision === "pending") && (
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span style={{ fontSize: "0.75rem", fontWeight: 600, color: "var(--text-secondary)" }}>
+                                Approve or reject?
+                              </span>
+                              <button disabled={actionLoading} onClick={() => handleDecideClaim(c.id, "approved")} className="btn-success" style={{ padding: "6px 12px", fontSize: "0.75rem" }}>
+                                Approve Claim
+                              </button>
+                              <button disabled={actionLoading} onClick={() => handleDecideClaim(c.id, "rejected")} className="btn-danger" style={{ padding: "6px 12px", fontSize: "0.75rem" }}>
+                                Reject Claim
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                        {qaList.length > 0 && (
+                          <div className="mt-3 space-y-1" style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
+                            {qaList.map((pair, i) => (
+                              <div key={i}><strong>Q{i + 1}:</strong> {pair.q} — <em>{pair.a}</em></div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* Chat */}
         {activeTab === "chat" && <CampusChat portalRole="guard" />}
       </main>
@@ -483,6 +622,10 @@ export default function Guard() {
           <button onClick={() => setActiveTab("logs")} className={`nav-item ${activeTab === "logs" ? "active" : ""}`}>
             <ClipboardCheckIcon />
             <span>Logs</span>
+          </button>
+          <button onClick={() => setActiveTab("disputes")} className={`nav-item ${activeTab === "disputes" ? "active" : ""}`}>
+            <GavelIcon />
+            <span>Disputes</span>
           </button>
           <button onClick={() => setActiveTab("chat")} className={`nav-item ${activeTab === "chat" ? "active" : ""}`}>
             <ChatIcon />
