@@ -922,7 +922,10 @@ async def telegram_webhook(request: Request):
 
 @app.get("/api/telegram/status")
 def telegram_status():
-    return {"configured": bool(tg_handler.token)}
+    return {
+        "configured": bool(tg_handler.token),
+        "valid_format": ":" in tg_handler.token,
+    }
 
 
 @app.get("/api/analytics")
