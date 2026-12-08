@@ -423,6 +423,15 @@ export default function Home() {
 
             {/* Right Rail (hidden on mobile) */}
             <div className="space-y-4 mobile-hide-rail">
+              {/* Top-Right Campus Photo */}
+              <div className="card desktop-only-block" style={{ overflow: "hidden", padding: 0, borderRadius: 16 }}>
+                <img
+                  src="/campus-bg.jpg"
+                  alt="IIIT Delhi Campus"
+                  style={{ width: "100%", height: 175, objectFit: "cover", objectPosition: "center", display: "block" }}
+                />
+              </div>
+
               {/* My Alerts */}
               <div className="card" style={{ padding: "var(--space-4)" }}>
                 <div className="flex justify-between items-center mb-3">
