@@ -48,11 +48,11 @@ export default function Login() {
       if (isRegister) {
         const data = await API.register(email, password, name, rollNumber, role);
         toast.success("Registration successful! Redirecting...");
-        setTimeout(() => redirectUser(data.user.role), 1000);
+        setTimeout(() => redirectUser(data.user.role), 800);
       } else {
         const data = await API.login(email, password);
         toast.success("Login successful! Redirecting...");
-        setTimeout(() => redirectUser(data.user.role), 1000);
+        setTimeout(() => redirectUser(data.user.role), 800);
       }
     } catch (err) {
       toast.error(err.message || "An error occurred during authentication");
@@ -91,7 +91,7 @@ export default function Login() {
           },
         });
         window.google.accounts.id.renderButton(googleBtnRef.current, {
-          theme: "filled_black",
+          theme: "outline",
           size: "large",
           width: 360,
           text: "continue_with",
@@ -105,144 +105,153 @@ export default function Login() {
   }, [googleClientId]);
 
   return (
-    <div className="page flex flex-col justify-center items-center relative overflow-hidden" style={{ padding: "var(--space-4)" }}>
-      {/* Animated background blobs */}
-      <div className="bg-blob bg-blob-1"></div>
-      <div className="bg-blob bg-blob-2"></div>
-      <div className="bg-blob bg-blob-3"></div>
-
-      {/* Brand Header */}
-      <div className="animate-slide-up" style={{ zIndex: 10, marginBottom: "var(--space-8)", textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center" }}>
-        <img src="/logo.png" alt="404 Found Logo" style={{
-          width: 56,
-          height: 56,
-          borderRadius: "var(--radius-xl)",
-          objectFit: "contain",
-          boxShadow: "var(--shadow-glow-lg)",
-          marginBottom: "var(--space-4)",
-          border: "1px solid rgba(255,255,255,0.1)",
-          transition: "transform var(--transition-base)",
-          cursor: "pointer",
-        }} />
-        <h1 className="gradient-text" style={{
-          fontFamily: "'Plus Jakarta Sans', sans-serif",
-          fontSize: "2.5rem",
-          fontWeight: 900,
-          margin: 0,
-          letterSpacing: "-0.02em",
-        }}>
-          404 Found
-        </h1>
-        <p style={{ color: "var(--primary-light)", fontSize: "0.85rem", fontWeight: 500, marginTop: "var(--space-1)" }}>
-          Intelligent Campus Lost & Found System
-        </p>
-      </div>
-
-      {/* Main Card */}
-      <div className="glass animate-scale-in" style={{
-        zIndex: 10,
+    <div style={{
+      minHeight: "100vh",
+      background: "#f4f7fb",
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      padding: "24px 16px",
+    }}>
+      <div className="card animate-slide-up" style={{
         width: "100%",
-        maxWidth: 460,
-        padding: "var(--space-8)",
-        borderRadius: "var(--radius-2xl)",
-        boxShadow: "var(--shadow-xl)",
+        maxWidth: 980,
+        borderRadius: 20,
+        overflow: "hidden",
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
+        padding: 0,
       }}>
-
-        {/* Toggle Login/Register */}
-        <div className="tab-switcher mb-6">
-          <button
-            type="button"
-            onClick={() => { setIsRegister(false); setEmail(""); setPassword(""); setName(""); setRollNumber(""); }}
-            className={!isRegister ? "active" : ""}
-          >
-            Sign In
-          </button>
-          <button
-            type="button"
-            onClick={() => { setIsRegister(true); setEmail(""); setPassword(""); setName(""); setRollNumber(""); }}
-            className={isRegister ? "active" : ""}
-          >
-            Create Account
-          </button>
-        </div>
-
-        {/* Form Header */}
-        <div style={{ textAlign: "center", marginBottom: "var(--space-6)" }}>
-          <h2 style={{ fontSize: "1.4rem", marginBottom: "var(--space-2)" }}>
-            {isRegister ? "Start Your Journey" : "Welcome Back"}
-          </h2>
-          <p style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>
-            {isRegister ? "Sign up to register lost or found items" : "Access your campus dashboard"}
-          </p>
-        </div>
-
-        {/* Role Selector */}
-        <div className="mb-5">
-          <label style={{ display: "block", fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-muted)", marginBottom: 10 }}>
-            Select Role
-          </label>
-          <div className="role-grid">
-            {[
-              { id: "student", label: "Student", icon: "fa-user-graduate" },
-              { id: "guard", label: "Guard", icon: "fa-user-shield" },
-              { id: "admin", label: "Admin", icon: "fa-shield-halved" },
-            ].map((r) => (
-              <button
-                key={r.id}
-                type="button"
-                onClick={() => setRole(r.id)}
-                className={`role-card ${role === r.id ? "active" : ""}`}
-              >
-                <i className={`fas ${r.icon}`}></i>
-                <span>{r.label}</span>
-              </button>
-            ))}
+        {/* Left Visual Campus Panel */}
+        <div style={{
+          position: "relative",
+          minHeight: 280,
+          backgroundImage: "url('/iiitd-campus.jpg')",
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+          display: "flex",
+          flexDirection: "column",
+          justifyContent: "flex-end",
+          padding: 28,
+        }}>
+          <div style={{
+            position: "absolute",
+            inset: 0,
+            background: "linear-gradient(180deg, rgba(15,23,42,0.12) 0%, rgba(15,23,42,0.82) 100%)",
+          }} />
+          <div style={{ position: "relative", zIndex: 1, color: "#ffffff" }}>
+            <div className="flex items-center gap-2 mb-3">
+              <img src="/logo.png" alt="404 Found" style={{ width: 34, height: 34, borderRadius: 8, background: "white", padding: 2 }} />
+              <span style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontWeight: 800, fontSize: "1.15rem" }}>
+                404 Found
+              </span>
+            </div>
+            <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", color: "#ffffff", fontSize: "1.55rem", fontWeight: 800, margin: "0 0 8px", lineHeight: 1.2 }}>
+              IIITD Smart Lost &amp; Found
+            </h2>
+            <p style={{ color: "rgba(255,255,255,0.85)", fontSize: "0.84rem", margin: "0 0 16px" }}>
+              AI-assisted multimodal item recovery, QR belongings registry, and verified Security Desk handovers.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {["SigLIP2 + Gemini VLM", "QR Registry", "AI Verification"].map((tag) => (
+                <span key={tag} style={{
+                  fontSize: "0.7rem",
+                  fontWeight: 600,
+                  padding: "4px 10px",
+                  borderRadius: 999,
+                  background: "rgba(255,255,255,0.16)",
+                  backdropFilter: "blur(6px)",
+                  border: "1px solid rgba(255,255,255,0.25)",
+                }}>
+                  {tag}
+                </span>
+              ))}
+            </div>
           </div>
         </div>
 
-        {/* Quick Demo Credentials */}
-        <div className="dev-banner mb-5">
-          <div>
-            <p style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--text-primary)" }}>Developer Tools</p>
-            <p style={{ fontSize: "0.65rem", color: "var(--text-muted)" }}>Auto-fill verified demo accounts</p>
+        {/* Right Auth Form Panel */}
+        <div style={{ padding: "32px 28px", background: "#ffffff" }}>
+          <div className="tab-switcher mb-5" style={{ width: "100%", maxWidth: "100%" }}>
+            <button
+              type="button"
+              onClick={() => { setIsRegister(false); setEmail(""); setPassword(""); setName(""); setRollNumber(""); }}
+              className={!isRegister ? "active" : ""}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => { setIsRegister(true); setEmail(""); setPassword(""); setName(""); setRollNumber(""); }}
+              className={isRegister ? "active" : ""}
+            >
+              Create Account
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => handlePreFill(role)}
-            style={{
-              background: "var(--primary-subtle)",
-              border: "1px solid #dbeafe",
-              color: "var(--primary-light)",
-              padding: "6px 12px",
-              borderRadius: "var(--radius-lg)",
-              fontSize: "0.75rem",
-              fontWeight: 600,
-            }}
-          >
-            <i className="fas fa-magic mr-1"></i>Auto Fill
-          </button>
-        </div>
 
-        {/* Auth Form */}
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {isRegister && (
-            <div>
-              <label style={{ display: "block", fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-muted)", marginBottom: 6 }}>
-                Full Name
-              </label>
-              <div className="input-icon-wrapper">
-                <span className="input-icon"><i className="fas fa-user"></i></span>
+          <div style={{ marginBottom: 18 }}>
+            <h3 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.3rem", margin: "0 0 4px", color: "#0f172a" }}>
+              {isRegister ? "Create your campus account" : "Welcome back"}
+            </h3>
+            <p style={{ color: "var(--text-muted)", fontSize: "0.82rem", margin: 0 }}>
+              {isRegister ? "Register to report or recover belongings on campus" : "Sign in to access your portal"}
+            </p>
+          </div>
+
+          {/* Role Selector */}
+          <div className="mb-4">
+            <label style={{ display: "block", fontSize: "0.72rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.04em", color: "var(--text-muted)", marginBottom: 8 }}>
+              Role
+            </label>
+            <div className="grid gap-2" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
+              {[
+                { id: "student", label: "Student", icon: "fa-user-graduate" },
+                { id: "guard", label: "Guard", icon: "fa-user-shield" },
+                { id: "admin", label: "Admin", icon: "fa-shield-halved" },
+              ].map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  onClick={() => setRole(r.id)}
+                  className={role === r.id ? "btn-primary" : "btn-secondary"}
+                  style={{ padding: "8px 6px", fontSize: "0.78rem", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}
+                >
+                  <i className={`fas ${r.icon}`}></i>
+                  <span>{r.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Quick Demo Fill */}
+          <div style={{
+            display: "flex", alignItems: "center", justifyContent: "space-between",
+            padding: "8px 12px", borderRadius: 10, background: "#f8fafc", border: "1px solid var(--border)",
+            marginBottom: 16
+          }}>
+            <span style={{ fontSize: "0.75rem", color: "var(--text-secondary)", fontWeight: 600 }}>
+              Quick Demo ({role})
+            </span>
+            <button
+              type="button"
+              onClick={() => handlePreFill(role)}
+              className="btn-secondary"
+              style={{ padding: "4px 10px", fontSize: "0.72rem" }}
+            >
+              <i className="fas fa-magic mr-1"></i> Auto Fill
+            </button>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-3">
+            {isRegister && (
+              <div>
+                <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, marginBottom: 4 }}>Full Name</label>
                 <input type="text" placeholder="Enter your name" value={name} onChange={(e) => setName(e.target.value)} required />
               </div>
-            </div>
-          )}
+            )}
 
-          <div>
-            <label style={{ display: "block", fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-muted)", marginBottom: 6 }}>
-              Email Address
-            </label>
-            <div className="input-icon-wrapper">
-              <span className="input-icon"><i className="fas fa-envelope"></i></span>
+            <div>
+              <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, marginBottom: 4 }}>Email Address</label>
               <input
                 type="email"
                 placeholder={role === "student" ? "username@iiitd.ac.in" : "staff@iiitd.ac.in"}
@@ -251,58 +260,43 @@ export default function Login() {
                 required
               />
             </div>
-          </div>
 
-          {isRegister && role === "student" && (
-            <div>
-              <label style={{ display: "block", fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-muted)", marginBottom: 6 }}>
-                Roll Number
-              </label>
-              <div className="input-icon-wrapper">
-                <span className="input-icon"><i className="fas fa-id-card"></i></span>
+            {isRegister && role === "student" && (
+              <div>
+                <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, marginBottom: 4 }}>Roll Number</label>
                 <input type="text" placeholder="E.g., 2023504" value={rollNumber} onChange={(e) => setRollNumber(e.target.value)} required />
               </div>
-            </div>
-          )}
+            )}
 
-          <div>
-            <label style={{ display: "block", fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-muted)", marginBottom: 6 }}>
-              Password
-            </label>
-            <div className="input-icon-wrapper">
-              <span className="input-icon"><i className="fas fa-lock"></i></span>
+            <div>
+              <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, marginBottom: 4 }}>Password</label>
               <input type="password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} required />
             </div>
-          </div>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="btn-primary btn-full btn-lg"
-            style={{ marginTop: "var(--space-5)" }}
-          >
-            {loading ? (
-              <>
-                <i className="fas fa-circle-notch fa-spin"></i>
-                <span>Processing...</span>
-              </>
-            ) : (
-              <>
-                <i className={`fas ${isRegister ? "fa-user-plus" : "fa-sign-in-alt"}`}></i>
-                <span>{isRegister ? "Create Account" : "Access Platform"}</span>
-              </>
-            )}
-          </button>
-        </form>
+            <button type="submit" disabled={loading} className="btn-primary btn-full" style={{ height: 42, marginTop: 10 }}>
+              {loading ? (
+                <>
+                  <i className="fas fa-circle-notch fa-spin"></i>
+                  <span>Processing...</span>
+                </>
+              ) : (
+                <>
+                  <i className={`fas ${isRegister ? "fa-user-plus" : "fa-sign-in-alt"}`}></i>
+                  <span>{isRegister ? "Create Account" : "Access Platform"}</span>
+                </>
+              )}
+            </button>
+          </form>
 
-        {googleClientId && (
-          <div style={{ marginTop: "var(--space-5)", paddingTop: "var(--space-4)", borderTop: "1px solid var(--border)" }}>
-            <p style={{ textAlign: "center", fontSize: "0.7rem", color: "var(--text-muted)", marginBottom: 10 }}>
-              Or sign in with your @iiitd.ac.in Google account
-            </p>
-            <div ref={googleBtnRef} style={{ display: "flex", justifyContent: "center" }} />
-          </div>
-        )}
+          {googleClientId && (
+            <div style={{ marginTop: 18, paddingTop: 14, borderTop: "1px solid var(--border)" }}>
+              <p style={{ textAlign: "center", fontSize: "0.72rem", color: "var(--text-muted)", marginBottom: 8 }}>
+                Or sign in with your @iiitd.ac.in Google account
+              </p>
+              <div ref={googleBtnRef} style={{ display: "flex", justifyContent: "center" }} />
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
