@@ -41,7 +41,8 @@ export default function CampusChat() {
   }, []);
 
   const startChatWithUser = (targetUser) => {
-    const tid = `support_${targetUser.email}`;
+    const prefix = currentUser.role === "guard" ? "guard_" : "admin_";
+    const tid = `${prefix}${targetUser.email}`;
     setChatThreads((prev) => {
       if (prev.some((t) => t.thread_id === tid)) return prev;
       return [
@@ -76,8 +77,11 @@ export default function CampusChat() {
 
   const formatThreadTitle = (thread) => {
     if (!thread) return "Campus Desk";
-    if ((currentUser.role === "student" || !currentUser.role) && (thread.name || "").startsWith("Support:")) {
-      return "Security & Admin Desk";
+    const tid = thread.thread_id || "";
+    if (currentUser.role === "student" || !currentUser.role) {
+      if (tid.startsWith("guard_")) return "Security Guard (Direct)";
+      if (tid.startsWith("admin_") || tid.startsWith("support_")) return "Campus Admin (Direct)";
+      if (tid === "gate_desk") return "Gate 1 Guard Desk";
     }
     return thread.name;
   };
@@ -116,7 +120,11 @@ export default function CampusChat() {
           Chat &amp; Support
         </h2>
         <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", marginTop: 4 }}>
-          Get in touch with Security or Admin for help with lost and found items.
+          {currentUser.role === "guard"
+            ? "Security Guard desk and direct guard support conversations."
+            : currentUser.role === "admin"
+            ? "Campus Admin desk and direct admin support conversations."
+            : "Message either the Security Guard Desk or Campus Admin separately."}
         </p>
       </div>
 

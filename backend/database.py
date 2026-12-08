@@ -528,27 +528,40 @@ class DatabaseManager:
     def get_chat_threads(self, user_email, role):
         with self.get_connection() as conn:
             cursor = conn.cursor()
-            if role in ("admin", "guard"):
+            if role == "guard":
                 cursor.execute("""
                     SELECT thread_id, MAX(created_at) as last_ts
                     FROM chat_messages
+                    WHERE thread_id = 'gate_desk' OR thread_id LIKE 'guard_%'
                     GROUP BY thread_id
                     ORDER BY last_ts DESC
                 """)
-                rows = cursor.fetchall()
-                threads = [r["thread_id"] for r in rows]
+                threads = [r["thread_id"] for r in cursor.fetchall()]
                 if "gate_desk" not in threads:
                     threads.insert(0, "gate_desk")
                 return threads
+            elif role == "admin":
+                cursor.execute("""
+                    SELECT thread_id, MAX(created_at) as last_ts
+                    FROM chat_messages
+                    WHERE thread_id = 'admin_desk' OR thread_id LIKE 'admin_%' OR thread_id LIKE 'support_%'
+                    GROUP BY thread_id
+                    ORDER BY last_ts DESC
+                """)
+                threads = [r["thread_id"] for r in cursor.fetchall()]
+                if "admin_desk" not in threads:
+                    threads.insert(0, "admin_desk")
+                return threads
             else:
-                personal_thread = f"support_{user_email}"
+                guard_thread = f"guard_{user_email}"
+                admin_thread = f"admin_{user_email}"
+                legacy_support = f"support_{user_email}"
                 cursor.execute("""
                     SELECT DISTINCT thread_id FROM chat_messages
-                    WHERE thread_id = ? OR thread_id = 'gate_desk' OR sender_email = ?
-                """, (personal_thread, user_email))
+                    WHERE thread_id IN (?, ?, ?, 'gate_desk')
+                """, (guard_thread, admin_thread, legacy_support))
                 found = [r["thread_id"] for r in cursor.fetchall()]
-                if personal_thread not in found:
-                    found.insert(0, personal_thread)
-                if "gate_desk" not in found:
-                    found.append("gate_desk")
-                return found
+                ordered = [guard_thread, admin_thread, "gate_desk"]
+                if legacy_support in found and legacy_support not in ordered:
+                    ordered.append(legacy_support)
+                return ordered

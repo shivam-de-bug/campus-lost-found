@@ -1148,25 +1148,55 @@ def get_analytics(user: dict = Depends(get_current_user)):
 # ======================================================================
 # Campus Chat Endpoints
 # ======================================================================
+def _can_access_thread(thread_id: str, user: dict) -> bool:
+    role = user.get("role", "student")
+    email = user.get("email", "")
+    if role == "guard":
+        return thread_id == "gate_desk" or thread_id.startswith("guard_")
+    if role == "admin":
+        return thread_id == "admin_desk" or thread_id.startswith("admin_") or thread_id.startswith("support_")
+    return thread_id in ("gate_desk", f"guard_{email}", f"admin_{email}", f"support_{email}")
+
+
+def _format_thread_label(tid: str) -> str:
+    if tid == "gate_desk":
+        return "Gate 1 Guard Desk"
+    if tid == "admin_desk":
+        return "Campus Admin Desk"
+    if tid.startswith("guard_"):
+        return f"Guard: {tid[len('guard_'):]}"
+    if tid.startswith("admin_"):
+        return f"Admin: {tid[len('admin_'):]}"
+    return tid.replace("support_", "Admin: ")
+
+
 @app.get("/api/chat/threads")
 def get_chat_threads(user: dict = Depends(get_current_user)):
     thread_ids = db.get_chat_threads(user["email"], user["role"])
     threads = []
     for tid in thread_ids:
         msgs = db.get_chat_messages(tid)
-        last_msg = msgs[-1]["body"] if msgs else "Start a conversation with Security / Admin"
-        label = "Gate 1 Guard & Security Desk" if tid == "gate_desk" else tid.replace("support_", "Support: ")
-        threads.append({"thread_id": tid, "name": label, "last_msg": last_msg, "count": len(msgs)})
+        default_msg = (
+            "Start a conversation with Security Guard"
+            if (tid == "gate_desk" or tid.startswith("guard_"))
+            else "Start a conversation with Campus Admin"
+        )
+        last_msg = msgs[-1]["body"] if msgs else default_msg
+        threads.append({"thread_id": tid, "name": _format_thread_label(tid), "last_msg": last_msg, "count": len(msgs)})
     return {"threads": threads}
 
 
 @app.get("/api/chat/threads/{thread_id}")
 def get_thread_messages(thread_id: str, user: dict = Depends(get_current_user)):
+    if not _can_access_thread(thread_id, user):
+        raise HTTPException(status_code=403, detail="Access denied for this chat thread")
     return {"messages": db.get_chat_messages(thread_id)}
 
 
 @app.post("/api/chat/threads/{thread_id}")
 def post_thread_message(thread_id: str, req: ChatMessageRequest, user: dict = Depends(get_current_user)):
+    if not _can_access_thread(thread_id, user):
+        raise HTTPException(status_code=403, detail="Access denied for this chat thread")
     body = req.body.strip()
     if not body:
         raise HTTPException(status_code=400, detail="Message cannot be empty")
