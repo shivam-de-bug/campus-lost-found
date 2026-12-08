@@ -28,6 +28,7 @@ export default function Home() {
   const [feedCategory, setFeedCategory] = useState("All");
   const [wasReranked, setWasReranked] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   const currentUser = API.getCurrentUser() || { email: "anonymous", name: "Demo Student", roll_number: "2023504" };
 
@@ -193,7 +194,7 @@ export default function Home() {
     alertFilter === "matches" ? matchNotifs : alertFilter === "updates" ? updateNotifs : notifications;
 
   return (
-    <div className="page animate-fade-in">
+    <div className={`page animate-fade-in ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
       <Header onGlobalSearch={(q) => { setActiveTab("lost"); handleHybridSearch({ text_query: q }); }} />
 
       <main className="page-content">
@@ -629,37 +630,51 @@ export default function Home() {
       </main>
 
       {/* Left Sidebar (Desktop) / Bottom Nav (Mobile) */}
-      <nav className="bottom-nav">
-        <div className="sidebar-brand" style={{ alignItems: "center", gap: 10 }}>
-          <img src="/logo.png" alt="404 Found" style={{ width: 34, height: 34, borderRadius: 8, objectFit: "contain" }} />
-          <div>
-            <h1 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.05rem", fontWeight: 800, margin: 0, color: "#0f172a" }}>
-              404 Found
-            </h1>
-            <span style={{ fontSize: "0.68rem", color: "var(--text-muted)", display: "block" }}>IIITD Lost &amp; Found</span>
+      <nav className={`bottom-nav ${sidebarCollapsed ? "collapsed" : ""}`}>
+        <div className="sidebar-brand" style={{ alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+          <div className="flex items-center gap-2">
+            <img src="/logo.png" alt="404 Found" style={{ width: 32, height: 32, borderRadius: 8, objectFit: "contain", flexShrink: 0 }} />
+            <div className="sidebar-brand-text">
+              <h1 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.02rem", fontWeight: 800, margin: 0, color: "#0f172a" }}>
+                404 Found
+              </h1>
+              <span style={{ fontSize: "0.66rem", color: "var(--text-muted)", display: "block" }}>IIITD Lost &amp; Found</span>
+            </div>
           </div>
+          <button
+            type="button"
+            onClick={() => setSidebarCollapsed((c) => !c)}
+            title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            style={{
+              width: 26, height: 26, borderRadius: 6, border: "1px solid var(--border)",
+              background: "#f8fafc", color: "var(--text-secondary)", cursor: "pointer",
+              display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0
+            }}
+          >
+            <i className={`fas ${sidebarCollapsed ? "fa-angles-right" : "fa-angles-left"}`} style={{ fontSize: "0.7rem" }}></i>
+          </button>
         </div>
 
         <div className="sidebar-nav-links">
-          <button onClick={() => setActiveTab("home")} className={`nav-item ${activeTab === "home" || activeTab === "found" ? "active" : ""}`}>
+          <button onClick={() => setActiveTab("home")} title="Browse Items" className={`nav-item ${activeTab === "home" || activeTab === "found" ? "active" : ""}`}>
             <i className="fas fa-home"></i><span>Browse Items</span>
           </button>
-          <button onClick={() => setActiveTab("lost")} className={`nav-item ${activeTab === "lost" ? "active" : ""}`}>
+          <button onClick={() => setActiveTab("lost")} title="AI Search" className={`nav-item ${activeTab === "lost" ? "active" : ""}`}>
             <i className="fas fa-wand-magic-sparkles"></i><span>AI Search</span>
           </button>
-          <button onClick={() => setActiveTab("report")} className={`nav-item ${activeTab === "report" ? "active" : ""}`}>
+          <button onClick={() => setActiveTab("report")} title="Report Item" className={`nav-item ${activeTab === "report" ? "active" : ""}`}>
             <i className="fas fa-plus-circle"></i><span>Report Item</span>
           </button>
-          <button onClick={() => setActiveTab("chat")} className={`nav-item ${activeTab === "chat" ? "active" : ""}`}>
+          <button onClick={() => setActiveTab("chat")} title="Chat & Support" className={`nav-item ${activeTab === "chat" ? "active" : ""}`}>
             <i className="fas fa-comments"></i><span>Chat &amp; Support</span>
           </button>
-          <button onClick={() => setActiveTab("registry")} className={`nav-item ${activeTab === "registry" ? "active" : ""}`}>
+          <button onClick={() => setActiveTab("registry")} title="QR Registry" className={`nav-item ${activeTab === "registry" ? "active" : ""}`}>
             <i className="fas fa-qrcode"></i><span>QR Registry</span>
           </button>
-          <button onClick={() => setActiveTab("alerts")} className={`nav-item ${activeTab === "alerts" ? "active" : ""}`}>
+          <button onClick={() => setActiveTab("alerts")} title="Alerts" className={`nav-item ${activeTab === "alerts" ? "active" : ""}`}>
             <i className="fas fa-bell"></i><span>Alerts</span>
           </button>
-          <button onClick={() => setActiveTab("my-reports")} className={`nav-item ${activeTab === "my-reports" ? "active" : ""}`}>
+          <button onClick={() => setActiveTab("my-reports")} title="My Reports" className={`nav-item ${activeTab === "my-reports" ? "active" : ""}`}>
             <i className="fas fa-clipboard-list"></i><span>My Reports</span>
           </button>
         </div>
