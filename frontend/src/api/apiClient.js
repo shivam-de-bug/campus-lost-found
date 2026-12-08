@@ -441,6 +441,10 @@ const API = {
     return await response.json();
   },
 
+  getChatMediaUrl(filename) {
+    return `${this.baseURL}/chat_media/${encodeURIComponent(filename)}`;
+  },
+
   async sendChatMessage(threadId, body) {
     const response = await fetch(`${this.baseURL}/api/chat/threads/${encodeURIComponent(threadId)}`, {
       method: "POST",
@@ -448,6 +452,38 @@ const API = {
       body: JSON.stringify({ body }),
     });
     if (!response.ok) throw new Error("Failed to send message");
+    return await response.json();
+  },
+
+  async sendChatMedia(threadId, file, caption = "") {
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("body", caption);
+    const response = await fetch(`${this.baseURL}/api/chat/threads/${encodeURIComponent(threadId)}/upload`, {
+      method: "POST",
+      headers: this.getHeaders(),
+      body: formData,
+    });
+    if (!response.ok) throw new Error("Failed to send image");
+    return await response.json();
+  },
+
+  async editChatMessage(msgId, body) {
+    const response = await fetch(`${this.baseURL}/api/chat/messages/${msgId}`, {
+      method: "PATCH",
+      headers: this.getHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ body }),
+    });
+    if (!response.ok) throw new Error("Failed to edit message");
+    return await response.json();
+  },
+
+  async deleteChatMessage(msgId) {
+    const response = await fetch(`${this.baseURL}/api/chat/messages/${msgId}`, {
+      method: "DELETE",
+      headers: this.getHeaders(),
+    });
+    if (!response.ok) throw new Error("Failed to delete message");
     return await response.json();
   },
 };

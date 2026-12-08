@@ -165,9 +165,17 @@ class DatabaseManager:
                     sender_name TEXT NOT NULL,
                     sender_role TEXT NOT NULL,
                     body TEXT NOT NULL,
+                    image_filename TEXT,
+                    edited_at INTEGER,
+                    is_deleted INTEGER DEFAULT 0,
                     created_at INTEGER NOT NULL
                 )
             """)
+            self._ensure_columns(cursor, "chat_messages", {
+                "image_filename": "TEXT",
+                "edited_at": "INTEGER",
+                "is_deleted": "INTEGER DEFAULT 0",
+            })
 
             conn.commit()
 
@@ -508,16 +516,43 @@ class DatabaseManager:
             conn.commit()
 
     # --- Chat Messages ---
-    def add_chat_message(self, thread_id, sender_email, sender_name, sender_role, body):
+    def add_chat_message(self, thread_id, sender_email, sender_name, sender_role, body, image_filename=None):
         with self.get_connection() as conn:
             cursor = conn.cursor()
             now = int(time.time())
             cursor.execute("""
-                INSERT INTO chat_messages (thread_id, sender_email, sender_name, sender_role, body, created_at)
-                VALUES (?, ?, ?, ?, ?, ?)
-            """, (thread_id, sender_email, sender_name, sender_role, body, now))
+                INSERT INTO chat_messages (thread_id, sender_email, sender_name, sender_role, body, image_filename, edited_at, is_deleted, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, NULL, 0, ?)
+            """, (thread_id, sender_email, sender_name, sender_role, body, image_filename, now))
             conn.commit()
             return cursor.lastrowid
+
+    def get_chat_message(self, msg_id):
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM chat_messages WHERE id = ?", (msg_id,))
+            row = cursor.fetchone()
+            return dict(row) if row else None
+
+    def update_chat_message(self, msg_id, new_body):
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "UPDATE chat_messages SET body = ?, edited_at = ? WHERE id = ? AND COALESCE(is_deleted, 0) = 0",
+                (new_body, int(time.time()), msg_id),
+            )
+            conn.commit()
+            return cursor.rowcount > 0
+
+    def delete_chat_message(self, msg_id):
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "UPDATE chat_messages SET is_deleted = 1, body = '', image_filename = NULL WHERE id = ?",
+                (msg_id,),
+            )
+            conn.commit()
+            return cursor.rowcount > 0
 
     def get_chat_messages(self, thread_id):
         with self.get_connection() as conn:

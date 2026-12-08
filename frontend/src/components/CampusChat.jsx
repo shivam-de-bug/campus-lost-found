@@ -15,7 +15,16 @@ export default function CampusChat() {
   const [showUserPicker, setShowUserPicker] = useState(false);
   const [platformUsers, setPlatformUsers] = useState([]);
   const [userSearch, setUserSearch] = useState("");
+
+  // Rich WhatsApp features: Image attach, Edit, Delete, Lightbox, Action Menu
+  const [attachedFile, setAttachedFile] = useState(null);
+  const [attachedPreview, setAttachedPreview] = useState("");
+  const [editingMsg, setEditingMsg] = useState(null);
+  const [openMenuId, setOpenMenuId] = useState(null);
+  const [lightboxUrl, setLightboxUrl] = useState("");
+
   const messagesEndRef = useRef(null);
+  const fileInputRef = useRef(null);
 
   const loadThreads = async () => {
     try {
@@ -67,13 +76,13 @@ export default function CampusChat() {
         const d = await API.getChatMessages(activeThread);
         setChatMessages(d.messages || []);
       } catch {}
-    }, 5000);
+    }, 2500);
     return () => clearInterval(timer);
   }, [activeThread]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [chatMessages]);
+  }, [chatMessages.length]);
 
   const formatThreadTitle = (thread) => {
     if (!thread) return "Campus Desk";
@@ -86,21 +95,90 @@ export default function CampusChat() {
     return thread.name;
   };
 
+  const formatDayLabel = (ts) => {
+    const d = new Date(ts * 1000);
+    const today = new Date();
+    const yesterday = new Date(Date.now() - 86400000);
+    if (d.toDateString() === today.toDateString()) return "Today";
+    if (d.toDateString() === yesterday.toDateString()) return "Yesterday";
+    return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  };
+
   const selectThread = async (threadId) => {
     setActiveThread(threadId);
     setMobileChatView("chat");
+    setEditingMsg(null);
+    setOpenMenuId(null);
     try {
       const d = await API.getChatMessages(threadId);
       setChatMessages(d.messages || []);
     } catch {}
   };
 
+  const handleFilePick = (e) => {
+    const f = e.target.files?.[0];
+    if (!f) return;
+    setAttachedFile(f);
+    setAttachedPreview(URL.createObjectURL(f));
+    e.target.value = "";
+  };
+
+  const clearAttachment = () => {
+    if (attachedPreview) URL.revokeObjectURL(attachedPreview);
+    setAttachedFile(null);
+    setAttachedPreview("");
+  };
+
+  const startEdit = (m) => {
+    setEditingMsg(m);
+    setChatInput(m.body || "");
+    setOpenMenuId(null);
+    clearAttachment();
+  };
+
+  const handleDelete = async (msgId) => {
+    setOpenMenuId(null);
+    try {
+      await API.deleteChatMessage(msgId);
+      const d = await API.getChatMessages(activeThread);
+      setChatMessages(d.messages || []);
+      loadThreads();
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
   const handleSendChat = async (e) => {
     e.preventDefault();
-    if (!chatInput.trim() || !activeThread) return;
+    if (!activeThread) return;
+
+    if (editingMsg) {
+      if (!chatInput.trim()) return;
+      setSendingChat(true);
+      try {
+        await API.editChatMessage(editingMsg.id, chatInput.trim());
+        setEditingMsg(null);
+        setChatInput("");
+        const d = await API.getChatMessages(activeThread);
+        setChatMessages(d.messages || []);
+        loadThreads();
+      } catch (err) {
+        toast.error(err.message);
+      } finally {
+        setSendingChat(false);
+      }
+      return;
+    }
+
+    if (!chatInput.trim() && !attachedFile) return;
     setSendingChat(true);
     try {
-      await API.sendChatMessage(activeThread, chatInput.trim());
+      if (attachedFile) {
+        await API.sendChatMedia(activeThread, attachedFile, chatInput.trim());
+        clearAttachment();
+      } else {
+        await API.sendChatMessage(activeThread, chatInput.trim());
+      }
       setChatInput("");
       const d = await API.getChatMessages(activeThread);
       setChatMessages(d.messages || []);
@@ -112,11 +190,13 @@ export default function CampusChat() {
     }
   };
 
+  const activeThreadObj = chatThreads.find((t) => t.thread_id === activeThread);
+
   return (
     <div className="animate-slide-up max-w-4xl mx-auto">
       <div className="mb-4 desktop-only-block">
         <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.6rem", margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
-          <i className="fas fa-comments" style={{ color: "var(--primary)" }}></i>
+          <i className="fas fa-comments" style={{ color: "#008069" }}></i>
           Chat &amp; Support
         </h2>
         <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", marginTop: 4 }}>
@@ -128,10 +208,15 @@ export default function CampusChat() {
         </p>
       </div>
 
-      <div className={`card chat-workspace view-${mobileChatView}`} style={{ borderRadius: "var(--radius-xl)" }}>
-        <div className="chat-list-pane" style={{ background: "#f8fafc" }}>
-          <div style={{ padding: "12px var(--space-4)", borderBottom: "1px solid var(--border)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-            <h3 style={{ fontSize: "1rem", fontWeight: 700, margin: 0 }}>
+      <div
+        className={`card chat-workspace view-${mobileChatView}`}
+        style={{ borderRadius: 16, overflow: "hidden", border: "1px solid #d1d7db", boxShadow: "0 8px 28px rgba(15, 23, 42, 0.08)" }}
+        onClick={() => setOpenMenuId(null)}
+      >
+        {/* Left Sidebar: Thread List */}
+        <div className="chat-list-pane" style={{ background: "#ffffff", borderRight: "1px solid #e9edef" }}>
+          <div style={{ padding: "12px 16px", background: "#f0f2f5", borderBottom: "1px solid #e9edef", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+            <h3 style={{ fontSize: "1rem", fontWeight: 700, margin: 0, color: "#111b21" }}>
               {showUserPicker ? "Message User" : "Chats"}
             </h3>
             {isStaff && (
@@ -145,7 +230,7 @@ export default function CampusChat() {
                   }
                 }}
                 className={showUserPicker ? "btn-secondary" : "btn-primary"}
-                style={{ padding: "5px 10px", fontSize: "0.72rem", borderRadius: 999, background: showUserPicker ? undefined : "#0f766e" }}
+                style={{ padding: "5px 10px", fontSize: "0.72rem", borderRadius: 999, background: showUserPicker ? undefined : "#008069" }}
               >
                 <i className={`fas ${showUserPicker ? "fa-times" : "fa-plus"} mr-1`}></i>
                 {showUserPicker ? "Cancel" : "New Chat"}
@@ -155,13 +240,13 @@ export default function CampusChat() {
 
           {showUserPicker && isStaff ? (
             <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", overflow: "hidden" }}>
-              <div style={{ padding: "10px 12px", borderBottom: "1px solid var(--border-subtle)" }}>
+              <div style={{ padding: "10px 12px", borderBottom: "1px solid #e9edef" }}>
                 <input
                   type="text"
                   placeholder="Search user name, email, or roll..."
                   value={userSearch}
                   onChange={(e) => setUserSearch(e.target.value)}
-                  style={{ padding: "7px 10px", fontSize: "0.78rem" }}
+                  style={{ padding: "7px 12px", fontSize: "0.78rem", borderRadius: 8, background: "#f0f2f5" }}
                 />
               </div>
               <div style={{ flex: 1, overflowY: "auto" }}>
@@ -181,21 +266,17 @@ export default function CampusChat() {
                       key={u.email}
                       onClick={() => startChatWithUser(u)}
                       className="flex items-center gap-3"
-                      style={{
-                        padding: "10px 14px",
-                        cursor: "pointer",
-                        borderBottom: "1px solid var(--border-subtle)",
-                      }}
+                      style={{ padding: "10px 14px", cursor: "pointer", borderBottom: "1px solid #f0f2f5" }}
                     >
                       <div style={{
-                        width: 34, height: 34, borderRadius: "50%", background: "#0f766e", color: "#fff",
-                        display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: "0.8rem", flexShrink: 0
+                        width: 38, height: 38, borderRadius: "50%", background: "#008069", color: "#fff",
+                        display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: "0.85rem", flexShrink: 0
                       }}>
                         {(u.name || u.email || "U").charAt(0).toUpperCase()}
                       </div>
                       <div style={{ minWidth: 0, flex: 1 }}>
-                        <div className="truncate" style={{ fontWeight: 700, fontSize: "0.82rem" }}>{u.name || u.email}</div>
-                        <div className="truncate" style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>
+                        <div className="truncate" style={{ fontWeight: 700, fontSize: "0.84rem", color: "#111b21" }}>{u.name || u.email}</div>
+                        <div className="truncate" style={{ fontSize: "0.72rem", color: "#667781" }}>
                           {u.email} · {u.role}
                         </div>
                       </div>
@@ -205,122 +286,419 @@ export default function CampusChat() {
             </div>
           ) : (
             <div style={{ flex: 1, overflowY: "auto" }}>
-              {chatThreads.map((t) => (
-                <div
-                  key={t.thread_id}
-                  onClick={() => selectThread(t.thread_id)}
-                  className="flex items-center gap-3"
-                  style={{
-                    padding: "12px var(--space-4)",
-                    background: activeThread === t.thread_id ? "#f0fdfa" : "transparent",
-                    cursor: "pointer",
-                    borderBottom: "1px solid var(--border-subtle)",
-                    borderLeft: activeThread === t.thread_id ? "3px solid var(--primary)" : "3px solid transparent",
-                    transition: "background var(--transition-fast)",
-                  }}
-                >
-                  <div style={{
-                    width: 40, height: 40, borderRadius: "50%", background: "#0f766e", color: "#ffffff",
-                    display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: "0.9rem", flexShrink: 0
-                  }}>
-                    {(t.name || "C").charAt(0).toUpperCase()}
-                  </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div className="flex justify-between items-center gap-2">
-                      <span className="truncate" style={{ fontSize: "0.86rem", fontWeight: 700, color: activeThread === t.thread_id ? "var(--primary)" : "var(--text-primary)" }}>
-                        {formatThreadTitle(t)}
-                      </span>
-                      <span className="badge badge-info" style={{ fontSize: "0.62rem", flexShrink: 0 }}>{t.count}</span>
+              {chatThreads.map((t) => {
+                const active = activeThread === t.thread_id;
+                return (
+                  <div
+                    key={t.thread_id}
+                    onClick={() => selectThread(t.thread_id)}
+                    className="flex items-center gap-3"
+                    style={{
+                      padding: "12px 14px",
+                      background: active ? "#f0f2f5" : "transparent",
+                      cursor: "pointer",
+                      borderBottom: "1px solid #f0f2f5",
+                      transition: "background 140ms ease",
+                    }}
+                  >
+                    <div style={{
+                      width: 44, height: 44, borderRadius: "50%",
+                      background: (t.thread_id || "").startsWith("admin") ? "#0f766e" : "#008069",
+                      color: "#ffffff",
+                      display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: "0.95rem", flexShrink: 0
+                    }}>
+                      {(formatThreadTitle(t) || "C").charAt(0).toUpperCase()}
                     </div>
-                    <p style={{ fontSize: "0.75rem", color: "var(--text-muted)", margin: "2px 0 0" }} className="truncate">{t.last_msg}</p>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div className="flex justify-between items-center gap-2">
+                        <span className="truncate" style={{ fontSize: "0.88rem", fontWeight: 700, color: "#111b21" }}>
+                          {formatThreadTitle(t)}
+                        </span>
+                        {t.count > 0 && (
+                          <span style={{
+                            fontSize: "0.65rem", fontWeight: 700, background: "#25d366", color: "#ffffff",
+                            padding: "1px 7px", borderRadius: 999, flexShrink: 0
+                          }}>
+                            {t.count}
+                          </span>
+                        )}
+                      </div>
+                      <p style={{ fontSize: "0.76rem", color: "#667781", margin: "2px 0 0" }} className="truncate">{t.last_msg}</p>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
 
+        {/* Right Window: Active Chat */}
         <div className="chat-window-pane">
-          <div style={{ padding: "10px 14px", borderBottom: "1px solid var(--border)", display: "flex", alignItems: "center", gap: 10, background: "#ffffff" }}>
+          {/* WhatsApp Header */}
+          <div style={{ padding: "10px 16px", borderBottom: "1px solid #e9edef", display: "flex", alignItems: "center", gap: 12, background: "#f0f2f5" }}>
             <button onClick={() => setMobileChatView("list")} className="chat-back-btn">
               <i className="fas fa-arrow-left"></i>
             </button>
             <div style={{
-              width: 34, height: 34, borderRadius: "50%", background: "#0f766e", color: "#ffffff",
-              display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: "0.82rem", flexShrink: 0
+              width: 38, height: 38, borderRadius: "50%", background: "#008069", color: "#ffffff",
+              display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: "0.9rem", flexShrink: 0
             }}>
-              {(chatThreads.find((t) => t.thread_id === activeThread)?.name || "C").charAt(0).toUpperCase()}
+              {(formatThreadTitle(activeThreadObj) || "C").charAt(0).toUpperCase()}
             </div>
             <div style={{ minWidth: 0, flex: 1 }}>
-              <span className="truncate" style={{ fontSize: "0.9rem", fontWeight: 700, color: "var(--text-primary)", display: "block" }}>
-                {formatThreadTitle(chatThreads.find((t) => t.thread_id === activeThread))}
+              <span className="truncate" style={{ fontSize: "0.92rem", fontWeight: 700, color: "#111b21", display: "block" }}>
+                {formatThreadTitle(activeThreadObj)}
               </span>
-              <span style={{ fontSize: "0.7rem", color: "var(--success)", fontWeight: 600 }}>● Online</span>
+              <span style={{ fontSize: "0.72rem", color: "#008069", fontWeight: 600 }}>● Online</span>
             </div>
           </div>
 
-          <div className="chat-messages-area" style={{ flex: 1, overflowY: "auto", padding: "14px", display: "flex", flexDirection: "column", gap: 10, background: "#ffffff" }}>
+          {/* WhatsApp Wallpaper Body */}
+          <div
+            className="chat-messages-area"
+            style={{
+              flex: 1,
+              overflowY: "auto",
+              padding: "14px 16px",
+              display: "flex",
+              flexDirection: "column",
+              gap: 6,
+              backgroundColor: "#efeae2",
+              backgroundImage: "radial-gradient(rgba(17, 27, 33, 0.06) 1px, transparent 1px)",
+              backgroundSize: "18px 18px",
+            }}
+          >
             {chatMessages.length === 0 ? (
               <div style={{
                 margin: "auto",
-                maxWidth: 280,
+                maxWidth: 300,
                 padding: "10px 14px",
-                borderRadius: 12,
-                background: "rgba(255, 255, 255, 0.92)",
-                color: "var(--text-secondary)",
-                fontSize: "0.78rem",
+                borderRadius: 10,
+                background: "#ffeecd",
+                color: "#54656f",
+                fontSize: "0.76rem",
                 textAlign: "center",
-                boxShadow: "0 1px 3px rgba(15, 23, 42, 0.08)",
+                boxShadow: "0 1px 2px rgba(11, 20, 26, 0.08)",
               }}>
-                <i className="fas fa-shield-halved mr-1" style={{ color: "#0f766e" }}></i>
-                Message IIITD Security &amp; Admin Desk for help with lost or found items.
+                <i className="fas fa-lock mr-1" style={{ fontSize: "0.7rem" }}></i>
+                Messages are private to this support channel. Say hello or share a photo!
               </div>
-            ) : chatMessages.map((m) => {
-              const isMine = m.sender_email === currentUser.email;
-              return (
-                <div
-                  key={m.id}
-                  style={{
-                    alignSelf: isMine ? "flex-end" : "flex-start",
-                    background: isMine ? "#0f766e" : "#ffffff",
-                    color: isMine ? "#ffffff" : "#0f172a",
-                    padding: "9px 13px",
-                    borderRadius: isMine ? "14px 2px 14px 14px" : "2px 14px 14px 14px",
-                    maxWidth: "80%",
-                    boxShadow: "0 1px 2px rgba(15,23,42,0.08)",
-                  }}
-                >
-                  {!isMine && (
-                    <p style={{ fontSize: "0.66rem", fontWeight: 700, color: "#0f766e", margin: "0 0 2px" }}>
-                      {m.sender_name} ({m.sender_role})
-                    </p>
-                  )}
-                  <p style={{ fontSize: "0.86rem", margin: 0, lineHeight: 1.4 }}>{m.body}</p>
-                  <span style={{ fontSize: "0.6rem", opacity: 0.78, display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 4, marginTop: 4 }}>
-                    {new Date(m.created_at * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                    {isMine && <i className="fas fa-check-double" style={{ fontSize: "0.58rem" }}></i>}
-                  </span>
-                </div>
-              );
-            })}
+            ) : (
+              chatMessages.map((m, idx) => {
+                const isMine = m.sender_email === currentUser.email;
+                const canDelete = isMine || currentUser.role === "admin";
+                const dayLabel = formatDayLabel(m.created_at);
+                const prevDayLabel = idx > 0 ? formatDayLabel(chatMessages[idx - 1].created_at) : null;
+                const showDatePill = dayLabel !== prevDayLabel;
+
+                return (
+                  <div key={m.id} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                    {showDatePill && (
+                      <div style={{ display: "flex", justifyContent: "center", margin: "6px 0" }}>
+                        <span style={{
+                          background: "#ffffff",
+                          color: "#54656f",
+                          fontSize: "0.7rem",
+                          fontWeight: 600,
+                          padding: "4px 12px",
+                          borderRadius: 8,
+                          boxShadow: "0 1px 2px rgba(11, 20, 26, 0.08)",
+                        }}>
+                          {dayLabel}
+                        </span>
+                      </div>
+                    )}
+
+                    <div
+                      style={{
+                        position: "relative",
+                        alignSelf: isMine ? "flex-end" : "flex-start",
+                        background: isMine ? "#d9fdd3" : "#ffffff",
+                        color: "#111b21",
+                        padding: "7px 10px 6px",
+                        borderRadius: isMine ? "10px 2px 10px 10px" : "2px 10px 10px 10px",
+                        maxWidth: "78%",
+                        minWidth: 90,
+                        boxShadow: "0 1px 2px rgba(11, 20, 26, 0.13)",
+                      }}
+                    >
+                      {/* Bubble Top Row: Sender name (if incoming) + Action Menu trigger */}
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+                        {!isMine ? (
+                          <span style={{ fontSize: "0.7rem", fontWeight: 700, color: "#008069" }}>
+                            {m.sender_name} · {m.sender_role}
+                          </span>
+                        ) : <span />}
+
+                        {!m.is_deleted && (isMine || canDelete) && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setOpenMenuId(openMenuId === m.id ? null : m.id);
+                            }}
+                            style={{
+                              background: "transparent",
+                              border: "none",
+                              color: "#667781",
+                              cursor: "pointer",
+                              padding: "0 2px",
+                              fontSize: "0.72rem",
+                              lineHeight: 1,
+                            }}
+                            title="Message options"
+                          >
+                            <i className="fas fa-chevron-down"></i>
+                          </button>
+                        )}
+                      </div>
+
+                      {/* Dropdown Menu */}
+                      {openMenuId === m.id && !m.is_deleted && (
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          style={{
+                            position: "absolute",
+                            top: 24,
+                            right: isMine ? 6 : "auto",
+                            left: isMine ? "auto" : 6,
+                            background: "#ffffff",
+                            border: "1px solid #e9edef",
+                            borderRadius: 10,
+                            boxShadow: "0 6px 20px rgba(11, 20, 26, 0.16)",
+                            zIndex: 20,
+                            minWidth: 120,
+                            overflow: "hidden",
+                          }}
+                        >
+                          {isMine && m.body && (
+                            <button
+                              type="button"
+                              onClick={() => startEdit(m)}
+                              style={{
+                                width: "100%", textAlign: "left", padding: "8px 12px", border: "none",
+                                background: "#ffffff", color: "#111b21", fontSize: "0.78rem", cursor: "pointer",
+                                display: "flex", alignItems: "center", gap: 8,
+                              }}
+                            >
+                              <i className="fas fa-pen" style={{ color: "#008069", fontSize: "0.7rem" }}></i> Edit
+                            </button>
+                          )}
+                          {canDelete && (
+                            <button
+                              type="button"
+                              onClick={() => handleDelete(m.id)}
+                              style={{
+                                width: "100%", textAlign: "left", padding: "8px 12px", border: "none",
+                                background: "#ffffff", color: "#dc2626", fontSize: "0.78rem", cursor: "pointer",
+                                display: "flex", alignItems: "center", gap: 8,
+                              }}
+                            >
+                              <i className="fas fa-trash-can" style={{ fontSize: "0.7rem" }}></i> Delete
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Message Content */}
+                      {m.is_deleted ? (
+                        <p style={{ fontSize: "0.82rem", margin: "2px 0", fontStyle: "italic", color: "#667781" }}>
+                          <i className="fas fa-ban mr-1" style={{ fontSize: "0.72rem" }}></i>
+                          This message was deleted
+                        </p>
+                      ) : (
+                        <>
+                          {m.image_filename && (
+                            <div style={{ marginTop: 4, marginBottom: m.body ? 6 : 2 }}>
+                              <img
+                                src={API.getChatMediaUrl(m.image_filename)}
+                                alt="Shared attachment"
+                                onClick={() => setLightboxUrl(API.getChatMediaUrl(m.image_filename))}
+                                style={{
+                                  maxWidth: 230,
+                                  maxHeight: 210,
+                                  borderRadius: 8,
+                                  objectFit: "cover",
+                                  cursor: "zoom-in",
+                                  display: "block",
+                                }}
+                              />
+                            </div>
+                          )}
+                          {m.body && (
+                            <p style={{ fontSize: "0.86rem", margin: "2px 0 0", lineHeight: 1.4, wordBreak: "break-word" }}>
+                              {m.body}
+                            </p>
+                          )}
+                        </>
+                      )}
+
+                      {/* Timestamp + Edited + Double Tick */}
+                      <span style={{
+                        fontSize: "0.62rem",
+                        color: "#667781",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "flex-end",
+                        gap: 4,
+                        marginTop: 3,
+                      }}>
+                        {m.edited_at && !m.is_deleted && <span style={{ fontStyle: "italic" }}>edited</span>}
+                        {new Date(m.created_at * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                        {isMine && !m.is_deleted && (
+                          <i className="fas fa-check-double" style={{ fontSize: "0.6rem", color: "#53bdeb" }}></i>
+                        )}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })
+            )}
             <div ref={messagesEndRef} />
           </div>
 
-          <form onSubmit={handleSendChat} className="chat-input-bar" style={{ padding: "var(--space-4)", borderTop: "1px solid var(--border)", display: "flex", gap: 12, background: "#f8fafc", alignItems: "center" }}>
+          {/* Editing / Attachment Preview Bars */}
+          {editingMsg && (
+            <div style={{
+              padding: "8px 14px",
+              background: "#f0f2f5",
+              borderTop: "1px solid #e9edef",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 10,
+            }}>
+              <div style={{ borderLeft: "3px solid #008069", paddingLeft: 10, minWidth: 0, flex: 1 }}>
+                <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "#008069" }}>Editing message</div>
+                <div className="truncate" style={{ fontSize: "0.76rem", color: "#54656f" }}>{editingMsg.body}</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => { setEditingMsg(null); setChatInput(""); }}
+                style={{ background: "none", border: "none", color: "#54656f", cursor: "pointer", padding: 4 }}
+              >
+                <i className="fas fa-times"></i>
+              </button>
+            </div>
+          )}
+
+          {attachedPreview && (
+            <div style={{
+              padding: "8px 14px",
+              background: "#f0f2f5",
+              borderTop: "1px solid #e9edef",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 10,
+            }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <img src={attachedPreview} alt="Preview" style={{ width: 44, height: 44, borderRadius: 8, objectFit: "cover" }} />
+                <div>
+                  <div style={{ fontSize: "0.76rem", fontWeight: 600, color: "#111b21" }}>Photo ready to send</div>
+                  <div style={{ fontSize: "0.68rem", color: "#667781" }}>Add a caption below or hit send</div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={clearAttachment}
+                style={{ background: "none", border: "none", color: "#dc2626", cursor: "pointer", padding: 4 }}
+              >
+                <i className="fas fa-times"></i>
+              </button>
+            </div>
+          )}
+
+          {/* WhatsApp Composer */}
+          <form
+            onSubmit={handleSendChat}
+            className="chat-input-bar"
+            style={{ padding: "10px 14px", borderTop: "1px solid #e9edef", display: "flex", gap: 10, background: "#f0f2f5", alignItems: "center" }}
+          >
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handleFilePick}
+              style={{ display: "none" }}
+            />
+            {!editingMsg && (
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                title="Share photo"
+                style={{
+                  width: 38,
+                  height: 38,
+                  borderRadius: "50%",
+                  border: "none",
+                  background: "#ffffff",
+                  color: "#54656f",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  cursor: "pointer",
+                  flexShrink: 0,
+                  boxShadow: "0 1px 2px rgba(11, 20, 26, 0.08)",
+                }}
+              >
+                <i className="fas fa-image"></i>
+              </button>
+            )}
             <input
               type="text"
-              placeholder="Type a message..."
+              placeholder={editingMsg ? "Update your message..." : attachedFile ? "Add a caption (optional)..." : "Type a message..."}
               autoComplete="off"
-              style={{ flex: 1, minWidth: 0 }}
+              style={{
+                flex: 1,
+                minWidth: 0,
+                borderRadius: 999,
+                padding: "9px 16px",
+                background: "#ffffff",
+                border: "1px solid #e2e8f0",
+              }}
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
             />
-            <button type="submit" disabled={sendingChat || !chatInput.trim()} className="btn-primary chat-send-btn" style={{ width: 42, height: 42, padding: 0, flexShrink: 0 }}>
-              <i className={sendingChat ? "fas fa-circle-notch fa-spin" : "fas fa-paper-plane"}></i>
+            <button
+              type="submit"
+              disabled={sendingChat || (!chatInput.trim() && !attachedFile)}
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: "50%",
+                border: "none",
+                background: "#008069",
+                color: "#ffffff",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                cursor: "pointer",
+                flexShrink: 0,
+                opacity: sendingChat || (!chatInput.trim() && !attachedFile) ? 0.5 : 1,
+              }}
+            >
+              <i className={`fas ${editingMsg ? "fa-check" : "fa-paper-plane"}`}></i>
             </button>
           </form>
         </div>
       </div>
+
+      {/* Image Lightbox */}
+      {lightboxUrl && (
+        <div
+          className="modal-overlay"
+          style={{ background: "rgba(15, 23, 42, 0.82)", zIndex: 2000 }}
+          onClick={() => setLightboxUrl("")}
+        >
+          <img
+            src={lightboxUrl}
+            alt="Full preview"
+            style={{ maxWidth: "92vw", maxHeight: "88vh", borderRadius: 12, objectFit: "contain" }}
+            onClick={(e) => e.stopPropagation()}
+          />
+        </div>
+      )}
     </div>
   );
 }

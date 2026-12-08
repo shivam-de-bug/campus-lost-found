@@ -44,6 +44,7 @@ app.add_middleware(
 FOUND_DIR = os.path.join(BASE_DIR, "found_items")
 LOST_DIR = os.path.join(BASE_DIR, "lost_items")
 REGISTRY_DIR = os.path.join(BASE_DIR, "registry_items")
+CHAT_MEDIA_DIR = os.path.join(BASE_DIR, "chat_media")
 STATIC_DIR = os.path.join(FRONTEND_DIR, "static")
 DIST_ASSETS_DIR = os.path.join(FRONTEND_DIR, "dist", "assets")
 USERS_FILE = os.path.join(BASE_DIR, "users.json")
@@ -51,6 +52,7 @@ USERS_FILE = os.path.join(BASE_DIR, "users.json")
 os.makedirs(FOUND_DIR, exist_ok=True)
 os.makedirs(LOST_DIR, exist_ok=True)
 os.makedirs(REGISTRY_DIR, exist_ok=True)
+os.makedirs(CHAT_MEDIA_DIR, exist_ok=True)
 os.makedirs(STATIC_DIR, exist_ok=True)
 os.makedirs(DIST_ASSETS_DIR, exist_ok=True)
 
@@ -73,6 +75,7 @@ app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 app.mount("/found_items", StaticFiles(directory=FOUND_DIR), name="found_items")
 app.mount("/lost_items", StaticFiles(directory=LOST_DIR), name="lost_items")
 app.mount("/registry_items", StaticFiles(directory=REGISTRY_DIR), name="registry_items")
+app.mount("/chat_media", StaticFiles(directory=CHAT_MEDIA_DIR), name="chat_media")
 app.mount("/assets", StaticFiles(directory=DIST_ASSETS_DIR), name="assets")
 
 # JWT security setup
@@ -1181,7 +1184,18 @@ def get_chat_threads(user: dict = Depends(get_current_user)):
             if (tid == "gate_desk" or tid.startswith("guard_"))
             else "Start a conversation with Campus Admin"
         )
-        last_msg = msgs[-1]["body"] if msgs else default_msg
+        if msgs:
+            lm = msgs[-1]
+            if lm.get("is_deleted"):
+                last_msg = "🚫 This message was deleted"
+            elif lm.get("image_filename") and not lm.get("body"):
+                last_msg = "📷 Photo"
+            elif lm.get("image_filename"):
+                last_msg = f"📷 {lm['body']}"
+            else:
+                last_msg = lm["body"]
+        else:
+            last_msg = default_msg
         threads.append({"thread_id": tid, "name": _format_thread_label(tid), "last_msg": last_msg, "count": len(msgs)})
     return {"threads": threads}
 
@@ -1205,10 +1219,61 @@ def post_thread_message(thread_id: str, req: ChatMessageRequest, user: dict = De
     return {"status": "success", "id": msg_id}
 
 
+@app.post("/api/chat/threads/{thread_id}/upload")
+async def upload_chat_media(
+    thread_id: str,
+    file: UploadFile = File(...),
+    body: str = Form(""),
+    user: dict = Depends(get_current_user),
+):
+    if not _can_access_thread(thread_id, user):
+        raise HTTPException(status_code=403, detail="Access denied for this chat thread")
+    os.makedirs(CHAT_MEDIA_DIR, exist_ok=True)
+    ext = os.path.splitext(file.filename or "")[1].lower()
+    if ext not in (".jpg", ".jpeg", ".png", ".webp", ".gif"):
+        ext = ".jpg"
+    fname = f"chat_{int(time.time())}_{uuid.uuid4().hex[:8]}{ext}"
+    save_path = os.path.join(CHAT_MEDIA_DIR, fname)
+    with open(save_path, "wb") as buf:
+        shutil.copyfileobj(file.file, buf)
+    msg_id = db.add_chat_message(thread_id, user["email"], user["name"], user["role"], (body or "").strip(), image_filename=fname)
+    storage.upload_data(BASE_DIR)
+    return {"status": "success", "id": msg_id, "image_filename": fname}
+
+
+@app.patch("/api/chat/messages/{msg_id}")
+def edit_chat_message(msg_id: int, req: ChatMessageRequest, user: dict = Depends(get_current_user)):
+    msg = db.get_chat_message(msg_id)
+    if not msg:
+        raise HTTPException(status_code=404, detail="Message not found")
+    if msg["sender_email"] != user["email"]:
+        raise HTTPException(status_code=403, detail="You can only edit your own messages")
+    if msg.get("is_deleted"):
+        raise HTTPException(status_code=400, detail="Cannot edit a deleted message")
+    new_body = req.body.strip()
+    if not new_body:
+        raise HTTPException(status_code=400, detail="Message cannot be empty")
+    db.update_chat_message(msg_id, new_body)
+    storage.upload_data(BASE_DIR)
+    return {"status": "success"}
+
+
+@app.delete("/api/chat/messages/{msg_id}")
+def delete_chat_message(msg_id: int, user: dict = Depends(get_current_user)):
+    msg = db.get_chat_message(msg_id)
+    if not msg:
+        raise HTTPException(status_code=404, detail="Message not found")
+    if msg["sender_email"] != user["email"] and user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Not authorized to delete this message")
+    db.delete_chat_message(msg_id)
+    storage.upload_data(BASE_DIR)
+    return {"status": "success"}
+
+
 # Serve single page React app for all other routes (SPA routing support)
 @app.get("/{catchall:path}", response_class=HTMLResponse)
 def serve_spa(catchall: str):
-    if catchall.startswith("api/") or catchall.startswith("found_items/") or catchall.startswith("registry_items/") or catchall.startswith("static/") or catchall.startswith("assets/"):
+    if catchall.startswith("api/") or catchall.startswith("found_items/") or catchall.startswith("registry_items/") or catchall.startswith("chat_media/") or catchall.startswith("static/") or catchall.startswith("assets/"):
         return JSONResponse(status_code=404, content={"detail": "Not found"})
 
     dist_index = os.path.join(FRONTEND_DIR, "dist", "index.html")
