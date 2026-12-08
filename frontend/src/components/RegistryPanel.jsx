@@ -21,6 +21,11 @@ export default function RegistryPanel() {
   const [showInfo, setShowInfo] = useState(false);
   const [expandedQr, setExpandedQr] = useState(null);
 
+  // Download / Print QR Sticker Modal
+  const [stickerItem, setStickerItem] = useState(null);
+  const [stickerMm, setStickerMm] = useState(25);
+  const [includeLabel, setIncludeLabel] = useState(true);
+
   // In-Site QR Scanner Modal
   const [scannerOpen, setScannerOpen] = useState(false);
   const [manualToken, setManualToken] = useState("");
@@ -126,17 +131,114 @@ export default function RegistryPanel() {
       fd.append("category", category);
       fd.append("notes", notes.trim());
       if (file) fd.append("file", file);
-      await API.registerBelonging(fd);
+      const res = await API.registerBelonging(fd);
+      const registeredName = itemName.trim();
       toast.success("Item registered & QR sticker generated!");
       setItemName("");
       setNotes("");
       setFile(null);
       loadRegistry();
+      if (res?.qr_token) {
+        setStickerItem({ qr_token: res.qr_token, item_name: registeredName, category });
+      }
     } catch (err) {
       toast.error(err.message);
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const downloadSizedSticker = async () => {
+    if (!stickerItem) return;
+    const mm = Math.max(15, Math.min(120, Number(stickerMm) || 25));
+    const dpi = 300;
+    const sizePx = Math.round((mm / 25.4) * dpi);
+    const labelH = includeLabel ? Math.round(sizePx * 0.2) : 0;
+    const canvas = document.createElement("canvas");
+    canvas.width = sizePx;
+    canvas.height = sizePx + labelH;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Subtle cut border
+    ctx.strokeStyle = "#cbd5e1";
+    ctx.lineWidth = Math.max(2, Math.round(sizePx * 0.01));
+    ctx.setLineDash([6, 4]);
+    ctx.strokeRect(2, 2, canvas.width - 4, canvas.height - 4);
+    ctx.setLineDash([]);
+
+    try {
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      await new Promise((resolve, reject) => {
+        img.onload = resolve;
+        img.onerror = reject;
+        img.src = API.getQrPngUrl(stickerItem.qr_token);
+      });
+      const pad = Math.round(sizePx * 0.07);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(img, pad, pad, sizePx - pad * 2, sizePx - pad * 2);
+
+      if (includeLabel) {
+        ctx.fillStyle = "#0f172a";
+        ctx.font = `700 ${Math.max(16, Math.round(labelH * 0.45))}px Inter, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        const label = `Scan if found · ${stickerItem.item_name || "404 Found"}`.slice(0, 28);
+        ctx.fillText(label, canvas.width / 2, sizePx + labelH * 0.45);
+      }
+
+      const link = document.createElement("a");
+      link.download = `qr-sticker-${stickerItem.qr_token}-${mm}mm.png`;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+      toast.success(`Downloaded ${mm}×${mm}mm QR sticker!`);
+    } catch {
+      window.open(API.getQrPngUrl(stickerItem.qr_token), "_blank");
+    }
+  };
+
+  const printSizedSticker = () => {
+    if (!stickerItem) return;
+    const mm = Math.max(15, Math.min(120, Number(stickerMm) || 25));
+    const qrUrl = API.getQrPngUrl(stickerItem.qr_token);
+    const win = window.open("", "_blank", "width=460,height=520");
+    if (!win) {
+      toast.warning("Please allow pop-ups to print the sticker");
+      return;
+    }
+    win.document.write(`
+      <!doctype html>
+      <html>
+        <head>
+          <title>QR Sticker - ${stickerItem.item_name || "404 Found"}</title>
+          <style>
+            @page { margin: 8mm; }
+            body { margin: 0; font-family: Arial, sans-serif; display: flex; flex-direction: column; align-items: center; padding: 12mm; }
+            .sticker {
+              width: ${mm}mm;
+              border: 1px dashed #94a3b8;
+              border-radius: 2mm;
+              padding: 1.5mm;
+              box-sizing: border-box;
+              text-align: center;
+              background: #fff;
+            }
+            .sticker img { width: 100%; aspect-ratio: 1 / 1; display: block; image-rendering: pixelated; }
+            .label { font-size: ${Math.max(6, Math.round(mm * 0.22))}pt; font-weight: 700; color: #0f172a; margin-top: 1mm; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+          </style>
+        </head>
+        <body>
+          <div class="sticker">
+            <img src="${qrUrl}" alt="QR Sticker" />
+            ${includeLabel ? `<div class="label">Scan if found · ${stickerItem.item_name || "404 Found"}</div>` : ""}
+          </div>
+          <script>window.onload = () => { setTimeout(() => window.print(), 250); };</script>
+        </body>
+      </html>
+    `);
+    win.document.close();
   };
 
   const handleDelete = async (qrToken) => {
@@ -387,14 +489,14 @@ export default function RegistryPanel() {
                         >
                           <i className="fas fa-filter mr-1"></i> {selectedQrFilter === reg.qr_token ? "Showing Logs" : "Filter Logs"}
                         </button>
-                        <a
-                          href={API.getQrPngUrl(reg.qr_token)}
-                          download={`qr-${reg.qr_token}.png`}
+                        <button
+                          type="button"
+                          onClick={() => setStickerItem(reg)}
                           className="btn-secondary"
                           style={{ flex: 1, textAlign: "center", fontSize: "0.72rem", padding: "5px 8px" }}
                         >
                           <i className="fas fa-download mr-1"></i> Save QR
-                        </a>
+                        </button>
                         <button
                           onClick={() => handleDelete(reg.qr_token)}
                           className="btn-danger"
@@ -473,14 +575,14 @@ export default function RegistryPanel() {
                               >
                                 {selectedQrFilter === reg.qr_token ? "Showing Logs" : "Filter Logs"}
                               </button>
-                              <a
-                                href={API.getQrPngUrl(reg.qr_token)}
-                                download={`qr-${reg.qr_token}.png`}
+                              <button
+                                type="button"
+                                onClick={() => setStickerItem(reg)}
                                 className="btn-secondary"
                                 style={{ flex: 1, textAlign: "center", fontSize: "0.72rem", padding: "6px 8px" }}
                               >
                                 Save QR
-                              </a>
+                              </button>
                               <button
                                 onClick={() => handleDelete(reg.qr_token)}
                                 className="btn-danger"
@@ -635,6 +737,119 @@ export default function RegistryPanel() {
                   Open
                 </button>
               </form>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
+
+      {/* Download / Print Sized QR Sticker Modal */}
+      {stickerItem && createPortal(
+        <div className="modal-overlay" onClick={() => setStickerItem(null)}>
+          <div className="modal-card" style={{ maxWidth: 420, background: "#ffffff" }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <div>
+                <h3>Download QR Sticker</h3>
+                <p>Choose compact physical dimensions to paste on objects</p>
+              </div>
+              <button className="modal-close" onClick={() => setStickerItem(null)}>
+                <i className="fas fa-times"></i>
+              </button>
+            </div>
+            <div className="modal-body space-y-4">
+              <div style={{
+                display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
+                padding: 16, borderRadius: 14, background: "#f8fafc", border: "1px dashed #cbd5e1"
+              }}>
+                <div style={{
+                  padding: 8, background: "#ffffff", border: "1px dashed #94a3b8", borderRadius: 8,
+                  textAlign: "center", width: Math.min(180, Math.max(84, stickerMm * 3))
+                }}>
+                  <img
+                    src={API.getQrPngUrl(stickerItem.qr_token)}
+                    alt="QR Sticker Preview"
+                    style={{ width: "100%", aspectRatio: "1 / 1", display: "block", imageRendering: "pixelated" }}
+                  />
+                  {includeLabel && (
+                    <div className="truncate" style={{ fontSize: "0.66rem", fontWeight: 700, color: "#0f172a", marginTop: 4 }}>
+                      Scan if found · {stickerItem.item_name || "404 Found"}
+                    </div>
+                  )}
+                </div>
+                <span style={{ fontSize: "0.72rem", color: "var(--text-muted)", marginTop: 8 }}>
+                  Print size: <strong>{stickerMm} × {stickerMm} mm</strong> ({(stickerMm / 10).toFixed(1)} cm)
+                </span>
+              </div>
+
+              <div>
+                <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, marginBottom: 8 }}>
+                  Quick Sticker Size
+                </label>
+                <div className="grid gap-2" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
+                  {[
+                    { mm: 20, label: "20 mm", sub: "Keys / Buds" },
+                    { mm: 25, label: "25 mm", sub: "Bottle / Card" },
+                    { mm: 40, label: "40 mm", sub: "Laptop / Bag" },
+                  ].map((preset) => (
+                    <button
+                      key={preset.mm}
+                      type="button"
+                      onClick={() => setStickerMm(preset.mm)}
+                      className={stickerMm === preset.mm ? "btn-primary" : "btn-secondary"}
+                      style={{
+                        padding: "8px 6px", fontSize: "0.76rem", flexDirection: "column", gap: 2,
+                        background: stickerMm === preset.mm ? "#0f766e" : undefined
+                      }}
+                    >
+                      <span>{preset.label}</span>
+                      <span style={{ fontSize: "0.62rem", opacity: 0.85 }}>{preset.sub}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <div style={{ flex: 1 }}>
+                  <label style={{ display: "block", fontSize: "0.74rem", fontWeight: 700, marginBottom: 4 }}>
+                    Custom Width/Height (mm)
+                  </label>
+                  <input
+                    type="number"
+                    min="15"
+                    max="120"
+                    value={stickerMm}
+                    onChange={(e) => setStickerMm(Number(e.target.value) || 25)}
+                  />
+                </div>
+                <label className="flex items-center gap-2" style={{ fontSize: "0.78rem", fontWeight: 600, cursor: "pointer", paddingTop: 18 }}>
+                  <input
+                    type="checkbox"
+                    checked={includeLabel}
+                    onChange={(e) => setIncludeLabel(e.target.checked)}
+                    style={{ width: "auto" }}
+                  />
+                  Include Label
+                </label>
+              </div>
+
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={downloadSizedSticker}
+                  className="btn-primary flex-1"
+                  style={{ padding: "10px 14px", background: "#0f766e" }}
+                >
+                  <i className="fas fa-download mr-1"></i> Download PNG
+                </button>
+                <button
+                  type="button"
+                  onClick={printSizedSticker}
+                  className="btn-secondary"
+                  style={{ padding: "10px 14px" }}
+                >
+                  <i className="fas fa-print mr-1"></i> Print
+                </button>
+              </div>
             </div>
           </div>
         </div>,
