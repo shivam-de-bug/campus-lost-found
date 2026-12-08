@@ -54,10 +54,10 @@ os.makedirs(STATIC_DIR, exist_ok=True)
 os.makedirs(DIST_ASSETS_DIR, exist_ok=True)
 
 storage = StorageManager()
-db = DatabaseManager(os.path.join(BASE_DIR, "database.db"))
-
-# Try to pull latest data from Hugging Face Dataset on startup
+# Pull latest persistent data from Hugging Face Dataset BEFORE initializing SQLite
 storage.download_data(BASE_DIR)
+
+db = DatabaseManager(os.path.join(BASE_DIR, "database.db"))
 
 matcher = LostAndFoundMatcher()
 matcher.load(path=BASE_DIR)
@@ -283,6 +283,7 @@ def register(req: RegisterRequest):
         "created_at": int(time.time()),
     }
     db.add_user(new_user)
+    storage.upload_data(BASE_DIR)
     token = generate_token(new_user)
     return {
         "token": token,
@@ -333,6 +334,7 @@ def _upsert_google_user(email: str, name: str) -> dict:
             "created_at": int(time.time()),
         }
         db.add_user(user)
+        storage.upload_data(BASE_DIR)
     return user
 
 

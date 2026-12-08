@@ -1,30 +1,61 @@
 import os
 from huggingface_hub import HfApi, snapshot_download
 
+PERSIST_PATTERNS = [
+    "found_items/*",
+    "lost_items/*",
+    "registry_items/*",
+    "database.db",
+    "found_items.index",
+]
+
+
 class StorageManager:
     """
     Handles persistent storage by syncing local files with a Hugging Face Dataset.
-    Requires HF_TOKEN (secret) and DATASET_ID (environment variable).
+    Uses HF_TOKEN (secret) and DATASET_ID (or auto-derives <SPACE_ID>-data on HF Spaces).
     """
-    def __init__(self, repo_id=None, token=None):
-        self.repo_id = repo_id or os.environ.get("DATASET_ID")
-        self.token = token or os.environ.get("HF_TOKEN")
-        self.api = HfApi(token=self.token) if self.token else None
 
-    def download_data(self, local_dir):
-        """Downloads latest files from the dataset to local storage."""
-        if not self.repo_id:
-            print("STORAGE_DEBUG: No DATASET_ID provided, skipping sync-down.")
+    def __init__(self, repo_id=None, token=None):
+        space_id = os.environ.get("SPACE_ID", "").strip()
+        default_ds = f"{space_id}-data" if space_id else None
+        self.repo_id = (repo_id or os.environ.get("DATASET_ID") or default_ds or "").strip() or None
+        self.token = (token or os.environ.get("HF_TOKEN") or "").strip() or None
+        self.api = HfApi(token=self.token) if self.token else None
+        self._repo_ensured = False
+
+    def _ensure_repo(self):
+        if self._repo_ensured or not self.api or not self.repo_id:
             return
         try:
-            print(f"STORAGE_DEBUG: Downloading data from {self.repo_id}...")
+            self.api.create_repo(
+                repo_id=self.repo_id,
+                repo_type="dataset",
+                private=True,
+                exist_ok=True,
+            )
+            self._repo_ensured = True
+        except Exception as e:
+            print(f"STORAGE_DEBUG: Could not ensure dataset repo {self.repo_id}: {e}")
+
+    def download_data(self, local_dir):
+        """Downloads latest files from the dataset to local storage BEFORE opening SQLite."""
+        if not self.repo_id:
+            print("STORAGE_DEBUG: No DATASET_ID/SPACE_ID provided, skipping sync-down.")
+            return
+        if not self.token:
+            print("STORAGE_DEBUG: WARNING - HF_TOKEN is not set! Data will NOT persist across restarts.")
+            return
+        try:
+            self._ensure_repo()
+            print(f"STORAGE_DEBUG: Downloading data from dataset {self.repo_id}...")
             snapshot_download(
                 repo_id=self.repo_id,
                 repo_type="dataset",
                 local_dir=local_dir,
                 token=self.token,
-                allow_patterns=["found_items/*", "database.db", "found_items.index"],
-                ignore_metadata_files=True
+                allow_patterns=PERSIST_PATTERNS,
+                ignore_metadata_files=True,
             )
             print("STORAGE_DEBUG: Initial sync-down complete.")
         except Exception as e:
@@ -36,13 +67,14 @@ class StorageManager:
             print("STORAGE_DEBUG: DATASET_ID or HF_TOKEN missing, skipping sync-up.")
             return
         try:
-            print(f"STORAGE_DEBUG: Syncing data to {self.repo_id}...")
+            self._ensure_repo()
+            print(f"STORAGE_DEBUG: Syncing data to dataset {self.repo_id}...")
             self.api.upload_folder(
                 folder_path=local_dir,
                 repo_id=self.repo_id,
                 repo_type="dataset",
                 path_in_repo=".",
-                allow_patterns=["found_items/*", "database.db", "found_items.index"]
+                allow_patterns=PERSIST_PATTERNS,
             )
             print("STORAGE_DEBUG: Sync-up complete.")
         except Exception as e:
