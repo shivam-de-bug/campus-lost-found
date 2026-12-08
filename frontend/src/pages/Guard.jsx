@@ -32,6 +32,7 @@ export default function Guard() {
   const [logQuery, setLogQuery] = useState("");
   const [logCategory, setLogCategory] = useState("All");
   const [logLocation, setLogLocation] = useState("All");
+  const [logDays, setLogDays] = useState("30");
 
   useEffect(() => { loadInventory(); }, []);
 
@@ -133,6 +134,10 @@ export default function Guard() {
   });
   const claimedHistory = items.filter(item => {
     if (item.status !== "claimed") return false;
+    if (logDays !== "all" && item.timestamp) {
+      const cutoff = Math.floor(Date.now() / 1000) - Number(logDays) * 86400;
+      if (item.timestamp < cutoff) return false;
+    }
     const q = logQuery.trim().toLowerCase();
     const okQ = !q || (item.description || "").toLowerCase().includes(q) || (item.claimed_by_name || "").toLowerCase().includes(q) || (item.claimed_by || "").toLowerCase().includes(q);
     const okCat = logCategory === "All" || (item.category || "Others") === logCategory;
@@ -294,9 +299,16 @@ export default function Guard() {
                     Record of items that were successfully handed over to their owners.
                   </p>
                 </div>
-                <span className="badge badge-info" style={{ padding: "6px 12px" }}>
-                  <i className="far fa-calendar mr-1"></i> Last 30 Days
-                </span>
+                <select
+                  value={logDays}
+                  onChange={(e) => setLogDays(e.target.value)}
+                  style={{ width: "auto", padding: "7px 30px 7px 12px", fontSize: "0.8rem", fontWeight: 600 }}
+                >
+                  <option value="7">Last 7 Days</option>
+                  <option value="30">Last 30 Days</option>
+                  <option value="90">Last 90 Days</option>
+                  <option value="all">All Time</option>
+                </select>
               </div>
               <div className="flex flex-wrap gap-3">
                 <div className="input-icon-wrapper" style={{ flex: "1 1 220px" }}>

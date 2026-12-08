@@ -18,6 +18,7 @@ export default function Admin() {
   const [stats, setStats] = useState({ total: 0, held: 0, claimed: 0, disputed: 0, activeUsers: 0, matchRate: 92 });
 
   const [statusFilter, setStatusFilter] = useState("all");
+  const [dateRangeDays, setDateRangeDays] = useState("30");
   const [inventoryTab, setInventoryTab] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [searchQuery, setSearchQuery] = useState("");
@@ -286,9 +287,16 @@ export default function Admin() {
                     Overview of lost &amp; found activity across campus
                   </p>
                 </div>
-                <span className="badge badge-info" style={{ padding: "7px 14px", fontSize: "0.78rem" }}>
-                  <i className="far fa-calendar mr-1"></i> Last 30 Days
-                </span>
+                <select
+                  value={dateRangeDays}
+                  onChange={(e) => setDateRangeDays(e.target.value)}
+                  style={{ width: "auto", padding: "7px 30px 7px 12px", fontSize: "0.8rem", fontWeight: 600 }}
+                >
+                  <option value="7">Last 7 Days</option>
+                  <option value="30">Last 30 Days</option>
+                  <option value="90">Last 90 Days</option>
+                  <option value="all">All Time</option>
+                </select>
               </div>
 
               {/* 4 KPI Cards */}
