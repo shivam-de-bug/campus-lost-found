@@ -540,50 +540,75 @@ export default function Admin() {
                     <p>No items found matching the selected filters.</p>
                   </div>
                 ) : (
-                  <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))" }}>
-                    {filteredItems.map((item, idx) => (
-                      <div key={idx} className="card" onClick={() => setDetailItem(item)} style={{ overflow: "hidden", cursor: "pointer", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
-                        <div>
-                          <div style={{ position: "relative", height: 150, background: "#f1f5f9" }}>
-                            <img
-                              src={API.getImageUrl(item.filename)}
-                              alt=""
-                              style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                              onError={(e) => { e.target.src = "/placeholder.svg"; }}
-                            />
-                            <span className="badge badge-glass" style={{ position: "absolute", top: 8, left: 8 }}>{item.category || "General"}</span>
-                            <span className={`badge ${item.status === "claimed" ? "badge-success" : item.status === "disputed" ? "badge-danger" : "badge-primary"}`} style={{ position: "absolute", top: 8, right: 8 }}>
-                              {item.status || "held"}
-                            </span>
-                          </div>
-                          <div style={{ padding: 14 }}>
-                            <div style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: "0.92rem" }} className="line-clamp-1">{item.description || "Unidentified"}</div>
-                            <div style={{ fontSize: "0.75rem", color: "var(--text-muted)", marginTop: 4 }}><i className="fas fa-map-pin mr-1"></i>{item.location}</div>
-                            <div style={{ fontSize: "0.72rem", color: "var(--text-secondary)", marginTop: 2 }} className="truncate font-mono">{item.reported_by || "anonymous"}</div>
-                          </div>
-                        </div>
-                        <div className="flex gap-2 justify-end" style={{ padding: "0 14px 14px" }} onClick={(e) => e.stopPropagation()}>
-                          {item.status !== "claimed" && (
-                            <button onClick={() => handleUpdateStatus(item.filename, "claimed", "Verified Owner", "CLAIMED_BY_ADMIN")} className="btn-icon" style={{ color: "var(--success)", background: "var(--success-subtle)", borderColor: "rgba(16,185,129,0.15)" }} title="Mark Claimed">
-                              <i className="fas fa-circle-check"></i>
-                            </button>
-                          )}
-                          {(item.status === "held" || !item.status) && (
-                            <button onClick={() => handleUpdateStatus(item.filename, "disputed")} className="btn-icon" style={{ color: "var(--danger)", background: "var(--danger-subtle)", borderColor: "rgba(239,68,68,0.15)" }} title="Flag Disputed">
-                              <i className="fas fa-gavel"></i>
-                            </button>
-                          )}
-                          {(item.status === "disputed" || item.status === "claimed") && (
-                            <button onClick={() => handleUpdateStatus(item.filename, "held")} className="btn-icon" title="Restore Held">
-                              <i className="fas fa-undo"></i>
-                            </button>
-                          )}
-                          <button onClick={() => handleDeleteItem(item.filename)} className="btn-icon" style={{ color: "var(--danger)", background: "var(--danger-subtle)", borderColor: "rgba(239,68,68,0.15)" }} title="Delete Item">
-                            <i className="fas fa-trash-can"></i>
-                          </button>
-                        </div>
-                      </div>
-                    ))}
+                  <div className="overflow-x-auto">
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th>Item</th>
+                          <th>Category</th>
+                          <th>Location</th>
+                          <th>Reporter</th>
+                          <th>Reported On</th>
+                          <th>Status</th>
+                          <th style={{ textAlign: "center" }}>Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filteredItems.map((item, idx) => (
+                          <tr key={idx} onClick={() => setDetailItem(item)} style={{ cursor: "pointer" }}>
+                            <td>
+                              <div className="flex items-center gap-3">
+                                <img
+                                  src={API.getImageUrl(item.filename)}
+                                  alt=""
+                                  style={{ width: 42, height: 42, borderRadius: 9, objectFit: "cover", border: "1px solid var(--border)", flexShrink: 0 }}
+                                  onError={(e) => { e.target.src = "/placeholder.svg"; }}
+                                />
+                                <div style={{ minWidth: 0 }}>
+                                  <div style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: "0.86rem" }} className="line-clamp-1">{item.description || "Unidentified"}</div>
+                                  <div style={{ fontSize: "0.7rem", color: "var(--text-muted)" }} className="truncate">{item.filename}</div>
+                                </div>
+                              </div>
+                            </td>
+                            <td><span className="badge badge-info">{item.category || "Others"}</span></td>
+                            <td style={{ fontSize: "0.82rem", color: "var(--text-secondary)" }}>
+                              <i className="fas fa-location-dot mr-1" style={{ color: "var(--text-muted)" }}></i>{item.location}
+                            </td>
+                            <td><span className="font-mono text-xs">{item.reported_by || "anonymous"}</span></td>
+                            <td style={{ fontSize: "0.78rem", color: "var(--text-muted)", whiteSpace: "nowrap" }}>
+                              {item.timestamp ? new Date(item.timestamp * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "Recent"}
+                            </td>
+                            <td>
+                              <span className={`badge ${item.status === "claimed" ? "badge-success" : item.status === "disputed" ? "badge-danger" : item.status === "lost" ? "badge-warning" : "badge-primary"}`}>
+                                {item.status || "held"}
+                              </span>
+                            </td>
+                            <td onClick={(e) => e.stopPropagation()}>
+                              <div className="flex gap-2 justify-center">
+                                {item.status !== "claimed" && (
+                                  <button onClick={() => handleUpdateStatus(item.filename, "claimed", "Verified Owner", "CLAIMED_BY_ADMIN")} className="btn-icon" style={{ color: "var(--success)", background: "var(--success-subtle)", borderColor: "rgba(16,185,129,0.15)" }} title="Mark Claimed">
+                                    <i className="fas fa-circle-check"></i>
+                                  </button>
+                                )}
+                                {(item.status === "held" || !item.status) && (
+                                  <button onClick={() => handleUpdateStatus(item.filename, "disputed")} className="btn-icon" style={{ color: "var(--danger)", background: "var(--danger-subtle)", borderColor: "rgba(239,68,68,0.15)" }} title="Flag Disputed">
+                                    <i className="fas fa-gavel"></i>
+                                  </button>
+                                )}
+                                {(item.status === "disputed" || item.status === "claimed") && (
+                                  <button onClick={() => handleUpdateStatus(item.filename, "held")} className="btn-icon" title="Restore Held">
+                                    <i className="fas fa-undo"></i>
+                                  </button>
+                                )}
+                                <button onClick={() => handleDeleteItem(item.filename)} className="btn-icon" style={{ color: "var(--danger)", background: "var(--danger-subtle)", borderColor: "rgba(239,68,68,0.15)" }} title="Delete Item">
+                                  <i className="fas fa-trash-can"></i>
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
                 )}
               </div>

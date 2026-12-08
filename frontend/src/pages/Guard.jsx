@@ -204,45 +204,54 @@ export default function Guard() {
                 <p>No items held at any campus gates currently. Newly reported items will appear here.</p>
               </div>
             ) : (
-              <div className="grid grid-4">
-                {activeHeldItems.map((item, idx) => (
-                  <div key={idx} className="card animate-slide-up" style={{ display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
-                    <div>
-                      <div className="item-img-container" onClick={() => setLightboxImg(API.getImageUrl(item.filename || ""))}>
-                        <img
-                          src={API.getImageUrl(item.filename || "")}
-                          alt={item.description}
-                          onError={(e) => { e.target.src = "/placeholder.svg"; }}
-                        />
-                      </div>
-                      <div className="card-body" onClick={() => setDetailItem(item)} style={{ cursor: "pointer", padding: "12px 14px" }}>
-                        <span className="badge badge-primary mb-1" style={{ fontSize: "0.65rem" }}>{item.category || "General"}</span>
-                        <h3 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontWeight: 700, fontSize: "0.92rem", color: "var(--text-primary)", margin: "4px 0 8px", lineHeight: 1.3 }} className="line-clamp-1">
-                          {item.description || "Unidentified Item"}
-                        </h3>
-                        <div className="space-y-1" style={{ fontSize: "0.78rem" }}>
-                          <div className="info-row">
-                            <span className="info-row-icon"><i className="fas fa-map-marker-alt"></i></span>
-                            <span className="info-row-value">{item.location}</span>
-                          </div>
-                          <div className="info-row">
-                            <span className="info-row-icon"><i className="fas fa-calendar"></i></span>
-                            <span className="info-row-value">{item.timestamp ? new Date(item.timestamp * 1000).toLocaleDateString() : "Just now"}</span>
-                          </div>
-                          <div className="info-row">
-                            <span className="info-row-icon"><i className="fas fa-envelope"></i></span>
-                            <span className="info-row-value">{item.contact}</span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                    <div style={{ padding: "0 14px 12px" }}>
-                      <button onClick={() => setSelectedItem(item)} className="btn-success btn-full" style={{ padding: "8px 10px", fontSize: "0.8rem" }}>
-                        <i className="fas fa-hand-holding-hand"></i>Process Claim
-                      </button>
-                    </div>
-                  </div>
-                ))}
+              <div className="card" style={{ overflow: "hidden" }}>
+                <div className="overflow-x-auto">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Item &amp; Description</th>
+                        <th>Category</th>
+                        <th>Location</th>
+                        <th>Date Added</th>
+                        <th>Status</th>
+                        <th style={{ textAlign: "right" }}>Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {activeHeldItems.map((item, idx) => (
+                        <tr key={idx} onClick={() => setDetailItem(item)} style={{ cursor: "pointer" }}>
+                          <td>
+                            <div className="flex items-center gap-3">
+                              <img
+                                src={API.getImageUrl(item.filename || "")}
+                                alt=""
+                                style={{ width: 42, height: 42, borderRadius: 9, objectFit: "cover", border: "1px solid var(--border)", flexShrink: 0 }}
+                                onError={(e) => { e.target.src = "/placeholder.svg"; }}
+                              />
+                              <div style={{ minWidth: 0 }}>
+                                <div style={{ fontWeight: 700, fontSize: "0.86rem", color: "var(--text-primary)" }} className="line-clamp-1">{item.description || "Unidentified Item"}</div>
+                                <div style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>{item.contact || "—"}</div>
+                              </div>
+                            </div>
+                          </td>
+                          <td><span className="badge badge-info">{item.category || "Others"}</span></td>
+                          <td style={{ fontSize: "0.82rem", color: "var(--text-secondary)" }}>
+                            <i className="fas fa-location-dot mr-1" style={{ color: "var(--text-muted)" }}></i>{item.location}
+                          </td>
+                          <td style={{ fontSize: "0.78rem", color: "var(--text-muted)", whiteSpace: "nowrap" }}>
+                            {item.timestamp ? new Date(item.timestamp * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "Just now"}
+                          </td>
+                          <td><span className="badge badge-success">Held</span></td>
+                          <td style={{ textAlign: "right" }} onClick={(e) => e.stopPropagation()}>
+                            <button onClick={() => setSelectedItem(item)} className="btn-primary" style={{ padding: "6px 12px", fontSize: "0.75rem", background: "#0f766e" }}>
+                              Process Claim
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
           </div>
@@ -313,30 +322,47 @@ export default function Guard() {
                   <p style={{ fontWeight: 600 }}>No claimed items logged yet.</p>
                 </div>
               ) : (
-                <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))" }}>
-                  {claimedHistory.map((item, idx) => (
-                    <div key={idx} className="card" onClick={() => setDetailItem(item)} style={{ overflow: "hidden", cursor: "pointer" }}>
-                      <div style={{ position: "relative", height: 145, background: "#f1f5f9" }}>
-                        <img
-                          src={API.getImageUrl(item.filename)}
-                          alt=""
-                          style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                          onError={(e) => { e.target.src = "/placeholder.svg"; }}
-                        />
-                        <span className="badge badge-success" style={{ position: "absolute", top: 8, right: 8 }}>Claimed</span>
-                      </div>
-                      <div style={{ padding: 14 }} className="space-y-1">
-                        <div style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: "0.92rem" }} className="line-clamp-1">{item.description || "N/A"}</div>
-                        <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>Found at: {item.location}</div>
-                        <div style={{ fontSize: "0.75rem", color: "var(--text-secondary)" }}>
-                          Claimed by: <strong>{item.claimed_by_name || "N/A"}</strong> ({item.claimed_by || "N/A"})
-                        </div>
-                        <div style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>
-                          {item.timestamp ? new Date(item.timestamp * 1000).toLocaleDateString() : "Recently"} · {item.handed_over_by || "System"}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
+                <div className="overflow-x-auto">
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th>Item</th>
+                        <th>Category</th>
+                        <th>Handover To</th>
+                        <th>Date &amp; Time</th>
+                        <th>Verified By</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {claimedHistory.map((item, idx) => (
+                        <tr key={idx} onClick={() => setDetailItem(item)} style={{ cursor: "pointer" }}>
+                          <td>
+                            <div className="flex items-center gap-3">
+                              <img
+                                src={API.getImageUrl(item.filename)}
+                                alt=""
+                                style={{ width: 42, height: 42, borderRadius: 9, objectFit: "cover", border: "1px solid var(--border)", flexShrink: 0 }}
+                                onError={(e) => { e.target.src = "/placeholder.svg"; }}
+                              />
+                              <div>
+                                <div style={{ fontWeight: 700, fontSize: "0.86rem", color: "var(--text-primary)" }}>{item.description || "N/A"}</div>
+                                <div style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>Found at: {item.location}</div>
+                              </div>
+                            </div>
+                          </td>
+                          <td><span className="badge badge-info">{item.category || "Others"}</span></td>
+                          <td>
+                            <div style={{ fontWeight: 600, fontSize: "0.82rem" }}>{item.claimed_by_name || "N/A"}</div>
+                            <div style={{ fontSize: "0.7rem", color: "var(--accent)", fontWeight: 700 }}>{item.claimed_by || "N/A"}</div>
+                          </td>
+                          <td style={{ fontSize: "0.78rem", color: "var(--text-muted)", whiteSpace: "nowrap" }}>
+                            {item.timestamp ? new Date(item.timestamp * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "Recently"}
+                          </td>
+                          <td><span className="badge badge-success">{item.handed_over_by || "Gate Desk"}</span></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               )}
             </div>
