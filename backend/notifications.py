@@ -67,7 +67,8 @@ class NotificationService:
             return False
         try:
             url = f"https://api.telegram.org/bot{self.tg_token}/sendMessage"
-            with httpx.Client(timeout=10.0) as client:
+            transport = httpx.HTTPTransport(local_address="0.0.0.0", retries=1)
+            with httpx.Client(timeout=20.0, transport=transport) as client:
                 resp = client.post(url, json={"chat_id": str(chat_id), "text": text, "parse_mode": "HTML"})
                 if resp.status_code != 200:
                     print(f"TG_SEND_ERR: {resp.status_code} {resp.text[:200]}")

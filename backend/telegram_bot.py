@@ -31,7 +31,8 @@ class TelegramBotHandler:
         if not self.token:
             return False
         try:
-            with httpx.Client(timeout=15.0) as client:
+            transport = httpx.HTTPTransport(local_address="0.0.0.0", retries=1)
+            with httpx.Client(timeout=20.0, transport=transport) as client:
                 r = client.get(f"https://api.telegram.org/bot{self.token}/getFile", params={"file_id": file_id})
                 if r.status_code != 200:
                     return False
