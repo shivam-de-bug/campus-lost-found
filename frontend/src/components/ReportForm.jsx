@@ -12,7 +12,9 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
     time_window: "",
   });
   const [reportFile, setReportFile] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState(null);
   const [extraFiles, setExtraFiles] = useState([]);
+  const [extraPreviews, setExtraPreviews] = useState([]);
   const [vlmTags, setVlmTags] = useState(null);
   const [tagging, setTagging] = useState(false);
   const [consentAccepted, setConsentAccepted] = useState(true);
@@ -31,6 +33,7 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
   const handleFileChange = async (e) => {
     const file = e.target.files?.[0] || null;
     setReportFile(file);
+    setPreviewUrl(file ? URL.createObjectURL(file) : null);
     setVlmTags(null);
     if (file && reportType === "found") {
       setTagging(true);
@@ -62,7 +65,9 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
     );
     setFormData({ description: "", location: "", contact: "", category: "", hidden_detail: "", time_window: "" });
     setReportFile(null);
+    setPreviewUrl(null);
     setExtraFiles([]);
+    setExtraPreviews([]);
     setVlmTags(null);
   };
 
@@ -104,18 +109,28 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
                 <label style={{ display: "block", cursor: "pointer" }}>
                   <div className="upload-zone" style={{ padding: "var(--space-6) var(--space-4)", minHeight: 190, display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", borderRadius: "var(--radius-lg)" }}>
                     <input type="file" accept="image/*" onChange={handleFileChange} required={reportType === "found"} style={{ display: "none" }} />
-                    <div className="upload-zone-icon" style={{ marginBottom: 8 }}>
-                      <i className={tagging ? "fas fa-wand-magic-sparkles fa-spin" : "fas fa-image"}></i>
-                    </div>
                     {tagging ? (
-                      <p style={{ color: "var(--primary)", fontSize: "0.82rem", fontWeight: 700 }}>Applying privacy blur &amp; AI auto-tagging...</p>
-                    ) : reportFile ? (
                       <>
-                        <p style={{ color: "var(--primary)", fontSize: "0.85rem", fontWeight: 700, margin: 0 }}>{reportFile.name}</p>
-                        <span className="btn-secondary" style={{ marginTop: 8, padding: "4px 10px", fontSize: "0.72rem", borderRadius: 6 }}>Change File</span>
+                        <div className="upload-zone-icon" style={{ marginBottom: 8 }}>
+                          <i className="fas fa-wand-magic-sparkles fa-spin"></i>
+                        </div>
+                        <p style={{ color: "var(--primary)", fontSize: "0.82rem", fontWeight: 700 }}>Applying privacy blur &amp; AI auto-tagging...</p>
                       </>
+                    ) : reportFile && previewUrl ? (
+                      <div className="flex flex-col items-center gap-2">
+                        <img
+                          src={previewUrl}
+                          alt="Uploaded preview"
+                          style={{ width: 120, height: 120, objectFit: "cover", borderRadius: 12, border: "1px solid var(--border)", boxShadow: "0 2px 8px rgba(15,23,42,0.08)" }}
+                        />
+                        <p style={{ color: "var(--primary)", fontSize: "0.78rem", fontWeight: 700, margin: 0 }}>{reportFile.name}</p>
+                        <span className="btn-secondary" style={{ padding: "4px 10px", fontSize: "0.72rem", borderRadius: 6 }}>Change File</span>
+                      </div>
                     ) : (
                       <>
+                        <div className="upload-zone-icon" style={{ marginBottom: 8 }}>
+                          <i className="fas fa-image"></i>
+                        </div>
                         <p style={{ color: "var(--text-primary)", fontSize: "0.85rem", fontWeight: 700, margin: 0 }}>Upload photo(s) of the item</p>
                         <p style={{ fontSize: "0.7rem", color: "var(--text-muted)", margin: "4px 0 10px", textAlign: "center" }}>
                           Faces &amp; ID numbers are automatically blurred
@@ -133,10 +148,25 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
                     </label>
                     <label style={{ display: "block", cursor: "pointer" }}>
                       <div className="upload-zone" style={{ padding: "8px 12px", borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                        <input type="file" accept="image/*" multiple onChange={(e) => setExtraFiles(Array.from(e.target.files || []).slice(0, 2))} style={{ display: "none" }} />
-                        <span style={{ fontSize: "0.76rem", color: extraFiles.length ? "#0f766e" : "var(--text-secondary)", fontWeight: 600 }}>
-                          {extraFiles.length ? `${extraFiles.length} extra photo(s) selected` : "Add extra angle photos"}
-                        </span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          onChange={(e) => {
+                            const files = Array.from(e.target.files || []).slice(0, 2);
+                            setExtraFiles(files);
+                            setExtraPreviews(files.map((f) => URL.createObjectURL(f)));
+                          }}
+                          style={{ display: "none" }}
+                        />
+                        <div className="flex items-center gap-2" style={{ minWidth: 0 }}>
+                          {extraPreviews.map((url, idx) => (
+                            <img key={idx} src={url} alt="" style={{ width: 28, height: 28, borderRadius: 6, objectFit: "cover", border: "1px solid var(--border)" }} />
+                          ))}
+                          <span style={{ fontSize: "0.76rem", color: extraFiles.length ? "#0f766e" : "var(--text-secondary)", fontWeight: 600 }}>
+                            {extraFiles.length ? `${extraFiles.length} extra photo(s) selected` : "Add extra angle photos"}
+                          </span>
+                        </div>
                         <span className="btn-secondary" style={{ padding: "4px 10px", fontSize: "0.7rem", borderRadius: 6 }}>Choose Files</span>
                       </div>
                     </label>
