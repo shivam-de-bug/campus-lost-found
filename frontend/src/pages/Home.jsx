@@ -42,6 +42,7 @@ export default function Home() {
   const [hasSearched, setHasSearched] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [showFilterSheet, setShowFilterSheet] = useState(false);
+  const [reportFilter, setReportFilter] = useState("all");
 
   const activeFilterCount = (locationFilter ? 1 : 0) + (feedCategory !== "All" ? 1 : 0) + (sortOrder !== "newest" ? 1 : 0);
 
@@ -171,6 +172,15 @@ export default function Home() {
   };
 
   const myReportedItems = foundItems.filter((item) => item.reported_by === currentUser.email);
+  const myLostCount = myReportedItems.filter((i) => i.status === "lost").length;
+  const myClosedCount = myReportedItems.filter((i) => i.status === "claimed" || i.status === "resolved").length;
+  const myFoundCount = myReportedItems.filter((i) => i.status !== "lost" && i.status !== "claimed" && i.status !== "resolved").length;
+  const visibleMyReports = myReportedItems.filter((i) => {
+    if (reportFilter === "lost") return i.status === "lost";
+    if (reportFilter === "closed") return i.status === "claimed" || i.status === "resolved";
+    if (reportFilter === "found") return i.status !== "lost" && i.status !== "claimed" && i.status !== "resolved";
+    return true;
+  });
 
   const foundOnlyItems = foundItems.filter((i) => i.status !== "lost");
   const lostOnlyItems = foundItems.filter((i) => i.status === "lost");
@@ -590,48 +600,72 @@ export default function Home() {
             </div>
 
             <div className="card" style={{ borderRadius: "var(--radius-xl)" }}>
-              <div className="card-body" style={{ padding: "var(--space-4)" }}>
+              <div className="card-body mobile-compact-card-body" style={{ padding: "var(--space-4)" }}>
                 {visibleNotifs.length === 0 ? (
                   <p style={{ textAlign: "center", color: "var(--text-muted)", padding: "var(--space-6)" }}>
                     No alerts in this category yet. File a lost report or register belongings with QR tags!
                   </p>
                 ) : (
                   <div className="space-y-3">
-                    {visibleNotifs.map((n) => (
-                      <div key={n.id} style={{
-                        display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12,
-                        padding: 14, borderRadius: 12, border: "1px solid var(--border)",
-                        background: n.is_read ? "#ffffff" : "#f0fdfa"
-                      }}>
-                        <div className="flex items-center gap-3">
+                    {visibleNotifs.map((n) => {
+                      const isMatch = (n.title || "").toLowerCase().includes("match");
+                      const isHandover = (n.title || "").toLowerCase().includes("handover");
+                      const pillLabel = isMatch ? "Match" : isHandover ? "Handover" : "Update";
+                      const pillBg = isMatch ? "#ecfdf5" : isHandover ? "#f0fdf4" : "#eff6ff";
+                      const pillColor = isMatch ? "#0f766e" : isHandover ? "#15803d" : "#1d4ed8";
+                      return (
+                        <div
+                          key={n.id}
+                          className="alert-item-card"
+                          style={{
+                            display: "flex", alignItems: "flex-start", gap: 12,
+                            padding: 14, borderRadius: 12, border: "1px solid var(--border)",
+                            background: n.is_read ? "#ffffff" : "#f0fdfa"
+                          }}
+                        >
                           <div style={{
-                            width: 36, height: 36, borderRadius: 10, background: "#f0fdfa", color: "#0f766e",
+                            width: 40, height: 40, borderRadius: 11, background: "#ecfdf5", color: "#0f766e",
                             display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0
                           }}>
-                            <i className={(n.title || "").toLowerCase().includes("match") ? "fas fa-wand-magic-sparkles" : "fas fa-circle-check"}></i>
+                            <i className={isMatch ? "fas fa-wand-magic-sparkles" : isHandover ? "fas fa-box" : "fas fa-file-lines"}></i>
                           </div>
-                          <div>
-                            <p style={{ margin: 0, fontWeight: 700, fontSize: "0.88rem" }}>{n.title}</p>
-                            <p style={{ margin: "2px 0 0", fontSize: "0.78rem", color: "var(--text-secondary)" }}>{n.message}</p>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2" style={{ minWidth: 0 }}>
+                                <p className="truncate" style={{ margin: 0, fontWeight: 700, fontSize: "0.88rem" }}>{n.title}</p>
+                                {!n.is_read && (
+                                  <span style={{ width: 7, height: 7, borderRadius: "50%", background: "#0f766e", flexShrink: 0 }} />
+                                )}
+                              </div>
+                              <span style={{ fontSize: "0.7rem", color: "var(--text-muted)", whiteSpace: "nowrap", flexShrink: 0 }}>
+                                {n.created_at ? new Date(n.created_at * 1000).toLocaleDateString() : "Recent"}
+                              </span>
+                            </div>
+                            <p style={{ margin: "3px 0 8px", fontSize: "0.78rem", color: "var(--text-secondary)", lineHeight: 1.4 }}>{n.message}</p>
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                              <span style={{
+                                display: "inline-block", padding: "3px 10px", borderRadius: 999,
+                                background: pillBg, color: pillColor, fontSize: "0.7rem", fontWeight: 700
+                              }}>
+                                {pillLabel}
+                              </span>
+                              {n.found_filename && (
+                                <button
+                                  onClick={() => {
+                                    const matched = foundItems.find((i) => i.filename === n.found_filename) || { filename: n.found_filename, description: n.title };
+                                    setVerifyItem(matched);
+                                  }}
+                                  className="btn-primary"
+                                  style={{ padding: "5px 12px", fontSize: "0.74rem" }}
+                                >
+                                  <i className="fas fa-hand-pointer mr-1"></i> This is mine
+                                </button>
+                              )}
+                            </div>
                           </div>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <span className="badge badge-info">{n.channel}</span>
-                          {n.found_filename && (
-                            <button
-                              onClick={() => {
-                                const matched = foundItems.find((i) => i.filename === n.found_filename) || { filename: n.found_filename, description: n.title };
-                                setVerifyItem(matched);
-                              }}
-                              className="btn-primary"
-                              style={{ padding: "5px 12px", fontSize: "0.74rem" }}
-                            >
-                              <i className="fas fa-hand-pointer mr-1"></i> This is mine
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -641,8 +675,121 @@ export default function Home() {
 
         {/* === MY REPORTS TAB === */}
         {activeTab === "my-reports" && (
-          <div className="animate-slide-up">
-            <div className="card">
+          <div className="animate-slide-up space-y-4">
+            {/* Mobile Header + Pill Filters */}
+            <div className="mobile-only-block space-y-3">
+              <div>
+                <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.55rem", margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
+                  <i className="fas fa-clipboard-list" style={{ color: "var(--primary)" }}></i>
+                  My Reports
+                </h2>
+                <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", marginTop: 4 }}>
+                  Track and manage your lost and found reports.
+                </p>
+              </div>
+              <div className="mobile-pill-row">
+                {[
+                  { id: "all", label: `All (${myReportedItems.length})`, icon: null },
+                  { id: "lost", label: `Lost (${myLostCount})`, icon: "fas fa-search" },
+                  { id: "found", label: `Found (${myFoundCount})`, icon: "fas fa-cube" },
+                  { id: "closed", label: `Closed (${myClosedCount})`, icon: "fas fa-circle-check" },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setReportFilter(tab.id)}
+                    className={`mobile-pill ${reportFilter === tab.id ? "active" : ""}`}
+                  >
+                    {tab.icon && <i className={tab.icon} style={{ fontSize: "0.72rem" }}></i>}
+                    <span>{tab.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Mobile Card List */}
+            <div className="mobile-only-block space-y-3">
+              {visibleMyReports.length === 0 ? (
+                <div className="card" style={{ borderRadius: 16, padding: "28px 16px", textAlign: "center", color: "var(--text-muted)", fontSize: "0.86rem" }}>
+                  No reports in this category yet.
+                </div>
+              ) : (
+                visibleMyReports.map((item, idx) => {
+                  const isClosed = item.status === "claimed" || item.status === "resolved";
+                  const statusLabel = isClosed ? "Closed" : item.status === "disputed" ? "Disputed" : item.status === "lost" ? "Under Review" : "Held at Gates";
+                  const statusBg = isClosed ? "#f1f5f9" : item.status === "disputed" ? "#fef2f2" : "#fef3c7";
+                  const statusColor = isClosed ? "#475569" : item.status === "disputed" ? "#b91c1c" : "#b45309";
+                  return (
+                    <div
+                      key={idx}
+                      className="card"
+                      onClick={() => setDetailItem(item)}
+                      style={{ borderRadius: 16, padding: 14, cursor: "pointer" }}
+                    >
+                      <div className="flex items-start gap-3">
+                        <div className="mobile-icon-box">
+                          <i className={
+                            item.category === "Electronics" ? "fas fa-laptop"
+                              : item.category === "Bottles" ? "fas fa-bottle-water"
+                              : "fas fa-box-open"
+                          }></i>
+                        </div>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div className="flex items-center justify-between gap-2">
+                            <h4 className="truncate" style={{ margin: 0, fontSize: "0.95rem", fontWeight: 700 }}>
+                              {item.description || item.category || "Reported Item"}
+                            </h4>
+                            <span style={{
+                              padding: "3px 9px", borderRadius: 999,
+                              background: statusBg, color: statusColor,
+                              fontSize: "0.68rem", fontWeight: 700, whiteSpace: "nowrap", flexShrink: 0
+                            }}>
+                              {statusLabel}
+                            </span>
+                          </div>
+                          <div style={{ fontSize: "0.74rem", color: "var(--text-muted)", marginTop: 4 }} className="space-y-1">
+                            <div>
+                              <i className="far fa-calendar mr-1"></i>
+                              Submitted {item.timestamp ? new Date(item.timestamp * 1000).toLocaleDateString() : "Recently"}
+                            </div>
+                            <div className="truncate">
+                              <i className="fas fa-location-dot mr-1"></i>
+                              {item.location || "Campus"}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {!isClosed ? (
+                        <div className="report-progress-track">
+                          <div style={{ textAlign: "left" }}>
+                            <span style={{ display: "inline-flex", width: 16, height: 16, borderRadius: "50%", background: "#0f766e", color: "#fff", fontSize: "0.58rem", alignItems: "center", justifyContent: "center" }}>
+                              <i className="fas fa-check"></i>
+                            </span>
+                            <div style={{ fontSize: "0.68rem", color: "var(--text-secondary)", marginTop: 2 }}>Submitted</div>
+                          </div>
+                          <div style={{ textAlign: "center" }}>
+                            <span style={{ display: "inline-block", width: 14, height: 14, borderRadius: "50%", border: "2px solid #0f766e", background: "#fff" }} />
+                            <div style={{ fontSize: "0.68rem", color: "#0f766e", fontWeight: 700, marginTop: 2 }}>Under Review</div>
+                          </div>
+                          <div style={{ textAlign: "right" }}>
+                            <span style={{ display: "inline-block", width: 14, height: 14, borderRadius: "50%", border: "2px solid #cbd5e1", background: "#fff" }} />
+                            <div style={{ fontSize: "0.68rem", color: "var(--text-muted)", marginTop: 2 }}>Resolved</div>
+                          </div>
+                        </div>
+                      ) : (
+                        <div style={{ marginTop: 10, padding: "7px 10px", borderRadius: 10, background: "#f8fafc", fontSize: "0.74rem", color: "var(--text-secondary)", fontWeight: 600 }}>
+                          <i className="far fa-circle-check mr-1"></i> Resolved
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="card desktop-only-block">
               <div className="card-body" style={{ padding: "var(--space-6)" }}>
                 <div className="section-header" style={{ marginBottom: "var(--space-5)" }}>
                   <i className="fas fa-clipboard-list"></i>

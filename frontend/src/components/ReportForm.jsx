@@ -80,18 +80,20 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
               : "Upload a photo of the item you found. AI will auto-tag it and alert matching owners."}
           </p>
         </div>
-        <div className="tab-switcher">
+        <div className="tab-switcher report-mode-switcher">
           <button type="button" onClick={() => setReportType("lost")} className={reportType === "lost" ? "active" : ""}>
-            Report Lost
+            <span className="desktop-only-block">Report Lost</span>
+            <span className="mobile-only-block">Lost</span>
           </button>
           <button type="button" onClick={() => setReportType("found")} className={reportType === "found" ? "active" : ""}>
-            Report Found
+            <span className="desktop-only-block">Report Found</span>
+            <span className="mobile-only-block">Found</span>
           </button>
         </div>
       </div>
 
       <div className="card" style={{ borderRadius: "var(--radius-xl)" }}>
-        <div className="card-body" style={{ padding: "var(--space-6)" }}>
+        <div className="card-body mobile-compact-card-body" style={{ padding: "var(--space-6)" }}>
           <form onSubmit={handleSubmit} className="space-y-5">
             {/* 2-Column Top Grid: Photo Upload Left + Description/Hidden Detail Right */}
             <div className="grid gap-5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))" }}>

@@ -56,7 +56,7 @@ export default function SearchBar({ onImageSearch, onTextSearch, onHybridSearch,
       </div>
 
       <div className="card" style={{ borderRadius: "var(--radius-xl)" }}>
-        <div className="card-body" style={{ padding: "var(--space-6)" }}>
+        <div className="card-body mobile-compact-card-body" style={{ padding: "var(--space-6)" }}>
           {/* Full-width 3-tab switcher */}
           <div className="tab-switcher mb-5" style={{ width: "100%", maxWidth: "100%" }}>
             <button type="button" onClick={() => setSearchMode("hybrid")} className={searchMode === "hybrid" ? "active" : ""}>
@@ -121,14 +121,16 @@ export default function SearchBar({ onImageSearch, onTextSearch, onHybridSearch,
             {/* Bottom Filter + CTA Row */}
             <div className="grid gap-3 items-end" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))" }}>
               <div>
+                <label className="mobile-field-label">Location</label>
                 <input
                   type="text"
-                  placeholder="All Locations (e.g. Library, LHC)"
+                  placeholder="All Locations (e.g., Library, LHC)"
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
                 />
               </div>
               <div>
+                <label className="mobile-field-label">Category</label>
                 <select value={category} onChange={(e) => setCategory(e.target.value)}>
                   <option value="">All Categories</option>
                   <option value="Electronics">Electronics</option>
