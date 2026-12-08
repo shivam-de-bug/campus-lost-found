@@ -56,7 +56,6 @@ class StorageManager:
                 local_dir=local_dir,
                 token=self.token,
                 allow_patterns=PERSIST_PATTERNS,
-                ignore_metadata_files=True,
                 force_download=True,
             )
             print("STORAGE_DEBUG: Initial sync-down complete.")

@@ -53,6 +53,9 @@ jobs:
                   '**/__pycache__/**',
                   '**/*.pyc',
               ],
+              delete_patterns=[
+                  'backend/database.db',
+              ],
           )
           print('Synced to Hugging Face Space successfully!')
           "
