@@ -2,7 +2,7 @@ import { useState } from "react";
 import API from "../api/apiClient";
 import ImageLightbox from "./ImageLightbox";
 
-export default function ItemCard({ item, onClaimClick }) {
+export default function ItemCard({ item, onClaimClick, hideImage = false }) {
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const imageUrl = item.image_url || (item.filename ? API.getImageUrl(item.filename) : null);
 
@@ -39,47 +39,58 @@ export default function ItemCard({ item, onClaimClick }) {
     <>
       <div className="card animate-slide-up" style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", height: "100%" }}>
         <div>
-          {/* Image Display */}
-          <div className="item-img-container" onClick={() => imageUrl && setLightboxOpen(true)}>
-            {imageUrl ? (
-              <img
-                src={imageUrl}
-                alt={item.description || "Found Item"}
-                onError={(e) => {
-                  e.target.style.display = "none";
-                  e.target.nextElementSibling && (e.target.nextElementSibling.style.display = "flex");
-                }}
-              />
-            ) : null}
-            <div className="item-no-img" style={imageUrl ? { display: "none" } : {}}>
-              <i className="fas fa-image"></i>
-              <span>No Image</span>
-            </div>
-
-            {/* Category Badge */}
-            {item.category && (
-              <div style={{ position: "absolute", top: "var(--space-3)", left: "var(--space-3)", zIndex: 1 }}>
-                <span className="badge badge-glass">{item.category}</span>
+          {/* Image Display (hidden in privacy-preserving public browse) */}
+          {!hideImage && (
+            <div className="item-img-container" onClick={() => imageUrl && setLightboxOpen(true)}>
+              {imageUrl ? (
+                <img
+                  src={imageUrl}
+                  alt={item.description || "Found Item"}
+                  onError={(e) => {
+                    e.target.style.display = "none";
+                    e.target.nextElementSibling && (e.target.nextElementSibling.style.display = "flex");
+                  }}
+                />
+              ) : null}
+              <div className="item-no-img" style={imageUrl ? { display: "none" } : {}}>
+                <i className="fas fa-image"></i>
+                <span>No Image</span>
               </div>
-            )}
 
-            {/* Status Badge */}
-            <div style={{ position: "absolute", top: "var(--space-3)", right: "var(--space-3)", zIndex: 1 }}>
-              <span className={`badge ${statusClass}`} style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                <span className={`status-dot ${statusDotClass}`} style={{ width: 6, height: 6 }}></span>
-                {item.status || "held"}
-              </span>
+              {/* Category Badge */}
+              {item.category && (
+                <div style={{ position: "absolute", top: "var(--space-2)", left: "var(--space-2)", zIndex: 1 }}>
+                  <span className="badge badge-glass">{item.category}</span>
+                </div>
+              )}
+
+              {/* Status Badge */}
+              <div style={{ position: "absolute", top: "var(--space-2)", right: "var(--space-2)", zIndex: 1 }}>
+                <span className={`badge ${statusClass}`} style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                  <span className={`status-dot ${statusDotClass}`} style={{ width: 6, height: 6 }}></span>
+                  {item.status || "held"}
+                </span>
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Content */}
           <div className="card-body" style={{ padding: "12px 14px" }}>
+            {hideImage && (
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <span className="badge badge-info" style={{ fontSize: "0.65rem" }}>{item.category || "Others"}</span>
+                <span className={`badge ${statusClass}`} style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: "0.65rem" }}>
+                  <span className={`status-dot ${statusDotClass}`} style={{ width: 6, height: 6 }}></span>
+                  {item.status || "held"}
+                </span>
+              </div>
+            )}
             <h3 style={{
               fontFamily: "'Plus Jakarta Sans', sans-serif",
               fontWeight: 700,
               fontSize: "0.9rem",
               color: "var(--text-primary)",
-              marginBottom: 8,
+              margin: "0 0 6px",
               lineHeight: 1.3,
               transition: "color var(--transition-fast)",
             }} className="line-clamp-2">

@@ -19,7 +19,7 @@ class VLMService:
     def __init__(self, db=None):
         self.db = db
         self.api_key = os.environ.get("GEMINI_API_KEY", "").strip()
-        self.model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip()
+        self.model = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
         self.timeout = float(os.environ.get("VLM_TIMEOUT_SEC", "15"))
 
     def is_configured(self) -> bool:
@@ -40,11 +40,37 @@ class VLMService:
             raw = f.read()
         return base64.b64encode(raw).decode("utf-8"), raw, mime
 
+    def _discover_flash_model(self) -> str | None:
+        try:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models?key={self.api_key}"
+            with httpx.Client(timeout=self.timeout) as client:
+                resp = client.get(url)
+                if resp.status_code != 200:
+                    return None
+                models = resp.json().get("models", [])
+                flash_candidates = [
+                    m["name"].replace("models/", "")
+                    for m in models
+                    if "generateContent" in (m.get("supportedGenerationMethods") or [])
+                    and "flash" in m.get("name", "").lower()
+                ]
+                if flash_candidates:
+                    return flash_candidates[0]
+                any_candidates = [
+                    m["name"].replace("models/", "")
+                    for m in models
+                    if "generateContent" in (m.get("supportedGenerationMethods") or [])
+                ]
+                return any_candidates[0] if any_candidates else None
+        except Exception as e:
+            print(f"VLM_WARN: ListModels failed: {e}")
+            return None
+
     def _call_gemini(self, parts: list, temperature: float = 0.2) -> str | None:
         if not self.api_key:
             return None
         models_to_try = []
-        for m in (self.model, "gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"):
+        for m in (self.model, "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash", "gemini-2.0-flash"):
             if m and m not in models_to_try:
                 models_to_try.append(m)
 
@@ -55,21 +81,29 @@ class VLMService:
                 "responseMimeType": "application/json",
             },
         }
-        for model_name in models_to_try:
-            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={self.api_key}"
-            try:
-                with httpx.Client(timeout=self.timeout) as client:
-                    resp = client.post(url, json=payload)
-                    if resp.status_code != 200:
-                        print(f"VLM_WARN: Gemini ({model_name}) returned {resp.status_code}: {resp.text[:200]}")
-                        continue
-                    data = resp.json()
-                    candidates = data.get("candidates", [])
-                    if not candidates:
-                        continue
-                    return candidates[0]["content"]["parts"][0]["text"]
-            except Exception as e:
-                print(f"VLM_WARN: Gemini ({model_name}) call failed: {e}")
+        for attempt_phase in range(2):
+            for model_name in models_to_try:
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={self.api_key}"
+                try:
+                    with httpx.Client(timeout=self.timeout) as client:
+                        resp = client.post(url, json=payload)
+                        if resp.status_code != 200:
+                            print(f"VLM_WARN: Gemini ({model_name}) returned {resp.status_code}: {resp.text[:200]}")
+                            continue
+                        data = resp.json()
+                        candidates = data.get("candidates", [])
+                        if not candidates:
+                            continue
+                        self.model = model_name
+                        return candidates[0]["content"]["parts"][0]["text"]
+                except Exception as e:
+                    print(f"VLM_WARN: Gemini ({model_name}) call failed: {e}")
+            if attempt_phase == 0:
+                discovered = self._discover_flash_model()
+                if discovered and discovered not in models_to_try:
+                    models_to_try = [discovered]
+                else:
+                    break
         return None
 
     def _parse_json(self, raw_text: str):

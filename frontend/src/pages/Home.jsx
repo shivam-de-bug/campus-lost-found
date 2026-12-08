@@ -390,11 +390,12 @@ export default function Home() {
                     No {listMode === "found" ? "found items" : "lost reports"} match your current filters.
                   </div>
                 ) : (
-                  <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))" }}>
+                  <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(215px, 1fr))" }}>
                     {visibleFoundItems.map((item, idx) => (
                       <div key={idx} onClick={() => setDetailItem(item)} style={{ cursor: "pointer" }}>
                         <ItemCard
                           item={item}
+                          hideImage={listMode === "found"}
                           onClaimClick={
                             item.status !== "lost" && item.status !== "claimed" && item.reported_by !== currentUser.email
                               ? () => setVerifyItem(item)
@@ -1081,7 +1082,7 @@ export default function Home() {
               </button>
             </div>
             <div className="modal-body space-y-4">
-              <ItemCard item={detailItem} />
+              <ItemCard item={detailItem} hideImage={detailItem.status !== "lost" && detailItem.reported_by !== currentUser.email} />
               {detailItem.status !== "lost" && detailItem.status !== "claimed" && detailItem.reported_by !== currentUser.email && (
                 <button
                   onClick={() => { setVerifyItem(detailItem); setDetailItem(null); }}
