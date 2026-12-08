@@ -62,7 +62,7 @@ export default function Header() {
 
         {/* User context menu */}
         {user ? (
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3" style={{ marginLeft: "auto" }}>
             {/* Notification Bell */}
             <div className="relative">
               <button
