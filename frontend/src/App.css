@@ -1448,10 +1448,10 @@ input[type="checkbox"] {
     color: #0f172a !important;
   }
   .nav-item.active {
-    background: #eff6ff !important;
-    color: #1d4ed8 !important;
-    font-weight: 700 !important;
-    border: 1px solid #dbeafe !important;
+    background: #1e3a8a !important;
+    color: #ffffff !important;
+    font-weight: 600 !important;
+    border: 1px solid #1e3a8a !important;
   }
   .nav-fab {
     flex-direction: row !important;
@@ -1770,6 +1770,46 @@ input:focus, select:focus, textarea:focus {
 
 .nav-item {
   transition: background-color 180ms ease, color 180ms ease, transform 180ms ease !important;
+}
+
+.workspace-with-rail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 24px;
+  align-items: start;
+}
+
+@media (max-width: 1120px) {
+  .workspace-with-rail {
+    grid-template-columns: 1fr;
+  }
+}
+
+.underline-tabs {
+  display: flex;
+  gap: 24px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 16px;
+}
+
+.underline-tab {
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 10px 4px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: -1px;
+}
+
+.underline-tab.active {
+  color: #1e3a8a;
+  border-bottom-color: #1e3a8a;
 }
 
 .btn-primary, .btn-secondary, .btn-success, .btn-danger {

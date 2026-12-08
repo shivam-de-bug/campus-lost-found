@@ -2,11 +2,12 @@ import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import API from "../api/apiClient";
 
-export default function Header() {
+export default function Header({ onGlobalSearch }) {
   const navigate = useNavigate();
   const [showDropdown, setShowDropdown] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [notifications, setNotifications] = useState([]);
+  const [globalQ, setGlobalQ] = useState("");
   const user = API.getCurrentUser();
 
   useEffect(() => {
@@ -59,6 +60,41 @@ export default function Header() {
             404 Found
           </h1>
         </Link>
+
+        {/* Global Search Bar (Desktop) */}
+        {onGlobalSearch && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (globalQ.trim()) onGlobalSearch(globalQ.trim());
+            }}
+            className="sm-hidden"
+            style={{
+              flex: 1,
+              maxWidth: 420,
+              margin: "0 20px",
+              display: "flex",
+              alignItems: "center",
+              background: "#f8fafc",
+              border: "1px solid var(--border)",
+              borderRadius: 10,
+              padding: "4px 10px",
+              gap: 8,
+            }}
+          >
+            <i className="fas fa-search" style={{ color: "var(--text-muted)", fontSize: "0.8rem" }}></i>
+            <input
+              type="text"
+              placeholder="Search items, categories, or locations..."
+              value={globalQ}
+              onChange={(e) => setGlobalQ(e.target.value)}
+              style={{ border: "none", background: "transparent", padding: "4px 0", fontSize: "0.8rem", boxShadow: "none", flex: 1 }}
+            />
+            <span style={{ fontSize: "0.65rem", color: "var(--text-muted)", background: "#ffffff", border: "1px solid var(--border)", padding: "2px 6px", borderRadius: 5, fontWeight: 600 }}>
+              Ctrl K
+            </span>
+          </form>
+        )}
 
         {/* User context menu */}
         {user ? (

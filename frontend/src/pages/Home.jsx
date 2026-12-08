@@ -20,7 +20,10 @@ export default function Home() {
   const [verifyItem, setVerifyItem] = useState(null);
   const [notifications, setNotifications] = useState([]);
   const [alertFilter, setAlertFilter] = useState("all");
-  const [heroQuery, setHeroQuery] = useState("");
+  const [listMode, setListMode] = useState("found"); // found | lost
+  const [sortOrder, setSortOrder] = useState("newest");
+  const [locationFilter, setLocationFilter] = useState("");
+  const [detailItem, setDetailItem] = useState(null);
   const [feedFilter, setFeedFilter] = useState("");
   const [feedCategory, setFeedCategory] = useState("All");
   const [wasReranked, setWasReranked] = useState(false);
@@ -153,18 +156,36 @@ export default function Home() {
 
   const myReportedItems = foundItems.filter((item) => item.reported_by === currentUser.email);
 
-  const visibleFoundItems = foundItems.filter((item) => {
-    const matchesCat =
-      feedCategory === "All" ||
-      (item.category || "Others").toLowerCase() === feedCategory.toLowerCase();
-    const q = feedFilter.trim().toLowerCase();
-    const matchesQ =
-      !q ||
-      (item.description || "").toLowerCase().includes(q) ||
-      (item.location || "").toLowerCase().includes(q) ||
-      (item.category || "").toLowerCase().includes(q);
-    return matchesCat && matchesQ;
-  });
+  const foundOnlyItems = foundItems.filter((i) => i.status !== "lost");
+  const lostOnlyItems = foundItems.filter((i) => i.status === "lost");
+  const activeListSource = listMode === "found" ? foundOnlyItems : lostOnlyItems;
+
+  const uniqueLocations = useMemo(() => {
+    const set = new Set();
+    foundItems.forEach((i) => i.location && set.add(i.location.trim()));
+    return Array.from(set);
+  }, [foundItems]);
+
+  const visibleFoundItems = activeListSource
+    .filter((item) => {
+      const matchesCat =
+        feedCategory === "All" ||
+        (item.category || "Others").toLowerCase() === feedCategory.toLowerCase();
+      const matchesLoc =
+        !locationFilter || (item.location || "").toLowerCase() === locationFilter.toLowerCase();
+      const q = feedFilter.trim().toLowerCase();
+      const matchesQ =
+        !q ||
+        (item.description || "").toLowerCase().includes(q) ||
+        (item.location || "").toLowerCase().includes(q) ||
+        (item.category || "").toLowerCase().includes(q);
+      return matchesCat && matchesLoc && matchesQ;
+    })
+    .sort((a, b) =>
+      sortOrder === "newest"
+        ? (b.timestamp || 0) - (a.timestamp || 0)
+        : (a.timestamp || 0) - (b.timestamp || 0)
+    );
 
   const matchNotifs = notifications.filter((n) => (n.title || "").toLowerCase().includes("match"));
   const updateNotifs = notifications.filter((n) => !(n.title || "").toLowerCase().includes("match"));
@@ -173,164 +194,226 @@ export default function Home() {
 
   return (
     <div className="page animate-fade-in">
-      <Header />
+      <Header onGlobalSearch={(q) => { setActiveTab("lost"); handleHybridSearch({ text_query: q }); }} />
 
       <main className="page-content">
-        {/* === HOME TAB (Panel 1 Mockup) === */}
-        {activeTab === "home" && (
-          <div className="animate-slide-up space-y-8">
-            <div style={{ textAlign: "center", paddingTop: "var(--space-4)", maxWidth: 680, margin: "0 auto" }}>
-              <h1 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "clamp(1.8rem, 4vw, 2.5rem)", fontWeight: 800, margin: 0, color: "#0f172a" }}>
-                Find Your Belongings
-              </h1>
-              <p style={{ color: "var(--text-muted)", fontSize: "0.95rem", marginTop: 8, marginBottom: 24 }}>
-                Search, report, and recover lost items across the IIITD campus.
-              </p>
+        {/* === HOME / BROWSE ITEMS (Matches 3-Column Reference) === */}
+        {(activeTab === "home" || activeTab === "found") && (
+          <div className="workspace-with-rail animate-slide-up">
+            {/* Main Column */}
+            <div className="space-y-5">
+              <div>
+                <h1 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "clamp(1.5rem, 3vw, 1.9rem)", fontWeight: 800, margin: 0 }}>
+                  Find and Recover Your Belongings
+                </h1>
+                <p style={{ color: "var(--text-muted)", fontSize: "0.88rem", marginTop: 4 }}>
+                  Report lost or found items, search for matches using AI, and coordinate with the Security Desk.
+                </p>
+              </div>
 
-              {/* Inline AI Search Bar */}
-              <form
-                onSubmit={handleHeroSearch}
-                className="card"
-                style={{ display: "flex", alignItems: "center", padding: 6, borderRadius: 14, gap: 8, marginBottom: 16 }}
-              >
-                <span style={{ paddingLeft: 12, fontSize: "0.82rem", fontWeight: 700, color: "#1e3a8a", whiteSpace: "nowrap" }}>
-                  <i className="fas fa-wand-magic-sparkles mr-1"></i> AI Search
-                </span>
-                <input
-                  type="text"
-                  placeholder="Describe your item, upload a photo, or both..."
-                  value={heroQuery}
-                  onChange={(e) => setHeroQuery(e.target.value)}
-                  style={{ border: "none", boxShadow: "none", flex: 1, background: "transparent" }}
-                />
-                <button type="submit" className="btn-primary" style={{ padding: "10px 20px", borderRadius: 10 }}>
-                  <i className="fas fa-search"></i> Search
-                </button>
-              </form>
-
-              {/* Dual Report CTA Buttons */}
-              <div className="grid gap-3" style={{ gridTemplateColumns: "1fr 1fr" }}>
+              <div className="flex gap-3 flex-wrap">
                 <button
                   onClick={() => { setReportMode("lost"); setActiveTab("report"); }}
-                  className="btn-secondary"
-                  style={{ height: 46, fontWeight: 700, borderRadius: 12 }}
+                  className="btn-primary"
+                  style={{ padding: "10px 20px", fontSize: "0.85rem", background: "#1e3a8a" }}
                 >
                   <i className="fas fa-flag mr-2"></i> Report Lost Item
                 </button>
                 <button
                   onClick={() => { setReportMode("found"); setActiveTab("report"); }}
-                  className="btn-primary"
-                  style={{ height: 46, fontWeight: 700, borderRadius: 12 }}
+                  className="btn-secondary"
+                  style={{ padding: "10px 20px", fontSize: "0.85rem" }}
                 >
                   <i className="fas fa-box-open mr-2"></i> Report Found Item
                 </button>
               </div>
-            </div>
 
-            {topHotspots.length > 0 && (
-              <div className="card" style={{ padding: "var(--space-4)", borderLeft: "4px solid var(--warning)", display: "flex", gap: "1rem", alignItems: "center" }}>
-                <div style={{ width: 38, height: 38, borderRadius: "50%", background: "var(--warning-subtle)", color: "var(--warning)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                  <i className="fas fa-exclamation-triangle"></i>
-                </div>
-                <div>
-                  <h4 style={{ fontSize: "0.88rem", margin: "0 0 2px" }}>Campus Hotspots</h4>
-                  <p style={{ fontSize: "0.78rem", color: "var(--text-muted)", margin: 0 }}>
-                    Frequent reports near: <strong>{topHotspots.join(", ")}</strong>. Register valuables in QR Registry!
-                  </p>
-                </div>
-              </div>
-            )}
-
-            {/* Recently Found Items */}
-            <div>
-              <div className="flex justify-between items-center mb-4">
-                <h3 style={{ margin: 0, fontSize: "1.15rem", fontWeight: 700 }}>Recently Found Items</h3>
+              {/* Underline Tabs: Found Items | Lost Reports */}
+              <div className="underline-tabs">
                 <button
-                  onClick={() => setActiveTab("found")}
-                  style={{ background: "none", border: "none", color: "var(--primary)", fontWeight: 700, fontSize: "0.85rem", cursor: "pointer" }}
+                  type="button"
+                  onClick={() => setListMode("found")}
+                  className={`underline-tab ${listMode === "found" ? "active" : ""}`}
                 >
-                  View All <i className="fas fa-arrow-right ml-1"></i>
+                  <i className="fas fa-cube"></i> Found Items ({foundOnlyItems.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setListMode("lost")}
+                  className={`underline-tab ${listMode === "lost" ? "active" : ""}`}
+                >
+                  <i className="fas fa-flag"></i> Lost Reports ({lostOnlyItems.length})
                 </button>
               </div>
 
-              {loading ? (
-                <SkeletonGrid count={4} />
-              ) : foundItems.length === 0 ? (
-                <div className="card" style={{ padding: "var(--space-8)", textAlign: "center", color: "var(--text-muted)" }}>
-                  No found items logged yet. Be the first to report a found item!
-                </div>
-              ) : (
-                <div className="grid grid-4">
-                  {foundItems.slice(0, 4).map((item, idx) => (
-                    <div key={idx} className="flex flex-col gap-2">
-                      <ItemCard item={item} />
-                      {item.status !== "lost" && item.status !== "claimed" && (
-                        <button onClick={() => setVerifyItem(item)} className="btn-secondary" style={{ fontSize: "0.75rem", padding: "6px 10px" }}>
-                          <i className="fas fa-shield-check"></i> Claim &amp; Verify
-                        </button>
-                      )}
-                    </div>
+              {/* Filter Toolbar */}
+              <div className="grid gap-2" style={{ gridTemplateColumns: "minmax(160px, 1.4fr) repeat(3, minmax(110px, 1fr))" }}>
+                <input
+                  type="text"
+                  placeholder="Search by keywords..."
+                  value={feedFilter}
+                  onChange={(e) => setFeedFilter(e.target.value)}
+                  style={{ padding: "8px 12px", fontSize: "0.8rem" }}
+                />
+                <select value={locationFilter} onChange={(e) => setLocationFilter(e.target.value)} style={{ padding: "8px 10px", fontSize: "0.8rem" }}>
+                  <option value="">All Locations</option>
+                  {uniqueLocations.map((loc) => <option key={loc} value={loc}>{loc}</option>)}
+                </select>
+                <select value={feedCategory} onChange={(e) => setFeedCategory(e.target.value)} style={{ padding: "8px 10px", fontSize: "0.8rem" }}>
+                  {["All", "Electronics", "Bottles", "ID Cards", "Bags", "Books", "Accessories", "Others"].map((c) => (
+                    <option key={c} value={c}>{c === "All" ? "All Categories" : c}</option>
                   ))}
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* === BROWSE ITEMS TAB === */}
-        {activeTab === "found" && (
-          <div className="animate-slide-up">
-            <div className="flex justify-between items-center flex-wrap gap-3 mb-4">
-              <div>
-                <h2 style={{ margin: 0, fontSize: "1.5rem" }}>Browse Found Items</h2>
-                <p style={{ color: "var(--text-muted)", fontSize: "0.82rem", margin: "2px 0 0" }}>
-                  {visibleFoundItems.length} item(s) matching filter
-                </p>
+                </select>
+                <select value={sortOrder} onChange={(e) => setSortOrder(e.target.value)} style={{ padding: "8px 10px", fontSize: "0.8rem" }}>
+                  <option value="newest">Newest First</option>
+                  <option value="oldest">Oldest First</option>
+                </select>
               </div>
-              <input
-                type="text"
-                placeholder="Filter by item or location..."
-                value={feedFilter}
-                onChange={(e) => setFeedFilter(e.target.value)}
-                style={{ maxWidth: 260 }}
-              />
-            </div>
 
-            <div className="flex gap-2 flex-wrap mb-6">
-              {["All", "Electronics", "Bottles", "ID Cards", "Bags", "Books", "Accessories", "Others"].map((cat) => (
-                <button
-                  key={cat}
-                  onClick={() => setFeedCategory(cat)}
-                  className={feedCategory === cat ? "btn-primary" : "btn-secondary"}
-                  style={{ padding: "6px 14px", fontSize: "0.75rem", borderRadius: "var(--radius-full)" }}
-                >
-                  {cat}
-                </button>
-              ))}
-            </div>
-
-            {loading ? (
-              <SkeletonGrid count={4} />
-            ) : visibleFoundItems.length === 0 ? (
-              <div className="empty-state">
-                <div className="empty-state-icon"><i className="fas fa-box-open"></i></div>
-                <h3>No Matching Items</h3>
-                <p>No active items match this filter. Try clearing filters or running an AI Search.</p>
-              </div>
-            ) : (
-              <div className="grid grid-4">
-                {visibleFoundItems.map((item, idx) => (
-                  <div key={idx} className="flex flex-col gap-2">
-                    <ItemCard item={item} />
-                    {item.status !== "lost" && item.status !== "claimed" && (
-                      <button onClick={() => setVerifyItem(item)} className="btn-secondary" style={{ fontSize: "0.75rem", padding: "6px 10px" }}>
-                        <i className="fas fa-shield-check"></i> Claim &amp; Verify
-                      </button>
-                    )}
+              {/* Clean Table Card */}
+              <div className="card" style={{ overflow: "hidden" }}>
+                {loading ? (
+                  <div style={{ padding: 20 }}><SkeletonGrid count={3} /></div>
+                ) : visibleFoundItems.length === 0 ? (
+                  <div style={{ padding: "var(--space-8)", textAlign: "center", color: "var(--text-muted)" }}>
+                    No {listMode === "found" ? "found items" : "lost reports"} match your current filters.
                   </div>
-                ))}
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th>Item Category</th>
+                          <th>Approx. Location</th>
+                          <th>Reported On</th>
+                          <th>Status</th>
+                          <th style={{ textAlign: "right" }}></th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {visibleFoundItems.map((item, idx) => (
+                          <tr key={idx}>
+                            <td>
+                              <div className="flex items-center gap-3">
+                                <img
+                                  src={API.getImageUrl(item.filename)}
+                                  alt=""
+                                  style={{ width: 38, height: 38, borderRadius: 8, objectFit: "cover", border: "1px solid var(--border)", background: "#f8fafc" }}
+                                  onError={(e) => { e.target.src = "/placeholder.svg"; }}
+                                />
+                                <div>
+                                  <div style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: "0.85rem" }} className="line-clamp-1">
+                                    {item.description || "Reported Item"}
+                                  </div>
+                                  <div style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>
+                                    {item.category || "Others"}
+                                  </div>
+                                </div>
+                              </div>
+                            </td>
+                            <td style={{ fontSize: "0.82rem", color: "var(--text-secondary)" }}>
+                              <i className="fas fa-location-dot mr-1" style={{ color: "var(--text-muted)" }}></i>
+                              {item.location}
+                            </td>
+                            <td style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
+                              {item.timestamp ? new Date(item.timestamp * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "Recently"}
+                            </td>
+                            <td>
+                              <span className={`badge ${
+                                item.status === "claimed" ? "badge-glass"
+                                  : item.status === "lost" ? "badge-warning"
+                                  : "badge-success"
+                              }`}>
+                                {item.status === "claimed" ? "Claimed" : item.status === "lost" ? "Lost" : "Available"}
+                              </span>
+                            </td>
+                            <td style={{ textAlign: "right" }}>
+                              <button
+                                onClick={() => setDetailItem(item)}
+                                className="btn-secondary"
+                                style={{ padding: "5px 12px", fontSize: "0.75rem", borderRadius: 8 }}
+                              >
+                                View Details <i className="fas fa-chevron-right ml-1" style={{ fontSize: "0.65rem" }}></i>
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+                <div style={{ padding: "10px 16px", borderTop: "1px solid var(--border)", fontSize: "0.75rem", color: "var(--text-muted)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <span>Showing {visibleFoundItems.length} of {activeListSource.length} items</span>
+                  <button onClick={() => setActiveTab("lost")} style={{ background: "none", border: "none", color: "var(--primary)", fontWeight: 600, cursor: "pointer", fontSize: "0.75rem" }}>
+                    Try AI Visual Search →
+                  </button>
+                </div>
               </div>
-            )}
+            </div>
+
+            {/* Right Rail */}
+            <div className="space-y-4">
+              {/* My Alerts */}
+              <div className="card" style={{ padding: "var(--space-4)" }}>
+                <div className="flex justify-between items-center mb-3">
+                  <h3 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 700 }}>
+                    <i className="fas fa-bell mr-2" style={{ color: "var(--primary)" }}></i>My Alerts
+                  </h3>
+                  <button onClick={() => setActiveTab("alerts")} style={{ background: "none", border: "none", color: "var(--primary)", fontSize: "0.75rem", fontWeight: 600, cursor: "pointer" }}>
+                    View All &gt;
+                  </button>
+                </div>
+                {notifications.length === 0 ? (
+                  <p style={{ fontSize: "0.78rem", color: "var(--text-muted)", margin: 0 }}>No alerts yet. File a lost report or register a QR tag!</p>
+                ) : (
+                  <div className="space-y-2">
+                    {notifications.slice(0, 3).map((n) => (
+                      <div key={n.id} style={{ padding: 10, borderRadius: 10, background: n.is_read ? "#f8fafc" : "#eff6ff", border: "1px solid var(--border)" }}>
+                        <p style={{ margin: 0, fontSize: "0.78rem", fontWeight: 700 }}>{n.title}</p>
+                        <p style={{ margin: "2px 0 0", fontSize: "0.72rem", color: "var(--text-muted)" }} className="line-clamp-2">{n.message}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Quick Actions */}
+              <div className="card" style={{ padding: "var(--space-4)" }}>
+                <h3 style={{ margin: "0 0 12px", fontSize: "0.95rem", fontWeight: 700 }}>
+                  <i className="fas fa-bolt mr-2" style={{ color: "var(--primary)" }}></i>Quick Actions
+                </h3>
+                <div className="grid gap-2" style={{ gridTemplateColumns: "1fr 1fr" }}>
+                  <button
+                    onClick={() => setActiveTab("registry")}
+                    style={{ padding: 12, borderRadius: 10, border: "1px solid var(--border)", background: "#f8fafc", cursor: "pointer", textAlign: "center" }}
+                  >
+                    <i className="fas fa-qrcode" style={{ fontSize: "1.2rem", color: "#1e3a8a", marginBottom: 6, display: "block" }}></i>
+                    <span style={{ fontSize: "0.75rem", fontWeight: 700, display: "block", color: "var(--text-primary)" }}>Register Belonging</span>
+                    <span style={{ fontSize: "0.66rem", color: "var(--text-muted)" }}>Get a QR sticker</span>
+                  </button>
+                  <button
+                    onClick={() => setActiveTab("chat")}
+                    style={{ padding: 12, borderRadius: 10, border: "1px solid var(--border)", background: "#f8fafc", cursor: "pointer", textAlign: "center" }}
+                  >
+                    <i className="fas fa-users" style={{ fontSize: "1.2rem", color: "#1e3a8a", marginBottom: 6, display: "block" }}></i>
+                    <span style={{ fontSize: "0.75rem", fontWeight: 700, display: "block", color: "var(--text-primary)" }}>Contact Security</span>
+                    <span style={{ fontSize: "0.66rem", color: "var(--text-muted)" }}>Chat with Desk</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Campus Guidelines */}
+              <div className="card" style={{ padding: "var(--space-4)" }}>
+                <h3 style={{ margin: "0 0 10px", fontSize: "0.95rem", fontWeight: 700 }}>
+                  <i className="fas fa-book-open mr-2" style={{ color: "var(--primary)" }}></i>Campus Guidelines
+                </h3>
+                <ul style={{ margin: 0, paddingLeft: 18, fontSize: "0.76rem", color: "var(--text-secondary)", lineHeight: 1.6 }}>
+                  <li>Do not upload items that are not found on campus.</li>
+                  <li>Provide accurate and honest descriptions.</li>
+                  <li>Claim items only if you can verify ownership.</li>
+                </ul>
+              </div>
+            </div>
           </div>
         )}
 
@@ -558,17 +641,17 @@ export default function Home() {
         </div>
 
         <div className="sidebar-nav-links">
-          <button onClick={() => setActiveTab("home")} className={`nav-item ${activeTab === "home" ? "active" : ""}`}>
-            <i className="fas fa-home"></i><span>Home</span>
+          <button onClick={() => setActiveTab("home")} className={`nav-item ${activeTab === "home" || activeTab === "found" ? "active" : ""}`}>
+            <i className="fas fa-home"></i><span>Browse Items</span>
           </button>
           <button onClick={() => setActiveTab("lost")} className={`nav-item ${activeTab === "lost" ? "active" : ""}`}>
             <i className="fas fa-wand-magic-sparkles"></i><span>AI Search</span>
           </button>
           <button onClick={() => setActiveTab("report")} className={`nav-item ${activeTab === "report" ? "active" : ""}`}>
-            <i className="fas fa-plus-circle"></i><span>Report</span>
+            <i className="fas fa-plus-circle"></i><span>Report Item</span>
           </button>
-          <button onClick={() => setActiveTab("found")} className={`nav-item ${activeTab === "found" ? "active" : ""}`}>
-            <i className="fas fa-boxes-stacked"></i><span>Browse</span>
+          <button onClick={() => setActiveTab("chat")} className={`nav-item ${activeTab === "chat" ? "active" : ""}`}>
+            <i className="fas fa-comments"></i><span>Chat &amp; Support</span>
           </button>
           <button onClick={() => setActiveTab("registry")} className={`nav-item ${activeTab === "registry" ? "active" : ""}`}>
             <i className="fas fa-qrcode"></i><span>QR Registry</span>
@@ -579,18 +662,43 @@ export default function Home() {
           <button onClick={() => setActiveTab("my-reports")} className={`nav-item ${activeTab === "my-reports" ? "active" : ""}`}>
             <i className="fas fa-clipboard-list"></i><span>My Reports</span>
           </button>
-          <button onClick={() => setActiveTab("chat")} className={`nav-item ${activeTab === "chat" ? "active" : ""}`}>
-            <i className="fas fa-comments"></i><span>Chat</span>
-          </button>
         </div>
 
         <div className="sidebar-user">
-          <div className="flex items-center justify-between" style={{ padding: "6px 8px", fontSize: "0.78rem", color: "var(--text-secondary)", fontWeight: 600 }}>
-            <span><i className="fas fa-location-dot mr-2" style={{ color: "var(--primary)" }}></i>IIITD Campus</span>
-            <span style={{ width: 8, height: 8, borderRadius: "50%", background: "#22c55e", display: "inline-block" }}></span>
+          <div style={{ padding: "6px 8px" }}>
+            <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--text-primary)" }}>IIIT Delhi</div>
+            <div style={{ fontSize: "0.68rem", color: "var(--text-muted)" }}>Campus Lost &amp; Found</div>
           </div>
         </div>
       </nav>
+
+      {/* Item Details Modal */}
+      {detailItem && (
+        <div className="modal-overlay" onClick={() => setDetailItem(null)}>
+          <div className="modal-card" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <div>
+                <h3>Item Details</h3>
+                <p>{detailItem.category || "Others"} · {detailItem.location}</p>
+              </div>
+              <button className="modal-close" onClick={() => setDetailItem(null)}>
+                <i className="fas fa-times"></i>
+              </button>
+            </div>
+            <div className="modal-body space-y-4">
+              <ItemCard item={detailItem} />
+              {detailItem.status !== "lost" && detailItem.status !== "claimed" && (
+                <button
+                  onClick={() => { setVerifyItem(detailItem); setDetailItem(null); }}
+                  className="btn-primary btn-full"
+                >
+                  <i className="fas fa-shield-check mr-1"></i> Claim &amp; Verify Ownership
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {verifyItem && (
         <ClaimVerifyModal
