@@ -1331,7 +1331,7 @@ export default function Admin() {
           )}
 
           {/* === CHAT === */}
-          {activeSection === "chat" && <CampusChat />}
+          {activeSection === "chat" && <CampusChat portalRole="admin" />}
         </div>
       </main>
 

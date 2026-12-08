@@ -2,10 +2,11 @@ import { useState, useEffect, useRef } from "react";
 import API from "../api/apiClient";
 import { useToast } from "./ToastContext";
 
-export default function CampusChat() {
+export default function CampusChat({ portalRole = "" }) {
   const toast = useToast();
   const currentUser = API.getCurrentUser() || { email: "anonymous" };
-  const isStaff = currentUser.role === "admin" || currentUser.role === "guard";
+  const effectiveRole = portalRole || currentUser.role || "student";
+  const isStaff = effectiveRole === "admin" || effectiveRole === "guard";
   const [mobileChatView, setMobileChatView] = useState("list");
   const [chatThreads, setChatThreads] = useState([]);
   const [activeThread, setActiveThread] = useState(null);
@@ -25,6 +26,7 @@ export default function CampusChat() {
 
   const messagesEndRef = useRef(null);
   const fileInputRef = useRef(null);
+  const syncVersionRef = useRef(0);
 
   const loadThreads = async () => {
     try {
@@ -72,9 +74,12 @@ export default function CampusChat() {
   useEffect(() => {
     if (!activeThread) return;
     const timer = setInterval(async () => {
+      const ver = syncVersionRef.current;
       try {
         const d = await API.getChatMessages(activeThread);
-        setChatMessages(d.messages || []);
+        if (ver === syncVersionRef.current) {
+          setChatMessages(d.messages || []);
+        }
       } catch {}
     }, 2500);
     return () => clearInterval(timer);
@@ -138,6 +143,10 @@ export default function CampusChat() {
 
   const handleDelete = async (msgId) => {
     setOpenMenuId(null);
+    syncVersionRef.current += 1;
+    setChatMessages((prev) =>
+      prev.map((m) => (m.id === msgId ? { ...m, is_deleted: 1, body: "", image_filename: null } : m))
+    );
     try {
       await API.deleteChatMessage(msgId);
       const d = await API.getChatMessages(activeThread);
@@ -145,12 +154,17 @@ export default function CampusChat() {
       loadThreads();
     } catch (err) {
       toast.error(err.message);
+      try {
+        const d = await API.getChatMessages(activeThread);
+        setChatMessages(d.messages || []);
+      } catch {}
     }
   };
 
   const handleSendChat = async (e) => {
     e.preventDefault();
     if (!activeThread) return;
+    syncVersionRef.current += 1;
 
     if (editingMsg) {
       if (!chatInput.trim()) return;
@@ -385,8 +399,13 @@ export default function CampusChat() {
               </div>
             ) : (
               chatMessages.map((m, idx) => {
-                const isMine = m.sender_email === currentUser.email;
-                const canDelete = isMine || currentUser.role === "admin";
+                const sameEmail =
+                  (m.sender_email || "").trim().toLowerCase() ===
+                  (currentUser.email || "").trim().toLowerCase();
+                const isMine = portalRole
+                  ? m.sender_role === portalRole && (sameEmail || portalRole !== "student")
+                  : sameEmail;
+                const canDelete = isMine || effectiveRole === "admin";
                 const dayLabel = formatDayLabel(m.created_at);
                 const prevDayLabel = idx > 0 ? formatDayLabel(chatMessages[idx - 1].created_at) : null;
                 const showDatePill = dayLabel !== prevDayLabel;
@@ -487,7 +506,10 @@ export default function CampusChat() {
                           {canDelete && (
                             <button
                               type="button"
-                              onClick={() => handleDelete(m.id)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDelete(m.id);
+                              }}
                               style={{
                                 width: "100%", textAlign: "left", padding: "8px 12px", border: "none",
                                 background: "#ffffff", color: "#dc2626", fontSize: "0.78rem", cursor: "pointer",

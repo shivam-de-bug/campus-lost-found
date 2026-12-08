@@ -389,7 +389,7 @@ export default function Guard() {
         )}
 
         {/* Chat */}
-        {activeTab === "chat" && <CampusChat />}
+        {activeTab === "chat" && <CampusChat portalRole="guard" />}
       </main>
 
       {/* Claim Modal */}

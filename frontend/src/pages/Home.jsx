@@ -866,7 +866,7 @@ export default function Home() {
         )}
 
         {/* === CHAT & SUPPORT TAB (Panel 4) === */}
-        {activeTab === "chat" && <CampusChat />}
+        {activeTab === "chat" && <CampusChat portalRole="student" />}
       </main>
 
       {/* Left Sidebar (Desktop) / Bottom Nav (Mobile) */}
