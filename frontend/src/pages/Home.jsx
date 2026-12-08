@@ -665,7 +665,12 @@ export default function Home() {
         </div>
 
         <div className="sidebar-user">
-          <div style={{ padding: "6px 8px" }}>
+          <div style={{ padding: "4px 6px" }}>
+            <img
+              src="/campus-sketch.png"
+              alt="IIIT Delhi Campus"
+              style={{ width: "100%", height: "auto", objectFit: "contain", marginBottom: 8, opacity: 0.92 }}
+            />
             <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--text-primary)" }}>IIIT Delhi</div>
             <div style={{ fontSize: "0.68rem", color: "var(--text-muted)" }}>Campus Lost &amp; Found</div>
           </div>
