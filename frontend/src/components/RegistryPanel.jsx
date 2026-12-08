@@ -1,9 +1,11 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import API from "../api/apiClient";
 import { useToast } from "./ToastContext";
 
 export default function RegistryPanel() {
   const toast = useToast();
+  const navigate = useNavigate();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
   const [itemName, setItemName] = useState("");
@@ -11,6 +13,18 @@ export default function RegistryPanel() {
   const [notes, setNotes] = useState("");
   const [file, setFile] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+
+  // Scan Logs Modal
+  const [logsItem, setLogsItem] = useState(null);
+  const [scanLogs, setScanLogs] = useState([]);
+  const [loadingLogs, setLoadingLogs] = useState(false);
+
+  // In-Site QR Scanner Modal
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [manualToken, setManualToken] = useState("");
+  const [cameraError, setCameraError] = useState("");
+  const videoRef = useRef(null);
+  const streamRef = useRef(null);
 
   const loadRegistry = async () => {
     setLoading(true);
@@ -24,7 +38,72 @@ export default function RegistryPanel() {
 
   useEffect(() => {
     loadRegistry();
+    return () => stopCamera();
   }, []);
+
+  const stopCamera = () => {
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+    }
+  };
+
+  const extractToken = (raw) => {
+    const trimmed = (raw || "").trim();
+    if (!trimmed) return "";
+    const match = trimmed.match(/\/qr\/([A-Za-z0-9_-]+)/);
+    return match ? match[1] : trimmed;
+  };
+
+  const openScanner = async () => {
+    setScannerOpen(true);
+    setCameraError("");
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setCameraError("Camera not available in this browser. Paste the QR token or URL below.");
+        return;
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+      }
+      if ("BarcodeDetector" in window) {
+        const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
+        const tick = async () => {
+          if (!streamRef.current || !videoRef.current) return;
+          try {
+            const codes = await detector.detect(videoRef.current);
+            if (codes.length > 0 && codes[0].rawValue) {
+              const token = extractToken(codes[0].rawValue);
+              stopCamera();
+              setScannerOpen(false);
+              navigate(`/qr/${token}`);
+              return;
+            }
+          } catch {}
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      } else {
+        setCameraError("Live auto-decode is supported on Chrome/Android/Edge. You can also enter the QR code token below.");
+      }
+    } catch {
+      setCameraError("Camera permission denied or unavailable. Enter the QR token or URL below.");
+    }
+  };
+
+  const handleOpenLogs = async (reg) => {
+    setLogsItem(reg);
+    setLoadingLogs(true);
+    try {
+      const res = await API.getRegistryScans(reg.qr_token);
+      setScanLogs(res.scans || []);
+    } finally {
+      setLoadingLogs(false);
+    }
+  };
 
   const handleRegister = async (e) => {
     e.preventDefault();
@@ -65,14 +144,19 @@ export default function RegistryPanel() {
 
   return (
     <div className="space-y-6 animate-slide-up">
-      <div>
-        <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.6rem", margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
-          <i className="fas fa-qrcode" style={{ color: "var(--primary)" }}></i>
-          Belongings Registry &amp; QR Stickers
-        </h2>
-        <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", marginTop: 4 }}>
-          Register your valuable items (laptop, bottle, ID card, etc.) to get a printable QR sticker. If found, others can scan the QR and notify you anonymously.
-        </p>
+      <div className="flex justify-between items-start flex-wrap gap-3">
+        <div>
+          <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.6rem", margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
+            <i className="fas fa-qrcode" style={{ color: "var(--primary)" }}></i>
+            Belongings Registry &amp; QR Stickers
+          </h2>
+          <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", marginTop: 4 }}>
+            Register your valuable items to get a printable QR sticker, or scan a found item's QR tag in-site.
+          </p>
+        </div>
+        <button onClick={openScanner} className="btn-primary" style={{ padding: "10px 18px", fontSize: "0.84rem" }}>
+          <i className="fas fa-camera mr-2"></i> Scan QR Tag
+        </button>
       </div>
 
       {/* 2-Column Register Form + How it Works */}
@@ -114,10 +198,28 @@ export default function RegistryPanel() {
                   onChange={(e) => setNotes(e.target.value)}
                 />
               </div>
+
+              {/* Premium File Picker */}
               <div>
                 <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, marginBottom: 6 }}>Reference Photo (Optional)</label>
-                <input type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+                <label style={{ display: "block", cursor: "pointer" }}>
+                  <div className="upload-zone" style={{ padding: "14px 16px", borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+                    <input type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] || null)} style={{ display: "none" }} />
+                    <div className="flex items-center gap-3">
+                      <div style={{ width: 34, height: 34, borderRadius: 8, background: "#eff6ff", color: "#2563eb", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                        <i className="fas fa-cloud-arrow-up"></i>
+                      </div>
+                      <span style={{ fontSize: "0.8rem", fontWeight: 600, color: file ? "#1d4ed8" : "var(--text-secondary)" }}>
+                        {file ? file.name : "Upload reference photo"}
+                      </span>
+                    </div>
+                    <span className="btn-secondary" style={{ padding: "5px 12px", fontSize: "0.74rem", borderRadius: 8 }}>
+                      {file ? "Change" : "Choose File"}
+                    </span>
+                  </div>
+                </label>
               </div>
+
               <button type="submit" disabled={submitting} className="btn-primary btn-full" style={{ height: 42 }}>
                 <i className="fas fa-qrcode"></i>
                 <span>{submitting ? "Generating QR..." : "Register & Generate QR"}</span>
@@ -133,7 +235,7 @@ export default function RegistryPanel() {
               {[
                 { num: 1, title: "Register your item", desc: "Add basic details and an optional reference photo of your belonging." },
                 { num: 2, title: "Get a QR sticker", desc: "Download and stick the generated QR code onto your laptop, bottle, or charger." },
-                { num: 3, title: "Get notified anonymously", desc: "If someone finds it and scans the QR, you're alerted immediately without exposing your contact details." },
+                { num: 3, title: "Scan & Track Logs", desc: "When someone scans your QR (in-site or via phone), you get notified and can view full scan logs." },
               ].map((step) => (
                 <div key={step.num} className="flex items-start gap-3">
                   <div style={{
@@ -162,7 +264,7 @@ export default function RegistryPanel() {
           No registered belongings yet. Add your first item above to generate a printable QR tag!
         </div>
       ) : (
-        <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))" }}>
+        <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(290px, 1fr))" }}>
           {items.map((reg) => (
             <div key={reg.qr_token} className="card" style={{ borderRadius: "var(--radius-xl)" }}>
               <div className="card-body" style={{ padding: "var(--space-4)" }}>
@@ -172,7 +274,7 @@ export default function RegistryPanel() {
                     <span className="badge badge-info" style={{ marginTop: 4 }}>{reg.category}</span>
                     {reg.notes && <p style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginTop: 6 }}>{reg.notes}</p>}
                     <p style={{ fontSize: "0.72rem", color: "var(--text-muted)", marginTop: 6 }}>
-                      QR Scans: <strong>{reg.scan_count || 0}</strong>
+                      Token: <code>{reg.qr_token}</code> · Scans: <strong>{reg.scan_count || 0}</strong>
                     </p>
                   </div>
                   <img
@@ -181,19 +283,26 @@ export default function RegistryPanel() {
                     style={{ width: 88, height: 88, borderRadius: 8, background: "white", padding: 4, border: "1px solid var(--border)" }}
                   />
                 </div>
-                <div className="flex gap-2 mt-4">
+                <div className="flex gap-2 mt-4 flex-wrap">
+                  <button
+                    onClick={() => handleOpenLogs(reg)}
+                    className="btn-secondary"
+                    style={{ flex: 1, fontSize: "0.75rem", padding: "6px 10px" }}
+                  >
+                    <i className="fas fa-history mr-1"></i> Scan Logs ({reg.scan_count || 0})
+                  </button>
                   <a
                     href={API.getQrPngUrl(reg.qr_token)}
                     download={`qr-${reg.qr_token}.png`}
                     className="btn-secondary"
-                    style={{ flex: 1, textAlign: "center", fontSize: "0.78rem", padding: "6px 10px" }}
+                    style={{ flex: 1, textAlign: "center", fontSize: "0.75rem", padding: "6px 10px" }}
                   >
-                    <i className="fas fa-download"></i> Print / Save QR
+                    <i className="fas fa-download mr-1"></i> Save QR
                   </a>
                   <button
                     onClick={() => handleDelete(reg.qr_token)}
                     className="btn-danger"
-                    style={{ fontSize: "0.78rem", padding: "6px 10px" }}
+                    style={{ fontSize: "0.75rem", padding: "6px 10px" }}
                   >
                     <i className="fas fa-trash"></i>
                   </button>
@@ -201,6 +310,104 @@ export default function RegistryPanel() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* In-Site QR Scanner Modal */}
+      {scannerOpen && (
+        <div className="modal-overlay" onClick={() => { stopCamera(); setScannerOpen(false); }}>
+          <div className="modal-card" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <div>
+                <h3>In-Site QR Scanner</h3>
+                <p>Your campus identity will be logged to help the owner</p>
+              </div>
+              <button className="modal-close" onClick={() => { stopCamera(); setScannerOpen(false); }}>
+                <i className="fas fa-times"></i>
+              </button>
+            </div>
+            <div className="modal-body space-y-4">
+              <video ref={videoRef} style={{ width: "100%", borderRadius: 12, background: "#0f172a", maxHeight: 240, objectFit: "cover" }} muted playsInline />
+              {cameraError && <p style={{ fontSize: "0.78rem", color: "var(--warning)", margin: 0 }}>{cameraError}</p>}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const tok = extractToken(manualToken);
+                  if (!tok) return;
+                  stopCamera();
+                  setScannerOpen(false);
+                  navigate(`/qr/${tok}`);
+                }}
+                className="flex gap-2"
+              >
+                <input
+                  type="text"
+                  placeholder="Or paste QR token / URL..."
+                  value={manualToken}
+                  onChange={(e) => setManualToken(e.target.value)}
+                  style={{ flex: 1 }}
+                />
+                <button type="submit" className="btn-primary" style={{ padding: "0 16px" }}>Open</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* QR Scan Logs Modal */}
+      {logsItem && (
+        <div className="modal-overlay" onClick={() => setLogsItem(null)}>
+          <div className="modal-card" style={{ maxWidth: 520 }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <div>
+                <h3>Scan Logs: {logsItem.item_name}</h3>
+                <p>History of everyone who scanned this QR tag</p>
+              </div>
+              <button className="modal-close" onClick={() => setLogsItem(null)}>
+                <i className="fas fa-times"></i>
+              </button>
+            </div>
+            <div className="modal-body">
+              {loadingLogs ? (
+                <p style={{ color: "var(--text-muted)" }}>Loading scan logs...</p>
+              ) : scanLogs.length === 0 ? (
+                <p style={{ color: "var(--text-muted)", textAlign: "center", padding: "16px 0" }}>
+                  No scans recorded for this QR sticker yet.
+                </p>
+              ) : (
+                <div className="space-y-3">
+                  {scanLogs.map((log) => (
+                    <div key={log.id} style={{ padding: 12, borderRadius: 10, border: "1px solid var(--border)", background: "#f8fafc" }}>
+                      <div className="flex justify-between items-center">
+                        <strong style={{ fontSize: "0.84rem" }}>
+                          {log.scanner_name ? `${log.scanner_name} (${log.scanner_roll || "N/A"})` : "Anonymous / External Scan"}
+                        </strong>
+                        <span style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>
+                          {new Date(log.created_at * 1000).toLocaleString()}
+                        </span>
+                      </div>
+                      {log.scanner_email && (
+                        <p style={{ margin: "2px 0 0", fontSize: "0.75rem", color: "var(--primary)" }}>{log.scanner_email}</p>
+                      )}
+                      <p style={{ margin: "6px 0 0", fontSize: "0.8rem" }}>
+                        <strong>Location:</strong> {log.finder_location || "Not specified"}
+                      </p>
+                      {log.finder_message && (
+                        <p style={{ margin: "2px 0 0", fontSize: "0.8rem", color: "var(--text-secondary)" }}>
+                          <strong>Message:</strong> {log.finder_message}
+                        </p>
+                      )}
+                      {log.finder_contact && (
+                        <p style={{ margin: "2px 0 0", fontSize: "0.75rem", color: "var(--text-muted)" }}>
+                          <strong>Contact:</strong> {log.finder_contact}
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       )}
     </div>

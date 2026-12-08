@@ -894,17 +894,27 @@ def get_qr_landing_info(qr_token: str):
 
 
 @app.post("/api/qr/{qr_token}/notify")
-def notify_qr_owner(qr_token: str, req: QRNotifyRequest):
-    """Anonymous contact relay: notifies owner via Email/Telegram/In-App without revealing owner details."""
+def notify_qr_owner(qr_token: str, req: QRNotifyRequest, authorization: str = Header(None)):
+    """Contact relay: notifies owner and logs scanner user info if signed in."""
     reg = db.get_registry_by_token(qr_token)
     if not reg:
         raise HTTPException(status_code=404, detail="QR tag not found")
 
+    scanner_email, scanner_name, scanner_roll = None, None, None
+    if authorization and authorization.startswith("Bearer "):
+        payload = verify_token(authorization.split(" ")[1])
+        if payload:
+            scanner_email = payload.get("email")
+            scanner_name = payload.get("name")
+            scanner_roll = payload.get("roll_number")
+
+    scanner_info = f"{scanner_name} ({scanner_email}, Roll: {scanner_roll})" if scanner_email else "Anonymous / Guest"
     msg = (
         f"Someone scanned the QR tag on your '{reg['item_name']}'!\n"
+        f"Scanned by: {scanner_info}\n"
         f"Location: {req.location or 'Not specified'}\n"
         f"Finder message: {req.message or 'No message'}\n"
-        f"Finder contact (optional): {req.contact or 'Anonymous'}"
+        f"Finder contact: {req.contact or scanner_email or 'Anonymous'}"
     )
     notifier.notify_user(
         user_email=reg["owner_email"],
@@ -912,8 +922,22 @@ def notify_qr_owner(qr_token: str, req: QRNotifyRequest):
         message=msg,
         chat_id=reg.get("telegram_chat_id"),
     )
-    db.record_qr_scan(qr_token, req.message, req.location, req.contact, notified=1)
-    return {"status": "success", "message": "Owner notified anonymously!"}
+    db.record_qr_scan(
+        qr_token, req.message, req.location, req.contact or scanner_email or "",
+        notified=1, scanner_email=scanner_email, scanner_name=scanner_name, scanner_roll=scanner_roll
+    )
+    storage.upload_data(BASE_DIR)
+    return {"status": "success", "message": "Owner notified!"}
+
+
+@app.get("/api/registry/{qr_token}/scans")
+def get_registry_scans(qr_token: str, user: dict = Depends(get_current_user)):
+    reg = db.get_registry_by_token(qr_token)
+    if not reg:
+        raise HTTPException(status_code=404, detail="QR token not found")
+    if reg["owner_email"] != user["email"] and user["role"] != "admin":
+        raise HTTPException(status_code=403, detail="Not authorized to view scan logs for this item")
+    return {"scans": db.get_qr_scans(qr_token)}
 
 
 # ======================================================================

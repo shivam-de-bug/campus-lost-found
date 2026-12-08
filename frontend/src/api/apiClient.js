@@ -361,10 +361,18 @@ const API = {
   async notifyQrOwner(qrToken, payload) {
     const response = await fetch(`${this.baseURL}/api/qr/${qrToken}/notify`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: this.getHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify(payload),
     });
     if (!response.ok) throw new Error("Failed to send notification");
+    return await response.json();
+  },
+
+  async getRegistryScans(qrToken) {
+    const response = await fetch(`${this.baseURL}/api/registry/${qrToken}/scans`, {
+      headers: this.getHeaders(),
+    });
+    if (!response.ok) return { scans: [] };
     return await response.json();
   },
 

@@ -105,6 +105,11 @@ class DatabaseManager:
                     created_at INTEGER NOT NULL
                 )
             """)
+            self._ensure_columns(cursor, "qr_scans", {
+                "scanner_email": "TEXT",
+                "scanner_name": "TEXT",
+                "scanner_roll": "TEXT",
+            })
 
             # Agentic Claim Verification sessions
             cursor.execute("""
@@ -374,14 +379,14 @@ class DatabaseManager:
             conn.commit()
             return cursor.rowcount > 0
 
-    def record_qr_scan(self, qr_token, finder_message, finder_location, finder_contact, notified=0):
+    def record_qr_scan(self, qr_token, finder_message, finder_location, finder_contact, notified=0, scanner_email=None, scanner_name=None, scanner_roll=None):
         with self.get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute("UPDATE registry_items SET scan_count = scan_count + 1 WHERE qr_token = ?", (qr_token,))
             cursor.execute("""
-                INSERT INTO qr_scans (qr_token, finder_message, finder_location, finder_contact, notified, created_at)
-                VALUES (?, ?, ?, ?, ?, ?)
-            """, (qr_token, finder_message, finder_location, finder_contact, notified, int(time.time())))
+                INSERT INTO qr_scans (qr_token, finder_message, finder_location, finder_contact, notified, created_at, scanner_email, scanner_name, scanner_roll)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (qr_token, finder_message, finder_location, finder_contact, notified, int(time.time()), scanner_email, scanner_name, scanner_roll))
             conn.commit()
 
     def get_qr_scans(self, qr_token=None):
