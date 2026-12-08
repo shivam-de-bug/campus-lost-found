@@ -101,25 +101,101 @@ export default function Admin() {
   };
 
   const handleDownloadSystemReport = (title) => {
-    const filtered = items.filter((i) =>
+    const kind = (title || "").toLowerCase();
+    const baseFiltered = items.filter((i) =>
       (reportCat === "All" || (i.category || "Others") === reportCat) &&
       (reportLoc === "All" || (i.location || "").toLowerCase() === reportLoc.toLowerCase())
     );
-    const rows = [
-      ["Filename", "Description", "Category", "Location", "Status", "Reported By", "Contact", "Date"],
-      ...filtered.map((i) => [
-        i.filename,
-        i.description || "",
-        i.category || "Others",
-        i.location || "",
-        i.status || "held",
-        i.reported_by || "anonymous",
-        i.contact || "",
-        i.timestamp ? new Date(i.timestamp * 1000).toLocaleString() : "",
-      ]),
-    ];
+
+    let rows = [];
+    let count = 0;
+
+    if (kind.includes("recovery") || kind.includes("handover")) {
+      const handedOver = baseFiltered.filter((i) => i.status === "claimed" || i.status === "resolved");
+      count = handedOver.length;
+      rows = [
+        ["Filename", "Description", "Category", "Location", "Status", "Claimed By", "Claimant Name", "Handed Over By", "Handed Over At", "Logged Date"],
+        ...handedOver.map((i) => [
+          i.filename,
+          i.description || "",
+          i.category || "Others",
+          i.location || "",
+          i.status || "claimed",
+          i.claimed_by || "",
+          i.claimed_by_name || "",
+          i.handed_over_by || "",
+          i.claimed_at ? new Date(i.claimed_at * 1000).toLocaleString() : "",
+          i.timestamp ? new Date(i.timestamp * 1000).toLocaleString() : "",
+        ]),
+      ];
+    } else if (kind.includes("dispute") || kind.includes("claim")) {
+      const disputedRows = baseFiltered
+        .filter((i) => i.status === "disputed")
+        .map((i) => [
+          "Dispute Raised",
+          i.filename,
+          i.description || "",
+          i.claimed_by_name || "",
+          i.reported_by || "",
+          "N/A",
+          "DISPUTED",
+          `${i.category || "Others"} · ${i.location || ""}`,
+          i.timestamp ? new Date(i.timestamp * 1000).toLocaleString() : "",
+        ]);
+
+      const claimRows = claims.map((c) => [
+        "Claim History",
+        c.item_filename || "",
+        "",
+        c.claimant_name || "",
+        c.claimant_email || "",
+        c.recommendation === "accept" ? "PASSED" : "FAILED",
+        String(c.admin_decision || "pending").toUpperCase(),
+        c.reasoning || "",
+        c.created_at ? new Date(c.created_at * 1000).toLocaleString() : "",
+      ]);
+
+      count = disputedRows.length + claimRows.length;
+      rows = [
+        ["Record Type", "Item Filename", "Description", "Person Name", "Email", "AI Verdict", "Status / Admin Decision", "Details / Location", "Date"],
+        ...disputedRows,
+        ...claimRows,
+      ];
+    } else if (kind.includes("lost")) {
+      const lostOnly = baseFiltered.filter((i) => i.status === "lost");
+      count = lostOnly.length;
+      rows = [
+        ["Filename", "Description", "Category", "Location", "Status", "Reported By", "Contact", "Date"],
+        ...lostOnly.map((i) => [
+          i.filename,
+          i.description || "",
+          i.category || "Others",
+          i.location || "",
+          i.status || "lost",
+          i.reported_by || "anonymous",
+          i.contact || "",
+          i.timestamp ? new Date(i.timestamp * 1000).toLocaleString() : "",
+        ]),
+      ];
+    } else {
+      count = baseFiltered.length;
+      rows = [
+        ["Filename", "Description", "Category", "Location", "Status", "Reported By", "Contact", "Date"],
+        ...baseFiltered.map((i) => [
+          i.filename,
+          i.description || "",
+          i.category || "Others",
+          i.location || "",
+          i.status || "held",
+          i.reported_by || "anonymous",
+          i.contact || "",
+          i.timestamp ? new Date(i.timestamp * 1000).toLocaleString() : "",
+        ]),
+      ];
+    }
+
     exportCsv(`${title.toLowerCase().replace(/[^a-z0-9]+/g, "_")}.csv`, rows);
-    toast.success(`Downloaded ${title} (${filtered.length} records)`);
+    toast.success(`Downloaded ${title} (${count} records)`);
   };
 
   const hotspots = useMemo(() => {
