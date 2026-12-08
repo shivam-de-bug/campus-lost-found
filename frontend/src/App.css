@@ -1375,6 +1375,9 @@ input[type="checkbox"] {
     width: 100% !important;
   }
   /* Modern Desktop Left Sidebar Navigation (Slim) */
+  .app-header {
+    display: none !important;
+  }
   .page {
     padding-left: 204px !important;
     transition: padding-left 220ms cubic-bezier(0.22, 1, 0.36, 1);

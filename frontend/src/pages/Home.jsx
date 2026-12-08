@@ -708,8 +708,21 @@ export default function Home() {
           <button onClick={() => setActiveTab("registry")} title="QR Registry" className={`nav-item ${activeTab === "registry" ? "active" : ""}`}>
             <QrIcon /><span>QR Registry</span>
           </button>
-          <button onClick={() => setActiveTab("alerts")} title="Alerts" className={`nav-item ${activeTab === "alerts" ? "active" : ""}`}>
+          <button onClick={() => setActiveTab("alerts")} title="Alerts" className={`nav-item ${activeTab === "alerts" ? "active" : ""}`} style={{ position: "relative" }}>
             <BellIcon /><span>Alerts</span>
+            {notifications.some((n) => !n.is_read) && (
+              <span style={{
+                marginLeft: "auto",
+                fontSize: "0.65rem",
+                fontWeight: 700,
+                padding: "1px 6px",
+                borderRadius: 999,
+                background: activeTab === "alerts" ? "rgba(255,255,255,0.22)" : "#f0fdfa",
+                color: activeTab === "alerts" ? "#ffffff" : "#0f766e",
+              }}>
+                {notifications.filter((n) => !n.is_read).length}
+              </span>
+            )}
           </button>
           <button onClick={() => setActiveTab("my-reports")} title="My Reports" className={`nav-item ${activeTab === "my-reports" ? "active" : ""}`}>
             <FileTextIcon /><span>My Reports</span>
@@ -721,10 +734,47 @@ export default function Home() {
             <img
               src="/campus-sketch.png"
               alt="IIIT Delhi Campus"
-              style={{ width: "100%", height: "auto", objectFit: "contain", marginBottom: 8, opacity: 0.92 }}
+              style={{ width: "100%", height: "auto", objectFit: "contain", marginBottom: 6, opacity: 0.92 }}
             />
-            <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--text-primary)" }}>IIIT Delhi</div>
-            <div style={{ fontSize: "0.68rem", color: "var(--text-muted)" }}>Campus Lost &amp; Found</div>
+            <div style={{ fontSize: "0.76rem", fontWeight: 700, color: "var(--text-primary)" }}>IIIT Delhi</div>
+            <div style={{ fontSize: "0.66rem", color: "var(--text-muted)", marginBottom: 10 }}>Campus Lost &amp; Found</div>
+          </div>
+
+          <div style={{
+            display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8,
+            paddingTop: 10, borderTop: "1px solid var(--border)"
+          }}>
+            <div className="flex items-center gap-2" style={{ minWidth: 0 }}>
+              <div style={{
+                width: 28, height: 28, borderRadius: 8,
+                background: "linear-gradient(135deg, var(--primary), var(--accent))",
+                color: "#ffffff", fontWeight: 700, fontSize: "0.78rem",
+                display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0
+              }}>
+                {(currentUser.name || "U").charAt(0).toUpperCase()}
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: "0.76rem", fontWeight: 700, color: "var(--text-primary)" }} className="truncate">
+                  {currentUser.name || "Student"}
+                </div>
+                <div style={{ fontSize: "0.64rem", color: "var(--text-muted)" }}>
+                  {currentUser.roll_number || "IIITD"}
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => { API.logout(); window.location.href = "/login"; }}
+              title="Sign Out"
+              style={{
+                width: 28, height: 28, borderRadius: 8,
+                border: "1px solid var(--border)", background: "#fff",
+                color: "var(--danger)", cursor: "pointer",
+                display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0
+              }}
+            >
+              <i className="fas fa-sign-out-alt" style={{ fontSize: "0.75rem" }}></i>
+            </button>
           </div>
         </div>
       </nav>
