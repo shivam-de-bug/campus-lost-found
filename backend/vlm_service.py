@@ -19,7 +19,7 @@ class VLMService:
     def __init__(self, db=None):
         self.db = db
         self.api_key = os.environ.get("GEMINI_API_KEY", "").strip()
-        self.model = os.environ.get("GEMINI_MODEL", "gemini-2.0-flash").strip()
+        self.model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip()
         self.timeout = float(os.environ.get("VLM_TIMEOUT_SEC", "15"))
 
     def is_configured(self) -> bool:
@@ -43,7 +43,11 @@ class VLMService:
     def _call_gemini(self, parts: list, temperature: float = 0.2) -> str | None:
         if not self.api_key:
             return None
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent?key={self.api_key}"
+        models_to_try = []
+        for m in (self.model, "gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"):
+            if m and m not in models_to_try:
+                models_to_try.append(m)
+
         payload = {
             "contents": [{"parts": parts}],
             "generationConfig": {
@@ -51,21 +55,22 @@ class VLMService:
                 "responseMimeType": "application/json",
             },
         }
-        try:
-            with httpx.Client(timeout=self.timeout) as client:
-                resp = client.post(url, json=payload)
-                if resp.status_code != 200:
-                    print(f"VLM_WARN: Gemini returned {resp.status_code}: {resp.text[:200]}")
-                    return None
-                data = resp.json()
-                candidates = data.get("candidates", [])
-                if not candidates:
-                    return None
-                text = candidates[0]["content"]["parts"][0]["text"]
-                return text
-        except Exception as e:
-            print(f"VLM_WARN: Gemini call failed: {e}")
-            return None
+        for model_name in models_to_try:
+            url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={self.api_key}"
+            try:
+                with httpx.Client(timeout=self.timeout) as client:
+                    resp = client.post(url, json=payload)
+                    if resp.status_code != 200:
+                        print(f"VLM_WARN: Gemini ({model_name}) returned {resp.status_code}: {resp.text[:200]}")
+                        continue
+                    data = resp.json()
+                    candidates = data.get("candidates", [])
+                    if not candidates:
+                        continue
+                    return candidates[0]["content"]["parts"][0]["text"]
+            except Exception as e:
+                print(f"VLM_WARN: Gemini ({model_name}) call failed: {e}")
+        return None
 
     def _parse_json(self, raw_text: str):
         if not raw_text:
@@ -271,8 +276,20 @@ class VLMService:
                 "(covering unique marks/stickers/contents, exact loss location/time, and distinguishing details). "
                 "Return ONLY a JSON array of 4 question strings."
             )
-            raw = self._call_gemini([{"text": prompt}], temperature=0.3)
+            parts = [{"text": prompt}]
+            base_dir = os.path.dirname(os.path.abspath(__file__))
+            for folder in ("found_items", "lost_items"):
+                img_path = os.path.join(base_dir, folder, fn)
+                if fn and os.path.exists(img_path):
+                    b64, _, mime = self._encode_image(img_path)
+                    if b64:
+                        parts.append({"inline_data": {"mime_type": mime, "data": b64}})
+                        break
+
+            raw = self._call_gemini(parts, temperature=0.3)
             parsed = self._parse_json(raw)
+            if isinstance(parsed, dict) and isinstance(parsed.get("questions"), list):
+                parsed = parsed["questions"]
             if isinstance(parsed, list) and len(parsed) >= 3:
                 questions = [str(q) for q in parsed[:5]]
                 if self.db:
