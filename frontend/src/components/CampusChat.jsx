@@ -129,7 +129,13 @@ export default function CampusChat() {
             {isStaff && (
               <button
                 type="button"
-                onClick={() => setShowUserPicker((v) => !v)}
+                onClick={() => {
+                  const next = !showUserPicker;
+                  setShowUserPicker(next);
+                  if (next) {
+                    API.getUsers().then((d) => setPlatformUsers((d.users || []).slice().reverse())).catch(() => {});
+                  }
+                }}
                 className={showUserPicker ? "btn-secondary" : "btn-primary"}
                 style={{ padding: "5px 10px", fontSize: "0.72rem", borderRadius: 999, background: showUserPicker ? undefined : "#0f766e" }}
               >
@@ -140,7 +146,7 @@ export default function CampusChat() {
           </div>
 
           {showUserPicker && isStaff ? (
-            <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+            <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", overflow: "hidden" }}>
               <div style={{ padding: "10px 12px", borderBottom: "1px solid var(--border-subtle)" }}>
                 <input
                   type="text"
