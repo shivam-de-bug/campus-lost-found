@@ -11,12 +11,42 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          lfs: true
 
-      - name: Push to Hugging Face Space
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install huggingface_hub
+        run: pip install --no-cache-dir huggingface_hub
+
+      - name: Upload to Hugging Face Space
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: |
-          git push --force https://mishut-17:$HF_TOKEN@huggingface.co/spaces/mishut-17/lost-found main
+          python -c "
+          import os
+          from huggingface_hub import HfApi
+          api = HfApi(token=os.environ['HF_TOKEN'])
+          api.upload_folder(
+              folder_path='.',
+              repo_id='mishut-17/lost-found',
+              repo_type='space',
+              commit_message='Auto-sync from GitHub main',
+              ignore_patterns=[
+                  '.git/**',
+                  '.github/**',
+                  '.venv/**',
+                  'node_modules/**',
+                  'frontend/node_modules/**',
+                  'frontend/dist/**',
+                  'backend/dataset/**',
+                  'dataset/**',
+                  '*.pdf',
+                  'temp.jpg',
+                  '**/__pycache__/**',
+                  '**/*.pyc',
+              ],
+          )
+          print('Synced to Hugging Face Space successfully!')
+          "
