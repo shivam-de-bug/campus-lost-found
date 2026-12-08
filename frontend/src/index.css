@@ -50,6 +50,14 @@ body {
   background: rgba(124, 58, 237, 0.5);
 }
 
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* Selection */
 ::selection {
   background: rgba(124, 58, 237, 0.3);

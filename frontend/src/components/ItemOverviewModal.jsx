@@ -85,7 +85,7 @@ export default function ItemOverviewModal({
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            padding: "16px 20px",
+            padding: "12px 18px",
             borderBottom: "1px solid #f1f5f9",
           }}
         >
@@ -114,7 +114,7 @@ export default function ItemOverviewModal({
         </div>
 
         {/* Scrollable Content */}
-        <div style={{ padding: "18px 20px", overflowY: "auto", flex: 1 }} className="space-y-5">
+        <div style={{ padding: "14px 18px", overflowY: "auto", flex: 1 }} className="no-scrollbar space-y-3.5">
           {/* Identity Header */}
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
             <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0, flex: 1 }}>
@@ -192,7 +192,7 @@ export default function ItemOverviewModal({
               gridTemplateColumns: "1.2fr 1fr 1fr",
               borderTop: "1px solid #f1f5f9",
               borderBottom: "1px solid #f1f5f9",
-              padding: "12px 0",
+              padding: "9px 0",
             }}
           >
             <div style={{ paddingRight: 10, borderRight: "1px solid #e2e8f0" }}>
@@ -215,10 +215,10 @@ export default function ItemOverviewModal({
 
           {/* Description */}
           <div>
-            <div style={{ fontSize: "0.88rem", fontWeight: 700, color: "#0f172a", marginBottom: 6 }}>
+            <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "#0f172a", marginBottom: 4 }}>
               Description
             </div>
-            <p style={{ margin: 0, fontSize: "0.84rem", lineHeight: 1.55, color: "#475569" }}>
+            <p style={{ margin: 0, fontSize: "0.82rem", lineHeight: 1.45, color: "#475569" }}>
               {shownDesc}
             </p>
             {isLongDesc && (
@@ -244,7 +244,7 @@ export default function ItemOverviewModal({
 
           {/* Images */}
           <div>
-            <div style={{ fontSize: "0.88rem", fontWeight: 700, color: "#0f172a", marginBottom: 8 }}>
+            <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "#0f172a", marginBottom: 6 }}>
               Images
             </div>
             {canViewImages && visibleImages.length > 0 ? (
@@ -252,19 +252,19 @@ export default function ItemOverviewModal({
                 <div
                   style={{
                     display: "grid",
-                    gridTemplateColumns: "repeat(3, 1fr)",
-                    gap: 10,
+                    gridTemplateColumns: "repeat(4, 1fr)",
+                    gap: 8,
                   }}
                 >
                   {visibleImages.map((fname, idx) => (
                     <div
                       key={idx}
                       style={{
-                        aspectRatio: "1 / 1",
-                        borderRadius: 12,
+                        height: 76,
+                        borderRadius: 10,
                         border: "1px solid #e2e8f0",
                         background: "#f8fafc",
-                        padding: 6,
+                        padding: 4,
                         overflow: "hidden",
                         display: "flex",
                         alignItems: "center",
@@ -324,18 +324,10 @@ export default function ItemOverviewModal({
 
           {/* Item Details List */}
           <div>
-            <div style={{ fontSize: "0.88rem", fontWeight: 700, color: "#0f172a", marginBottom: 10 }}>
+            <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "#0f172a", marginBottom: 6 }}>
               Tracking &amp; Custody
             </div>
-            <div className="space-y-2.5" style={{ fontSize: "0.83rem" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span style={{ color: "#64748b", display: "flex", alignItems: "center", gap: 8 }}>
-                  <i className="fas fa-map-pin" style={{ width: 14, textAlign: "center" }}></i>
-                  Location
-                </span>
-                <strong style={{ color: "#0f172a" }}>{item.location || "Not specified"}</strong>
-              </div>
-
+            <div className="space-y-1.5" style={{ fontSize: "0.8rem" }}>
               {item.time_window && (
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                   <span style={{ color: "#64748b", display: "flex", alignItems: "center", gap: 8 }}>
@@ -409,7 +401,7 @@ export default function ItemOverviewModal({
         {/* Bottom Action Bar */}
         <div
           style={{
-            padding: "14px 20px",
+            padding: "12px 18px",
             borderTop: "1px solid #f1f5f9",
             background: "#ffffff",
             display: "flex",
