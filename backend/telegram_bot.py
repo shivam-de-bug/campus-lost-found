@@ -24,8 +24,18 @@ class TelegramBotHandler:
         self.base_dir = base_dir
         self.token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
 
-    def _reply(self, chat_id: str, text: str):
-        return self.notifier.send_telegram(chat_id, text)
+    def _reply(self, chat_id: str, text: str) -> dict:
+        """
+        Return a Telegram Webhook reply payload directly in the HTTP response body.
+        Telegram's webhook server executes sendMessage immediately without requiring
+        an outbound SSL connection from Hugging Face Spaces to api.telegram.org.
+        """
+        return {
+            "method": "sendMessage",
+            "chat_id": chat_id,
+            "text": text,
+            "parse_mode": "HTML",
+        }
 
     def _download_telegram_file(self, file_id: str, dest_path: str) -> bool:
         if not self.token:
@@ -72,7 +82,7 @@ class TelegramBotHandler:
             return self._handle_photo(chat_id, linked_email, message["photo"][-1]["file_id"], text)
 
         if text.startswith("/start"):
-            self._reply(
+            return self._reply(
                 chat_id,
                 "<b>Welcome to 404 Found Bot!</b>\n\n"
                 "Commands:\n"
@@ -83,39 +93,32 @@ class TelegramBotHandler:
                 "• Send a <b>Photo</b> with caption <code>Location | Description</code> to report a found item!\n"
                 "• Send a <b>Photo</b> with caption <code>search</code> to search by image.",
             )
-            return {"ok": True}
 
         if text.startswith("/link"):
             parts = text.split(maxsplit=1)
             if len(parts) < 2 or "@" not in parts[1]:
-                self._reply(chat_id, "Usage: <code>/link name@iiitd.ac.in</code>")
-                return {"ok": True}
+                return self._reply(chat_id, "Usage: <code>/link name@iiitd.ac.in</code>")
             email = parts[1].strip().lower()
             self.db.upsert_telegram_user(chat_id, user_email=email, state_dict={})
-            self._reply(chat_id, f"Linked this chat to <b>{email}</b>. You will now receive proactive match alerts here!")
-            return {"ok": True}
+            return self._reply(chat_id, f"Linked this chat to <b>{email}</b>. You will now receive proactive match alerts here!")
 
         if text.startswith("/search"):
             query = text[len("/search"):].strip()
             if not query:
-                self._reply(chat_id, "Usage: <code>/search black leather wallet</code>")
-                return {"ok": True}
+                return self._reply(chat_id, "Usage: <code>/search black leather wallet</code>")
             results = self.matcher.hybrid_search(text_query=query, top_k=3, base_dir=self.base_dir)
             if not results:
-                self._reply(chat_id, "No matching found items yet. Try <code>/lost " + query + "</code> to get alerted automatically!")
-                return {"ok": True}
+                return self._reply(chat_id, "No matching found items yet. Try <code>/lost " + query + "</code> to get alerted automatically!")
             lines = ["<b>Top Matches:</b>"]
             for r in results:
                 pct = int(round(r["similarity"] * 100))
                 lines.append(f"{r['rank']}. <b>{r.get('description') or r['filename']}</b> ({pct}% {r['confidence']})\n   Location: {r.get('location')} | ID: <code>{r['filename']}</code>")
-            self._reply(chat_id, "\n".join(lines))
-            return {"ok": True}
+            return self._reply(chat_id, "\n".join(lines))
 
         if text.startswith("/lost"):
             desc = text[len("/lost"):].strip()
             if not desc:
-                self._reply(chat_id, "Usage: <code>/lost silver macbook charger near LHC</code>")
-                return {"ok": True}
+                return self._reply(chat_id, "Usage: <code>/lost silver macbook charger near LHC</code>")
             ts = int(time.time())
             fn = f"tg_lost_{ts}.png"
             self.matcher.add_found_item(None, "Campus", linked_email, desc, "Others")
@@ -134,19 +137,16 @@ class TelegramBotHandler:
                 reply += f"\n\nImmediate match ({int(best['similarity']*100)}%): <b>{best.get('description') or best['filename']}</b> at {best.get('location')}!"
             else:
                 reply += "\nWe'll notify you here as soon as a matching item is found."
-            self._reply(chat_id, reply)
-            return {"ok": True}
+            return self._reply(chat_id, reply)
 
         if text.startswith("/verify"):
             parts = text.split(maxsplit=1)
             if len(parts) < 2:
-                self._reply(chat_id, "Usage: <code>/verify &lt;item_filename&gt;</code>")
-                return {"ok": True}
+                return self._reply(chat_id, "Usage: <code>/verify &lt;item_filename&gt;</code>")
             fn = parts[1].strip()
             item = self.db.get_item_by_filename(fn)
             if not item:
-                self._reply(chat_id, f"Item <code>{fn}</code> not found.")
-                return {"ok": True}
+                return self._reply(chat_id, f"Item <code>{fn}</code> not found.")
             questions = self.vlm.generate_verification_questions(item)
             claim_id = self.db.create_claim_verification({
                 "item_filename": fn,
@@ -162,11 +162,9 @@ class TelegramBotHandler:
                 "answers": [],
                 "q_idx": 0,
             })
-            self._reply(chat_id, f"<b>Ownership Verification Started</b>\n\nQuestion 1/{len(questions)}:\n{questions[0]}")
-            return {"ok": True}
+            return self._reply(chat_id, f"<b>Ownership Verification Started</b>\n\nQuestion 1/{len(questions)}:\n{questions[0]}")
 
-        self._reply(chat_id, "Send /start to see available commands.")
-        return {"ok": True}
+        return self._reply(chat_id, "Send /start to see available commands.")
 
     def _handle_verification_answer(self, chat_id: str, linked_email: str, state: dict, answer_text: str):
         answers = state.get("answers", [])
@@ -178,8 +176,7 @@ class TelegramBotHandler:
             state["answers"] = answers
             state["q_idx"] = next_idx
             self.db.upsert_telegram_user(chat_id, state_dict=state)
-            self._reply(chat_id, f"Question {next_idx + 1}/{len(questions)}:\n{questions[next_idx]}")
-            return {"ok": True}
+            return self._reply(chat_id, f"Question {next_idx + 1}/{len(questions)}:\n{questions[next_idx]}")
 
         # All questions answered -> evaluate with agent
         item = self.db.get_item_by_filename(state["item_filename"])
@@ -192,32 +189,28 @@ class TelegramBotHandler:
             eval_res["reasoning"],
         )
         self.db.upsert_telegram_user(chat_id, state_dict={})
-        self._reply(
+        return self._reply(
             chat_id,
             "<b>Verification Submitted!</b>\n"
             f"AI Agent Recommendation: <b>{eval_res['recommendation'].upper()}</b> ({int(eval_res['confidence']*100)}% confidence)\n"
             "An admin will review and finalize your claim shortly.",
         )
-        return {"ok": True}
 
     def _handle_photo(self, chat_id: str, linked_email: str, file_id: str, caption: str):
         ts = int(time.time())
         if caption.lower().startswith("search"):
             tmp_path = os.path.join(self.base_dir, "lost_items", f"tg_search_{ts}.jpg")
             if not self._download_telegram_file(file_id, tmp_path):
-                self._reply(chat_id, "Could not download image from Telegram.")
-                return {"ok": False}
+                return self._reply(chat_id, "Could not download image from Telegram.")
             self.privacy.blur_sensitive_regions(tmp_path)
             results = self.matcher.hybrid_search(img_path=tmp_path, top_k=3, base_dir=self.base_dir)
             if not results:
-                self._reply(chat_id, "No visual matches found yet.")
-                return {"ok": True}
+                return self._reply(chat_id, "No visual matches found yet.")
             lines = ["<b>Top Visual Matches:</b>"]
             for r in results:
                 pct = int(round(r["similarity"] * 100))
                 lines.append(f"{r['rank']}. <b>{r.get('description') or r['filename']}</b> ({pct}%)\n   Location: {r.get('location')} | ID: <code>{r['filename']}</code>")
-            self._reply(chat_id, "\n".join(lines))
-            return {"ok": True}
+            return self._reply(chat_id, "\n".join(lines))
 
         # Otherwise log found item
         parts = [p.strip() for p in caption.split("|")] if caption else []
@@ -228,8 +221,7 @@ class TelegramBotHandler:
         fn = f"tg_{ts}.jpg"
         save_path = os.path.join(self.base_dir, "found_items", fn)
         if not self._download_telegram_file(file_id, save_path):
-            self._reply(chat_id, "Could not download image from Telegram.")
-            return {"ok": False}
+            return self._reply(chat_id, "Could not download image from Telegram.")
 
         blur_info = self.privacy.blur_sensitive_regions(save_path, category=category)
         tags = self.vlm.auto_tag_image(save_path)
@@ -250,9 +242,8 @@ class TelegramBotHandler:
         self.matcher.save(path=self.base_dir)
 
         alerts = self.notifier.check_found_against_lost_and_registry(self.matcher.metadata[-1], self.matcher, self.base_dir)
-        self._reply(
+        return self._reply(
             chat_id,
             f"Found item logged!\n<b>Description:</b> {description}\n<b>Category:</b> {category}\n<b>Location:</b> {location}\n"
             f"<b>Proactive alerts sent:</b> {len(alerts)}",
         )
-        return {"ok": True}
