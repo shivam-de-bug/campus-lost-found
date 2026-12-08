@@ -549,9 +549,9 @@ export default function Home() {
                       <ItemCard item={item} blurPreview={item.reported_by !== currentUser.email} />
                       <div className="match-badge">
                         <span className={`badge ${
-                          item.confidence === "High" ? "badge-success"
-                            : item.confidence === "Medium" ? "badge-warning"
-                            : "badge-primary"
+                          String(item.confidence || "").toLowerCase() === "high" ? "badge-success"
+                            : String(item.confidence || "").toLowerCase() === "medium" ? "badge-warning"
+                            : "badge-danger"
                         }`} style={{ fontSize: "0.6rem" }}>
                           {item.confidence} ({Math.round(item.similarity * 100)}%)
                         </span>
