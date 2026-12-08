@@ -195,7 +195,7 @@ export default function Home() {
 
   return (
     <div className={`page animate-fade-in ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
-      <Header onGlobalSearch={(q) => { setActiveTab("lost"); handleHybridSearch({ text_query: q }); }} />
+      <Header />
 
       <main className="page-content">
         {/* === HOME / BROWSE ITEMS (Matches 3-Column Reference) === */}
