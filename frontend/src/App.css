@@ -1403,7 +1403,9 @@ input[type="checkbox"] {
     border-radius: 0 !important;
     border: none !important;
     border-right: 1px solid var(--border) !important;
-    background: #ffffff !important;
+    background: rgba(255, 255, 255, 0.84) !important;
+    backdrop-filter: blur(14px) !important;
+    -webkit-backdrop-filter: blur(14px) !important;
     box-shadow: 2px 0 10px rgba(15, 23, 42, 0.03) !important;
     padding: 14px 12px !important;
     z-index: var(--z-nav) !important;
@@ -1706,14 +1708,18 @@ input[type="checkbox"] {
 }
 
 .app-header {
-  background: #ffffff !important;
+  background: rgba(255, 255, 255, 0.82) !important;
+  backdrop-filter: blur(14px) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
   border-bottom: 1px solid var(--border) !important;
   padding: 6px 20px !important;
   min-height: 50px !important;
 }
 
 .bottom-nav {
-  background: #ffffff !important;
+  background: rgba(255, 255, 255, 0.84) !important;
+  backdrop-filter: blur(14px) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
   border-top: 1px solid var(--border) !important;
 }
 
@@ -1946,7 +1952,9 @@ input:focus, select:focus, textarea:focus {
   .bottom-nav {
     height: 60px !important;
     padding: 4px 6px !important;
-    background: #ffffff !important;
+    background: rgba(255, 255, 255, 0.86) !important;
+    backdrop-filter: blur(14px) !important;
+    -webkit-backdrop-filter: blur(14px) !important;
     border-top: 1px solid var(--border) !important;
     box-shadow: 0 -2px 12px rgba(15, 23, 42, 0.06) !important;
   }
