@@ -662,15 +662,20 @@ export default function Admin() {
                           <div className="flex justify-between items-start gap-4 flex-wrap">
                             <div>
                               <strong>{c.item_filename}</strong> · Claimant: {c.claimant_name} ({c.claimant_email})
-                              <div className="flex gap-2 mt-2">
-                                <span className={`badge ${c.recommendation === "accept" ? "badge-success" : c.recommendation === "reject" ? "badge-danger" : "badge-warning"}`}>
-                                  Agent: {String(c.recommendation || "pending").toUpperCase()} ({Math.round((c.confidence || 0) * 100)}%)
+                              <div className="flex gap-2 mt-2 flex-wrap">
+                                <span className={`badge ${c.recommendation === "accept" ? "badge-success" : "badge-danger"}`}>
+                                  {c.recommendation === "accept" ? "AI: PASSED" : "AI: FAILED"}
                                 </span>
-                                <span className="badge badge-info">Admin: {String(c.admin_decision || "pending").toUpperCase()}</span>
+                                <span className={`badge ${c.admin_decision === "approved" || c.admin_decision === "auto_approved" ? "badge-success" : c.admin_decision === "rejected" ? "badge-danger" : "badge-info"}`}>
+                                  Admin: {String(c.admin_decision || "pending").toUpperCase()}
+                                </span>
                               </div>
                             </div>
-                            {c.admin_decision === "pending" && (
-                              <div className="flex gap-2">
+                            {(!c.admin_decision || c.admin_decision === "pending") && (
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span style={{ fontSize: "0.75rem", fontWeight: 600, color: "var(--text-secondary)" }}>
+                                  Approve or reject?
+                                </span>
                                 <button disabled={actionLoading} onClick={() => handleDecideClaim(c.id, "approved")} className="btn-success" style={{ padding: "6px 12px", fontSize: "0.75rem" }}>
                                   Approve Claim
                                 </button>
@@ -808,8 +813,8 @@ export default function Admin() {
                                 onError={(e) => { e.target.src = "/placeholder.svg"; }} />
                               <div style={{ minWidth: 0 }}>
                                 <div style={{ fontWeight: 700, fontSize: "0.86rem" }} className="truncate">{c.claimant_name} ({c.claimant_email})</div>
-                                <div style={{ fontSize: "0.72rem", color: "var(--text-muted)" }} className="truncate">
-                                  Agent: {String(c.recommendation || "pending").toUpperCase()} ({Math.round((c.confidence || 0) * 100)}%)
+                                <div style={{ fontSize: "0.72rem", color: c.recommendation === "accept" ? "#059669" : "#dc2626", fontWeight: 600 }} className="truncate">
+                                  {c.recommendation === "accept" ? "AI: PASSED" : "AI: FAILED"}
                                 </div>
                               </div>
                             </div>
@@ -878,14 +883,19 @@ export default function Admin() {
                               ))}
                             </div>
                           )}
-                          {c.admin_decision === "pending" && (
-                            <div className="flex gap-2 pt-1">
-                              <button disabled={actionLoading} onClick={() => handleDecideClaim(c.id, "approved")} className="btn-success flex-1" style={{ padding: "8px 12px", fontSize: "0.78rem" }}>
-                                Approve Claim
-                              </button>
-                              <button disabled={actionLoading} onClick={() => handleDecideClaim(c.id, "rejected")} className="btn-danger flex-1" style={{ padding: "8px 12px", fontSize: "0.78rem" }}>
-                                Reject Claim
-                              </button>
+                          {(!c.admin_decision || c.admin_decision === "pending") && (
+                            <div className="space-y-2 pt-1">
+                              <div style={{ fontSize: "0.78rem", fontWeight: 600, color: "var(--text-primary)" }}>
+                                Do you want to approve or reject this claim?
+                              </div>
+                              <div className="flex gap-2">
+                                <button disabled={actionLoading} onClick={() => handleDecideClaim(c.id, "approved")} className="btn-success flex-1" style={{ padding: "8px 12px", fontSize: "0.78rem" }}>
+                                  Approve Claim
+                                </button>
+                                <button disabled={actionLoading} onClick={() => handleDecideClaim(c.id, "rejected")} className="btn-danger flex-1" style={{ padding: "8px 12px", fontSize: "0.78rem" }}>
+                                  Reject Claim
+                                </button>
+                              </div>
                             </div>
                           )}
                         </div>
