@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import API from "../api/apiClient";
 
@@ -6,7 +6,25 @@ export default function Header() {
   const navigate = useNavigate();
   const [showDropdown, setShowDropdown] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [notifications, setNotifications] = useState([]);
   const user = API.getCurrentUser();
+
+  useEffect(() => {
+    if (user) {
+      API.getNotifications()
+        .then((d) => setNotifications(d.notifications || []))
+        .catch(() => {});
+    }
+  }, []);
+
+  const unreadCount = notifications.filter((n) => !n.is_read).length;
+
+  const handleMarkRead = async (id) => {
+    try {
+      await API.markNotificationRead(id);
+      setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, is_read: 1 } : n)));
+    } catch {}
+  };
 
   const handleLogout = () => {
     API.logout();
@@ -68,17 +86,18 @@ export default function Header() {
                 }}
               >
                 <i className="fas fa-bell"></i>
-                {/* Unread badge dot */}
-                <span style={{
-                  position: "absolute",
-                  top: 8,
-                  right: 8,
-                  width: 8,
-                  height: 8,
-                  background: "var(--danger)",
-                  borderRadius: "50%",
-                  boxShadow: "0 0 0 2px var(--bg-surface)",
-                }}></span>
+                {unreadCount > 0 && (
+                  <span style={{
+                    position: "absolute",
+                    top: 6,
+                    right: 6,
+                    width: 8,
+                    height: 8,
+                    background: "var(--danger)",
+                    borderRadius: "50%",
+                    boxShadow: "0 0 0 2px var(--bg-surface)",
+                  }}></span>
+                )}
               </button>
 
               {/* Notifications Popover Dropdown */}
@@ -86,23 +105,31 @@ export default function Header() {
                 <div className="dropdown notification-dropdown">
                   <div style={{ padding: "0 0 var(--space-2) 0", borderBottom: "1px solid var(--border)", display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "var(--space-2)" }}>
                     <span style={{ fontWeight: 700, fontSize: "0.85rem", color: "var(--text-primary)" }}>Notifications</span>
-                    <span className="badge badge-primary" style={{ fontSize: "0.6rem" }}>1 New</span>
+                    <span className="badge badge-primary" style={{ fontSize: "0.6rem" }}>{unreadCount} New</span>
                   </div>
-                  <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)", maxHeight: 240, overflowY: "auto" }}>
-                    {[
-                      { id: 1, title: "SigLIP Match Found", message: "A high-confidence visual match has been detected for your lost keys.", time: "2h ago", read: false },
-                      { id: 2, title: "Report Authenticated", message: "Your reported item 'Dell Laptop Charger' has been verified by Gate Security.", time: "1d ago", read: true }
-                    ].map(n => (
-                      <div key={n.id} style={{
-                        padding: "var(--space-2) var(--space-3)",
-                        background: n.read ? "transparent" : "var(--primary-subtle)",
-                        borderRadius: "var(--radius-lg)",
-                        border: "1px solid var(--border-subtle)",
-                        textAlign: "left",
-                      }}>
+                  <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)", maxHeight: 260, overflowY: "auto" }}>
+                    {notifications.length === 0 ? (
+                      <p style={{ fontSize: "0.75rem", color: "var(--text-muted)", padding: "8px 0", textAlign: "center" }}>
+                        No proactive alerts yet.
+                      </p>
+                    ) : notifications.map((n) => (
+                      <div
+                        key={n.id}
+                        onClick={() => !n.is_read && handleMarkRead(n.id)}
+                        style={{
+                          padding: "var(--space-2) var(--space-3)",
+                          background: n.is_read ? "transparent" : "var(--primary-subtle)",
+                          borderRadius: "var(--radius-lg)",
+                          border: "1px solid var(--border-subtle)",
+                          textAlign: "left",
+                          cursor: n.is_read ? "default" : "pointer",
+                        }}
+                      >
                         <div className="flex justify-between items-center" style={{ marginBottom: 4 }}>
                           <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--text-primary)" }}>{n.title}</span>
-                          <span style={{ fontSize: "0.6rem", color: "var(--text-muted)" }}>{n.time}</span>
+                          <span style={{ fontSize: "0.6rem", color: "var(--text-muted)" }}>
+                            {n.created_at ? new Date(n.created_at * 1000).toLocaleDateString() : ""}
+                          </span>
                         </div>
                         <p style={{ fontSize: "0.7rem", color: "var(--text-secondary)", margin: 0, lineHeight: 1.3 }}>{n.message}</p>
                       </div>

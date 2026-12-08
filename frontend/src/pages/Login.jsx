@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import API from "../api/apiClient";
 import { useToast } from "../components/ToastContext";
@@ -6,6 +6,8 @@ import { useToast } from "../components/ToastContext";
 export default function Login() {
   const navigate = useNavigate();
   const toast = useToast();
+  const googleBtnRef = useRef(null);
+  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || "";
   const [isRegister, setIsRegister] = useState(false);
   const [role, setRole] = useState("student");
   const [email, setEmail] = useState("");
@@ -64,6 +66,43 @@ export default function Login() {
     else if (userRole === "guard") navigate("/guard");
     else navigate("/");
   };
+
+  useEffect(() => {
+    if (!googleClientId) return;
+    const script = document.createElement("script");
+    script.src = "https://accounts.google.com/gsi/client";
+    script.async = true;
+    script.defer = true;
+    script.onload = () => {
+      if (window.google?.accounts?.id && googleBtnRef.current) {
+        window.google.accounts.id.initialize({
+          client_id: googleClientId,
+          callback: async (resp) => {
+            setLoading(true);
+            try {
+              const data = await API.googleLogin(resp.credential);
+              toast.success("Signed in with @iiitd.ac.in!");
+              setTimeout(() => redirectUser(data.user.role), 600);
+            } catch (err) {
+              toast.error(err.message || "Google sign-in failed");
+            } finally {
+              setLoading(false);
+            }
+          },
+        });
+        window.google.accounts.id.renderButton(googleBtnRef.current, {
+          theme: "filled_black",
+          size: "large",
+          width: 360,
+          text: "continue_with",
+        });
+      }
+    };
+    document.body.appendChild(script);
+    return () => {
+      if (script.parentNode) script.parentNode.removeChild(script);
+    };
+  }, [googleClientId]);
 
   return (
     <div className="page flex flex-col justify-center items-center relative overflow-hidden" style={{ padding: "var(--space-4)" }}>
@@ -255,6 +294,15 @@ export default function Login() {
             )}
           </button>
         </form>
+
+        {googleClientId && (
+          <div style={{ marginTop: "var(--space-5)", paddingTop: "var(--space-4)", borderTop: "1px solid var(--border)" }}>
+            <p style={{ textAlign: "center", fontSize: "0.7rem", color: "var(--text-muted)", marginBottom: 10 }}>
+              Or sign in with your @iiitd.ac.in Google account
+            </p>
+            <div ref={googleBtnRef} style={{ display: "flex", justifyContent: "center" }} />
+          </div>
+        )}
       </div>
     </div>
   );

@@ -19,6 +19,9 @@ export default function Home() {
   const [mobileChatView, setMobileChatView] = useState("list");
   const [verifyItem, setVerifyItem] = useState(null);
   const [notifications, setNotifications] = useState([]);
+  const [feedFilter, setFeedFilter] = useState("");
+  const [feedCategory, setFeedCategory] = useState("All");
+  const [wasReranked, setWasReranked] = useState(false);
 
   const currentUser = API.getCurrentUser() || { email: "anonymous" };
 
@@ -53,37 +56,28 @@ export default function Home() {
     }
   };
 
-  const handleSearchByImage = async (file) => {
-    if (!file) { toast.warning("Please select an image"); return; }
+  const handleHybridSearch = async (searchPayload) => {
+    if (!searchPayload.file && !(searchPayload.text_query || "").trim()) {
+      toast.warning("Please provide a photo or description");
+      return;
+    }
     setLoading(true);
     try {
-      const results = await API.searchLost({ file });
+      const results = await API.searchLost(searchPayload);
       setSearchResults(results.matches || []);
+      setWasReranked(Boolean(results.reranked));
       if ((results.matches || []).length > 0) {
         toast.success(`Found ${results.matches.length} matching items!`);
       } else {
-        toast.info("No matches found. Try a different image.");
+        toast.info("No matches found. Try adjusting your description or filters.");
       }
     } catch (error) {
       toast.error("Error searching: " + error.message);
     } finally { setLoading(false); }
   };
 
-  const handleSearchByText = async (text) => {
-    if (!text.trim()) { toast.warning("Please enter a search term"); return; }
-    setLoading(true);
-    try {
-      const results = await API.searchLost({ text_query: text });
-      setSearchResults(results.matches || []);
-      if ((results.matches || []).length > 0) {
-        toast.success(`Found ${results.matches.length} matching items!`);
-      } else {
-        toast.info("No matches found. Try different keywords.");
-      }
-    } catch (error) {
-      toast.error("Error searching: " + error.message);
-    } finally { setLoading(false); }
-  };
+  const handleSearchByImage = async (file) => handleHybridSearch({ file });
+  const handleSearchByText = async (text) => handleHybridSearch({ text_query: text });
 
   const handleReport = async (formData, reportFile, reportType) => {
     if ((reportType === "found" && !reportFile) || !formData.location || !formData.contact) {
@@ -143,6 +137,19 @@ export default function Home() {
 
   const myReportedItems = foundItems.filter((item) => item.reported_by === currentUser.email);
 
+  const visibleFoundItems = foundItems.filter((item) => {
+    const matchesCat =
+      feedCategory === "All" ||
+      (item.category || "Others").toLowerCase() === feedCategory.toLowerCase();
+    const q = feedFilter.trim().toLowerCase();
+    const matchesQ =
+      !q ||
+      (item.description || "").toLowerCase().includes(q) ||
+      (item.location || "").toLowerCase().includes(q) ||
+      (item.category || "").toLowerCase().includes(q);
+    return matchesCat && matchesQ;
+  });
+
   return (
     <div className="page animate-fade-in">
       <Header />
@@ -163,25 +170,35 @@ export default function Home() {
         {activeTab === "found" && (
           <div className="animate-slide-up">
             {/* Welcome Hero */}
-            <div className="animate-slide-up mb-8" style={{ position: "relative", overflow: "hidden", borderRadius: "var(--radius-xl)", padding: "var(--space-4)" }}>
-              <div className="bg-blob" style={{
-                width: 200, height: 200, background: "rgba(124,58,237,0.06)", top: -50, right: -50, filter: "blur(60px)", position: "absolute"
-              }}></div>
-              <h2 className="gradient-text" style={{
-                fontFamily: "'Space Grotesk', sans-serif",
-                fontSize: "clamp(1.2rem, 3.5vw, 1.7rem)",
-                fontWeight: 800,
-                margin: 0,
-              }}>
-                Welcome back, {currentUser.name || "Explorer"} 👋
-              </h2>
-              <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", marginTop: "var(--space-2)" }}>
-                {foundItems.length} items currently in campus inventory
-              </p>
+            <div className="hero-banner mb-6 animate-slide-up">
+              <div className="flex justify-between items-center flex-wrap gap-4">
+                <div>
+                  <span className="badge badge-info mb-2">IIITD Smart Recovery</span>
+                  <h2 className="gradient-text" style={{
+                    fontFamily: "'Space Grotesk', sans-serif",
+                    fontSize: "clamp(1.3rem, 3.5vw, 1.85rem)",
+                    fontWeight: 800,
+                    margin: 0,
+                  }}>
+                    Welcome back, {currentUser.name || "Explorer"}
+                  </h2>
+                  <p style={{ color: "var(--text-secondary)", fontSize: "0.85rem", marginTop: "var(--space-1)" }}>
+                    {foundItems.length} active items · Hybrid SigLIP2 + Gemini VLM + QR Relay
+                  </p>
+                </div>
+                <div className="flex gap-2 flex-wrap">
+                  <button onClick={() => setActiveTab("lost")} className="btn-primary" style={{ padding: "10px 16px", fontSize: "0.82rem" }}>
+                    <i className="fas fa-magnifying-glass"></i> AI Search
+                  </button>
+                  <button onClick={() => setActiveTab("registry")} className="btn-secondary" style={{ padding: "10px 16px", fontSize: "0.82rem" }}>
+                    <i className="fas fa-qrcode"></i> QR Registry
+                  </button>
+                </div>
+              </div>
             </div>
 
             {topHotspots.length > 0 && (
-              <div className="card mb-8 animate-slide-up" style={{ padding: "var(--space-4)", background: "var(--bg-surface)", borderLeft: "4px solid var(--warning)", display: "flex", gap: "1rem", alignItems: "center" }}>
+              <div className="card mb-6 animate-slide-up" style={{ padding: "var(--space-4)", background: "var(--bg-surface)", borderLeft: "4px solid var(--warning)", display: "flex", gap: "1rem", alignItems: "center" }}>
                 <div style={{ width: 40, height: 40, borderRadius: "50%", background: "var(--warning-subtle)", color: "var(--warning)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                   <i className="fas fa-exclamation-triangle"></i>
                 </div>
@@ -194,21 +211,45 @@ export default function Home() {
               </div>
             )}
 
-            <div className="section-header">
-              <i className="fas fa-boxes-stacked"></i>
-              <h2>Recently Found on Campus</h2>
+            {/* Live Feed Search & Category Pills */}
+            <div className="flex justify-between items-center flex-wrap gap-3 mb-5">
+              <div className="section-header" style={{ marginBottom: 0 }}>
+                <i className="fas fa-boxes-stacked"></i>
+                <h2>Recently Found on Campus</h2>
+              </div>
+              <input
+                type="text"
+                placeholder="Filter feed by item or location..."
+                value={feedFilter}
+                onChange={(e) => setFeedFilter(e.target.value)}
+                style={{ maxWidth: 260, padding: "8px 12px", fontSize: "0.8rem" }}
+              />
             </div>
+
+            <div className="flex gap-2 flex-wrap mb-6">
+              {["All", "Electronics", "Bottles", "ID Cards", "Bags", "Books", "Accessories", "Others"].map((cat) => (
+                <button
+                  key={cat}
+                  onClick={() => setFeedCategory(cat)}
+                  className={feedCategory === cat ? "btn-primary" : "btn-secondary"}
+                  style={{ padding: "6px 14px", fontSize: "0.75rem", borderRadius: "var(--radius-full)" }}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+
             {loading ? (
               <SkeletonGrid count={4} />
-            ) : foundItems.length === 0 ? (
+            ) : visibleFoundItems.length === 0 ? (
               <div className="empty-state">
                 <div className="empty-state-icon"><i className="fas fa-box-open"></i></div>
-                <h3>No Found Items</h3>
-                <p>There are currently no unclaimed items in the system. Check back later or file a search query.</p>
+                <h3>No Matching Items</h3>
+                <p>No active items match this filter. Try clearing filters or running an AI Search.</p>
               </div>
             ) : (
               <div className="grid grid-4">
-                {foundItems.map((item, idx) => (
+                {visibleFoundItems.map((item, idx) => (
                   <div key={idx} className="flex flex-col gap-2">
                     <ItemCard item={item} />
                     {item.status !== "lost" && item.status !== "claimed" && (
@@ -233,6 +274,7 @@ export default function Home() {
             <SearchBar
               onImageSearch={handleSearchByImage}
               onTextSearch={handleSearchByText}
+              onHybridSearch={handleHybridSearch}
               loading={loading}
             />
 
@@ -241,9 +283,12 @@ export default function Home() {
                 <div className="section-header">
                   <i className="fas fa-circle-nodes text-success"></i>
                   <h3>AI Matching Results</h3>
-                  <span className="badge badge-success" style={{ marginLeft: "auto" }}>
-                    {searchResults.length} matches
-                  </span>
+                  <div className="flex gap-2" style={{ marginLeft: "auto" }}>
+                    {wasReranked && <span className="badge badge-info">VLM Re-Ranked</span>}
+                    <span className="badge badge-success">
+                      {searchResults.length} matches
+                    </span>
+                  </div>
                 </div>
                 <div className="grid grid-4">
                   {searchResults.map((item, idx) => (

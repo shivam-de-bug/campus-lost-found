@@ -1598,3 +1598,73 @@ input[type="checkbox"] {
 .flex-wrap {
   flex-wrap: wrap;
 }
+
+/* ============================================
+   Semester 3 UI Overhaul & Visual Polish
+   ============================================ */
+.hero-banner {
+  background: linear-gradient(135deg, rgba(124, 58, 237, 0.16), rgba(6, 182, 212, 0.08));
+  border: 1px solid rgba(139, 92, 246, 0.25);
+  border-radius: var(--radius-2xl);
+  padding: var(--space-6);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(12px);
+}
+
+.card {
+  background: linear-gradient(180deg, rgba(30, 23, 53, 0.92), rgba(22, 17, 37, 0.96));
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-md);
+  transition: transform var(--transition-base), border-color var(--transition-base), box-shadow var(--transition-base);
+}
+
+.card:hover {
+  border-color: var(--border-hover);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45), 0 0 24px rgba(124, 58, 237, 0.08);
+}
+
+.badge-info {
+  background: var(--info-subtle);
+  color: #60a5fa;
+  border: 1px solid rgba(59, 130, 246, 0.25);
+}
+
+.badge-glass {
+  background: rgba(15, 10, 26, 0.65);
+  color: var(--text-primary);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(8px);
+}
+
+.upload-zone {
+  border: 2px dashed rgba(139, 92, 246, 0.35);
+  background: rgba(124, 58, 237, 0.04);
+  transition: border-color var(--transition-fast), background var(--transition-fast);
+}
+
+.upload-zone:hover {
+  border-color: var(--primary-light);
+  background: rgba(124, 58, 237, 0.09);
+}
+
+.btn-primary, .btn-secondary, .btn-success, .btn-danger {
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast), opacity var(--transition-fast);
+}
+
+.btn-primary:active:not(:disabled),
+.btn-secondary:active:not(:disabled),
+.btn-success:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+@media (max-width: 767px) {
+  .hero-banner {
+    padding: var(--space-4);
+  }
+  .sidebar-nav-links {
+    gap: 2px;
+  }
+  .nav-item span {
+    font-size: 0.62rem;
+  }
+}

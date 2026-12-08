@@ -29,6 +29,12 @@ export default function ItemCard({ item, onClaimClick }) {
     ? "status-dot-lost"
     : "status-dot-held";
 
+  const parsedTags = (() => {
+    if (!item.vlm_tags) return null;
+    if (typeof item.vlm_tags === "object") return item.vlm_tags;
+    try { return JSON.parse(item.vlm_tags); } catch { return null; }
+  })();
+
   return (
     <>
       <div className="card animate-slide-up" style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", height: "100%" }}>
@@ -99,6 +105,37 @@ export default function ItemCard({ item, onClaimClick }) {
                 </span>
               </div>
             </div>
+
+            {/* AI Auto-Tags & Privacy Badge */}
+            {(parsedTags || item.privacy_blurred === 1) && (
+              <div className="flex flex-wrap gap-1 mt-3">
+                {item.privacy_blurred === 1 && (
+                  <span className="badge badge-info" style={{ fontSize: "0.6rem" }}>
+                    <i className="fas fa-user-shield mr-1"></i>Privacy Blurred
+                  </span>
+                )}
+                {parsedTags?.brand && parsedTags.brand !== "Unknown" && (
+                  <span className="badge badge-glass" style={{ fontSize: "0.6rem" }}>{parsedTags.brand}</span>
+                )}
+                {parsedTags?.color && parsedTags.color !== "Unknown" && (
+                  <span className="badge badge-glass" style={{ fontSize: "0.6rem" }}>{parsedTags.color}</span>
+                )}
+                {parsedTags?.condition && parsedTags.condition !== "Unknown" && (
+                  <span className="badge badge-glass" style={{ fontSize: "0.6rem" }}>{parsedTags.condition}</span>
+                )}
+              </div>
+            )}
+
+            {/* Hybrid Signal Breakdown (on search results) */}
+            {item.signals && (
+              <div style={{ marginTop: 10, paddingTop: 8, borderTop: "1px solid var(--border-subtle)", fontSize: "0.65rem", color: "var(--text-muted)" }}>
+                <div className="flex justify-between">
+                  <span>Emb: {Math.round(item.signals.embedding * 100)}%</span>
+                  <span>Color: {Math.round(item.signals.color * 100)}%</span>
+                  <span>Loc/Time: {Math.round(item.signals.loc_time * 100)}%</span>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 

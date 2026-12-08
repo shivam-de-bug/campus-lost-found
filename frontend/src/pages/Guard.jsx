@@ -51,10 +51,17 @@ export default function Guard() {
     form.append("contact", formData.contact);
     form.append("description", formData.description);
     form.append("category", formData.category);
+    if (formData.hidden_detail) form.append("hidden_detail", formData.hidden_detail);
+    if (formData.vlm_tags) form.append("vlm_tags", formData.vlm_tags);
+    (formData.extraFiles || []).forEach((ef) => form.append("extra_files", ef));
     setLoading(true);
     try {
-      await API.reportFound(form);
-      toast.success("Item logged successfully at gate inventory!");
+      const res = await API.reportFound(form);
+      toast.success(
+        res.proactive_alerts > 0
+          ? `Logged at gate & sent ${res.proactive_alerts} proactive alert(s)!`
+          : "Item logged successfully at gate inventory!"
+      );
       setActiveTab("inventory");
       loadInventory();
     } catch (error) {
