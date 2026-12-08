@@ -2042,6 +2042,37 @@ input:focus, select:focus, textarea:focus {
     white-space: nowrap !important;
     font-size: 0.82rem !important;
   }
+
+  .desktop-hero-only {
+    display: none !important;
+  }
+
+  .mobile-hero-banner {
+    display: block !important;
+    position: relative;
+    margin: -14px -12px 0 -12px;
+    padding: 20px 16px 140px;
+    background-image: linear-gradient(180deg, rgba(240, 249, 255, 0.92) 0%, rgba(240, 249, 255, 0.72) 55%, rgba(255, 255, 255, 0.05) 100%), url('/campus-bg.jpg');
+    background-size: cover;
+    background-position: center bottom;
+  }
+
+  .mobile-sheet-body {
+    background: #f6f8f9;
+    border-radius: 22px 22px 0 0;
+    margin: -22px -12px 0 -12px;
+    padding: 16px 12px 8px;
+    position: relative;
+    z-index: 2;
+  }
+
+  .mobile-hide-rail {
+    display: none !important;
+  }
+}
+
+.mobile-hero-banner {
+  display: none;
 }
 
 @keyframes smoothFadeSlide {

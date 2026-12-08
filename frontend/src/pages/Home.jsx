@@ -214,32 +214,62 @@ export default function Home() {
           <div className="workspace-with-rail animate-slide-up">
             {/* Main Column */}
             <div className="space-y-5">
-              <div>
-                <h1 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "clamp(1.5rem, 3vw, 1.9rem)", fontWeight: 800, margin: 0 }}>
+              {/* Mobile-Only Campus Hero Banner */}
+              <div className="mobile-hero-banner">
+                <h1 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.65rem", fontWeight: 800, margin: 0, color: "#1f2937", lineHeight: 1.15 }}>
                   Find and Recover Your Belongings
                 </h1>
-                <p style={{ color: "var(--text-muted)", fontSize: "0.88rem", marginTop: 4 }}>
+                <p style={{ color: "#4b5563", fontSize: "0.82rem", marginTop: 6, marginBottom: 14 }}>
                   Report lost or found items, search for matches using AI, and coordinate with the Security Desk.
                 </p>
+                <div className="grid gap-2" style={{ gridTemplateColumns: "1fr 1fr" }}>
+                  <button
+                    onClick={() => { setReportMode("lost"); setActiveTab("report"); }}
+                    className="btn-primary"
+                    style={{ padding: "10px 8px", fontSize: "0.78rem" }}
+                  >
+                    <i className="fas fa-flag mr-1"></i> Report Lost Item
+                  </button>
+                  <button
+                    onClick={() => { setReportMode("found"); setActiveTab("report"); }}
+                    className="btn-secondary"
+                    style={{ padding: "10px 8px", fontSize: "0.78rem" }}
+                  >
+                    <i className="fas fa-box-open mr-1"></i> Report Found Item
+                  </button>
+                </div>
               </div>
 
-              <div className="flex gap-3 flex-wrap">
-                <button
-                  onClick={() => { setReportMode("lost"); setActiveTab("report"); }}
-                  className="btn-primary"
-                  style={{ padding: "10px 20px", fontSize: "0.85rem", background: "#0f766e" }}
-                >
-                  <i className="fas fa-flag mr-2"></i> Report Lost Item
-                </button>
-                <button
-                  onClick={() => { setReportMode("found"); setActiveTab("report"); }}
-                  className="btn-secondary"
-                  style={{ padding: "10px 20px", fontSize: "0.85rem" }}
-                >
-                  <i className="fas fa-box-open mr-2"></i> Report Found Item
-                </button>
+              {/* Desktop-Only Header */}
+              <div className="desktop-hero-only space-y-4">
+                <div>
+                  <h1 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "clamp(1.5rem, 3vw, 1.9rem)", fontWeight: 800, margin: 0 }}>
+                    Find and Recover Your Belongings
+                  </h1>
+                  <p style={{ color: "var(--text-muted)", fontSize: "0.88rem", marginTop: 4 }}>
+                    Report lost or found items, search for matches using AI, and coordinate with the Security Desk.
+                  </p>
+                </div>
+
+                <div className="flex gap-3 flex-wrap">
+                  <button
+                    onClick={() => { setReportMode("lost"); setActiveTab("report"); }}
+                    className="btn-primary"
+                    style={{ padding: "10px 20px", fontSize: "0.85rem", background: "#0f766e" }}
+                  >
+                    <i className="fas fa-flag mr-2"></i> Report Lost Item
+                  </button>
+                  <button
+                    onClick={() => { setReportMode("found"); setActiveTab("report"); }}
+                    className="btn-secondary"
+                    style={{ padding: "10px 20px", fontSize: "0.85rem" }}
+                  >
+                    <i className="fas fa-box-open mr-2"></i> Report Found Item
+                  </button>
+                </div>
               </div>
 
+              <div className="mobile-sheet-body space-y-4">
               {/* Underline Tabs: Found Items | Lost Reports */}
               <div className="underline-tabs">
                 <button
@@ -361,10 +391,11 @@ export default function Home() {
                   </button>
                 </div>
               </div>
+              </div>
             </div>
 
-            {/* Right Rail */}
-            <div className="space-y-4">
+            {/* Right Rail (hidden on mobile) */}
+            <div className="space-y-4 mobile-hide-rail">
               {/* My Alerts */}
               <div className="card" style={{ padding: "var(--space-4)" }}>
                 <div className="flex justify-between items-center mb-3">
