@@ -690,52 +690,157 @@ export default function RegistryPanel() {
 
       {/* In-Site QR Scanner Modal (portaled to body to escape parent stacking contexts) */}
       {scannerOpen && createPortal(
-        <div className="modal-overlay" onClick={() => { stopCamera(); setScannerOpen(false); }}>
-          <div className="modal-card" style={{ maxWidth: 420, background: "#ffffff" }} onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <div>
-                <h3>Scan QR Tag</h3>
-                <p>Align the QR sticker inside the frame</p>
+        <div
+          className="modal-overlay"
+          style={{ background: "rgba(15, 23, 42, 0.48)", backdropFilter: "blur(3px)" }}
+          onClick={() => { stopCamera(); setScannerOpen(false); }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: "100%",
+              maxWidth: 440,
+              background: "#ffffff",
+              borderRadius: 20,
+              border: "1px solid #e2e8f0",
+              boxShadow: "0 24px 60px rgba(15, 23, 42, 0.18)",
+              overflow: "hidden",
+            }}
+          >
+            {/* Header */}
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                padding: "16px 20px",
+                borderBottom: "1px solid #f1f5f9",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                <div
+                  style={{
+                    width: 38,
+                    height: 38,
+                    borderRadius: 10,
+                    background: "#e6f7f5",
+                    color: "#0f766e",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontSize: "1.05rem",
+                  }}
+                >
+                  <i className="fas fa-qrcode"></i>
+                </div>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 800, color: "#0f172a" }}>Scan QR Tag</h3>
+                  <p style={{ margin: "2px 0 0", fontSize: "0.75rem", color: "#64748b" }}>Align the QR sticker inside the frame</p>
+                </div>
               </div>
-              <button className="modal-close" onClick={() => { stopCamera(); setScannerOpen(false); }}>
+              <button
+                type="button"
+                onClick={() => { stopCamera(); setScannerOpen(false); }}
+                style={{
+                  width: 30,
+                  height: 30,
+                  borderRadius: 8,
+                  border: "1px solid #e2e8f0",
+                  background: "#ffffff",
+                  color: "#64748b",
+                  cursor: "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
                 <i className="fas fa-times"></i>
               </button>
             </div>
-            <div className="modal-body space-y-4">
-              <div className="qr-scanner-frame">
-                <video
-                  ref={videoRef}
-                  style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
-                  muted
-                  playsInline
-                />
-                <div className="qr-scanner-overlay">
-                  <div className="qr-reticle">
-                    <span className="qr-corner tl" />
-                    <span className="qr-corner tr" />
-                    <span className="qr-corner bl" />
-                    <span className="qr-corner br" />
-                    <span className="qr-scan-line" />
+
+            {/* Teal Gradient Viewfinder Stage */}
+            <div
+              style={{
+                background: "linear-gradient(155deg, #f0fdfa 0%, #e6f7f5 55%, #f8fafc 100%)",
+                padding: "22px 24px",
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "center",
+                gap: 16,
+              }}
+            >
+              <span
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                  padding: "5px 12px",
+                  borderRadius: 999,
+                  background: "rgba(255, 255, 255, 0.9)",
+                  border: "1px solid #ccfbf1",
+                  color: "#0f766e",
+                  fontSize: "0.75rem",
+                  fontWeight: 600,
+                }}
+              >
+                <i className="fas fa-camera"></i> Live Camera Scanner
+              </span>
+
+              <div style={{ position: "relative", padding: 14, width: "100%", maxWidth: 270 }}>
+                <span style={{ position: "absolute", top: 0, left: 0, width: 16, height: 16, borderTop: "2px solid #99f6e4", borderLeft: "2px solid #99f6e4", borderTopLeftRadius: 6 }} />
+                <span style={{ position: "absolute", top: 0, right: 0, width: 16, height: 16, borderTop: "2px solid #99f6e4", borderRight: "2px solid #99f6e4", borderTopRightRadius: 6 }} />
+                <span style={{ position: "absolute", bottom: 0, left: 0, width: 16, height: 16, borderBottom: "2px solid #99f6e4", borderLeft: "2px solid #99f6e4", borderBottomLeftRadius: 6 }} />
+                <span style={{ position: "absolute", bottom: 0, right: 0, width: 16, height: 16, borderBottom: "2px solid #99f6e4", borderRight: "2px solid #99f6e4", borderBottomRightRadius: 6 }} />
+
+                <div
+                  className="qr-scanner-frame"
+                  style={{
+                    borderRadius: 16,
+                    overflow: "hidden",
+                    boxShadow: "0 14px 30px rgba(15, 118, 110, 0.14)",
+                    border: "3px solid #ffffff",
+                    aspectRatio: "1 / 1",
+                  }}
+                >
+                  <video
+                    ref={videoRef}
+                    style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                    muted
+                    playsInline
+                  />
+                  <div className="qr-scanner-overlay">
+                    <div className="qr-reticle">
+                      <span className="qr-corner tl" />
+                      <span className="qr-corner tr" />
+                      <span className="qr-corner bl" />
+                      <span className="qr-corner br" />
+                      <span className="qr-scan-line" />
+                    </div>
                   </div>
                 </div>
-                <div style={{
-                  position: "absolute",
-                  bottom: 10,
-                  left: "50%",
-                  transform: "translateX(-50%)",
-                  padding: "4px 12px",
-                  borderRadius: 999,
-                  background: "rgba(15, 23, 42, 0.7)",
-                  color: "#f8fafc",
-                  fontSize: "0.7rem",
-                  fontWeight: 600,
-                  whiteSpace: "nowrap",
-                  backdropFilter: "blur(6px)",
-                }}>
-                  <i className="fas fa-qrcode mr-1" style={{ color: "#2dd4bf" }}></i>
-                  Your campus identity is logged on scan
-                </div>
               </div>
+
+              <span
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                  padding: "5px 14px",
+                  borderRadius: 999,
+                  background: "#ffffff",
+                  border: "1px solid #e2e8f0",
+                  fontSize: "0.74rem",
+                  fontWeight: 600,
+                  color: "#475569",
+                }}
+              >
+                <i className="fas fa-user-check" style={{ color: "#0f766e" }}></i>
+                Your campus identity is shared on scan
+              </span>
+            </div>
+
+            {/* Bottom Controls */}
+            <div style={{ padding: "16px 20px", borderTop: "1px solid #f1f5f9" }} className="space-y-3">
               {cameraError && (
                 <p style={{ fontSize: "0.78rem", color: "#b45309", background: "#fffbeb", border: "1px solid #fde68a", padding: "8px 12px", borderRadius: 10, margin: 0 }}>
                   {cameraError}
@@ -757,9 +862,9 @@ export default function RegistryPanel() {
                   placeholder="Or paste QR token / URL..."
                   value={manualToken}
                   onChange={(e) => setManualToken(e.target.value)}
-                  style={{ flex: 1, minWidth: 0 }}
+                  style={{ flex: 1, minWidth: 0, borderRadius: 10 }}
                 />
-                <button type="submit" className="btn-primary" style={{ padding: "0 16px", background: "#0f766e", flexShrink: 0 }}>
+                <button type="submit" className="btn-primary" style={{ padding: "0 18px", background: "#0f766e", borderRadius: 10, flexShrink: 0 }}>
                   Open
                 </button>
               </form>
