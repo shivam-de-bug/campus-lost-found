@@ -369,7 +369,6 @@ def google_oauth_authorize(request: Request, frontend_url: Optional[str] = None)
         "scope": "openid email profile",
         "access_type": "online",
         "prompt": "select_account",
-        "hd": ALLOWED_EMAIL_DOMAIN,
         "state": state,
     })
     return RedirectResponse(f"https://accounts.google.com/o/oauth2/v2/auth?{params}")
