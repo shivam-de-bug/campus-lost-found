@@ -8,33 +8,24 @@ export default function Login() {
   const toast = useToast();
   const googleBtnRef = useRef(null);
   const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || "";
-  const [isRegister, setIsRegister] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [name, setName] = useState("");
-  const [rollNumber, setRollNumber] = useState("");
   const [loading, setLoading] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!email || !password || (isRegister && (!name || !rollNumber))) {
-      toast.warning("Please fill in all required fields");
+    if (!email || !password) {
+      toast.warning("Please enter your email and password");
       return;
     }
 
     setLoading(true);
     try {
-      if (isRegister) {
-        const data = await API.register(email, password, name, rollNumber, "student");
-        toast.success("Account created! Redirecting...");
-        setTimeout(() => redirectUser(data.user.role), 700);
-      } else {
-        const data = await API.login(email, password);
-        toast.success("Signed in! Redirecting...");
-        setTimeout(() => redirectUser(data.user.role), 700);
-      }
+      const data = await API.login(email, password);
+      toast.success("Signed in! Redirecting...");
+      setTimeout(() => redirectUser(data.user.role), 700);
     } catch (err) {
-      toast.error(err.message || "Authentication failed");
+      toast.error(err.message || "Invalid email or password");
     } finally {
       setLoading(false);
     }
@@ -116,50 +107,30 @@ export default function Login() {
           />
         </div>
 
-        {/* Right Professional Auth Panel */}
+        {/* Right Campus Sign-In Panel */}
         <div style={{ padding: "36px 32px", background: "#ffffff", display: "flex", flexDirection: "column", justifyContent: "center" }}>
-          <div className="tab-switcher mb-6" style={{ width: "100%", maxWidth: "100%" }}>
-            <button
-              type="button"
-              onClick={() => { setIsRegister(false); setEmail(""); setPassword(""); setName(""); setRollNumber(""); }}
-              className={!isRegister ? "active" : ""}
-            >
-              Sign In
-            </button>
-            <button
-              type="button"
-              onClick={() => { setIsRegister(true); setEmail(""); setPassword(""); setName(""); setRollNumber(""); }}
-              className={isRegister ? "active" : ""}
-            >
-              Create Account
-            </button>
-          </div>
-
-          <div style={{ marginBottom: 22 }}>
-            <h3 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.4rem", margin: "0 0 4px", color: "#1f2937" }}>
-              {isRegister ? "Create your campus account" : "Welcome back"}
+          <div style={{ marginBottom: 24 }}>
+            <span className="badge badge-info" style={{ marginBottom: 10 }}>IIIT Delhi · Campus Only</span>
+            <h3 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.45rem", margin: "6px 0 4px", color: "#1f2937" }}>
+              Sign in to 404 Found
             </h3>
             <p style={{ color: "var(--text-muted)", fontSize: "0.84rem", margin: 0 }}>
-              {isRegister
-                ? "Sign up with your IIITD email to report or recover belongings"
-                : "Sign in with your campus credentials to continue"}
+              Use your @iiitd.ac.in Google account or staff credentials.
             </p>
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {isRegister && (
-              <>
-                <div>
-                  <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 600, marginBottom: 6 }}>Full Name</label>
-                  <input type="text" placeholder="Enter your full name" value={name} onChange={(e) => setName(e.target.value)} required />
-                </div>
-                <div>
-                  <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 600, marginBottom: 6 }}>Roll Number</label>
-                  <input type="text" placeholder="E.g., 2023504" value={rollNumber} onChange={(e) => setRollNumber(e.target.value)} required />
-                </div>
-              </>
-            )}
+          {googleClientId && (
+            <div style={{ marginBottom: 20 }}>
+              <div ref={googleBtnRef} style={{ display: "flex", justifyContent: "center" }} />
+              <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "18px 0 0" }}>
+                <div style={{ flex: 1, height: 1, background: "var(--border)" }} />
+                <span style={{ fontSize: "0.72rem", color: "var(--text-muted)", fontWeight: 600 }}>OR SIGN IN WITH EMAIL</span>
+                <div style={{ flex: 1, height: 1, background: "var(--border)" }} />
+              </div>
+            </div>
+          )}
 
+          <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 600, marginBottom: 6 }}>Email Address</label>
               <input
@@ -180,25 +151,16 @@ export default function Login() {
               {loading ? (
                 <>
                   <i className="fas fa-circle-notch fa-spin"></i>
-                  <span>Please wait...</span>
+                  <span>Signing in...</span>
                 </>
               ) : (
                 <>
-                  <i className={`fas ${isRegister ? "fa-user-plus" : "fa-sign-in-alt"}`}></i>
-                  <span>{isRegister ? "Create Account" : "Sign In"}</span>
+                  <i className="fas fa-sign-in-alt"></i>
+                  <span>Sign In</span>
                 </>
               )}
             </button>
           </form>
-
-          {googleClientId && (
-            <div style={{ marginTop: 20, paddingTop: 16, borderTop: "1px solid var(--border)" }}>
-              <p style={{ textAlign: "center", fontSize: "0.72rem", color: "var(--text-muted)", marginBottom: 10 }}>
-                Or continue with your @iiitd.ac.in Google account
-              </p>
-              <div ref={googleBtnRef} style={{ display: "flex", justifyContent: "center" }} />
-            </div>
-          )}
         </div>
       </div>
     </div>
