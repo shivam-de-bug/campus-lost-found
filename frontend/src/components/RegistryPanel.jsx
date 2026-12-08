@@ -160,9 +160,9 @@ export default function RegistryPanel() {
       <div className="flex justify-between items-start flex-wrap gap-3 relative">
         <div>
           <div className="flex items-center gap-2">
-            <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.6rem", margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
+            <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "clamp(1.2rem, 4vw, 1.55rem)", margin: 0, display: "flex", alignItems: "center", gap: 8 }}>
               <i className="fas fa-qrcode" style={{ color: "var(--primary)" }}></i>
-              Belongings Registry &amp; QR Stickers
+              <span>Belongings Registry &amp; QR</span>
             </h2>
             <div className="relative">
               <button
@@ -274,7 +274,7 @@ export default function RegistryPanel() {
                 <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, marginBottom: 6 }}>Optional Notes</label>
                 <input
                   type="text"
-                  placeholder="E.g., model, colour, sticker on lid (not shown publicly)"
+                  placeholder="Model, colour, or sticker (private)"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                 />
@@ -283,17 +283,17 @@ export default function RegistryPanel() {
               <div>
                 <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, marginBottom: 6 }}>Reference Photo (Optional)</label>
                 <label style={{ display: "block", cursor: "pointer" }}>
-                  <div className="upload-zone" style={{ padding: "12px 14px", borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+                  <div className="upload-zone" style={{ padding: "10px 12px", borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
                     <input type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] || null)} style={{ display: "none" }} />
-                    <div className="flex items-center gap-3">
-                      <div style={{ width: 32, height: 32, borderRadius: 8, background: "#f0fdfa", color: "#0f766e", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                    <div className="flex items-center gap-2" style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ width: 30, height: 30, borderRadius: 8, background: "#f0fdfa", color: "#0f766e", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                         <i className="fas fa-cloud-arrow-up"></i>
                       </div>
-                      <span style={{ fontSize: "0.8rem", fontWeight: 600, color: file ? "#0f766e" : "var(--text-secondary)" }}>
-                        {file ? file.name : "Upload reference photo"}
+                      <span className="truncate" style={{ fontSize: "0.78rem", fontWeight: 600, color: file ? "#0f766e" : "var(--text-secondary)" }}>
+                        {file ? file.name : "Upload photo"}
                       </span>
                     </div>
-                    <span className="btn-secondary" style={{ padding: "5px 12px", fontSize: "0.74rem", borderRadius: 8 }}>
+                    <span className="btn-secondary" style={{ padding: "6px 12px", fontSize: "0.74rem", borderRadius: 8, whiteSpace: "nowrap", flexShrink: 0 }}>
                       {file ? "Change" : "Choose File"}
                     </span>
                   </div>

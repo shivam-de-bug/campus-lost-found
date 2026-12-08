@@ -1953,13 +1953,13 @@ input:focus, select:focus, textarea:focus {
   }
 
   .bottom-nav {
-    height: 60px !important;
-    padding: 4px 6px !important;
-    background: rgba(255, 255, 255, 0.86) !important;
-    backdrop-filter: blur(14px) !important;
-    -webkit-backdrop-filter: blur(14px) !important;
+    height: 62px !important;
+    padding: 4px 8px !important;
+    background: rgba(255, 255, 255, 0.96) !important;
+    backdrop-filter: blur(16px) !important;
+    -webkit-backdrop-filter: blur(16px) !important;
     border-top: 1px solid var(--border) !important;
-    box-shadow: 0 -2px 12px rgba(15, 23, 42, 0.06) !important;
+    box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.08) !important;
   }
 
   .sidebar-brand,
@@ -1985,24 +1985,31 @@ input:focus, select:focus, textarea:focus {
 
   .nav-item {
     flex: 0 0 auto !important;
-    min-width: 64px !important;
+    min-width: 66px !important;
+    height: 48px !important;
+    min-height: 48px !important;
     flex-direction: column !important;
     justify-content: center !important;
     align-items: center !important;
-    padding: 6px 8px !important;
+    padding: 4px 8px !important;
     border-radius: 10px !important;
     gap: 3px !important;
     white-space: nowrap !important;
   }
 
-  .nav-item i {
+  .nav-item i,
+  .nav-item svg {
+    width: 17px !important;
+    height: 17px !important;
     font-size: 0.95rem !important;
     margin: 0 !important;
   }
 
   .nav-item span {
+    display: block !important;
     font-size: 0.62rem !important;
     font-weight: 600 !important;
+    line-height: 1.1 !important;
     text-transform: none !important;
     letter-spacing: 0 !important;
   }
