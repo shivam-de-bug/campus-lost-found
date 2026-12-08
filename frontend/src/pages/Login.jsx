@@ -54,7 +54,7 @@ export default function Login() {
         .then((res) => {
           if (res?.user) {
             localStorage.setItem("user", JSON.stringify(res.user));
-            toast.success("Signed in with @iiitd.ac.in!");
+            toast.success(`Signed in as ${res.user.email}`);
             setTimeout(() => redirectUser(res.user.role), 500);
           } else {
             throw new Error("Could not load user profile");
@@ -88,7 +88,7 @@ export default function Login() {
             setLoading(true);
             try {
               const data = await API.googleLogin(resp.credential);
-              toast.success("Signed in with @iiitd.ac.in!");
+              toast.success(`Signed in as ${data.user.email}`);
               setTimeout(() => redirectUser(data.user.role), 600);
             } catch (err) {
               toast.error(err.message || "Google sign-in failed");
