@@ -475,9 +475,18 @@ def get_me(user: dict = Depends(get_current_user)):
 
 @app.get("/api/users")
 def get_users(user: dict = Depends(get_current_user)):
-    if user["role"] != "admin":
+    if user["role"] not in ("admin", "guard"):
         raise HTTPException(status_code=403, detail="Permission denied")
-    return {"users": db.get_users()}
+    safe_users = [
+        {
+            "name": u.get("name"),
+            "email": u.get("email"),
+            "role": u.get("role"),
+            "roll_number": u.get("roll_number"),
+        }
+        for u in db.get_users()
+    ]
+    return {"users": safe_users}
 
 
 # ======================================================================

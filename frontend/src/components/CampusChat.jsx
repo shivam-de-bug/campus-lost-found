@@ -5,12 +5,16 @@ import { useToast } from "./ToastContext";
 export default function CampusChat() {
   const toast = useToast();
   const currentUser = API.getCurrentUser() || { email: "anonymous" };
+  const isStaff = currentUser.role === "admin" || currentUser.role === "guard";
   const [mobileChatView, setMobileChatView] = useState("list");
   const [chatThreads, setChatThreads] = useState([]);
   const [activeThread, setActiveThread] = useState(null);
   const [chatMessages, setChatMessages] = useState([]);
   const [chatInput, setChatInput] = useState("");
   const [sendingChat, setSendingChat] = useState(false);
+  const [showUserPicker, setShowUserPicker] = useState(false);
+  const [platformUsers, setPlatformUsers] = useState([]);
+  const [userSearch, setUserSearch] = useState("");
   const messagesEndRef = useRef(null);
 
   const loadThreads = async () => {
@@ -31,7 +35,29 @@ export default function CampusChat() {
 
   useEffect(() => {
     loadThreads();
+    if (isStaff) {
+      API.getUsers().then((d) => setPlatformUsers(d.users || [])).catch(() => {});
+    }
   }, []);
+
+  const startChatWithUser = (targetUser) => {
+    const tid = `support_${targetUser.email}`;
+    setChatThreads((prev) => {
+      if (prev.some((t) => t.thread_id === tid)) return prev;
+      return [
+        {
+          thread_id: tid,
+          name: `${targetUser.name || targetUser.email} (${targetUser.email})`,
+          count: 0,
+          last_msg: "Start a new conversation",
+        },
+        ...prev,
+      ];
+    });
+    setShowUserPicker(false);
+    setUserSearch("");
+    selectThread(tid);
+  };
 
   useEffect(() => {
     if (!activeThread) return;
@@ -96,42 +122,108 @@ export default function CampusChat() {
 
       <div className={`card chat-workspace view-${mobileChatView}`} style={{ borderRadius: "var(--radius-xl)" }}>
         <div className="chat-list-pane" style={{ background: "#f8fafc" }}>
-          <div style={{ padding: "12px var(--space-4)", borderBottom: "1px solid var(--border)" }}>
-            <h3 style={{ fontSize: "1rem", fontWeight: 700, margin: 0 }}>Chats</h3>
-          </div>
-          <div style={{ flex: 1, overflowY: "auto" }}>
-            {chatThreads.map((t) => (
-              <div
-                key={t.thread_id}
-                onClick={() => selectThread(t.thread_id)}
-                className="flex items-center gap-3"
-                style={{
-                  padding: "12px var(--space-4)",
-                  background: activeThread === t.thread_id ? "#f0fdfa" : "transparent",
-                  cursor: "pointer",
-                  borderBottom: "1px solid var(--border-subtle)",
-                  borderLeft: activeThread === t.thread_id ? "3px solid var(--primary)" : "3px solid transparent",
-                  transition: "background var(--transition-fast)",
-                }}
+          <div style={{ padding: "12px var(--space-4)", borderBottom: "1px solid var(--border)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+            <h3 style={{ fontSize: "1rem", fontWeight: 700, margin: 0 }}>
+              {showUserPicker ? "Message User" : "Chats"}
+            </h3>
+            {isStaff && (
+              <button
+                type="button"
+                onClick={() => setShowUserPicker((v) => !v)}
+                className={showUserPicker ? "btn-secondary" : "btn-primary"}
+                style={{ padding: "5px 10px", fontSize: "0.72rem", borderRadius: 999, background: showUserPicker ? undefined : "#0f766e" }}
               >
-                <div style={{
-                  width: 40, height: 40, borderRadius: "50%", background: "#0f766e", color: "#ffffff",
-                  display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: "0.9rem", flexShrink: 0
-                }}>
-                  {(t.name || "C").charAt(0).toUpperCase()}
-                </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div className="flex justify-between items-center gap-2">
-                    <span className="truncate" style={{ fontSize: "0.86rem", fontWeight: 700, color: activeThread === t.thread_id ? "var(--primary)" : "var(--text-primary)" }}>
-                      {formatThreadTitle(t)}
-                    </span>
-                    <span className="badge badge-info" style={{ fontSize: "0.62rem", flexShrink: 0 }}>{t.count}</span>
-                  </div>
-                  <p style={{ fontSize: "0.75rem", color: "var(--text-muted)", margin: "2px 0 0" }} className="truncate">{t.last_msg}</p>
-                </div>
-              </div>
-            ))}
+                <i className={`fas ${showUserPicker ? "fa-times" : "fa-plus"} mr-1`}></i>
+                {showUserPicker ? "Cancel" : "New Chat"}
+              </button>
+            )}
           </div>
+
+          {showUserPicker && isStaff ? (
+            <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+              <div style={{ padding: "10px 12px", borderBottom: "1px solid var(--border-subtle)" }}>
+                <input
+                  type="text"
+                  placeholder="Search user name, email, or roll..."
+                  value={userSearch}
+                  onChange={(e) => setUserSearch(e.target.value)}
+                  style={{ padding: "7px 10px", fontSize: "0.78rem" }}
+                />
+              </div>
+              <div style={{ flex: 1, overflowY: "auto" }}>
+                {platformUsers
+                  .filter((u) => u.email !== currentUser.email)
+                  .filter((u) => {
+                    const q = userSearch.trim().toLowerCase();
+                    if (!q) return true;
+                    return (
+                      (u.name || "").toLowerCase().includes(q) ||
+                      (u.email || "").toLowerCase().includes(q) ||
+                      (u.roll_number || "").toLowerCase().includes(q)
+                    );
+                  })
+                  .map((u) => (
+                    <div
+                      key={u.email}
+                      onClick={() => startChatWithUser(u)}
+                      className="flex items-center gap-3"
+                      style={{
+                        padding: "10px 14px",
+                        cursor: "pointer",
+                        borderBottom: "1px solid var(--border-subtle)",
+                      }}
+                    >
+                      <div style={{
+                        width: 34, height: 34, borderRadius: "50%", background: "#0f766e", color: "#fff",
+                        display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: "0.8rem", flexShrink: 0
+                      }}>
+                        {(u.name || u.email || "U").charAt(0).toUpperCase()}
+                      </div>
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div className="truncate" style={{ fontWeight: 700, fontSize: "0.82rem" }}>{u.name || u.email}</div>
+                        <div className="truncate" style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>
+                          {u.email} · {u.role}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          ) : (
+            <div style={{ flex: 1, overflowY: "auto" }}>
+              {chatThreads.map((t) => (
+                <div
+                  key={t.thread_id}
+                  onClick={() => selectThread(t.thread_id)}
+                  className="flex items-center gap-3"
+                  style={{
+                    padding: "12px var(--space-4)",
+                    background: activeThread === t.thread_id ? "#f0fdfa" : "transparent",
+                    cursor: "pointer",
+                    borderBottom: "1px solid var(--border-subtle)",
+                    borderLeft: activeThread === t.thread_id ? "3px solid var(--primary)" : "3px solid transparent",
+                    transition: "background var(--transition-fast)",
+                  }}
+                >
+                  <div style={{
+                    width: 40, height: 40, borderRadius: "50%", background: "#0f766e", color: "#ffffff",
+                    display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: "0.9rem", flexShrink: 0
+                  }}>
+                    {(t.name || "C").charAt(0).toUpperCase()}
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div className="flex justify-between items-center gap-2">
+                      <span className="truncate" style={{ fontSize: "0.86rem", fontWeight: 700, color: activeThread === t.thread_id ? "var(--primary)" : "var(--text-primary)" }}>
+                        {formatThreadTitle(t)}
+                      </span>
+                      <span className="badge badge-info" style={{ fontSize: "0.62rem", flexShrink: 0 }}>{t.count}</span>
+                    </div>
+                    <p style={{ fontSize: "0.75rem", color: "var(--text-muted)", margin: "2px 0 0" }} className="truncate">{t.last_msg}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <div className="chat-window-pane">
