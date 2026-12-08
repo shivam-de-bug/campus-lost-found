@@ -499,6 +499,18 @@ const API = {
     if (!response.ok) throw new Error("Failed to delete message");
     return await response.json();
   },
+
+  async resetSiteData() {
+    const response = await fetch(`${this.baseURL}/api/admin/reset-data`, {
+      method: "POST",
+      headers: this.getHeaders(),
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.detail || "Failed to reset site data");
+    }
+    return await response.json();
+  },
 };
 
 export default API;

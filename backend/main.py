@@ -1306,6 +1306,30 @@ def delete_chat_message(msg_id: int, user: dict = Depends(get_current_user)):
     return {"status": "success"}
 
 
+@app.post("/api/admin/reset-data")
+def reset_site_data(user: dict = Depends(get_current_user)):
+    if user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Only administrators can reset site data")
+
+    db.clear_all_data()
+    for folder in (FOUND_DIR, LOST_DIR, REGISTRY_DIR, CHAT_MEDIA_DIR):
+        if os.path.isdir(folder):
+            for fname in os.listdir(folder):
+                fpath = os.path.join(folder, fname)
+                if os.path.isfile(fpath):
+                    try:
+                        os.remove(fpath)
+                    except OSError:
+                        pass
+
+    matcher.metadata = []
+    if hasattr(matcher, "index") and matcher.index is not None:
+        matcher.index.reset()
+    matcher.save(path=BASE_DIR)
+    storage.upload_data(BASE_DIR)
+    return {"status": "success", "message": "All site data cleared (user accounts preserved)."}
+
+
 # Serve single page React app for all other routes (SPA routing support)
 @app.get("/{catchall:path}", response_class=HTMLResponse)
 def serve_spa(catchall: str):

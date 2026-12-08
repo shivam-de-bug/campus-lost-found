@@ -217,6 +217,20 @@ export default function Admin() {
       }));
   }, [items]);
 
+  const handleResetSiteData = async () => {
+    if (!confirm("Clear ALL items, claims, disputes, chats, notifications, and QR registry data? User accounts will be preserved.")) return;
+    setActionLoading(true);
+    try {
+      await API.resetSiteData();
+      toast.success("All site data cleared! Fresh start ready.");
+      loadDashboardData();
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   useEffect(() => { loadDashboardData(); }, []);
 
   const loadDashboardData = async () => {
@@ -379,16 +393,27 @@ export default function Admin() {
                     Overview of lost &amp; found activity across campus
                   </p>
                 </div>
-                <select
-                  value={dateRangeDays}
-                  onChange={(e) => setDateRangeDays(e.target.value)}
-                  style={{ width: "auto", padding: "7px 30px 7px 12px", fontSize: "0.8rem", fontWeight: 600 }}
-                >
-                  <option value="7">Last 7 Days</option>
-                  <option value="30">Last 30 Days</option>
-                  <option value="90">Last 90 Days</option>
-                  <option value="all">All Time</option>
-                </select>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <select
+                    value={dateRangeDays}
+                    onChange={(e) => setDateRangeDays(e.target.value)}
+                    style={{ width: "auto", padding: "7px 30px 7px 12px", fontSize: "0.8rem", fontWeight: 600 }}
+                  >
+                    <option value="7">Last 7 Days</option>
+                    <option value="30">Last 30 Days</option>
+                    <option value="90">Last 90 Days</option>
+                    <option value="all">All Time</option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={handleResetSiteData}
+                    className="btn-danger"
+                    style={{ padding: "7px 12px", fontSize: "0.78rem" }}
+                    title="Clear all items, claims, chats, notifications, and QR tags (preserves user accounts)"
+                  >
+                    <i className="fas fa-rotate-left mr-1"></i> Reset Data
+                  </button>
+                </div>
               </div>
 
               {/* 4 KPI Cards */}

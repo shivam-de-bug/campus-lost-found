@@ -554,6 +554,22 @@ class DatabaseManager:
             conn.commit()
             return cursor.rowcount > 0
 
+    def clear_all_data(self):
+        """Remove all operational site data while preserving user accounts."""
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            for table in (
+                "items",
+                "vlm_cache",
+                "registry_items",
+                "qr_scans",
+                "claim_verifications",
+                "notifications",
+                "chat_messages",
+            ):
+                cursor.execute(f"DELETE FROM {table}")
+            conn.commit()
+
     def get_chat_messages(self, thread_id):
         with self.get_connection() as conn:
             cursor = conn.cursor()
