@@ -7,6 +7,8 @@ export default function RegistryPanel() {
   const toast = useToast();
   const navigate = useNavigate();
   const [items, setItems] = useState([]);
+  const [allScans, setAllScans] = useState([]);
+  const [selectedQrFilter, setSelectedQrFilter] = useState("all");
   const [loading, setLoading] = useState(false);
   const [itemName, setItemName] = useState("");
   const [category, setCategory] = useState("Electronics");
@@ -14,10 +16,8 @@ export default function RegistryPanel() {
   const [file, setFile] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Scan Logs Modal
-  const [logsItem, setLogsItem] = useState(null);
-  const [scanLogs, setScanLogs] = useState([]);
-  const [loadingLogs, setLoadingLogs] = useState(false);
+  // Floating "How it Works" (i) Card
+  const [showInfo, setShowInfo] = useState(false);
 
   // In-Site QR Scanner Modal
   const [scannerOpen, setScannerOpen] = useState(false);
@@ -30,7 +30,24 @@ export default function RegistryPanel() {
     setLoading(true);
     try {
       const data = await API.getRegistry();
-      setItems(data.items || []);
+      const regItems = data.items || [];
+      setItems(regItems);
+      if (regItems.length > 0) {
+        const scansArrays = await Promise.all(
+          regItems.map(async (reg) => {
+            try {
+              const r = await API.getRegistryScans(reg.qr_token);
+              return (r.scans || []).map((s) => ({ ...s, item_name: reg.item_name }));
+            } catch {
+              return [];
+            }
+          })
+        );
+        const merged = scansArrays.flat().sort((a, b) => (b.created_at || 0) - (a.created_at || 0));
+        setAllScans(merged);
+      } else {
+        setAllScans([]);
+      }
     } finally {
       setLoading(false);
     }
@@ -94,17 +111,6 @@ export default function RegistryPanel() {
     }
   };
 
-  const handleOpenLogs = async (reg) => {
-    setLogsItem(reg);
-    setLoadingLogs(true);
-    try {
-      const res = await API.getRegistryScans(reg.qr_token);
-      setScanLogs(res.scans || []);
-    } finally {
-      setLoadingLogs(false);
-    }
-  };
-
   const handleRegister = async (e) => {
     e.preventDefault();
     if (!itemName.trim()) {
@@ -136,20 +142,94 @@ export default function RegistryPanel() {
     try {
       await API.deleteRegistryItem(qrToken);
       toast.success("Removed from registry");
+      if (selectedQrFilter === qrToken) setSelectedQrFilter("all");
       loadRegistry();
     } catch (err) {
       toast.error(err.message);
     }
   };
 
+  const visibleScans =
+    selectedQrFilter === "all"
+      ? allScans
+      : allScans.filter((s) => s.qr_token === selectedQrFilter);
+
   return (
     <div className="space-y-6 animate-slide-up">
-      <div className="flex justify-between items-start flex-wrap gap-3">
+      {/* Header with (i) Floating Info Button + Scan QR CTA */}
+      <div className="flex justify-between items-start flex-wrap gap-3 relative">
         <div>
-          <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.6rem", margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
-            <i className="fas fa-qrcode" style={{ color: "var(--primary)" }}></i>
-            Belongings Registry &amp; QR Stickers
-          </h2>
+          <div className="flex items-center gap-2">
+            <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.6rem", margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
+              <i className="fas fa-qrcode" style={{ color: "var(--primary)" }}></i>
+              Belongings Registry &amp; QR Stickers
+            </h2>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setShowInfo((v) => !v)}
+                title="How it works"
+                style={{
+                  width: 26, height: 26, borderRadius: "50%",
+                  border: "1px solid var(--border)",
+                  background: showInfo ? "#0f766e" : "#ffffff",
+                  color: showInfo ? "#ffffff" : "#0f766e",
+                  fontSize: "0.78rem", fontWeight: 800, cursor: "pointer",
+                  display: "flex", alignItems: "center", justifyContent: "center",
+                }}
+              >
+                i
+              </button>
+
+              {showInfo && (
+                <div
+                  className="card animate-scale-in"
+                  style={{
+                    position: "absolute",
+                    top: 34,
+                    left: 0,
+                    width: 320,
+                    maxWidth: "85vw",
+                    padding: 18,
+                    zIndex: 60,
+                    boxShadow: "0 16px 36px rgba(15, 23, 42, 0.14)",
+                  }}
+                >
+                  <div className="flex justify-between items-center mb-3">
+                    <h4 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 700 }}>How it Works</h4>
+                    <button
+                      type="button"
+                      onClick={() => setShowInfo(false)}
+                      style={{ background: "none", border: "none", cursor: "pointer", color: "var(--text-muted)" }}
+                    >
+                      <i className="fas fa-times"></i>
+                    </button>
+                  </div>
+                  <div className="space-y-3">
+                    {[
+                      { num: 1, title: "Register your item", desc: "Add basic details and an optional reference photo of your belonging." },
+                      { num: 2, title: "Get a QR sticker", desc: "Download and stick the generated QR code onto your laptop, bottle, or charger." },
+                      { num: 3, title: "Scan & Track Logs", desc: "When someone scans your QR (in-site or via phone), you get notified and can view full scan logs." },
+                    ].map((step) => (
+                      <div key={step.num} className="flex items-start gap-3">
+                        <div style={{
+                          width: 24, height: 24, borderRadius: "50%", background: "#f0fdfa", color: "#0f766e",
+                          fontWeight: 800, fontSize: "0.74rem", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
+                          border: "1px solid #ccfbf1"
+                        }}>
+                          {step.num}
+                        </div>
+                        <div>
+                          <p style={{ margin: 0, fontWeight: 700, fontSize: "0.82rem" }}>{step.title}</p>
+                          <p style={{ margin: "2px 0 0", fontSize: "0.74rem", color: "var(--text-muted)" }}>{step.desc}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
           <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", marginTop: 4 }}>
             Register your valuable items to get a printable QR sticker, or scan a found item's QR tag in-site.
           </p>
@@ -159,8 +239,9 @@ export default function RegistryPanel() {
         </button>
       </div>
 
-      {/* 2-Column Register Form + How it Works */}
-      <div className="grid gap-5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))" }}>
+      {/* 2-Column Top: Register a Belonging (Left) + Registered QRs (Right) */}
+      <div className="grid gap-5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))", alignItems: "start" }}>
+        {/* Left: Register Form */}
         <div className="card" style={{ borderRadius: "var(--radius-xl)" }}>
           <div className="card-body" style={{ padding: "var(--space-6)" }}>
             <h3 style={{ margin: "0 0 16px", fontSize: "1.05rem", fontWeight: 700 }}>Register a Belonging</h3>
@@ -199,14 +280,13 @@ export default function RegistryPanel() {
                 />
               </div>
 
-              {/* Premium File Picker */}
               <div>
                 <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, marginBottom: 6 }}>Reference Photo (Optional)</label>
                 <label style={{ display: "block", cursor: "pointer" }}>
-                  <div className="upload-zone" style={{ padding: "14px 16px", borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+                  <div className="upload-zone" style={{ padding: "12px 14px", borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
                     <input type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] || null)} style={{ display: "none" }} />
                     <div className="flex items-center gap-3">
-                      <div style={{ width: 34, height: 34, borderRadius: 8, background: "#f0fdfa", color: "#0f766e", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                      <div style={{ width: 32, height: 32, borderRadius: 8, background: "#f0fdfa", color: "#0f766e", display: "flex", alignItems: "center", justifyContent: "center" }}>
                         <i className="fas fa-cloud-arrow-up"></i>
                       </div>
                       <span style={{ fontSize: "0.8rem", fontWeight: 600, color: file ? "#0f766e" : "var(--text-secondary)" }}>
@@ -228,90 +308,148 @@ export default function RegistryPanel() {
           </div>
         </div>
 
+        {/* Right: Registered QRs */}
         <div className="card" style={{ borderRadius: "var(--radius-xl)" }}>
           <div className="card-body" style={{ padding: "var(--space-6)" }}>
-            <h3 style={{ margin: "0 0 16px", fontSize: "1.05rem", fontWeight: 700 }}>How it Works</h3>
-            <div className="space-y-4">
-              {[
-                { num: 1, title: "Register your item", desc: "Add basic details and an optional reference photo of your belonging." },
-                { num: 2, title: "Get a QR sticker", desc: "Download and stick the generated QR code onto your laptop, bottle, or charger." },
-                { num: 3, title: "Scan & Track Logs", desc: "When someone scans your QR (in-site or via phone), you get notified and can view full scan logs." },
-              ].map((step) => (
-                <div key={step.num} className="flex items-start gap-3">
-                  <div style={{
-                    width: 28, height: 28, borderRadius: "50%", background: "#f0fdfa", color: "#0f766e",
-                    fontWeight: 800, fontSize: "0.8rem", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
-                    border: "1px solid #ccfbf1"
-                  }}>
-                    {step.num}
-                  </div>
-                  <div>
-                    <p style={{ margin: 0, fontWeight: 700, fontSize: "0.88rem" }}>{step.title}</p>
-                    <p style={{ margin: "2px 0 0", fontSize: "0.78rem", color: "var(--text-muted)" }}>{step.desc}</p>
-                  </div>
-                </div>
-              ))}
+            <div className="flex justify-between items-center mb-4">
+              <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700 }}>
+                Registered QRs ({items.length})
+              </h3>
+              {selectedQrFilter !== "all" && (
+                <button
+                  onClick={() => setSelectedQrFilter("all")}
+                  style={{ background: "none", border: "none", color: "var(--primary)", fontSize: "0.75rem", fontWeight: 600, cursor: "pointer" }}
+                >
+                  Show All Logs
+                </button>
+              )}
             </div>
+
+            {loading ? (
+              <p style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>Loading your registered QRs...</p>
+            ) : items.length === 0 ? (
+              <div style={{ textAlign: "center", padding: "28px 12px", color: "var(--text-muted)", fontSize: "0.84rem" }}>
+                No registered belongings yet. Register your first item on the left to generate a printable QR sticker!
+              </div>
+            ) : (
+              <div className="space-y-3" style={{ maxHeight: 360, overflowY: "auto", paddingRight: 2 }}>
+                {items.map((reg) => (
+                  <div
+                    key={reg.qr_token}
+                    style={{
+                      padding: 12,
+                      borderRadius: 12,
+                      border: selectedQrFilter === reg.qr_token ? "1.5px solid #0f766e" : "1px solid var(--border)",
+                      background: selectedQrFilter === reg.qr_token ? "#f0fdfa" : "#f8fafc",
+                    }}
+                  >
+                    <div className="flex justify-between items-start gap-3">
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <h4 style={{ margin: 0, fontWeight: 700, fontSize: "0.92rem" }}>{reg.item_name}</h4>
+                        <div className="flex items-center gap-2 mt-1 flex-wrap">
+                          <span className="badge badge-info" style={{ fontSize: "0.65rem" }}>{reg.category}</span>
+                          <span style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>
+                            <code>{reg.qr_token}</code> · {reg.scan_count || 0} scan(s)
+                          </span>
+                        </div>
+                        {reg.notes && <p style={{ fontSize: "0.75rem", color: "var(--text-muted)", margin: "6px 0 0" }}>{reg.notes}</p>}
+                      </div>
+                      <img
+                        src={API.getQrPngUrl(reg.qr_token)}
+                        alt={`QR for ${reg.item_name}`}
+                        style={{ width: 68, height: 68, borderRadius: 8, background: "white", padding: 3, border: "1px solid var(--border)", flexShrink: 0 }}
+                      />
+                    </div>
+                    <div className="flex gap-2 mt-3 flex-wrap">
+                      <button
+                        onClick={() => setSelectedQrFilter(selectedQrFilter === reg.qr_token ? "all" : reg.qr_token)}
+                        className="btn-secondary"
+                        style={{ flex: 1, fontSize: "0.72rem", padding: "5px 8px" }}
+                      >
+                        <i className="fas fa-filter mr-1"></i> {selectedQrFilter === reg.qr_token ? "Showing Logs" : "Filter Logs"}
+                      </button>
+                      <a
+                        href={API.getQrPngUrl(reg.qr_token)}
+                        download={`qr-${reg.qr_token}.png`}
+                        className="btn-secondary"
+                        style={{ flex: 1, textAlign: "center", fontSize: "0.72rem", padding: "5px 8px" }}
+                      >
+                        <i className="fas fa-download mr-1"></i> Save QR
+                      </a>
+                      <button
+                        onClick={() => handleDelete(reg.qr_token)}
+                        className="btn-danger"
+                        style={{ fontSize: "0.72rem", padding: "5px 10px" }}
+                      >
+                        <i className="fas fa-trash"></i>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </div>
 
-      {/* Registered Items Grid */}
-      {loading ? (
-        <p style={{ color: "var(--text-muted)" }}>Loading your registered belongings...</p>
-      ) : items.length === 0 ? (
-        <div className="card" style={{ padding: "var(--space-6)", textAlign: "center", color: "var(--text-muted)" }}>
-          No registered belongings yet. Add your first item above to generate a printable QR tag!
-        </div>
-      ) : (
-        <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(290px, 1fr))" }}>
-          {items.map((reg) => (
-            <div key={reg.qr_token} className="card" style={{ borderRadius: "var(--radius-xl)" }}>
-              <div className="card-body" style={{ padding: "var(--space-4)" }}>
-                <div className="flex justify-between items-start gap-3">
-                  <div>
-                    <h4 style={{ margin: 0, fontWeight: 700 }}>{reg.item_name}</h4>
-                    <span className="badge badge-info" style={{ marginTop: 4 }}>{reg.category}</span>
-                    {reg.notes && <p style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginTop: 6 }}>{reg.notes}</p>}
-                    <p style={{ fontSize: "0.72rem", color: "var(--text-muted)", marginTop: 6 }}>
-                      Token: <code>{reg.qr_token}</code> · Scans: <strong>{reg.scan_count || 0}</strong>
-                    </p>
-                  </div>
-                  <img
-                    src={API.getQrPngUrl(reg.qr_token)}
-                    alt={`QR for ${reg.item_name}`}
-                    style={{ width: 88, height: 88, borderRadius: 8, background: "white", padding: 4, border: "1px solid var(--border)" }}
-                  />
-                </div>
-                <div className="flex gap-2 mt-4 flex-wrap">
-                  <button
-                    onClick={() => handleOpenLogs(reg)}
-                    className="btn-secondary"
-                    style={{ flex: 1, fontSize: "0.75rem", padding: "6px 10px" }}
-                  >
-                    <i className="fas fa-history mr-1"></i> Scan Logs ({reg.scan_count || 0})
-                  </button>
-                  <a
-                    href={API.getQrPngUrl(reg.qr_token)}
-                    download={`qr-${reg.qr_token}.png`}
-                    className="btn-secondary"
-                    style={{ flex: 1, textAlign: "center", fontSize: "0.75rem", padding: "6px 10px" }}
-                  >
-                    <i className="fas fa-download mr-1"></i> Save QR
-                  </a>
-                  <button
-                    onClick={() => handleDelete(reg.qr_token)}
-                    className="btn-danger"
-                    style={{ fontSize: "0.75rem", padding: "6px 10px" }}
-                  >
-                    <i className="fas fa-trash"></i>
-                  </button>
-                </div>
-              </div>
+      {/* Bottom: Scan Logs Section */}
+      <div className="card" style={{ borderRadius: "var(--radius-xl)" }}>
+        <div className="card-body" style={{ padding: "var(--space-6)" }}>
+          <div className="flex justify-between items-center flex-wrap gap-2 mb-4">
+            <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700 }}>
+              <i className="fas fa-history mr-2" style={{ color: "var(--primary)" }}></i>
+              QR Scan Logs ({visibleScans.length})
+            </h3>
+            {selectedQrFilter !== "all" && (
+              <span className="badge badge-info">Filtered by token: {selectedQrFilter}</span>
+            )}
+          </div>
+
+          {visibleScans.length === 0 ? (
+            <p style={{ color: "var(--text-muted)", fontSize: "0.84rem", textAlign: "center", padding: "12px 0", margin: 0 }}>
+              No QR scans recorded yet. When someone scans your QR tag, their user info, location, and message will appear here.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Item</th>
+                    <th>Scanned By</th>
+                    <th>Location</th>
+                    <th>Message</th>
+                    <th>Contact</th>
+                    <th>Time</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleScans.map((log) => (
+                    <tr key={log.id}>
+                      <td style={{ fontWeight: 700 }}>{log.item_name}</td>
+                      <td>
+                        {log.scanner_name ? (
+                          <div>
+                            <div style={{ fontWeight: 600 }}>{log.scanner_name} ({log.scanner_roll || "N/A"})</div>
+                            <div style={{ fontSize: "0.72rem", color: "var(--primary)" }}>{log.scanner_email}</div>
+                          </div>
+                        ) : (
+                          <span style={{ color: "var(--text-muted)" }}>Anonymous / External</span>
+                        )}
+                      </td>
+                      <td>{log.finder_location || "Not specified"}</td>
+                      <td>{log.finder_message || "—"}</td>
+                      <td>{log.finder_contact || "—"}</td>
+                      <td style={{ fontSize: "0.76rem", color: "var(--text-muted)" }}>
+                        {new Date(log.created_at * 1000).toLocaleString()}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          ))}
+          )}
         </div>
-      )}
+      </div>
 
       {/* In-Site QR Scanner Modal */}
       {scannerOpen && (
@@ -349,63 +487,6 @@ export default function RegistryPanel() {
                 />
                 <button type="submit" className="btn-primary" style={{ padding: "0 16px" }}>Open</button>
               </form>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* QR Scan Logs Modal */}
-      {logsItem && (
-        <div className="modal-overlay" onClick={() => setLogsItem(null)}>
-          <div className="modal-card" style={{ maxWidth: 520 }} onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <div>
-                <h3>Scan Logs: {logsItem.item_name}</h3>
-                <p>History of everyone who scanned this QR tag</p>
-              </div>
-              <button className="modal-close" onClick={() => setLogsItem(null)}>
-                <i className="fas fa-times"></i>
-              </button>
-            </div>
-            <div className="modal-body">
-              {loadingLogs ? (
-                <p style={{ color: "var(--text-muted)" }}>Loading scan logs...</p>
-              ) : scanLogs.length === 0 ? (
-                <p style={{ color: "var(--text-muted)", textAlign: "center", padding: "16px 0" }}>
-                  No scans recorded for this QR sticker yet.
-                </p>
-              ) : (
-                <div className="space-y-3">
-                  {scanLogs.map((log) => (
-                    <div key={log.id} style={{ padding: 12, borderRadius: 10, border: "1px solid var(--border)", background: "#f8fafc" }}>
-                      <div className="flex justify-between items-center">
-                        <strong style={{ fontSize: "0.84rem" }}>
-                          {log.scanner_name ? `${log.scanner_name} (${log.scanner_roll || "N/A"})` : "Anonymous / External Scan"}
-                        </strong>
-                        <span style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>
-                          {new Date(log.created_at * 1000).toLocaleString()}
-                        </span>
-                      </div>
-                      {log.scanner_email && (
-                        <p style={{ margin: "2px 0 0", fontSize: "0.75rem", color: "var(--primary)" }}>{log.scanner_email}</p>
-                      )}
-                      <p style={{ margin: "6px 0 0", fontSize: "0.8rem" }}>
-                        <strong>Location:</strong> {log.finder_location || "Not specified"}
-                      </p>
-                      {log.finder_message && (
-                        <p style={{ margin: "2px 0 0", fontSize: "0.8rem", color: "var(--text-secondary)" }}>
-                          <strong>Message:</strong> {log.finder_message}
-                        </p>
-                      )}
-                      {log.finder_contact && (
-                        <p style={{ margin: "2px 0 0", fontSize: "0.75rem", color: "var(--text-muted)" }}>
-                          <strong>Contact:</strong> {log.finder_contact}
-                        </p>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
             </div>
           </div>
         </div>
