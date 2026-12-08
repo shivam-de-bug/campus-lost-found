@@ -18,7 +18,7 @@ html {
 body {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   background-color: #f6f8f9;
-  background-image: linear-gradient(rgba(248, 250, 252, 0.84), rgba(244, 247, 249, 0.88)), url('/campus-bg.jpg');
+  background-image: linear-gradient(rgba(248, 250, 252, 0.76), rgba(244, 247, 249, 0.82)), url('/campus-bg.jpg');
   background-size: cover;
   background-position: center;
   background-attachment: fixed;

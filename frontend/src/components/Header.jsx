@@ -135,48 +135,29 @@ export default function Header() {
               )}
             </div>
 
-            {/* User Dropdown */}
+            {/* User Dropdown (Icon Only) */}
             <div className="relative">
-            <div
-              onClick={() => setShowDropdown(!showDropdown)}
-              className="flex items-center gap-3 cursor-pointer select-none"
+            <button
+              type="button"
+              onClick={() => { setShowDropdown(!showDropdown); setShowNotifications(false); }}
+              title={`${user.name} (${user.role})`}
               style={{
-                background: "var(--bg-elevated)",
-                border: "1px solid var(--border)",
-                padding: "4px 10px",
+                width: 34,
+                height: 34,
                 borderRadius: 10,
-                transition: "all var(--transition-fast)",
-              }}
-            >
-              {/* User avatar */}
-              <div style={{
-                width: 26,
-                height: 26,
-                borderRadius: 8,
-                background: "linear-gradient(135deg, var(--primary), #0f766e)",
+                background: "linear-gradient(135deg, var(--primary), var(--accent))",
                 color: "white",
                 fontWeight: 700,
-                fontSize: "0.78rem",
+                fontSize: "0.85rem",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-              }}>
-                {user.name.charAt(0).toUpperCase()}
-              </div>
-
-              <div className="sm-hidden">
-                <span style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: "0.85rem", display: "block", lineHeight: 1.2 }}>
-                  {user.name}
-                </span>
-                <span style={{ fontSize: "0.6rem", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", display: "block", marginTop: 2 }}>
-                  {user.role === "student" ? `Student • ${user.roll_number}` : user.role}
-                </span>
-              </div>
-
-              <span style={{ color: "var(--text-muted)", fontSize: "0.7rem" }}>
-                <i className={`fas fa-chevron-${showDropdown ? "up" : "down"}`}></i>
-              </span>
-            </div>
+                border: "none",
+                cursor: "pointer",
+              }}
+            >
+              {user.name.charAt(0).toUpperCase()}
+            </button>
 
             {/* Dropdown Menu */}
             {showDropdown && (
