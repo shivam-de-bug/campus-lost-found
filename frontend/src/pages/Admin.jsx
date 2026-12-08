@@ -18,12 +18,93 @@ export default function Admin() {
   const [stats, setStats] = useState({ total: 0, held: 0, claimed: 0, disputed: 0, activeUsers: 0, matchRate: 92 });
 
   const [statusFilter, setStatusFilter] = useState("all");
+  const [inventoryTab, setInventoryTab] = useState("all");
+  const [categoryFilter, setCategoryFilter] = useState("All");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedDispute, setSelectedDispute] = useState(null);
+  const [disputeTab, setDisputeTab] = useState("all");
+  const [inspectorCase, setInspectorCase] = useState(null);
   const [detailItem, setDetailItem] = useState(null);
   const [resolutionClaimant, setResolutionClaimant] = useState("");
   const [resolutionRoll, setResolutionRoll] = useState("");
   const [actionLoading, setActionLoading] = useState(false);
+
+  const [reportType, setReportType] = useState("Inventory Report");
+  const [reportCat, setReportCat] = useState("All");
+  const [reportLoc, setReportLoc] = useState("All");
+  const [generatedReports, setGeneratedReports] = useState([
+    { id: 1, name: "Campus Inventory Summary", type: "Inventory", range: "Last 30 Days", by: "Admin", status: "Ready" },
+    { id: 2, name: "Recovery & Handover Log", type: "Recovery", range: "Last 30 Days", by: "Security Desk", status: "Ready" },
+    { id: 3, name: "Disputes & Claims Audit", type: "Disputes", range: "Last 30 Days", by: "Admin", status: "Ready" },
+  ]);
+
+  const categoryBreakdown = useMemo(() => {
+    const counts = {};
+    items.forEach((it) => {
+      const cat = (it.category || "Others").trim();
+      counts[cat] = (counts[cat] || 0) + 1;
+    });
+    const colors = ["#0f766e", "#14b8a6", "#0d9488", "#2dd4bf", "#64748b", "#94a3b8"];
+    const total = items.length || 1;
+    let offset = 0;
+    return Object.entries(counts)
+      .sort((a, b) => b[1] - a[1])
+      .map(([label, count], idx) => {
+        const pct = Math.round((count / total) * 100);
+        const seg = { label, count, pct, color: colors[idx % colors.length], dash: `${pct} 100`, offset: -offset };
+        offset += pct;
+        return seg;
+      });
+  }, [items]);
+
+  const trendSeries = useMemo(() => {
+    const days = [];
+    const now = new Date();
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(now);
+      d.setDate(now.getDate() - i);
+      const label = d.toLocaleDateString([], { month: "short", day: "numeric" });
+      const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 1000;
+      const dayEnd = dayStart + 86400;
+      const reported = items.filter((it) => (it.timestamp || 0) >= dayStart && (it.timestamp || 0) < dayEnd).length;
+      const recovered = items.filter((it) => it.status === "claimed" && (it.timestamp || 0) >= dayStart && (it.timestamp || 0) < dayEnd).length;
+      days.push({ label, reported, recovered });
+    }
+    return days;
+  }, [items]);
+
+  const exportCsv = (filename, rows) => {
+    const csv = rows.map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadSystemReport = (title) => {
+    const filtered = items.filter((i) =>
+      (reportCat === "All" || (i.category || "Others") === reportCat) &&
+      (reportLoc === "All" || (i.location || "").toLowerCase() === reportLoc.toLowerCase())
+    );
+    const rows = [
+      ["Filename", "Description", "Category", "Location", "Status", "Reported By", "Contact", "Date"],
+      ...filtered.map((i) => [
+        i.filename,
+        i.description || "",
+        i.category || "Others",
+        i.location || "",
+        i.status || "held",
+        i.reported_by || "anonymous",
+        i.contact || "",
+        i.timestamp ? new Date(i.timestamp * 1000).toLocaleString() : "",
+      ]),
+    ];
+    exportCsv(`${title.toLowerCase().replace(/[^a-z0-9]+/g, "_")}.csv`, rows);
+    toast.success(`Downloaded ${title} (${filtered.length} records)`);
+  };
 
   const hotspots = useMemo(() => {
     const locCounts = {};
@@ -128,13 +209,23 @@ export default function Admin() {
 
   const handleLogout = () => { API.logout(); navigate("/login"); };
 
+  const foundCount = items.filter(i => i.status !== "lost").length;
+  const lostCount = items.filter(i => i.status === "lost").length;
+  const uniqueLocations = useMemo(() => Array.from(new Set(items.map(i => (i.location || "").trim()).filter(Boolean))), [items]);
+
   const filteredItems = items.filter(item => {
+    const tabOk =
+      inventoryTab === "all" ||
+      (inventoryTab === "found" && item.status !== "lost" && item.status !== "claimed") ||
+      (inventoryTab === "lost" && item.status === "lost") ||
+      (inventoryTab === "claimed" && item.status === "claimed");
+    const catOk = categoryFilter === "All" || (item.category || "Others").toLowerCase() === categoryFilter.toLowerCase();
     const matchesStatus = statusFilter === "all" || (item.status || "held") === statusFilter;
     const matchesSearch =
       (item.description || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
       (item.location || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
       (item.category || "").toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesStatus && matchesSearch;
+    return tabOk && catOk && matchesStatus && matchesSearch;
   });
 
   const disputedItems = items.filter(item => item.status === "disputed");
@@ -188,13 +279,25 @@ export default function Admin() {
           {/* === DASHBOARD === */}
           {activeSection === "dashboard" && (
             <div className="space-y-6 animate-slide-up">
-              {/* Stats */}
+              <div className="flex justify-between items-center flex-wrap gap-3">
+                <div>
+                  <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.6rem", margin: 0 }}>Dashboard</h2>
+                  <p style={{ color: "var(--text-muted)", fontSize: "0.84rem", margin: "4px 0 0" }}>
+                    Overview of lost &amp; found activity across campus
+                  </p>
+                </div>
+                <span className="badge badge-info" style={{ padding: "7px 14px", fontSize: "0.78rem" }}>
+                  <i className="far fa-calendar mr-1"></i> Last 30 Days
+                </span>
+              </div>
+
+              {/* 4 KPI Cards */}
               <div className="grid grid-4">
                 {[
                   { label: "Total Items", value: stats.total, icon: "fa-box", color: "var(--primary-subtle)", iconColor: "var(--primary-light)", meta: `${stats.held} active held` },
-                  { label: "Handed Over", value: stats.claimed, icon: "fa-circle-check", color: "var(--success-subtle)", iconColor: "var(--success)", meta: `${stats.total > 0 ? Math.round((stats.claimed / stats.total) * 100) : 0}% success rate` },
-                  { label: "Active Disputes", value: stats.disputed, icon: "fa-gavel", color: "var(--danger-subtle)", iconColor: "var(--danger)", meta: "Requires review" },
-                  { label: "Active Users", value: stats.activeUsers, icon: "fa-users", color: "var(--warning-subtle)", iconColor: "var(--warning)", meta: "Registered members" },
+                  { label: "Active Users", value: stats.activeUsers, icon: "fa-users", color: "var(--info-subtle)", iconColor: "#0f766e", meta: "Registered members" },
+                  { label: "Open Disputes", value: stats.disputed, icon: "fa-gavel", color: "var(--danger-subtle)", iconColor: "var(--danger)", meta: "Requires review" },
+                  { label: "Recovery Rate", value: `${stats.total > 0 ? Math.round((stats.claimed / stats.total) * 100) : 0}%`, icon: "fa-circle-check", color: "var(--success-subtle)", iconColor: "var(--success)", meta: `${stats.claimed} handed over` },
                 ].map((s, i) => (
                   <div key={i} className="stat-card">
                     <div className="flex justify-between items-start">
@@ -211,71 +314,225 @@ export default function Admin() {
                 ))}
               </div>
 
-              {/* Recent Logs + Model Parameters */}
-              <div className="grid-dashboard">
-                <div className="card">
-                  <div className="card-body" style={{ padding: "var(--space-6)" }}>
-                    <div className="section-header" style={{ marginBottom: "var(--space-5)" }}>
-                      <i className="fas fa-clock"></i><h3 style={{ fontSize: "1rem" }}>Recent Logs</h3>
+              {/* Chart + Recent Activity Split */}
+              <div className="grid gap-5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))" }}>
+                <div className="card" style={{ padding: "var(--space-5)", gridColumn: "span 1" }}>
+                  <div className="flex justify-between items-center flex-wrap gap-2 mb-4">
+                    <h3 style={{ margin: 0, fontSize: "1rem", fontWeight: 700 }}>
+                      <i className="fas fa-chart-line mr-2" style={{ color: "#0f766e" }}></i>
+                      Items Reported vs Recovered
+                    </h3>
+                    <div className="flex items-center gap-3" style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>
+                      <span><span style={{ display: "inline-block", width: 8, height: 8, borderRadius: "50%", background: "#0f766e", marginRight: 5 }} />Reported</span>
+                      <span><span style={{ display: "inline-block", width: 8, height: 8, borderRadius: "50%", background: "#2dd4bf", marginRight: 5 }} />Recovered</span>
                     </div>
-                    {items.length === 0 ? (
-                      <p style={{ color: "var(--text-muted)", textAlign: "center", padding: "var(--space-8) 0" }}>No recent logs available</p>
-                    ) : (
-                      <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(220px, 1fr))" }}>
-                        {items.slice(-6).reverse().map((item, idx) => (
-                          <div
-                            key={idx}
-                            onClick={() => setDetailItem(item)}
-                            className="card"
-                            style={{ overflow: "hidden", cursor: "pointer", borderRadius: 14 }}
-                          >
-                            <div style={{ position: "relative", height: 130, background: "#f1f5f9" }}>
-                              <img
-                                src={API.getImageUrl(item.filename)}
-                                alt=""
-                                style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                                onError={(e) => { e.target.src = "/placeholder.svg"; }}
-                              />
-                              <span className={`badge ${item.status === "claimed" ? "badge-success" : item.status === "disputed" ? "badge-danger" : "badge-primary"}`} style={{ position: "absolute", top: 8, right: 8 }}>
-                                {item.status || "held"}
-                              </span>
-                            </div>
-                            <div style={{ padding: 12 }}>
-                              <p style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: "0.86rem", margin: 0 }} className="line-clamp-1">{item.description || "Found Item"}</p>
-                              <p style={{ fontSize: "0.72rem", color: "var(--text-muted)", display: "flex", alignItems: "center", gap: 4, margin: "4px 0 0" }}>
-                                <i className="fas fa-map-pin"></i>{item.location}
+                  </div>
+                  {(() => {
+                    const maxVal = Math.max(4, ...trendSeries.map((d) => Math.max(d.reported, d.recovered)));
+                    const w = 520;
+                    const h = 175;
+                    const padX = 28;
+                    const padY = 18;
+                    const stepX = (w - padX * 2) / Math.max(1, trendSeries.length - 1);
+                    const ptsRep = trendSeries.map((d, i) => `${padX + i * stepX},${h - padY - (d.reported / maxVal) * (h - padY * 2)}`).join(" ");
+                    const ptsRec = trendSeries.map((d, i) => `${padX + i * stepX},${h - padY - (d.recovered / maxVal) * (h - padY * 2)}`).join(" ");
+                    const areaRep = `${padX},${h - padY} ${ptsRep} ${padX + (trendSeries.length - 1) * stepX},${h - padY}`;
+                    return (
+                      <svg viewBox={`0 0 ${w} ${h + 22}`} style={{ width: "100%", height: "auto", display: "block" }}>
+                        <defs>
+                          <linearGradient id="dashAreaTeal" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="#0f766e" stopOpacity="0.22" />
+                            <stop offset="100%" stopColor="#0f766e" stopOpacity="0.01" />
+                          </linearGradient>
+                        </defs>
+                        {[0, 0.5, 1].map((t, idx) => {
+                          const y = h - padY - t * (h - padY * 2);
+                          return (
+                            <g key={idx}>
+                              <line x1={padX} y1={y} x2={w - padX} y2={y} stroke="#e2e8f0" strokeDasharray="3 3" />
+                              <text x={4} y={y + 4} fontSize="10" fill="#94a3b8">{Math.round(t * maxVal)}</text>
+                            </g>
+                          );
+                        })}
+                        <polygon points={areaRep} fill="url(#dashAreaTeal)" />
+                        <polyline fill="none" stroke="#0f766e" strokeWidth="2.4" points={ptsRep} />
+                        <polyline fill="none" stroke="#2dd4bf" strokeWidth="2.2" points={ptsRec} />
+                        {trendSeries.map((d, i) => {
+                          const cx = padX + i * stepX;
+                          const cyRep = h - padY - (d.reported / maxVal) * (h - padY * 2);
+                          const cyRec = h - padY - (d.recovered / maxVal) * (h - padY * 2);
+                          return (
+                            <g key={i}>
+                              <circle cx={cx} cy={cyRep} r="3.5" fill="#ffffff" stroke="#0f766e" strokeWidth="2" />
+                              <circle cx={cx} cy={cyRec} r="3.2" fill="#ffffff" stroke="#2dd4bf" strokeWidth="2" />
+                              <text x={cx} y={h + 8} textAnchor="middle" fontSize="10" fill="#64748b">{d.label}</text>
+                            </g>
+                          );
+                        })}
+                      </svg>
+                    );
+                  })()}
+                </div>
+
+                <div className="card" style={{ padding: "var(--space-5)" }}>
+                  <div className="flex justify-between items-center mb-4">
+                    <h3 style={{ margin: 0, fontSize: "1rem", fontWeight: 700 }}>
+                      <i className="fas fa-clock mr-2" style={{ color: "#0f766e" }}></i>Recent Activity
+                    </h3>
+                    <button onClick={() => setActiveSection("items")} style={{ background: "none", border: "none", color: "#0f766e", fontSize: "0.78rem", fontWeight: 600, cursor: "pointer" }}>
+                      View All →
+                    </button>
+                  </div>
+                  {items.length === 0 ? (
+                    <p style={{ color: "var(--text-muted)", textAlign: "center", padding: "24px 0", fontSize: "0.85rem" }}>No recent activity available</p>
+                  ) : (
+                    <div className="space-y-3">
+                      {items.slice(-4).reverse().map((item, idx) => (
+                        <div
+                          key={idx}
+                          onClick={() => setDetailItem(item)}
+                          className="flex items-center justify-between gap-3"
+                          style={{ padding: "10px 12px", borderRadius: 12, background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", cursor: "pointer" }}
+                        >
+                          <div className="flex items-center gap-3" style={{ minWidth: 0 }}>
+                            <img
+                              src={API.getImageUrl(item.filename)}
+                              alt=""
+                              style={{ width: 38, height: 38, borderRadius: 9, objectFit: "cover", border: "1px solid var(--border)", flexShrink: 0 }}
+                              onError={(e) => { e.target.src = "/placeholder.svg"; }}
+                            />
+                            <div style={{ minWidth: 0 }}>
+                              <p style={{ margin: 0, fontWeight: 700, fontSize: "0.84rem" }} className="truncate">{item.description || "Reported Item"}</p>
+                              <p style={{ margin: "2px 0 0", fontSize: "0.72rem", color: "var(--text-muted)" }} className="truncate">
+                                {item.location} · {item.status === "claimed" ? "Recovered" : item.status === "lost" ? "Lost" : "Held"}
                               </p>
                             </div>
                           </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+                          <span style={{ fontSize: "0.7rem", color: "var(--text-muted)", whiteSpace: "nowrap" }}>
+                            {item.timestamp ? new Date(item.timestamp * 1000).toLocaleDateString() : "Recent"}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
+              </div>
 
+              {/* Quick Actions */}
+              <div className="card" style={{ padding: "var(--space-5)" }}>
+                <h3 style={{ margin: "0 0 12px", fontSize: "0.95rem", fontWeight: 700 }}>
+                  <i className="fas fa-bolt mr-2" style={{ color: "#0f766e" }}></i>Quick Actions
+                </h3>
+                <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
+                  {[
+                    { title: "Manage Inventory", sub: "Inspect items and update status", icon: "fa-boxes-stacked", target: "items" },
+                    { title: "Verify Claims", sub: "Review AI claims & disputes", icon: "fa-shield-check", target: "disputes" },
+                    { title: "View Trends", sub: "Explore recovery analytics", icon: "fa-chart-line", target: "analytics" },
+                    { title: "Generate Report", sub: "Export CSV summaries", icon: "fa-file-invoice", target: "reports" },
+                  ].map((qa, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setActiveSection(qa.target)}
+                      className="flex items-center justify-between gap-3"
+                      style={{
+                        padding: 14, borderRadius: 14, border: "1px solid var(--border)",
+                        background: "#ffffff", textAlign: "left", cursor: "pointer"
+                      }}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div style={{ width: 38, height: 38, borderRadius: 10, background: "#f0fdfa", color: "#0f766e", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                          <i className={`fas ${qa.icon}`}></i>
+                        </div>
+                        <div>
+                          <div style={{ fontWeight: 700, fontSize: "0.86rem", color: "var(--text-primary)" }}>{qa.title}</div>
+                          <div style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>{qa.sub}</div>
+                        </div>
+                      </div>
+                      <i className="fas fa-arrow-right" style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}></i>
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
           )}
 
           {/* === ITEMS === */}
           {activeSection === "items" && (
-            <div className="card animate-slide-up">
-              <div className="card-body" style={{ padding: "var(--space-6)" }}>
-                <div className="flex justify-between items-center flex-wrap gap-4 mb-5">
-                  <h3 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.1rem", margin: 0 }}>Inventory Management</h3>
-                  <div className="flex gap-3">
-                    <div className="input-icon-wrapper">
-                      <span className="input-icon"><i className="fas fa-search"></i></span>
-                      <input type="text" placeholder="Search inventory..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} style={{ width: 200, paddingLeft: "2.5rem" }} />
+            <div className="space-y-6 animate-slide-up">
+              <div>
+                <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.6rem", margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
+                  <i className="fas fa-cube" style={{ color: "#0f766e" }}></i>
+                  Inventory Management
+                </h2>
+                <p style={{ color: "var(--text-muted)", fontSize: "0.84rem", margin: "4px 0 0" }}>
+                  Manage all reported lost and found items, verify claims, and update their status.
+                </p>
+              </div>
+
+              <div className="grid grid-4">
+                {[
+                  { label: "Total Items", value: stats.total, icon: "fa-box", color: "var(--primary-subtle)", iconColor: "#0f766e", meta: "All logged records" },
+                  { label: "Found Items", value: foundCount, icon: "fa-inbox", color: "var(--success-subtle)", iconColor: "var(--success)", meta: `${stats.total > 0 ? Math.round((foundCount / stats.total) * 100) : 0}% of total` },
+                  { label: "Lost Reports", value: lostCount, icon: "fa-search", color: "var(--info-subtle)", iconColor: "#0f766e", meta: `${stats.total > 0 ? Math.round((lostCount / stats.total) * 100) : 0}% of total` },
+                  { label: "Resolved", value: stats.claimed, icon: "fa-circle-check", color: "var(--success-subtle)", iconColor: "var(--success)", meta: `${stats.total > 0 ? Math.round((stats.claimed / stats.total) * 100) : 0}% recovery rate` },
+                ].map((s, i) => (
+                  <div key={i} className="stat-card">
+                    <div className="flex justify-between items-start">
+                      <div>
+                        <p className="stat-label">{s.label}</p>
+                        <p className="stat-value">{s.value}</p>
+                      </div>
+                      <div className="stat-icon" style={{ background: s.color, color: s.iconColor }}>
+                        <i className={`fas ${s.icon}`}></i>
+                      </div>
                     </div>
+                    <p className="stat-meta"><span style={{ color: s.iconColor, fontWeight: 700 }}>{s.meta}</span></p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="card">
+                <div className="card-body" style={{ padding: "var(--space-6)" }}>
+                  <div className="flex justify-between items-center flex-wrap gap-3 mb-4">
+                    <div className="flex flex-wrap gap-2">
+                      {[
+                        { id: "all", label: `All Items (${items.length})` },
+                        { id: "found", label: `Found (${stats.held})` },
+                        { id: "lost", label: `Lost (${lostCount})` },
+                        { id: "claimed", label: `Resolved (${stats.claimed})` },
+                      ].map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => setInventoryTab(t.id)}
+                          className={inventoryTab === t.id ? "btn-primary" : "btn-secondary"}
+                          style={{ padding: "6px 14px", fontSize: "0.78rem", borderRadius: 999 }}
+                        >
+                          {t.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-3 mb-5">
+                    <div className="input-icon-wrapper" style={{ flex: "1 1 220px" }}>
+                      <span className="input-icon"><i className="fas fa-search"></i></span>
+                      <input type="text" placeholder="Search by item name, description, or location..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} style={{ paddingLeft: "2.5rem" }} />
+                    </div>
+                    <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} style={{ width: 150 }}>
+                      <option value="All">All Categories</option>
+                      {["Electronics", "Bottles", "ID Cards", "Bags", "Books", "Accessories", "Others"].map((c) => (
+                        <option key={c} value={c}>{c}</option>
+                      ))}
+                    </select>
                     <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={{ width: 140 }}>
                       <option value="all">All Statuses</option>
                       <option value="held">Held</option>
+                      <option value="lost">Lost</option>
                       <option value="claimed">Claimed</option>
                       <option value="disputed">Disputed</option>
                     </select>
                   </div>
-                </div>
 
                 {filteredItems.length === 0 ? (
                   <div className="empty-state">
@@ -387,65 +644,164 @@ export default function Admin() {
                 )}
               </div>
             </div>
+            </div>
           )}
 
           {/* === DISPUTES === */}
           {activeSection === "disputes" && (
-            <div className="card animate-slide-up">
-              <div className="card-body" style={{ padding: "var(--space-6)" }}>
-                <div className="section-header mb-5">
-                  <i className="fas fa-gavel text-danger"></i>
-                  <h3>Active Disputes</h3>
-                </div>
-                {disputedItems.length === 0 ? (
-                  <div className="empty-state">
-                    <div style={{ width: 64, height: 64, borderRadius: "50%", background: "var(--success-subtle)", color: "var(--success)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.5rem", margin: "0 auto var(--space-4)", border: "1px solid rgba(16,185,129,0.15)" }}>
-                      <i className="fas fa-circle-check"></i>
-                    </div>
-                    <h3>No Active Disputes</h3>
-                    <p>All campus claims are verified. No disputes pending.</p>
-                  </div>
-                ) : (
-                  <div className="grid grid-2">
-                    {disputedItems.map((item, idx) => (
-                      <div key={idx} style={{ background: "var(--bg-surface)", border: "1px solid var(--border)", borderRadius: "var(--radius-xl)", padding: "var(--space-5)", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
-                        <div className="flex gap-4">
-                          <div style={{ width: 72, height: 72, borderRadius: "var(--radius-lg)", background: "var(--bg-elevated)", border: "1px solid var(--border)", flexShrink: 0, overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center" }}>
-                            <img src={API.getImageUrl(item.filename)} alt="" style={{ width: "100%", height: "100%", objectFit: "contain", padding: 4 }}
-                              onError={(e) => { e.target.src = "/placeholder.svg"; }} />
-                          </div>
-                          <div>
-                            <span className="badge badge-danger mb-2">Disputed Claim</span>
-                            <h4 style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: "0.95rem", margin: "var(--space-2) 0 var(--space-1)" }}>{item.description || "Item"}</h4>
-                            <p style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}><i className="fas fa-map-pin mr-1" style={{ width: 16 }}></i>Found at: {item.location}</p>
-                            <p style={{ fontSize: "0.7rem", color: "var(--text-muted)", marginTop: 2 }}><i className="fas fa-envelope mr-1" style={{ width: 16 }}></i>Contact: {item.contact}</p>
-                          </div>
-                        </div>
-                        <div className="flex gap-3" style={{ marginTop: "var(--space-4)", paddingTop: "var(--space-4)", borderTop: "1px solid var(--border-subtle)" }}>
-                          <button onClick={() => setSelectedDispute(item)} className="btn-primary flex-1" style={{ fontSize: "0.75rem", padding: "8px" }}>
-                            Resolve Dispute
-                          </button>
-                          <button onClick={() => handleUpdateStatus(item.filename, "held")} className="btn-secondary flex-1" style={{ fontSize: "0.75rem", padding: "8px" }}>
-                            Reject Dispute
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
+            <div className="space-y-6 animate-slide-up">
+              <div>
+                <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.6rem", margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
+                  <i className="fas fa-gavel" style={{ color: "#0f766e" }}></i>
+                  Disputes &amp; Claim Verifications
+                </h2>
+                <p style={{ color: "var(--text-muted)", fontSize: "0.84rem", margin: "4px 0 0" }}>
+                  Manage conflicting claims, verify ownership, and resolve disputes.
+                </p>
               </div>
 
-              {/* AI Agent Claim Verifications (Admin Final Decision) */}
-              <div className="card-body" style={{ padding: "var(--space-6)", borderTop: "1px solid var(--border)" }}>
-                <div className="section-header mb-4">
-                  <i className="fas fa-robot"></i>
-                  <h3>AI Agent Claim Verifications</h3>
+              <div className="grid grid-4">
+                {[
+                  { label: "Open Cases", value: disputedItems.length + claims.filter(c => c.admin_decision === "pending").length, icon: "fa-folder-open", color: "var(--primary-subtle)", iconColor: "#0f766e", meta: "Awaiting action" },
+                  { label: "Under Review", value: claims.filter(c => c.admin_decision === "pending").length, icon: "fa-hourglass-half", color: "var(--warning-subtle)", iconColor: "var(--warning)", meta: "AI claim checks" },
+                  { label: "Resolved", value: claims.filter(c => c.admin_decision !== "pending").length + stats.claimed, icon: "fa-circle-check", color: "var(--success-subtle)", iconColor: "var(--success)", meta: "Verified & closed" },
+                  { label: "Flagged Disputes", value: disputedItems.length, icon: "fa-triangle-exclamation", color: "var(--danger-subtle)", iconColor: "var(--danger)", meta: "Requires admin decision" },
+                ].map((s, i) => (
+                  <div key={i} className="stat-card">
+                    <div className="flex justify-between items-start">
+                      <div>
+                        <p className="stat-label">{s.label}</p>
+                        <p className="stat-value">{s.value}</p>
+                      </div>
+                      <div className="stat-icon" style={{ background: s.color, color: s.iconColor }}>
+                        <i className={`fas ${s.icon}`}></i>
+                      </div>
+                    </div>
+                    <p className="stat-meta"><span style={{ color: s.iconColor, fontWeight: 700 }}>{s.meta}</span></p>
+                  </div>
+                ))}
+              </div>
+
+              <div className="grid gap-5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(310px, 1fr))", alignItems: "start" }}>
+                {/* Left: Cases List */}
+                <div className="card" style={{ padding: "var(--space-5)" }}>
+                  <div className="flex flex-wrap gap-2 mb-4">
+                    {[
+                      { id: "all", label: `All Cases (${disputedItems.length + claims.length})` },
+                      { id: "disputed", label: `Disputed (${disputedItems.length})` },
+                      { id: "claims", label: `AI Claims (${claims.length})` },
+                    ].map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => setDisputeTab(t.id)}
+                        className={disputeTab === t.id ? "btn-primary" : "btn-secondary"}
+                        style={{ padding: "6px 12px", fontSize: "0.76rem", borderRadius: 999 }}
+                      >
+                        {t.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {disputedItems.length === 0 && claims.length === 0 ? (
+                    <div className="empty-state" style={{ padding: "28px 12px" }}>
+                      <div style={{ width: 52, height: 52, borderRadius: "50%", background: "var(--success-subtle)", color: "var(--success)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.25rem", margin: "0 auto 10px" }}>
+                        <i className="fas fa-circle-check"></i>
+                      </div>
+                      <h4 style={{ margin: "0 0 4px" }}>No Active Disputes</h4>
+                      <p style={{ margin: 0, fontSize: "0.82rem", color: "var(--text-muted)" }}>All campus claims are verified. No disputes pending.</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {(disputeTab === "all" || disputeTab === "disputed") && disputedItems.map((item, idx) => (
+                        <div
+                          key={`disp-${idx}`}
+                          onClick={() => setInspectorCase({ kind: "dispute", data: item })}
+                          style={{
+                            padding: 12,
+                            borderRadius: 12,
+                            border: inspectorCase?.data?.filename === item.filename ? "1.5px solid #0f766e" : "1px solid var(--border)",
+                            background: inspectorCase?.data?.filename === item.filename ? "#f0fdfa" : "var(--bg-surface)",
+                            cursor: "pointer",
+                          }}
+                        >
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-3" style={{ minWidth: 0 }}>
+                              <img src={API.getImageUrl(item.filename)} alt="" style={{ width: 44, height: 44, borderRadius: 9, objectFit: "cover", border: "1px solid var(--border)" }}
+                                onError={(e) => { e.target.src = "/placeholder.svg"; }} />
+                              <div style={{ minWidth: 0 }}>
+                                <div style={{ fontWeight: 700, fontSize: "0.86rem" }} className="truncate">{item.description || "Disputed Item"}</div>
+                                <div style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>{item.location} · {item.reported_by || "anonymous"}</div>
+                              </div>
+                            </div>
+                            <span className="badge badge-danger">Disputed</span>
+                          </div>
+                        </div>
+                      ))}
+
+                      {(disputeTab === "all" || disputeTab === "claims") && claims.map((c) => (
+                        <div
+                          key={`claim-${c.id}`}
+                          onClick={() => setInspectorCase({ kind: "claim", data: c })}
+                          style={{
+                            padding: 12,
+                            borderRadius: 12,
+                            border: inspectorCase?.kind === "claim" && inspectorCase?.data?.id === c.id ? "1.5px solid #0f766e" : "1px solid var(--border)",
+                            background: inspectorCase?.kind === "claim" && inspectorCase?.data?.id === c.id ? "#f0fdfa" : "var(--bg-surface)",
+                            cursor: "pointer",
+                          }}
+                        >
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="flex items-center gap-3" style={{ minWidth: 0 }}>
+                              <img src={API.getImageUrl(c.item_filename)} alt="" style={{ width: 44, height: 44, borderRadius: 9, objectFit: "cover", border: "1px solid var(--border)" }}
+                                onError={(e) => { e.target.src = "/placeholder.svg"; }} />
+                              <div style={{ minWidth: 0 }}>
+                                <div style={{ fontWeight: 700, fontSize: "0.86rem" }} className="truncate">{c.claimant_name} ({c.claimant_email})</div>
+                                <div style={{ fontSize: "0.72rem", color: "var(--text-muted)" }} className="truncate">
+                                  Agent: {String(c.recommendation || "pending").toUpperCase()} ({Math.round((c.confidence || 0) * 100)}%)
+                                </div>
+                              </div>
+                            </div>
+                            <span className={`badge ${c.admin_decision === "approved" ? "badge-success" : c.admin_decision === "rejected" ? "badge-danger" : "badge-warning"}`}>
+                              {String(c.admin_decision || "pending").toUpperCase()}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-                {claims.length === 0 ? (
-                  <p style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>No ownership verification claims submitted yet.</p>
-                ) : (
-                  <div className="space-y-4">
-                    {claims.map((c) => {
+
+                {/* Right: Dispute / Claim Details Inspector */}
+                <div className="card" style={{ padding: "var(--space-5)" }}>
+                  <h3 style={{ margin: "0 0 12px", fontSize: "1rem", fontWeight: 700 }}>Dispute &amp; Claim Details</h3>
+                  {!inspectorCase ? (
+                    <p style={{ color: "var(--text-muted)", fontSize: "0.84rem", margin: 0 }}>
+                      Select a disputed item or AI verification claim on the left to inspect evidence and take action.
+                    </p>
+                  ) : inspectorCase.kind === "dispute" ? (
+                    <div className="space-y-4">
+                      <div className="flex items-center gap-3">
+                        <img src={API.getImageUrl(inspectorCase.data.filename)} alt="" style={{ width: 64, height: 64, borderRadius: 12, objectFit: "cover", border: "1px solid var(--border)" }}
+                          onError={(e) => { e.target.src = "/placeholder.svg"; }} />
+                        <div>
+                          <span className="badge badge-danger mb-1">Disputed</span>
+                          <h4 style={{ margin: 0, fontSize: "0.95rem" }}>{inspectorCase.data.description || "Item"}</h4>
+                          <p style={{ margin: "2px 0 0", fontSize: "0.75rem", color: "var(--text-muted)" }}>{inspectorCase.data.location}</p>
+                        </div>
+                      </div>
+                      <div className="flex gap-2">
+                        <button onClick={() => setSelectedDispute(inspectorCase.data)} className="btn-primary flex-1" style={{ padding: "8px 12px", fontSize: "0.78rem", background: "#0f766e" }}>
+                          Resolve Dispute
+                        </button>
+                        <button onClick={() => { handleUpdateStatus(inspectorCase.data.filename, "held"); setInspectorCase(null); }} className="btn-secondary flex-1" style={{ padding: "8px 12px", fontSize: "0.78rem" }}>
+                          Restore Held
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    (() => {
+                      const c = inspectorCase.data;
                       const qaList = (() => {
                         try {
                           const qs = JSON.parse(c.questions_json || "[]");
@@ -454,41 +810,38 @@ export default function Admin() {
                         } catch { return []; }
                       })();
                       return (
-                        <div key={c.id} style={{ padding: "var(--space-4)", borderRadius: "var(--radius-xl)", border: "1px solid var(--border)", background: "var(--bg-surface)" }}>
-                          <div className="flex justify-between items-start gap-4 flex-wrap">
+                        <div className="space-y-3">
+                          <div className="flex items-center gap-3">
+                            <img src={API.getImageUrl(c.item_filename)} alt="" style={{ width: 58, height: 58, borderRadius: 10, objectFit: "cover", border: "1px solid var(--border)" }}
+                              onError={(e) => { e.target.src = "/placeholder.svg"; }} />
                             <div>
-                              <strong>{c.item_filename}</strong> · Claimant: {c.claimant_name} ({c.claimant_email})
-                              <div className="flex gap-2 mt-2">
-                                <span className={`badge ${c.recommendation === "accept" ? "badge-success" : c.recommendation === "reject" ? "badge-danger" : "badge-warning"}`}>
-                                  Agent: {String(c.recommendation || "pending").toUpperCase()} ({Math.round((c.confidence || 0) * 100)}%)
-                                </span>
-                                <span className="badge badge-info">Admin: {String(c.admin_decision || "pending").toUpperCase()}</span>
-                              </div>
+                              <div style={{ fontWeight: 700, fontSize: "0.92rem" }}>{c.claimant_name}</div>
+                              <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{c.claimant_email}</div>
                             </div>
-                            {c.admin_decision === "pending" && (
-                              <div className="flex gap-2">
-                                <button disabled={actionLoading} onClick={() => handleDecideClaim(c.id, "approved")} className="btn-success" style={{ padding: "6px 12px", fontSize: "0.75rem" }}>
-                                  Approve Claim
-                                </button>
-                                <button disabled={actionLoading} onClick={() => handleDecideClaim(c.id, "rejected")} className="btn-danger" style={{ padding: "6px 12px", fontSize: "0.75rem" }}>
-                                  Reject Claim
-                                </button>
-                              </div>
-                            )}
                           </div>
-                          {c.reasoning && <p style={{ fontSize: "0.8rem", color: "var(--text-secondary)", marginTop: 8 }}>{c.reasoning}</p>}
+                          {c.reasoning && <p style={{ fontSize: "0.8rem", color: "var(--text-secondary)", margin: 0 }}>{c.reasoning}</p>}
                           {qaList.length > 0 && (
-                            <div className="mt-3 space-y-1" style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
+                            <div className="space-y-1" style={{ fontSize: "0.76rem", color: "var(--text-muted)", background: "var(--bg-surface)", padding: 10, borderRadius: 10 }}>
                               {qaList.map((pair, i) => (
                                 <div key={i}><strong>Q{i + 1}:</strong> {pair.q} — <em>{pair.a}</em></div>
                               ))}
                             </div>
                           )}
+                          {c.admin_decision === "pending" && (
+                            <div className="flex gap-2 pt-1">
+                              <button disabled={actionLoading} onClick={() => handleDecideClaim(c.id, "approved")} className="btn-success flex-1" style={{ padding: "8px 12px", fontSize: "0.78rem" }}>
+                                Approve Claim
+                              </button>
+                              <button disabled={actionLoading} onClick={() => handleDecideClaim(c.id, "rejected")} className="btn-danger flex-1" style={{ padding: "8px 12px", fontSize: "0.78rem" }}>
+                                Reject Claim
+                              </button>
+                            </div>
+                          )}
                         </div>
                       );
-                    })}
-                  </div>
-                )}
+                    })()
+                  )}
+                </div>
               </div>
             </div>
           )}
@@ -496,172 +849,252 @@ export default function Admin() {
           {/* === ANALYTICS === */}
           {activeSection === "analytics" && (
             <div className="space-y-6 animate-slide-up">
-              {analyticsData && (
-                <>
-                  <div className="grid grid-4">
-                    <div className="card" style={{ padding: "var(--space-4)" }}>
-                      <span className="stat-label">Recovery Rate</span>
-                      <div style={{ fontSize: "1.6rem", fontWeight: 800, color: "var(--success)" }}>{analyticsData.summary.recovery_rate_pct}%</div>
-                    </div>
-                    <div className="card" style={{ padding: "var(--space-4)" }}>
-                      <span className="stat-label">Avg Recovery Time</span>
-                      <div style={{ fontSize: "1.6rem", fontWeight: 800 }}>
-                        {analyticsData.summary.avg_recovery_hours != null ? `${analyticsData.summary.avg_recovery_hours}h` : "N/A"}
+              <div className="flex justify-between items-center flex-wrap gap-3">
+                <div>
+                  <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.6rem", margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
+                    <i className="fas fa-chart-line" style={{ color: "#0f766e" }}></i>
+                    Trends &amp; Analytics
+                  </h2>
+                  <p style={{ color: "var(--text-muted)", fontSize: "0.84rem", margin: "4px 0 0" }}>
+                    Platform usage, recovery performance, and category insights.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleDownloadSystemReport("Trends_Analytics_Export")}
+                  className="btn-secondary"
+                  style={{ padding: "8px 16px", fontSize: "0.8rem" }}
+                >
+                  <i className="fas fa-download mr-2"></i>Export CSV
+                </button>
+              </div>
+
+              <div className="grid grid-4">
+                {[
+                  { label: "Total Reports", value: stats.total, icon: "fa-box", color: "var(--primary-subtle)", iconColor: "#0f766e" },
+                  { label: "Items Recovered", value: stats.claimed, icon: "fa-circle-check", color: "var(--success-subtle)", iconColor: "var(--success)" },
+                  { label: "QR Registry Items", value: analyticsData?.summary?.registered_belongings ?? 0, icon: "fa-qrcode", color: "var(--info-subtle)", iconColor: "#0f766e" },
+                  { label: "Active Users", value: stats.activeUsers, icon: "fa-users", color: "var(--warning-subtle)", iconColor: "var(--warning)" },
+                ].map((s, i) => (
+                  <div key={i} className="stat-card">
+                    <div className="flex justify-between items-start">
+                      <div>
+                        <p className="stat-label">{s.label}</p>
+                        <p className="stat-value">{s.value}</p>
+                      </div>
+                      <div className="stat-icon" style={{ background: s.color, color: s.iconColor }}>
+                        <i className={`fas ${s.icon}`}></i>
                       </div>
                     </div>
-                    <div className="card" style={{ padding: "var(--space-4)" }}>
-                      <span className="stat-label">QR Registry Items</span>
-                      <div style={{ fontSize: "1.6rem", fontWeight: 800, color: "var(--primary-light)" }}>{analyticsData.summary.registered_belongings}</div>
-                    </div>
-                    <div className="card" style={{ padding: "var(--space-4)" }}>
-                      <span className="stat-label">QR Scans / Claims</span>
-                      <div style={{ fontSize: "1.6rem", fontWeight: 800 }}>{analyticsData.summary.qr_scans} / {analyticsData.summary.verification_sessions}</div>
-                    </div>
                   </div>
-
-                  {analyticsData.suggestions?.length > 0 && (
-                    <div className="card" style={{ padding: "var(--space-5)", borderLeft: "4px solid var(--primary)" }}>
-                      <h3 style={{ margin: "0 0 8px", fontSize: "0.95rem" }}>
-                        <i className="fas fa-lightbulb" style={{ color: "var(--warning)", marginRight: 8 }}></i>
-                        Recommended Institutional Actions
-                      </h3>
-                      <ul style={{ margin: 0, paddingLeft: 18, fontSize: "0.85rem", color: "var(--text-secondary)" }}>
-                        {analyticsData.suggestions.map((s, idx) => <li key={idx} style={{ marginBottom: 4 }}>{s}</li>)}
-                      </ul>
-                    </div>
-                  )}
-
-                  {analyticsData.heatmap?.length > 0 && (
-                    <div className="card" style={{ padding: "var(--space-5)", overflowX: "auto" }}>
-                      <h3 style={{ margin: "0 0 12px", fontSize: "0.95rem" }}>Loss Heatmap (Location × Time of Day)</h3>
-                      <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.78rem" }}>
-                        <thead>
-                          <tr style={{ textAlign: "left", borderBottom: "1px solid var(--border)" }}>
-                            <th style={{ padding: 8 }}>Location</th>
-                            <th style={{ padding: 8 }}>Total</th>
-                            <th style={{ padding: 8 }}>Time Distribution</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {analyticsData.heatmap.map((row, i) => (
-                            <tr key={i} style={{ borderBottom: "1px solid var(--border-subtle)" }}>
-                              <td style={{ padding: 8, fontWeight: 700 }}>{row.location}</td>
-                              <td style={{ padding: 8 }}>{row.total}</td>
-                              <td style={{ padding: 8 }}>
-                                {Object.entries(row.buckets).map(([b, c]) => (
-                                  <span key={b} className="badge badge-info" style={{ marginRight: 6 }}>{b}: {c}</span>
-                                ))}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </>
-              )}
+                ))}
+              </div>
 
               <div className="grid grid-2">
-              {/* Pie Chart */}
-              <div className="card">
-                <div className="card-body" style={{ padding: "var(--space-6)" }}>
-                  <div className="section-header mb-5">
-                    <i className="fas fa-chart-pie"></i><h3 style={{ fontSize: "1rem" }}>Category Distribution</h3>
-                  </div>
-                  <div className="flex items-center justify-around gap-6" style={{ flexWrap: "wrap" }}>
-                    <div className="relative" style={{ width: 160, height: 160 }}>
-                      <svg viewBox="0 0 36 36" style={{ width: "100%", height: "100%", transform: "rotate(-90deg)" }}>
-                        <circle cx="18" cy="18" r="15.915" fill="none" stroke="var(--bg-elevated)" strokeWidth="3.2" />
-                        <circle cx="18" cy="18" r="15.915" fill="none" stroke="var(--primary)" strokeWidth="3.2" strokeDasharray="45 100" strokeDashoffset="0" />
-                        <circle cx="18" cy="18" r="15.915" fill="none" stroke="var(--success)" strokeWidth="3.2" strokeDasharray="30 100" strokeDashoffset="-45" />
-                        <circle cx="18" cy="18" r="15.915" fill="none" stroke="var(--warning)" strokeWidth="3.2" strokeDasharray="25 100" strokeDashoffset="-75" />
-                      </svg>
-                      <div className="absolute" style={{ top: "50%", left: "50%", transform: "translate(-50%, -50%)", textAlign: "center" }}>
-                        <span style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.5rem", fontWeight: 800, color: "var(--text-primary)" }}>{items.length}</span>
-                        <span className="stat-label" style={{ display: "block" }}>Total</span>
+                {/* Dynamic Donut Chart */}
+                <div className="card">
+                  <div className="card-body" style={{ padding: "var(--space-6)" }}>
+                    <div className="section-header mb-5">
+                      <i className="fas fa-chart-pie"></i><h3 style={{ fontSize: "1rem" }}>Category Breakdown</h3>
+                    </div>
+                    <div className="flex items-center justify-around gap-6" style={{ flexWrap: "wrap" }}>
+                      <div className="relative" style={{ width: 160, height: 160 }}>
+                        <svg viewBox="0 0 36 36" style={{ width: "100%", height: "100%", transform: "rotate(-90deg)" }}>
+                          <circle cx="18" cy="18" r="15.915" fill="none" stroke="var(--bg-elevated)" strokeWidth="3.4" />
+                          {categoryBreakdown.map((seg, idx) => (
+                            <circle
+                              key={idx}
+                              cx="18"
+                              cy="18"
+                              r="15.915"
+                              fill="none"
+                              stroke={seg.color}
+                              strokeWidth="3.4"
+                              strokeDasharray={seg.dash}
+                              strokeDashoffset={seg.offset}
+                            />
+                          ))}
+                        </svg>
+                        <div className="absolute" style={{ top: "50%", left: "50%", transform: "translate(-50%, -50%)", textAlign: "center" }}>
+                          <span style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.5rem", fontWeight: 800, color: "var(--text-primary)" }}>{items.length}</span>
+                          <span className="stat-label" style={{ display: "block" }}>Reports</span>
+                        </div>
+                      </div>
+                      <div className="space-y-2">
+                        {categoryBreakdown.length === 0 ? (
+                          <p style={{ color: "var(--text-muted)", fontSize: "0.82rem" }}>No category data yet.</p>
+                        ) : categoryBreakdown.map((l, i) => (
+                          <div key={i} className="flex items-center justify-between gap-4" style={{ minWidth: 160 }}>
+                            <div className="flex items-center gap-2">
+                              <span style={{ width: 10, height: 10, borderRadius: 3, background: l.color, display: "block" }}></span>
+                              <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--text-primary)" }}>{l.label}</span>
+                            </div>
+                            <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{l.count} ({l.pct}%)</span>
+                          </div>
+                        ))}
                       </div>
                     </div>
-                    <div className="space-y-3">
-                      {[
-                        { color: "var(--primary)", label: "Electronics", pct: "45%" },
-                        { color: "var(--success)", label: "Accessories", pct: "30%" },
-                        { color: "var(--warning)", label: "Documents", pct: "25%" },
-                      ].map((l, i) => (
-                        <div key={i} className="flex items-center gap-3">
-                          <span style={{ width: 12, height: 12, borderRadius: 4, background: l.color, display: "block" }}></span>
-                          <div>
-                            <span style={{ fontSize: "0.75rem", fontWeight: 700, color: "var(--text-primary)", display: "block" }}>{l.label}</span>
-                            <span style={{ fontSize: "0.6rem", color: "var(--text-muted)" }}>{l.pct} of reports</span>
-                          </div>
-                        </div>
-                      ))}
+                  </div>
+                </div>
+
+                {/* Location Insights */}
+                <div className="card">
+                  <div className="card-body" style={{ padding: "var(--space-6)" }}>
+                    <div className="section-header mb-5">
+                      <i className="fas fa-map-marked-alt text-primary"></i><h3 style={{ fontSize: "1rem" }}>Location Insights</h3>
                     </div>
+                    {hotspots.length === 0 ? (
+                      <p style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>No location data available.</p>
+                    ) : (
+                      <div className="space-y-4">
+                        {hotspots.map((h, idx) => (
+                          <div key={idx}>
+                            <div className="flex justify-between items-center mb-1">
+                              <span style={{ fontSize: "0.85rem", fontWeight: 700, color: "var(--text-primary)" }}>{h.location}</span>
+                              <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{h.count} ({h.percentage}%)</span>
+                            </div>
+                            <div style={{ width: "100%", height: 8, background: "var(--bg-elevated)", borderRadius: "var(--radius-full)", overflow: "hidden" }}>
+                              <div style={{
+                                width: `${h.percentage}%`,
+                                height: "100%",
+                                background: "linear-gradient(90deg, #0f766e, #2dd4bf)",
+                                borderRadius: "var(--radius-full)"
+                              }}></div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
 
-              {/* Hotspots Chart */}
-              <div className="card">
-                <div className="card-body" style={{ padding: "var(--space-6)" }}>
-                  <div className="section-header mb-5">
-                    <i className="fas fa-map-marked-alt text-primary"></i><h3 style={{ fontSize: "1rem" }}>Campus Hotspots</h3>
-                  </div>
-                  {hotspots.length === 0 ? (
-                    <p style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>No location data available.</p>
-                  ) : (
-                    <div className="space-y-4">
-                      {hotspots.map((h, idx) => (
-                        <div key={idx}>
-                          <div className="flex justify-between items-center mb-1">
-                            <span style={{ fontSize: "0.85rem", fontWeight: 700, color: "var(--text-primary)" }}>{h.location}</span>
-                            <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{h.count} items ({h.percentage}%)</span>
-                          </div>
-                          <div style={{ width: "100%", height: 8, background: "var(--bg-elevated)", borderRadius: "var(--radius-full)", overflow: "hidden" }}>
-                            <div style={{ 
-                              width: `${h.percentage}%`, 
-                              height: "100%", 
-                              background: "linear-gradient(90deg, var(--primary), var(--primary-light))",
-                              borderRadius: "var(--radius-full)"
-                            }}></div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+              {analyticsData?.suggestions?.length > 0 && (
+                <div className="card" style={{ padding: "var(--space-5)", borderLeft: "4px solid #0f766e" }}>
+                  <h3 style={{ margin: "0 0 8px", fontSize: "0.95rem" }}>
+                    <i className="fas fa-bolt" style={{ color: "#0f766e", marginRight: 8 }}></i>
+                    Key Trends &amp; Recommendations
+                  </h3>
+                  <ul style={{ margin: 0, paddingLeft: 18, fontSize: "0.84rem", color: "var(--text-secondary)" }}>
+                    {analyticsData.suggestions.map((s, idx) => <li key={idx} style={{ marginBottom: 4 }}>{s}</li>)}
+                  </ul>
                 </div>
-              </div>
-              </div>
+              )}
             </div>
           )}
 
           {/* === REPORTS === */}
           {activeSection === "reports" && (
-            <div className="card animate-slide-up">
-              <div className="card-body" style={{ padding: "var(--space-6)" }}>
-                <div className="section-header mb-2">
-                  <i className="fas fa-file-invoice"></i><h3>Generate System Summaries</h3>
-                </div>
-                <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", marginBottom: "var(--space-6)", lineHeight: 1.6 }}>
-                  Compile statistics, claimed item records, and user logs into download-ready summaries.
+            <div className="space-y-6 animate-slide-up">
+              <div>
+                <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.6rem", margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
+                  <i className="fas fa-file-invoice" style={{ color: "#0f766e" }}></i>
+                  Reports
+                </h2>
+                <p style={{ color: "var(--text-muted)", fontSize: "0.84rem", margin: "4px 0 0" }}>
+                  Generate, manage, and download system reports for inventory, claims, users, and activity.
                 </p>
-                <div className="grid grid-3">
-                  {[
-                    { icon: "fa-calendar-day", color: "var(--primary-subtle)", iconColor: "var(--primary-light)", title: "Daily Summary", desc: "Generates claim summaries and gate handovers for 24 hours.", msg: `=== DAILY SUMMARY ===\nTotal: ${stats.total} | Claimed: ${stats.claimed} | Active: ${stats.held}` },
-                    { icon: "fa-calendar-week", color: "var(--success-subtle)", iconColor: "var(--success)", title: "Weekly Summary", desc: "Detailed weekly reports with AI matching stats.", msg: `Success rate: ${stats.total > 0 ? Math.round((stats.claimed / stats.total) * 100) : 0}%` },
-                    { icon: "fa-calendar-days", color: "var(--warning-subtle)", iconColor: "var(--warning)", title: "Monthly Summary", desc: "Complete historical data with category logs.", msg: "Monthly data exported successfully." },
-                  ].map((r, i) => (
-                    <div key={i} style={{ background: "var(--bg-surface)", border: "1px solid var(--border)", borderRadius: "var(--radius-xl)", padding: "var(--space-6)", display: "flex", flexDirection: "column", justifyContent: "space-between" }}>
+              </div>
+
+              <div className="grid grid-4">
+                {[
+                  { label: "Total Items", value: stats.total, icon: "fa-box", color: "var(--primary-subtle)", iconColor: "#0f766e" },
+                  { label: "Recovered Items", value: stats.claimed, icon: "fa-circle-check", color: "var(--success-subtle)", iconColor: "var(--success)" },
+                  { label: "Lost Reports", value: lostCount, icon: "fa-flag", color: "var(--info-subtle)", iconColor: "#0f766e" },
+                  { label: "Active Users", value: stats.activeUsers, icon: "fa-users", color: "var(--warning-subtle)", iconColor: "var(--warning)" },
+                ].map((s, i) => (
+                  <div key={i} className="stat-card">
+                    <div className="flex justify-between items-start">
                       <div>
-                        <div className="stat-icon mb-4" style={{ background: r.color, color: r.iconColor }}>
-                          <i className={`fas ${r.icon}`}></i>
-                        </div>
-                        <h4 style={{ fontWeight: 700, fontSize: "0.95rem", marginBottom: "var(--space-2)" }}>{r.title}</h4>
-                        <p style={{ fontSize: "0.75rem", color: "var(--text-muted)", lineHeight: 1.5 }}>{r.desc}</p>
+                        <p className="stat-label">{s.label}</p>
+                        <p className="stat-value">{s.value}</p>
                       </div>
-                      <button onClick={() => { toast.success("Report compiled! " + r.msg); }}
-                        className="btn-primary btn-full mt-4" style={{ fontSize: "0.75rem", padding: "10px" }}>
-                        Download Report
-                      </button>
+                      <div className="stat-icon" style={{ background: s.color, color: s.iconColor }}>
+                        <i className={`fas ${s.icon}`}></i>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="card" style={{ padding: "var(--space-5)" }}>
+                <h3 style={{ margin: "0 0 4px", fontSize: "1rem", fontWeight: 700 }}>Generate Report</h3>
+                <p style={{ margin: "0 0 14px", fontSize: "0.8rem", color: "var(--text-muted)" }}>
+                  Create a custom CSV report by selecting the type and filters.
+                </p>
+                <div className="grid gap-3 items-end" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))" }}>
+                  <div>
+                    <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, marginBottom: 6 }}>Report Type *</label>
+                    <select value={reportType} onChange={(e) => setReportType(e.target.value)}>
+                      <option>Inventory Report</option>
+                      <option>Recovery Summary</option>
+                      <option>Disputes &amp; Claims</option>
+                      <option>Lost Reports Log</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, marginBottom: 6 }}>Category</label>
+                    <select value={reportCat} onChange={(e) => setReportCat(e.target.value)}>
+                      <option value="All">All Categories</option>
+                      {["Electronics", "Bottles", "ID Cards", "Bags", "Books", "Accessories", "Others"].map((c) => (
+                        <option key={c} value={c}>{c}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, marginBottom: 6 }}>Location</label>
+                    <select value={reportLoc} onChange={(e) => setReportLoc(e.target.value)}>
+                      <option value="All">All Locations</option>
+                      {uniqueLocations.map((loc) => <option key={loc} value={loc}>{loc}</option>)}
+                    </select>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const newRep = {
+                        id: Date.now(),
+                        name: `${reportType} (${reportCat})`,
+                        type: reportType.split(" ")[0],
+                        range: "Current Snapshot",
+                        by: "Admin",
+                        status: "Ready",
+                      };
+                      setGeneratedReports((prev) => [newRep, ...prev]);
+                      handleDownloadSystemReport(newRep.name);
+                    }}
+                    className="btn-primary"
+                    style={{ height: 42, background: "#0f766e" }}
+                  >
+                    <i className="fas fa-play mr-2"></i>Generate Report
+                  </button>
+                </div>
+              </div>
+
+              <div className="card" style={{ padding: "var(--space-5)" }}>
+                <h3 style={{ margin: "0 0 14px", fontSize: "1rem", fontWeight: 700 }}>
+                  Generated Reports ({generatedReports.length})
+                </h3>
+                <div className="space-y-2">
+                  {generatedReports.map((rep) => (
+                    <div key={rep.id} className="flex items-center justify-between gap-3 flex-wrap" style={{ padding: "12px 14px", borderRadius: 12, border: "1px solid var(--border)", background: "var(--bg-surface)" }}>
+                      <div className="flex items-center gap-3">
+                        <i className="far fa-file-lines" style={{ color: "#0f766e", fontSize: "1.1rem" }}></i>
+                        <div>
+                          <div style={{ fontWeight: 700, fontSize: "0.86rem" }}>{rep.name}</div>
+                          <div style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>{rep.type} · {rep.range} · {rep.by}</div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="badge badge-success">{rep.status}</span>
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadSystemReport(rep.name)}
+                          className="btn-secondary"
+                          style={{ padding: "6px 12px", fontSize: "0.75rem" }}
+                        >
+                          <i className="fas fa-download mr-1"></i>CSV
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
