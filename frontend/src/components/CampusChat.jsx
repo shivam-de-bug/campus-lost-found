@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import API from "../api/apiClient";
 import { useToast } from "./ToastContext";
 
@@ -11,6 +11,7 @@ export default function CampusChat() {
   const [chatMessages, setChatMessages] = useState([]);
   const [chatInput, setChatInput] = useState("");
   const [sendingChat, setSendingChat] = useState(false);
+  const messagesEndRef = useRef(null);
 
   const loadThreads = async () => {
     try {
@@ -26,6 +27,29 @@ export default function CampusChat() {
   useEffect(() => {
     loadThreads();
   }, []);
+
+  useEffect(() => {
+    if (!activeThread) return;
+    const timer = setInterval(async () => {
+      try {
+        const d = await API.getChatMessages(activeThread);
+        setChatMessages(d.messages || []);
+      } catch {}
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [activeThread]);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [chatMessages]);
+
+  const formatThreadTitle = (thread) => {
+    if (!thread) return "Campus Desk";
+    if (currentUser.role === "student" || !currentUser.role) {
+      return "Security & Admin Desk";
+    }
+    return thread.name;
+  };
 
   const selectThread = async (threadId) => {
     setActiveThread(threadId);
@@ -94,7 +118,7 @@ export default function CampusChat() {
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div className="flex justify-between items-center gap-2">
                     <span className="truncate" style={{ fontSize: "0.86rem", fontWeight: 700, color: activeThread === t.thread_id ? "var(--primary)" : "var(--text-primary)" }}>
-                      {t.name}
+                      {formatThreadTitle(t)}
                     </span>
                     <span className="badge badge-info" style={{ fontSize: "0.62rem", flexShrink: 0 }}>{t.count}</span>
                   </div>
@@ -118,7 +142,7 @@ export default function CampusChat() {
             </div>
             <div style={{ minWidth: 0, flex: 1 }}>
               <span className="truncate" style={{ fontSize: "0.9rem", fontWeight: 700, color: "var(--text-primary)", display: "block" }}>
-                {chatThreads.find((t) => t.thread_id === activeThread)?.name || "Campus Desk"}
+                {formatThreadTitle(chatThreads.find((t) => t.thread_id === activeThread))}
               </span>
               <span style={{ fontSize: "0.7rem", color: "var(--success)", fontWeight: 600 }}>● Online</span>
             </div>
@@ -126,9 +150,20 @@ export default function CampusChat() {
 
           <div className="chat-messages-area" style={{ flex: 1, overflowY: "auto", padding: "14px", display: "flex", flexDirection: "column", gap: 10, background: "#ffffff" }}>
             {chatMessages.length === 0 ? (
-              <p style={{ textAlign: "center", color: "var(--text-muted)", fontSize: "0.82rem", margin: "auto" }}>
-                No messages yet. Start the conversation below!
-              </p>
+              <div style={{
+                margin: "auto",
+                maxWidth: 280,
+                padding: "10px 14px",
+                borderRadius: 12,
+                background: "rgba(255, 255, 255, 0.92)",
+                color: "var(--text-secondary)",
+                fontSize: "0.78rem",
+                textAlign: "center",
+                boxShadow: "0 1px 3px rgba(15, 23, 42, 0.08)",
+              }}>
+                <i className="fas fa-shield-halved mr-1" style={{ color: "#0f766e" }}></i>
+                Message IIITD Security &amp; Admin Desk for help with lost or found items.
+              </div>
             ) : chatMessages.map((m) => {
               const isMine = m.sender_email === currentUser.email;
               return (
@@ -144,22 +179,27 @@ export default function CampusChat() {
                     boxShadow: "0 1px 2px rgba(15,23,42,0.08)",
                   }}
                 >
-                  <p style={{ fontSize: "0.66rem", fontWeight: 700, opacity: 0.8, margin: "0 0 2px" }}>
-                    {m.sender_name} ({m.sender_role})
-                  </p>
+                  {!isMine && (
+                    <p style={{ fontSize: "0.66rem", fontWeight: 700, color: "#0f766e", margin: "0 0 2px" }}>
+                      {m.sender_name} ({m.sender_role})
+                    </p>
+                  )}
                   <p style={{ fontSize: "0.86rem", margin: 0, lineHeight: 1.4 }}>{m.body}</p>
-                  <span style={{ fontSize: "0.6rem", opacity: 0.75, display: "block", marginTop: 4, textAlign: "right" }}>
+                  <span style={{ fontSize: "0.6rem", opacity: 0.78, display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 4, marginTop: 4 }}>
                     {new Date(m.created_at * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                    {isMine && <i className="fas fa-check-double" style={{ fontSize: "0.58rem" }}></i>}
                   </span>
                 </div>
               );
             })}
+            <div ref={messagesEndRef} />
           </div>
 
           <form onSubmit={handleSendChat} className="chat-input-bar" style={{ padding: "var(--space-4)", borderTop: "1px solid var(--border)", display: "flex", gap: 12, background: "#f8fafc", alignItems: "center" }}>
             <input
               type="text"
               placeholder="Type a message..."
+              autoComplete="off"
               style={{ flex: 1, minWidth: 0 }}
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
