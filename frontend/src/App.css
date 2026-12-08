@@ -5,17 +5,17 @@
 
 /* ---- Design Tokens ---- */
 :root {
-  /* Primary palette — Crisp Royal Blue / Navy */
-  --primary: #1d4ed8;
-  --primary-hover: #1e40af;
-  --primary-light: #2563eb;
-  --primary-glow: rgba(37, 99, 235, 0.18);
-  --primary-subtle: #eff6ff;
+  /* Primary palette — Official IIIT Delhi Teal & Charcoal */
+  --primary: #0f766e;
+  --primary-hover: #115e59;
+  --primary-light: #2a9d8f;
+  --primary-glow: rgba(15, 118, 110, 0.2);
+  --primary-subtle: #f0fdfa;
 
   /* Accent */
-  --accent: #0284c7;
-  --accent-hover: #0369a1;
-  --accent-glow: rgba(2, 132, 199, 0.16);
+  --accent: #3faea9;
+  --accent-hover: #0d9488;
+  --accent-glow: rgba(63, 174, 169, 0.2);
 
   /* Semantic */
   --success: #16a34a;
@@ -27,28 +27,28 @@
   --warning: #d97706;
   --warning-hover: #b45309;
   --warning-subtle: #fef3c7;
-  --info: #2563eb;
-  --info-subtle: #eff6ff;
+  --info: #0f766e;
+  --info-subtle: #f0fdfa;
 
-  /* Surfaces — Crisp Light Campus SaaS */
-  --bg-base: #f4f7fb;
+  /* Surfaces — Clean IIITD Light Charcoal & White */
+  --bg-base: #f6f8f9;
   --bg-surface: #ffffff;
   --bg-elevated: #f8fafc;
   --bg-card: #ffffff;
   --bg-input: #ffffff;
-  --bg-hover: #f1f5f9;
-  --bg-modal-overlay: rgba(15, 23, 42, 0.55);
+  --bg-hover: #f3f4f6;
+  --bg-modal-overlay: rgba(31, 41, 55, 0.55);
 
   /* Borders */
-  --border: #e2e8f0;
+  --border: #e5e7eb;
   --border-hover: #cbd5e1;
-  --border-active: #2563eb;
-  --border-subtle: #f1f5f9;
+  --border-active: #0f766e;
+  --border-subtle: #f3f4f6;
 
   /* Text */
-  --text-primary: #0f172a;
-  --text-secondary: #475569;
-  --text-muted: #64748b;
+  --text-primary: #1f2937;
+  --text-secondary: #4b5563;
+  --text-muted: #6b7280;
   --text-inverse: #ffffff;
 
   /* Spacing */
@@ -1474,10 +1474,10 @@ input[type="checkbox"] {
     color: #0f172a !important;
   }
   .nav-item.active {
-    background: #1e3a8a !important;
+    background: #0f766e !important;
     color: #ffffff !important;
     font-weight: 600 !important;
-    border: 1px solid #1e3a8a !important;
+    border: 1px solid #0f766e !important;
   }
   .nav-fab {
     flex-direction: row !important;
@@ -1707,9 +1707,9 @@ input[type="checkbox"] {
 }
 
 .badge-info {
-  background: #eff6ff;
-  color: #1d4ed8;
-  border: 1px solid #dbeafe;
+  background: #f0fdfa;
+  color: #0f766e;
+  border: 1px solid #ccfbf1;
 }
 
 .badge-glass {
@@ -1725,8 +1725,8 @@ input[type="checkbox"] {
 }
 
 .upload-zone:hover {
-  border-color: #2563eb;
-  background: #eff6ff;
+  border-color: #0f766e;
+  background: #f0fdfa;
 }
 
 .btn-secondary {
@@ -1747,7 +1747,7 @@ input[type="checkbox"] {
   color: #475569 !important;
 }
 .tab-switcher button.active {
-  background: #1e3a8a !important;
+  background: #0f766e !important;
   color: #ffffff !important;
 }
 
@@ -1774,8 +1774,8 @@ select {
 }
 
 input:focus, select:focus, textarea:focus {
-  border-color: #2563eb !important;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14) !important;
+  border-color: #0f766e !important;
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.14) !important;
   outline: none !important;
 }
 
@@ -1845,8 +1845,8 @@ input:focus, select:focus, textarea:focus {
 }
 
 .underline-tab.active {
-  color: #1e3a8a;
-  border-bottom-color: #1e3a8a;
+  color: #0f766e;
+  border-bottom-color: #0f766e;
 }
 
 /* Quick Actions Fix (no horizontal overflow) */
@@ -1867,14 +1867,14 @@ input:focus, select:focus, textarea:focus {
 }
 
 .quick-action-btn:hover {
-  background: #eff6ff;
-  border-color: #bfdbfe;
+  background: #f0fdfa;
+  border-color: #99f6e4;
   transform: translateY(-2px);
 }
 
 .quick-action-btn i {
   font-size: 1.15rem;
-  color: #1e3a8a;
+  color: #0f766e;
   margin-bottom: 6px;
 }
 

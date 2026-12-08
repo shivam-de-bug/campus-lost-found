@@ -77,7 +77,7 @@ export default function CampusChat() {
                 onClick={() => selectThread(t.thread_id)}
                 style={{
                   padding: "var(--space-3) var(--space-4)",
-                  background: activeThread === t.thread_id ? "#eff6ff" : "transparent",
+                  background: activeThread === t.thread_id ? "#f0fdfa" : "transparent",
                   cursor: "pointer",
                   borderBottom: "1px solid var(--border-subtle)",
                   borderLeft: activeThread === t.thread_id ? "3px solid var(--primary)" : "3px solid transparent",
@@ -122,7 +122,7 @@ export default function CampusChat() {
                   key={m.id}
                   style={{
                     alignSelf: isMine ? "flex-end" : "flex-start",
-                    background: isMine ? "#2563eb" : "#f1f5f9",
+                    background: isMine ? "#0f766e" : "#f1f5f9",
                     color: isMine ? "#ffffff" : "#0f172a",
                     padding: "10px 14px",
                     borderRadius: isMine ? "14px 2px 14px 14px" : "2px 14px 14px 14px",

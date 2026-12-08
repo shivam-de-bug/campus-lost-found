@@ -153,7 +153,7 @@ export default function Header() {
                 width: 26,
                 height: 26,
                 borderRadius: 8,
-                background: "linear-gradient(135deg, var(--primary), #2563eb)",
+                background: "linear-gradient(135deg, var(--primary), #0f766e)",
                 color: "white",
                 fontWeight: 700,
                 fontSize: "0.78rem",

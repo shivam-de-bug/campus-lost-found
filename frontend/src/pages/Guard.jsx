@@ -315,7 +315,7 @@ export default function Guard() {
         {/* Brand Logo - Desktop Only */}
         <div className="sidebar-brand">
           <div style={{
-            background: "linear-gradient(135deg, var(--primary), #2563eb)",
+            background: "linear-gradient(135deg, var(--primary), #0f766e)",
             color: "white",
             width: 32,
             height: 32,
@@ -368,7 +368,7 @@ export default function Guard() {
               width: 32,
               height: 32,
               borderRadius: "var(--radius-md)",
-              background: "linear-gradient(135deg, var(--primary), #2563eb)",
+              background: "linear-gradient(135deg, var(--primary), #0f766e)",
               color: "white",
               fontWeight: 700,
               fontSize: "0.85rem",

@@ -148,7 +148,7 @@ export default function Admin() {
             <div>
               <h1 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.2rem", margin: 0, display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
                 <span style={{
-                  background: "linear-gradient(135deg, var(--primary), #2563eb)",
+                  background: "linear-gradient(135deg, var(--primary), #0f766e)",
                   color: "white",
                   width: 32,
                   height: 32,

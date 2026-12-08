@@ -216,7 +216,7 @@ export default function Home() {
                 <button
                   onClick={() => { setReportMode("lost"); setActiveTab("report"); }}
                   className="btn-primary"
-                  style={{ padding: "10px 20px", fontSize: "0.85rem", background: "#1e3a8a" }}
+                  style={{ padding: "10px 20px", fontSize: "0.85rem", background: "#0f766e" }}
                 >
                   <i className="fas fa-flag mr-2"></i> Report Lost Item
                 </button>
@@ -369,7 +369,7 @@ export default function Home() {
                 ) : (
                   <div className="space-y-2">
                     {notifications.slice(0, 3).map((n) => (
-                      <div key={n.id} style={{ padding: 10, borderRadius: 10, background: n.is_read ? "#f8fafc" : "#eff6ff", border: "1px solid var(--border)" }}>
+                      <div key={n.id} style={{ padding: 10, borderRadius: 10, background: n.is_read ? "#f8fafc" : "#f0fdfa", border: "1px solid var(--border)" }}>
                         <p style={{ margin: 0, fontSize: "0.78rem", fontWeight: 700 }}>{n.title}</p>
                         <p style={{ margin: "2px 0 0", fontSize: "0.72rem", color: "var(--text-muted)" }} className="line-clamp-2">{n.message}</p>
                         {n.found_filename && (
@@ -542,11 +542,11 @@ export default function Home() {
                       <div key={n.id} style={{
                         display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12,
                         padding: 14, borderRadius: 12, border: "1px solid var(--border)",
-                        background: n.is_read ? "#ffffff" : "#eff6ff"
+                        background: n.is_read ? "#ffffff" : "#f0fdfa"
                       }}>
                         <div className="flex items-center gap-3">
                           <div style={{
-                            width: 36, height: 36, borderRadius: 10, background: "#eff6ff", color: "#2563eb",
+                            width: 36, height: 36, borderRadius: 10, background: "#f0fdfa", color: "#0f766e",
                             display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0
                           }}>
                             <i className={(n.title || "").toLowerCase().includes("match") ? "fas fa-wand-magic-sparkles" : "fas fa-circle-check"}></i>

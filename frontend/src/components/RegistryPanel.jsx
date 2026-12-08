@@ -206,10 +206,10 @@ export default function RegistryPanel() {
                   <div className="upload-zone" style={{ padding: "14px 16px", borderRadius: 12, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
                     <input type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] || null)} style={{ display: "none" }} />
                     <div className="flex items-center gap-3">
-                      <div style={{ width: 34, height: 34, borderRadius: 8, background: "#eff6ff", color: "#2563eb", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                      <div style={{ width: 34, height: 34, borderRadius: 8, background: "#f0fdfa", color: "#0f766e", display: "flex", alignItems: "center", justifyContent: "center" }}>
                         <i className="fas fa-cloud-arrow-up"></i>
                       </div>
-                      <span style={{ fontSize: "0.8rem", fontWeight: 600, color: file ? "#1d4ed8" : "var(--text-secondary)" }}>
+                      <span style={{ fontSize: "0.8rem", fontWeight: 600, color: file ? "#0f766e" : "var(--text-secondary)" }}>
                         {file ? file.name : "Upload reference photo"}
                       </span>
                     </div>
@@ -239,9 +239,9 @@ export default function RegistryPanel() {
               ].map((step) => (
                 <div key={step.num} className="flex items-start gap-3">
                   <div style={{
-                    width: 28, height: 28, borderRadius: "50%", background: "#eff6ff", color: "#1d4ed8",
+                    width: 28, height: 28, borderRadius: "50%", background: "#f0fdfa", color: "#0f766e",
                     fontWeight: 800, fontSize: "0.8rem", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0,
-                    border: "1px solid #dbeafe"
+                    border: "1px solid #ccfbf1"
                   }}>
                     {step.num}
                   </div>

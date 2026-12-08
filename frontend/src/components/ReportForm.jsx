@@ -132,7 +132,7 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
                     <label style={{ display: "block", cursor: "pointer" }}>
                       <div className="upload-zone" style={{ padding: "8px 12px", borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                         <input type="file" accept="image/*" multiple onChange={(e) => setExtraFiles(Array.from(e.target.files || []).slice(0, 2))} style={{ display: "none" }} />
-                        <span style={{ fontSize: "0.76rem", color: extraFiles.length ? "#1d4ed8" : "var(--text-secondary)", fontWeight: 600 }}>
+                        <span style={{ fontSize: "0.76rem", color: extraFiles.length ? "#0f766e" : "var(--text-secondary)", fontWeight: 600 }}>
                           {extraFiles.length ? `${extraFiles.length} extra photo(s) selected` : "Add extra angle photos"}
                         </span>
                         <span className="btn-secondary" style={{ padding: "4px 10px", fontSize: "0.7rem", borderRadius: 6 }}>Choose Files</span>
@@ -142,7 +142,7 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
                 )}
 
                 {vlmTags && (
-                  <div style={{ marginTop: 10, padding: "8px 12px", borderRadius: 8, background: "var(--info-subtle)", border: "1px solid #dbeafe", fontSize: "0.74rem", color: "#1e40af" }}>
+                  <div style={{ marginTop: 10, padding: "8px 12px", borderRadius: 8, background: "var(--info-subtle)", border: "1px solid #ccfbf1", fontSize: "0.74rem", color: "#1e40af" }}>
                     <strong>AI Auto-Tags:</strong> Brand: {vlmTags.brand} · Color: {vlmTags.color} · Condition: {vlmTags.condition}
                   </div>
                 )}
