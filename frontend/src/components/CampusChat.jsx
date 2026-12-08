@@ -301,7 +301,7 @@ export default function CampusChat() {
               value={chatInput}
               onChange={(e) => setChatInput(e.target.value)}
             />
-            <button type="submit" disabled={sendingChat || !chatInput.trim()} className="btn-primary chat-send-btn" style={{ padding: "0 var(--space-4)" }}>
+            <button type="submit" disabled={sendingChat || !chatInput.trim()} className="btn-primary chat-send-btn" style={{ width: 42, height: 42, padding: 0, flexShrink: 0 }}>
               <i className={sendingChat ? "fas fa-circle-notch fa-spin" : "fas fa-paper-plane"}></i>
             </button>
           </form>
