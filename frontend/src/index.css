@@ -58,6 +58,23 @@ body {
   display: none;
 }
 
+.chat-bubble {
+  transition: transform 140ms ease, box-shadow 160ms ease;
+}
+.chat-bubble .chat-msg-menu-btn {
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+.chat-bubble:hover .chat-msg-menu-btn,
+.chat-bubble .chat-msg-menu-btn.is-open {
+  opacity: 1;
+}
+@media (hover: none) {
+  .chat-bubble .chat-msg-menu-btn {
+    opacity: 0.8;
+  }
+}
+
 /* Selection */
 ::selection {
   background: rgba(124, 58, 237, 0.3);

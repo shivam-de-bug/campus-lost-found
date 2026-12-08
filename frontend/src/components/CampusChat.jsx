@@ -405,16 +405,16 @@ export default function CampusChat({ portalRole = "" }) {
 
           {/* WhatsApp Wallpaper Body */}
           <div
-            className="chat-messages-area"
+            className="chat-messages-area no-scrollbar"
             style={{
               flex: 1,
               overflowY: "auto",
               padding: "14px 16px",
               display: "flex",
               flexDirection: "column",
-              gap: 6,
+              gap: 4,
               backgroundColor: "#efeae2",
-              backgroundImage: "radial-gradient(rgba(17, 27, 33, 0.06) 1px, transparent 1px)",
+              backgroundImage: "radial-gradient(rgba(17, 27, 33, 0.055) 1px, transparent 1px)",
               backgroundSize: "18px 18px",
             }}
           >
@@ -465,48 +465,53 @@ export default function CampusChat({ portalRole = "" }) {
                     )}
 
                     <div
+                      className="chat-bubble"
                       style={{
                         position: "relative",
                         alignSelf: isMine ? "flex-end" : "flex-start",
                         background: isMine ? "#d9fdd3" : "#ffffff",
                         color: "#111b21",
-                        padding: "7px 10px 6px",
-                        borderRadius: isMine ? "10px 2px 10px 10px" : "2px 10px 10px 10px",
+                        padding: "7px 11px 6px",
+                        borderRadius: isMine ? "12px 3px 12px 12px" : "3px 12px 12px 12px",
                         maxWidth: "78%",
-                        minWidth: 90,
-                        boxShadow: "0 1px 2px rgba(11, 20, 26, 0.13)",
+                        boxShadow: "0 1px 2px rgba(11, 20, 26, 0.11)",
                       }}
                     >
-                      {/* Bubble Top Row: Sender name (if incoming) + Action Menu trigger */}
-                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-                        {!isMine ? (
-                          <span style={{ fontSize: "0.7rem", fontWeight: 700, color: "#008069" }}>
-                            {m.sender_name} · {m.sender_role}
-                          </span>
-                        ) : <span />}
+                      {/* Incoming Sender Name */}
+                      {!isMine && (
+                        <div style={{ fontSize: "0.68rem", fontWeight: 700, color: "#008069", marginBottom: 2, paddingRight: 18 }}>
+                          {m.sender_name} · {m.sender_role}
+                        </div>
+                      )}
 
-                        {!m.is_deleted && (isMine || canDelete) && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setOpenMenuId(openMenuId === m.id ? null : m.id);
-                            }}
-                            style={{
-                              background: "transparent",
-                              border: "none",
-                              color: "#667781",
-                              cursor: "pointer",
-                              padding: "0 2px",
-                              fontSize: "0.72rem",
-                              lineHeight: 1,
-                            }}
-                            title="Message options"
-                          >
-                            <i className="fas fa-chevron-down"></i>
-                          </button>
-                        )}
-                      </div>
+                      {/* Floating Hover Chevron */}
+                      {!m.is_deleted && (isMine || canDelete) && (
+                        <button
+                          type="button"
+                          className={`chat-msg-menu-btn ${openMenuId === m.id ? "is-open" : ""}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setOpenMenuId(openMenuId === m.id ? null : m.id);
+                          }}
+                          style={{
+                            position: "absolute",
+                            top: 5,
+                            right: 6,
+                            background: isMine ? "rgba(217, 253, 211, 0.9)" : "rgba(255, 255, 255, 0.9)",
+                            border: "none",
+                            borderRadius: 999,
+                            color: "#667781",
+                            cursor: "pointer",
+                            padding: "2px 4px",
+                            fontSize: "0.68rem",
+                            lineHeight: 1,
+                            zIndex: 5,
+                          }}
+                          title="Message options"
+                        >
+                          <i className="fas fa-chevron-down"></i>
+                        </button>
+                      )}
 
                       {/* Dropdown Menu */}
                       {openMenuId === m.id && !m.is_deleted && (
@@ -558,16 +563,21 @@ export default function CampusChat({ portalRole = "" }) {
                         </div>
                       )}
 
-                      {/* Message Content */}
+                      {/* Message Content + Inline Meta (WhatsApp style) */}
                       {m.is_deleted ? (
-                        <p style={{ fontSize: "0.82rem", margin: "2px 0", fontStyle: "italic", color: "#667781" }}>
-                          <i className="fas fa-ban mr-1" style={{ fontSize: "0.72rem" }}></i>
-                          This message was deleted
-                        </p>
+                        <div style={{ display: "inline-flex", flexWrap: "wrap", alignItems: "flex-end", gap: 8 }}>
+                          <span style={{ fontSize: "0.82rem", fontStyle: "italic", color: "#667781" }}>
+                            <i className="fas fa-ban mr-1" style={{ fontSize: "0.72rem" }}></i>
+                            This message was deleted
+                          </span>
+                          <span style={{ fontSize: "0.62rem", color: "#667781", whiteSpace: "nowrap", marginLeft: "auto" }}>
+                            {new Date(m.created_at * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                          </span>
+                        </div>
                       ) : (
                         <>
                           {m.image_filename && (
-                            <div style={{ marginTop: 4, marginBottom: m.body ? 6 : 2 }}>
+                            <div style={{ marginTop: 2, marginBottom: m.body ? 5 : 2 }}>
                               <img
                                 src={API.getChatMediaUrl(m.image_filename)}
                                 alt="Shared attachment"
@@ -583,30 +593,31 @@ export default function CampusChat({ portalRole = "" }) {
                               />
                             </div>
                           )}
-                          {m.body && (
-                            <p style={{ fontSize: "0.86rem", margin: "2px 0 0", lineHeight: 1.4, wordBreak: "break-word" }}>
-                              {m.body}
-                            </p>
-                          )}
+                          <div style={{ display: "inline-flex", flexWrap: "wrap", alignItems: "flex-end", gap: 8, width: "100%" }}>
+                            {m.body && (
+                              <span style={{ fontSize: "0.86rem", lineHeight: 1.38, wordBreak: "break-word" }}>
+                                {m.body}
+                              </span>
+                            )}
+                            <span style={{
+                              fontSize: "0.62rem",
+                              color: "#667781",
+                              display: "inline-flex",
+                              alignItems: "center",
+                              gap: 4,
+                              marginLeft: "auto",
+                              whiteSpace: "nowrap",
+                              lineHeight: 1.1,
+                            }}>
+                              {m.edited_at && <span style={{ fontStyle: "italic" }}>edited</span>}
+                              {new Date(m.created_at * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                              {isMine && (
+                                <i className="fas fa-check-double" style={{ fontSize: "0.62rem", color: "#53bdeb" }}></i>
+                              )}
+                            </span>
+                          </div>
                         </>
                       )}
-
-                      {/* Timestamp + Edited + Double Tick */}
-                      <span style={{
-                        fontSize: "0.62rem",
-                        color: "#667781",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "flex-end",
-                        gap: 4,
-                        marginTop: 3,
-                      }}>
-                        {m.edited_at && !m.is_deleted && <span style={{ fontStyle: "italic" }}>edited</span>}
-                        {new Date(m.created_at * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                        {isMine && !m.is_deleted && (
-                          <i className="fas fa-check-double" style={{ fontSize: "0.6rem", color: "#53bdeb" }}></i>
-                        )}
-                      </span>
                     </div>
                   </div>
                 );
