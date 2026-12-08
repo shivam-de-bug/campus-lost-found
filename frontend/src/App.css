@@ -967,8 +967,8 @@ select {
 .stat-card {
   background: var(--bg-card);
   border: 1px solid var(--border);
-  border-radius: var(--radius-2xl);
-  padding: var(--space-5);
+  border-radius: var(--radius-xl);
+  padding: 12px 14px;
   transition: all var(--transition-base);
 }
 .stat-card:hover {
@@ -976,17 +976,17 @@ select {
   box-shadow: var(--shadow-md);
 }
 .stat-icon {
-  width: 44px;
-  height: 44px;
-  border-radius: var(--radius-lg);
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-md);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.15rem;
+  font-size: 0.95rem;
 }
 .stat-label {
   display: block;
-  font-size: 0.65rem;
+  font-size: 0.64rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -995,17 +995,18 @@ select {
 .stat-value {
   display: block;
   font-family: 'Space Grotesk', sans-serif;
-  font-size: 2rem;
+  font-size: 1.5rem;
+  line-height: 1.15;
   font-weight: 700;
   color: var(--text-primary);
-  margin-top: var(--space-1);
+  margin-top: 2px;
   animation: countUp var(--transition-slow) ease-out;
 }
 .stat-meta {
   font-size: 0.7rem;
   font-weight: 600;
   color: var(--text-muted);
-  margin-top: var(--space-3);
+  margin-top: 6px;
 }
 
 /* ---- Upload Zone ---- */
