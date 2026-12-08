@@ -8,6 +8,7 @@ import ReportForm from "../components/ReportForm";
 import { SkeletonGrid } from "../components/Skeleton";
 import ImageLightbox from "../components/ImageLightbox";
 import CampusChat from "../components/CampusChat";
+import ItemOverviewModal from "../components/ItemOverviewModal";
 import { BoxIcon, PlusCircleIcon, ClipboardCheckIcon, ChatIcon, ShieldCheckIcon } from "../components/Icons";
 
 export default function Guard() {
@@ -527,74 +528,13 @@ export default function Guard() {
         </div>
       </nav>
       {/* Full Item Details Modal */}
-      {detailItem && createPortal(
-        <div className="modal-overlay" onClick={() => setDetailItem(null)}>
-          <div className="modal-card" style={{ maxWidth: 500, background: "#ffffff" }} onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <div>
-                <h3>Full Item Details</h3>
-                <p>{detailItem.category || "Others"} · {detailItem.location || "Campus"}</p>
-              </div>
-              <button className="modal-close" onClick={() => setDetailItem(null)}>
-                <i className="fas fa-times"></i>
-              </button>
-            </div>
-            <div className="modal-body space-y-4">
-              <div style={{ width: "100%", height: 220, borderRadius: 12, overflow: "hidden", background: "#f1f5f9", border: "1px solid var(--border)" }}>
-                <img
-                  src={API.getImageUrl(detailItem.filename)}
-                  alt={detailItem.description || "Item"}
-                  style={{ width: "100%", height: "100%", objectFit: "contain" }}
-                  onError={(e) => { e.target.src = "/placeholder.svg"; }}
-                />
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                <span className="badge badge-info">{detailItem.category || "Others"}</span>
-                <span className={`badge ${detailItem.status === "claimed" ? "badge-success" : "badge-primary"}`}>
-                  {(detailItem.status || "held").toUpperCase()}
-                </span>
-              </div>
-              <div>
-                <div style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Description</div>
-                <p style={{ margin: "4px 0 0", fontWeight: 600, fontSize: "0.95rem" }}>{detailItem.description || "No description provided"}</p>
-              </div>
-              <div className="grid gap-3" style={{ gridTemplateColumns: "1fr 1fr", fontSize: "0.82rem" }}>
-                <div>
-                  <span style={{ color: "var(--text-muted)", display: "block", fontSize: "0.72rem" }}>Location</span>
-                  <strong>{detailItem.location || "Not specified"}</strong>
-                </div>
-                <div>
-                  <span style={{ color: "var(--text-muted)", display: "block", fontSize: "0.72rem" }}>Date Logged</span>
-                  <strong>{detailItem.timestamp ? new Date(detailItem.timestamp * 1000).toLocaleString() : "Recently"}</strong>
-                </div>
-                <div>
-                  <span style={{ color: "var(--text-muted)", display: "block", fontSize: "0.72rem" }}>Reported By</span>
-                  <strong style={{ wordBreak: "break-all" }}>{detailItem.reported_by || "anonymous"}</strong>
-                </div>
-                <div>
-                  <span style={{ color: "var(--text-muted)", display: "block", fontSize: "0.72rem" }}>Contact</span>
-                  <strong style={{ wordBreak: "break-all" }}>{detailItem.contact || "Not provided"}</strong>
-                </div>
-              </div>
-              {detailItem.hidden_detail && (
-                <div style={{ padding: "10px 12px", borderRadius: 10, background: "#fefce8", border: "1px solid #fde68a", fontSize: "0.82rem" }}>
-                  <strong style={{ display: "block", color: "#92400e", fontSize: "0.72rem", textTransform: "uppercase" }}>Private Verification Detail</strong>
-                  <span style={{ color: "#78350f" }}>{detailItem.hidden_detail}</span>
-                </div>
-              )}
-              {(detailItem.status === "held" || !detailItem.status) && (
-                <button
-                  onClick={() => { setSelectedItem(detailItem); setDetailItem(null); }}
-                  className="btn-success btn-full"
-                  style={{ padding: "10px 16px" }}
-                >
-                  <i className="fas fa-hand-holding-hand"></i> Process Claim Handover
-                </button>
-              )}
-            </div>
-          </div>
-        </div>,
-        document.body
+      {detailItem && (
+        <ItemOverviewModal
+          item={detailItem}
+          onClose={() => setDetailItem(null)}
+          role="guard"
+          onGuardHandover={(it) => setSelectedItem(it)}
+        />
       )}
     </div>
   );

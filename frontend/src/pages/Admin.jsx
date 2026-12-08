@@ -5,6 +5,7 @@ import API from "../api/apiClient";
 import { useToast } from "../components/ToastContext";
 import Sidebar from "../components/Sidebar";
 import CampusChat from "../components/CampusChat";
+import ItemOverviewModal from "../components/ItemOverviewModal";
 import {
   BoxIcon,
   UsersIcon,
@@ -1302,124 +1303,15 @@ export default function Admin() {
         </div>
       )}
       {/* Full Item Details Modal */}
-      {detailItem && createPortal(
-        <div className="modal-overlay" onClick={() => setDetailItem(null)}>
-          <div className="modal-card" style={{ maxWidth: 520, background: "#ffffff" }} onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <div>
-                <h3>Full Item Details</h3>
-                <p>{detailItem.category || "Others"} · {detailItem.location || "Campus"}</p>
-              </div>
-              <button className="modal-close" onClick={() => setDetailItem(null)}>
-                <i className="fas fa-times"></i>
-              </button>
-            </div>
-            <div className="modal-body space-y-4">
-              <div style={{ width: "100%", height: 220, borderRadius: 12, overflow: "hidden", background: "#f1f5f9", border: "1px solid var(--border)" }}>
-                <img
-                  src={API.getImageUrl(detailItem.filename)}
-                  alt={detailItem.description || "Item"}
-                  style={{ width: "100%", height: "100%", objectFit: "contain" }}
-                  onError={(e) => { e.target.src = "/placeholder.svg"; }}
-                />
-              </div>
-
-              {Array.isArray(detailItem.extra_filenames) && detailItem.extra_filenames.length > 0 && (
-                <div className="flex gap-2 flex-wrap">
-                  {detailItem.extra_filenames.map((ef, idx) => (
-                    <img
-                      key={idx}
-                      src={API.getImageUrl(ef)}
-                      alt="Extra angle"
-                      style={{ width: 64, height: 64, objectFit: "cover", borderRadius: 8, border: "1px solid var(--border)" }}
-                      onError={(e) => { e.target.style.display = "none"; }}
-                    />
-                  ))}
-                </div>
-              )}
-
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <span className="badge badge-info">{detailItem.category || "Others"}</span>
-                <span className={`badge ${detailItem.status === "claimed" ? "badge-success" : detailItem.status === "disputed" ? "badge-danger" : "badge-primary"}`}>
-                  {(detailItem.status || "held").toUpperCase()}
-                </span>
-              </div>
-
-              <div>
-                <div style={{ fontSize: "0.72rem", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase" }}>Description</div>
-                <p style={{ margin: "4px 0 0", fontWeight: 600, fontSize: "0.95rem" }}>{detailItem.description || "No description provided"}</p>
-              </div>
-
-              <div className="grid gap-3" style={{ gridTemplateColumns: "1fr 1fr", fontSize: "0.82rem" }}>
-                <div>
-                  <span style={{ color: "var(--text-muted)", display: "block", fontSize: "0.72rem" }}>Location</span>
-                  <strong>{detailItem.location || "Not specified"}</strong>
-                </div>
-                <div>
-                  <span style={{ color: "var(--text-muted)", display: "block", fontSize: "0.72rem" }}>Date Logged</span>
-                  <strong>{detailItem.timestamp ? new Date(detailItem.timestamp * 1000).toLocaleString() : "Recently"}</strong>
-                </div>
-                <div>
-                  <span style={{ color: "var(--text-muted)", display: "block", fontSize: "0.72rem" }}>Reported By</span>
-                  <strong style={{ wordBreak: "break-all" }}>{detailItem.reported_by || "anonymous"}</strong>
-                </div>
-                <div>
-                  <span style={{ color: "var(--text-muted)", display: "block", fontSize: "0.72rem" }}>Contact</span>
-                  <strong style={{ wordBreak: "break-all" }}>{detailItem.contact || "Not provided"}</strong>
-                </div>
-              </div>
-
-              {detailItem.time_window && (
-                <div style={{ fontSize: "0.82rem" }}>
-                  <span style={{ color: "var(--text-muted)", display: "block", fontSize: "0.72rem" }}>Approximate Time Window</span>
-                  <strong>{detailItem.time_window}</strong>
-                </div>
-              )}
-
-              {detailItem.hidden_detail && (
-                <div style={{ padding: "10px 12px", borderRadius: 10, background: "#fefce8", border: "1px solid #fde68a", fontSize: "0.82rem" }}>
-                  <strong style={{ display: "block", color: "#92400e", fontSize: "0.72rem", textTransform: "uppercase" }}>Private Verification Detail</strong>
-                  <span style={{ color: "#78350f" }}>{detailItem.hidden_detail}</span>
-                </div>
-              )}
-
-              {detailItem.claimed_by_name && (
-                <div style={{ padding: "10px 12px", borderRadius: 10, background: "#ecfdf5", border: "1px solid #a7f3d0", fontSize: "0.82rem" }}>
-                  <strong style={{ color: "#065f46" }}>Claimed By:</strong> {detailItem.claimed_by_name} ({detailItem.claimed_by || "N/A"})
-                </div>
-              )}
-
-              <div className="flex gap-2 flex-wrap pt-2">
-                {detailItem.status !== "claimed" && (
-                  <button
-                    onClick={() => { handleUpdateStatus(detailItem.filename, "claimed", "Verified Owner", "CLAIMED_BY_ADMIN"); setDetailItem(null); }}
-                    className="btn-primary"
-                    style={{ flex: 1, fontSize: "0.8rem", background: "#0f766e" }}
-                  >
-                    Mark Claimed
-                  </button>
-                )}
-                {(detailItem.status === "held" || !detailItem.status) && (
-                  <button
-                    onClick={() => { handleUpdateStatus(detailItem.filename, "disputed"); setDetailItem(null); }}
-                    className="btn-secondary"
-                    style={{ flex: 1, fontSize: "0.8rem" }}
-                  >
-                    Flag Disputed
-                  </button>
-                )}
-                <button
-                  onClick={() => { handleDeleteItem(detailItem.filename); setDetailItem(null); }}
-                  className="btn-danger"
-                  style={{ fontSize: "0.8rem" }}
-                >
-                  Delete
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>,
-        document.body
+      {detailItem && (
+        <ItemOverviewModal
+          item={detailItem}
+          onClose={() => setDetailItem(null)}
+          role="admin"
+          onAdminMarkClaimed={(it) => handleUpdateStatus(it.filename, "claimed", "Verified Owner", "CLAIMED_BY_ADMIN")}
+          onAdminFlagDisputed={(it) => handleUpdateStatus(it.filename, "disputed")}
+          onAdminDelete={(it) => handleDeleteItem(it.filename)}
+        />
       )}
     </div>
   );

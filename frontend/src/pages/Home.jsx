@@ -8,6 +8,7 @@ import ItemCard from "../components/ItemCard";
 import { SkeletonGrid } from "../components/Skeleton";
 import RegistryPanel from "../components/RegistryPanel";
 import ClaimVerifyModal from "../components/ClaimVerifyModal";
+import ItemOverviewModal from "../components/ItemOverviewModal";
 import CampusChat from "../components/CampusChat";
 import {
   HomeIcon,
@@ -1099,40 +1100,16 @@ export default function Home() {
         </div>
       )}
 
-      {/* Item Details Modal */}
+      {/* Item Overview Modal */}
       {detailItem && (
-        <div className="modal-overlay" onClick={() => setDetailItem(null)}>
-          <div className="modal-card" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <div>
-                <h3>Item Details</h3>
-                <p>{detailItem.category || "Others"} · {detailItem.location}</p>
-              </div>
-              <button className="modal-close" onClick={() => setDetailItem(null)}>
-                <i className="fas fa-times"></i>
-              </button>
-            </div>
-            <div className="modal-body space-y-4">
-              <ItemCard item={detailItem} hideImage={detailItem.status !== "lost" && detailItem.reported_by !== currentUser.email} />
-              {detailItem.status !== "lost" && detailItem.status !== "claimed" && detailItem.reported_by !== currentUser.email && (
-                <button
-                  onClick={() => { setVerifyItem(detailItem); setDetailItem(null); }}
-                  className="btn-primary btn-full"
-                >
-                  <i className="fas fa-shield-check mr-1"></i> Claim &amp; Verify Ownership
-                </button>
-              )}
-              {detailItem.reported_by === currentUser.email && detailItem.status !== "claimed" && (
-                <button
-                  onClick={() => handleRemoveReport(detailItem.filename)}
-                  className="btn-danger btn-full"
-                >
-                  <i className="fas fa-trash-can mr-1"></i> Remove My Report
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
+        <ItemOverviewModal
+          item={detailItem}
+          onClose={() => setDetailItem(null)}
+          role="student"
+          currentUserEmail={currentUser.email}
+          onClaimClick={(it) => setVerifyItem(it)}
+          onRemoveReport={(fname) => handleRemoveReport(fname)}
+        />
       )}
 
       {verifyItem && (
