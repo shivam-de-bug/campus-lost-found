@@ -372,6 +372,18 @@ export default function Home() {
                       <div key={n.id} style={{ padding: 10, borderRadius: 10, background: n.is_read ? "#f8fafc" : "#eff6ff", border: "1px solid var(--border)" }}>
                         <p style={{ margin: 0, fontSize: "0.78rem", fontWeight: 700 }}>{n.title}</p>
                         <p style={{ margin: "2px 0 0", fontSize: "0.72rem", color: "var(--text-muted)" }} className="line-clamp-2">{n.message}</p>
+                        {n.found_filename && (
+                          <button
+                            onClick={() => {
+                              const matched = foundItems.find((i) => i.filename === n.found_filename) || { filename: n.found_filename, description: n.title };
+                              setVerifyItem(matched);
+                            }}
+                            className="btn-primary"
+                            style={{ marginTop: 6, padding: "4px 10px", fontSize: "0.7rem" }}
+                          >
+                            <i className="fas fa-hand-pointer mr-1"></i> This is mine
+                          </button>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -544,7 +556,21 @@ export default function Home() {
                             <p style={{ margin: "2px 0 0", fontSize: "0.78rem", color: "var(--text-secondary)" }}>{n.message}</p>
                           </div>
                         </div>
-                        <span className="badge badge-info">{n.channel}</span>
+                        <div className="flex items-center gap-2">
+                          <span className="badge badge-info">{n.channel}</span>
+                          {n.found_filename && (
+                            <button
+                              onClick={() => {
+                                const matched = foundItems.find((i) => i.filename === n.found_filename) || { filename: n.found_filename, description: n.title };
+                                setVerifyItem(matched);
+                              }}
+                              className="btn-primary"
+                              style={{ padding: "5px 12px", fontSize: "0.74rem" }}
+                            >
+                              <i className="fas fa-hand-pointer mr-1"></i> This is mine
+                            </button>
+                          )}
+                        </div>
                       </div>
                     ))}
                   </div>

@@ -100,14 +100,21 @@ export default function ClaimVerifyModal({ item, onClose, onSubmitted }) {
 
           {step === "result" && result && (
             <div className="space-y-4">
-              <div style={{ padding: 14, borderRadius: 12, background: "rgba(59,130,246,0.1)", border: "1px solid rgba(59,130,246,0.3)" }}>
+              <div style={{
+                padding: 14,
+                borderRadius: 12,
+                background: result.auto_approved ? "var(--success-subtle)" : "rgba(59,130,246,0.1)",
+                border: result.auto_approved ? "1px solid var(--success)" : "1px solid rgba(59,130,246,0.3)"
+              }}>
                 <p style={{ margin: 0, fontWeight: 700 }}>
-                  Agent Assessment: {String(result.recommendation || "").toUpperCase()} ({Math.round((result.confidence || 0) * 100)}% confidence)
+                  {result.auto_approved ? "Auto-Approved (≥ 90% Gate)" : `Agent Assessment: ${String(result.recommendation || "").toUpperCase()}`} ({Math.round((result.confidence || 0) * 100)}% confidence)
                 </p>
                 <p style={{ margin: "6px 0 0", fontSize: "0.85rem", color: "var(--text-secondary)" }}>{result.reasoning}</p>
               </div>
               <p style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>
-                Your claim has been forwarded to the Campus Admin for final verification.
+                {result.auto_approved
+                  ? "Your claim passed the 90% confidence gate! Please visit the Security Desk with your student ID for physical handover."
+                  : "Your claim is below the 90% auto-approve threshold and has been routed to the Campus Admin for final review."}
               </p>
               <button onClick={onClose} className="btn-secondary btn-full">Done</button>
             </div>

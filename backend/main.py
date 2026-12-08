@@ -736,7 +736,19 @@ def submit_claim_answers(claim_id: int, req: ClaimSubmitRequest, user: dict = De
         eval_res["confidence"],
         eval_res["reasoning"],
     )
-    return {"claim_id": claim_id, **eval_res}
+
+    auto_approved = False
+    if eval_res["recommendation"] == "accept" and float(eval_res["confidence"]) >= 0.90:
+        db.decide_claim(claim_id, "auto_approved", "ai_agent_90_gate")
+        auto_approved = True
+        notifier.notify_user(
+            user_email=claim["claimant_email"],
+            title="Claim Auto-Approved (Ready for Handover)",
+            message=f"Your ownership claim for '{claim['item_filename']}' passed the 90% AI verification gate. Bring your student ID to the Security Desk for handover.",
+            found_filename=claim["item_filename"],
+        )
+
+    return {"claim_id": claim_id, "auto_approved": auto_approved, **eval_res}
 
 
 @app.get("/api/claims")
