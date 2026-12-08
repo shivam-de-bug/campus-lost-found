@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import API from "../api/apiClient";
 
-export default function ReportForm({ onSubmit, loading, onCancel, initialType = "found" }) {
+export default function ReportForm({ onSubmit, loading, onCancel, initialType = "found", hideHeader = false }) {
   const currentUser = API.getCurrentUser();
   const defaultContact = currentUser?.role === "guard" ? "111111111" : (currentUser?.email || "");
   const defaultLocation = currentUser?.role === "guard" ? "Main Gate" : "";
@@ -83,29 +83,40 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
 
   return (
     <div className="animate-slide-up">
-      <div className="flex justify-between items-center flex-wrap gap-3 mb-5">
-        <div>
-          <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.6rem", margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
-            <i className={`fas ${reportType === "lost" ? "fa-flag" : "fa-box-open"}`} style={{ color: "var(--primary)" }}></i>
-            {reportType === "lost" ? "Report Lost Item" : "Report Found Item"}
-          </h2>
-          <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", marginTop: 4 }}>
-            {reportType === "lost"
-              ? "Tell us about the item you lost. We'll try to find a match and notify you."
-              : "Upload a photo of the item you found. AI will auto-tag it and alert matching owners."}
-          </p>
+      {!hideHeader ? (
+        <div className="flex justify-between items-center flex-wrap gap-3 mb-5">
+          <div>
+            <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.6rem", margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
+              <i className={`fas ${reportType === "lost" ? "fa-flag" : "fa-box-open"}`} style={{ color: "var(--primary)" }}></i>
+              {reportType === "lost" ? "Report Lost Item" : "Report Found Item"}
+            </h2>
+            <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", marginTop: 4 }}>
+              {reportType === "lost"
+                ? "Tell us about the item you lost. We'll try to find a match and notify you."
+                : "Upload a photo of the item you found. AI will auto-tag it and alert matching owners."}
+            </p>
+          </div>
+          <div className="tab-switcher report-mode-switcher">
+            <button type="button" onClick={() => setReportType("lost")} className={reportType === "lost" ? "active" : ""}>
+              <span className="desktop-only-block">Report Lost</span>
+              <span className="mobile-only-block">Lost</span>
+            </button>
+            <button type="button" onClick={() => setReportType("found")} className={reportType === "found" ? "active" : ""}>
+              <span className="desktop-only-block">Report Found</span>
+              <span className="mobile-only-block">Found</span>
+            </button>
+          </div>
         </div>
-        <div className="tab-switcher report-mode-switcher">
-          <button type="button" onClick={() => setReportType("lost")} className={reportType === "lost" ? "active" : ""}>
-            <span className="desktop-only-block">Report Lost</span>
-            <span className="mobile-only-block">Lost</span>
-          </button>
+      ) : (
+        <div className="tab-switcher mb-5" style={{ width: "100%", maxWidth: "100%" }}>
           <button type="button" onClick={() => setReportType("found")} className={reportType === "found" ? "active" : ""}>
-            <span className="desktop-only-block">Report Found</span>
-            <span className="mobile-only-block">Found</span>
+            <i className="fas fa-cube mr-1"></i> Report Found Item
+          </button>
+          <button type="button" onClick={() => setReportType("lost")} className={reportType === "lost" ? "active" : ""}>
+            <i className="fas fa-search mr-1"></i> Report Lost Item
           </button>
         </div>
-      </div>
+      )}
 
       <div className="card" style={{ borderRadius: "var(--radius-xl)" }}>
         <div className="card-body mobile-compact-card-body" style={{ padding: "var(--space-6)" }}>

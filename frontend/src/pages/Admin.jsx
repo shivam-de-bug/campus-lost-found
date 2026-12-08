@@ -315,7 +315,7 @@ export default function Admin() {
               </div>
 
               {/* Chart + Recent Activity Split */}
-              <div className="grid gap-5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))" }}>
+              <div className="grid gap-5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))" }}>
                 <div className="card" style={{ padding: "var(--space-5)", gridColumn: "span 1" }}>
                   <div className="flex justify-between items-center flex-wrap gap-2 mb-4">
                     <h3 style={{ margin: 0, fontSize: "1rem", fontWeight: 700 }}>
@@ -890,7 +890,66 @@ export default function Admin() {
                 ))}
               </div>
 
-              <div className="grid grid-2">
+              <div className="grid gap-5" style={{ gridTemplateColumns: "minmax(0, 1.6fr) minmax(0, 1fr)", alignItems: "start" }}>
+                {/* Area Trend Chart */}
+                <div className="card" style={{ padding: "var(--space-6)" }}>
+                  <div className="flex justify-between items-center flex-wrap gap-2 mb-4">
+                    <h3 style={{ margin: 0, fontSize: "1rem", fontWeight: 700 }}>
+                      <i className="fas fa-chart-line mr-2" style={{ color: "#0f766e" }}></i>
+                      Reports &amp; Recoveries Over Time
+                    </h3>
+                    <div className="flex items-center gap-3" style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>
+                      <span><span style={{ display: "inline-block", width: 8, height: 8, borderRadius: "50%", background: "#0f766e", marginRight: 5 }} />Reports</span>
+                      <span><span style={{ display: "inline-block", width: 8, height: 8, borderRadius: "50%", background: "#2dd4bf", marginRight: 5 }} />Recovered</span>
+                    </div>
+                  </div>
+                  {(() => {
+                    const maxVal = Math.max(4, ...trendSeries.map((d) => Math.max(d.reported, d.recovered)));
+                    const w = 520;
+                    const h = 180;
+                    const padX = 28;
+                    const padY = 18;
+                    const stepX = (w - padX * 2) / Math.max(1, trendSeries.length - 1);
+                    const ptsRep = trendSeries.map((d, i) => `${padX + i * stepX},${h - padY - (d.reported / maxVal) * (h - padY * 2)}`).join(" ");
+                    const ptsRec = trendSeries.map((d, i) => `${padX + i * stepX},${h - padY - (d.recovered / maxVal) * (h - padY * 2)}`).join(" ");
+                    const areaRep = `${padX},${h - padY} ${ptsRep} ${padX + (trendSeries.length - 1) * stepX},${h - padY}`;
+                    return (
+                      <svg viewBox={`0 0 ${w} ${h + 22}`} style={{ width: "100%", height: "auto", display: "block" }}>
+                        <defs>
+                          <linearGradient id="trendsAreaTeal" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="#0f766e" stopOpacity="0.22" />
+                            <stop offset="100%" stopColor="#0f766e" stopOpacity="0.01" />
+                          </linearGradient>
+                        </defs>
+                        {[0, 0.5, 1].map((t, idx) => {
+                          const y = h - padY - t * (h - padY * 2);
+                          return (
+                            <g key={idx}>
+                              <line x1={padX} y1={y} x2={w - padX} y2={y} stroke="#e2e8f0" strokeDasharray="3 3" />
+                              <text x={4} y={y + 4} fontSize="10" fill="#94a3b8">{Math.round(t * maxVal)}</text>
+                            </g>
+                          );
+                        })}
+                        <polygon points={areaRep} fill="url(#trendsAreaTeal)" />
+                        <polyline fill="none" stroke="#0f766e" strokeWidth="2.4" points={ptsRep} />
+                        <polyline fill="none" stroke="#2dd4bf" strokeWidth="2.2" points={ptsRec} />
+                        {trendSeries.map((d, i) => {
+                          const cx = padX + i * stepX;
+                          const cyRep = h - padY - (d.reported / maxVal) * (h - padY * 2);
+                          const cyRec = h - padY - (d.recovered / maxVal) * (h - padY * 2);
+                          return (
+                            <g key={i}>
+                              <circle cx={cx} cy={cyRep} r="3.5" fill="#ffffff" stroke="#0f766e" strokeWidth="2" />
+                              <circle cx={cx} cy={cyRec} r="3.2" fill="#ffffff" stroke="#2dd4bf" strokeWidth="2" />
+                              <text x={cx} y={h + 8} textAnchor="middle" fontSize="10" fill="#64748b">{d.label}</text>
+                            </g>
+                          );
+                        })}
+                      </svg>
+                    );
+                  })()}
+                </div>
+
                 {/* Dynamic Donut Chart */}
                 <div className="card">
                   <div className="card-body" style={{ padding: "var(--space-6)" }}>
@@ -936,7 +995,9 @@ export default function Admin() {
                     </div>
                   </div>
                 </div>
+              </div>
 
+              <div className="grid grid-2" style={{ alignItems: "start" }}>
                 {/* Location Insights */}
                 <div className="card">
                   <div className="card-body" style={{ padding: "var(--space-6)" }}>
@@ -967,19 +1028,23 @@ export default function Admin() {
                     )}
                   </div>
                 </div>
-              </div>
 
               {analyticsData?.suggestions?.length > 0 && (
                 <div className="card" style={{ padding: "var(--space-5)", borderLeft: "4px solid #0f766e" }}>
-                  <h3 style={{ margin: "0 0 8px", fontSize: "0.95rem" }}>
+                  <h3 style={{ margin: "0 0 10px", fontSize: "0.95rem" }}>
                     <i className="fas fa-bolt" style={{ color: "#0f766e", marginRight: 8 }}></i>
                     Key Trends &amp; Recommendations
                   </h3>
-                  <ul style={{ margin: 0, paddingLeft: 18, fontSize: "0.84rem", color: "var(--text-secondary)" }}>
-                    {analyticsData.suggestions.map((s, idx) => <li key={idx} style={{ marginBottom: 4 }}>{s}</li>)}
-                  </ul>
+                  <div className="space-y-2">
+                    {analyticsData.suggestions.map((s, idx) => (
+                      <div key={idx} style={{ padding: "10px 12px", borderRadius: 10, background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", fontSize: "0.82rem", color: "var(--text-secondary)" }}>
+                        {s}
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
+              </div>
             </div>
           )}
 
@@ -1070,33 +1135,59 @@ export default function Admin() {
                 </div>
               </div>
 
-              <div className="card" style={{ padding: "var(--space-5)" }}>
-                <h3 style={{ margin: "0 0 14px", fontSize: "1rem", fontWeight: 700 }}>
-                  Generated Reports ({generatedReports.length})
-                </h3>
-                <div className="space-y-2">
-                  {generatedReports.map((rep) => (
-                    <div key={rep.id} className="flex items-center justify-between gap-3 flex-wrap" style={{ padding: "12px 14px", borderRadius: 12, border: "1px solid var(--border)", background: "var(--bg-surface)" }}>
-                      <div className="flex items-center gap-3">
-                        <i className="far fa-file-lines" style={{ color: "#0f766e", fontSize: "1.1rem" }}></i>
-                        <div>
-                          <div style={{ fontWeight: 700, fontSize: "0.86rem" }}>{rep.name}</div>
-                          <div style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>{rep.type} · {rep.range} · {rep.by}</div>
+              <div className="grid gap-5" style={{ gridTemplateColumns: "minmax(0, 1.8fr) minmax(0, 1fr)", alignItems: "start" }}>
+                <div className="card" style={{ padding: "var(--space-5)" }}>
+                  <h3 style={{ margin: "0 0 14px", fontSize: "1rem", fontWeight: 700 }}>
+                    Generated Reports ({generatedReports.length})
+                  </h3>
+                  <div className="space-y-2">
+                    {generatedReports.map((rep) => (
+                      <div key={rep.id} className="flex items-center justify-between gap-3 flex-wrap" style={{ padding: "12px 14px", borderRadius: 12, border: "1px solid var(--border)", background: "var(--bg-surface)" }}>
+                        <div className="flex items-center gap-3">
+                          <i className="far fa-file-lines" style={{ color: "#0f766e", fontSize: "1.1rem" }}></i>
+                          <div>
+                            <div style={{ fontWeight: 700, fontSize: "0.86rem" }}>{rep.name}</div>
+                            <div style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>{rep.type} · {rep.range} · {rep.by}</div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="badge badge-success">{rep.status}</span>
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadSystemReport(rep.name)}
+                            className="btn-secondary"
+                            style={{ padding: "6px 12px", fontSize: "0.75rem" }}
+                          >
+                            <i className="fas fa-download mr-1"></i>CSV
+                          </button>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <span className="badge badge-success">{rep.status}</span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="card" style={{ padding: "var(--space-5)" }}>
+                  <h3 style={{ margin: "0 0 14px", fontSize: "1rem", fontWeight: 700 }}>
+                    <i className="fas fa-download mr-2" style={{ color: "#0f766e" }}></i>Recent Exports
+                  </h3>
+                  <div className="space-y-3">
+                    {generatedReports.slice(0, 4).map((rep) => (
+                      <div key={`exp-${rep.id}`} className="flex items-center justify-between gap-2" style={{ padding: "8px 10px", borderRadius: 10, background: "var(--bg-surface)" }}>
+                        <div style={{ minWidth: 0 }}>
+                          <div className="truncate" style={{ fontWeight: 700, fontSize: "0.82rem" }}>{rep.name}.csv</div>
+                          <div style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>{rep.range}</div>
+                        </div>
                         <button
                           type="button"
                           onClick={() => handleDownloadSystemReport(rep.name)}
                           className="btn-secondary"
-                          style={{ padding: "6px 12px", fontSize: "0.75rem" }}
+                          style={{ padding: "4px 10px", fontSize: "0.72rem", flexShrink: 0 }}
                         >
-                          <i className="fas fa-download mr-1"></i>CSV
+                          CSV
                         </button>
                       </div>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>

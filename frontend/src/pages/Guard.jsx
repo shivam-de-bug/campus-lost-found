@@ -250,8 +250,18 @@ export default function Guard() {
 
         {/* Intake Tab */}
         {activeTab === "intake" && (
-          <div className="max-w-3xl mx-auto animate-slide-up">
+          <div className="space-y-4 animate-slide-up">
+            <div>
+              <h3 style={{ margin: 0, fontSize: "1.25rem", fontWeight: 700, display: "flex", alignItems: "center", gap: 8 }}>
+                <i className="fas fa-plus-circle" style={{ color: "#0f766e" }}></i>
+                Report Item Intake
+              </h3>
+              <p style={{ margin: "4px 0 0", fontSize: "0.84rem", color: "var(--text-muted)" }}>
+                Register a newly found or lost item at the gate.
+              </p>
+            </div>
             <ReportForm
+              hideHeader
               onSubmit={handleReportIntake}
               loading={loading}
               onCancel={() => setActiveTab("inventory")}
