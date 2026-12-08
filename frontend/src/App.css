@@ -843,19 +843,22 @@ select {
 /* ---- Toast ---- */
 .toast-container {
   position: fixed;
-  bottom: 80px;
-  right: var(--space-4);
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
   z-index: var(--z-toast);
   display: flex;
-  flex-direction: column-reverse;
-  gap: var(--space-3);
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
   pointer-events: none;
 }
 @media (max-width: 639px) {
   .toast-container {
+    top: 12px;
     right: var(--space-3);
     left: var(--space-3);
-    bottom: 76px;
+    transform: none;
   }
 }
 .toast {
@@ -863,35 +866,41 @@ select {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-xl);
-  border: 1px solid;
-  box-shadow: var(--shadow-lg);
-  animation: slideInRight var(--transition-base) ease-out;
-  min-width: 280px;
-  max-width: 420px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: #111827;
+  color: #f9fafb;
+  border: 1px solid #374151;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
+  animation: fadeIn var(--transition-fast) ease-out;
+  min-width: 260px;
+  max-width: 440px;
 }
 .toast-exit { animation: slideOutRight var(--transition-base) ease-in forwards; }
 .toast-success {
-  background: rgba(16,185,129,0.1);
-  border-color: rgba(16,185,129,0.2);
-  color: var(--success);
+  background: #111827;
+  border-color: #1f2937;
+  color: #f9fafb;
 }
+.toast-success .toast-icon { color: #34d399; }
 .toast-error {
-  background: rgba(239,68,68,0.1);
-  border-color: rgba(239,68,68,0.2);
-  color: var(--danger);
+  background: #111827;
+  border-color: #1f2937;
+  color: #f9fafb;
 }
+.toast-error .toast-icon { color: #f87171; }
 .toast-warning {
-  background: rgba(245,158,11,0.1);
-  border-color: rgba(245,158,11,0.2);
-  color: var(--warning);
+  background: #111827;
+  border-color: #1f2937;
+  color: #f9fafb;
 }
+.toast-warning .toast-icon { color: #fbbf24; }
 .toast-info {
-  background: rgba(59,130,246,0.1);
-  border-color: rgba(59,130,246,0.2);
-  color: var(--info);
+  background: #111827;
+  border-color: #1f2937;
+  color: #f9fafb;
 }
+.toast-info .toast-icon { color: #60a5fa; }
 .toast-icon { font-size: 1.1rem; flex-shrink: 0; }
 .toast-message { font-size: 0.85rem; font-weight: 600; flex: 1; }
 .toast-close {
