@@ -185,7 +185,7 @@ export default function RegistryPanel() {
         ctx.font = `700 ${Math.max(16, Math.round(labelH * 0.45))}px Inter, sans-serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        const label = `Scan if found · ${stickerItem.item_name || "404 Found"}`.slice(0, 28);
+        const label = `${stickerItem.item_name || "404 Found"}`.slice(0, 28);
         ctx.fillText(label, canvas.width / 2, sizePx + labelH * 0.45);
       }
 
@@ -232,7 +232,7 @@ export default function RegistryPanel() {
         <body>
           <div class="sticker">
             <img src="${qrUrl}" alt="QR Sticker" />
-            ${includeLabel ? `<div class="label">Scan if found · ${stickerItem.item_name || "404 Found"}</div>` : ""}
+            ${includeLabel ? `<div class="label">${stickerItem.item_name || "404 Found"}</div>` : ""}
           </div>
           <script>window.onload = () => { setTimeout(() => window.print(), 250); };</script>
         </body>
@@ -772,7 +772,7 @@ export default function RegistryPanel() {
                   />
                   {includeLabel && (
                     <div className="truncate" style={{ fontSize: "0.66rem", fontWeight: 700, color: "#0f172a", marginTop: 4 }}>
-                      Scan if found · {stickerItem.item_name || "404 Found"}
+                      {stickerItem.item_name || "404 Found"}
                     </div>
                   )}
                 </div>
