@@ -562,19 +562,56 @@ export default function RegistryPanel() {
       {/* In-Site QR Scanner Modal */}
       {scannerOpen && (
         <div className="modal-overlay" onClick={() => { stopCamera(); setScannerOpen(false); }}>
-          <div className="modal-card" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()}>
+          <div className="modal-card" style={{ maxWidth: 420, background: "#ffffff" }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <div>
-                <h3>In-Site QR Scanner</h3>
-                <p>Your campus identity will be logged to help the owner</p>
+                <h3>Scan QR Tag</h3>
+                <p>Align the QR sticker inside the frame</p>
               </div>
               <button className="modal-close" onClick={() => { stopCamera(); setScannerOpen(false); }}>
                 <i className="fas fa-times"></i>
               </button>
             </div>
             <div className="modal-body space-y-4">
-              <video ref={videoRef} style={{ width: "100%", borderRadius: 12, background: "#0f172a", maxHeight: 240, objectFit: "cover" }} muted playsInline />
-              {cameraError && <p style={{ fontSize: "0.78rem", color: "var(--warning)", margin: 0 }}>{cameraError}</p>}
+              <div className="qr-scanner-frame">
+                <video
+                  ref={videoRef}
+                  style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+                  muted
+                  playsInline
+                />
+                <div className="qr-scanner-overlay">
+                  <div className="qr-reticle">
+                    <span className="qr-corner tl" />
+                    <span className="qr-corner tr" />
+                    <span className="qr-corner bl" />
+                    <span className="qr-corner br" />
+                    <span className="qr-scan-line" />
+                  </div>
+                </div>
+                <div style={{
+                  position: "absolute",
+                  bottom: 10,
+                  left: "50%",
+                  transform: "translateX(-50%)",
+                  padding: "4px 12px",
+                  borderRadius: 999,
+                  background: "rgba(15, 23, 42, 0.7)",
+                  color: "#f8fafc",
+                  fontSize: "0.7rem",
+                  fontWeight: 600,
+                  whiteSpace: "nowrap",
+                  backdropFilter: "blur(6px)",
+                }}>
+                  <i className="fas fa-qrcode mr-1" style={{ color: "#2dd4bf" }}></i>
+                  Your campus identity is logged on scan
+                </div>
+              </div>
+              {cameraError && (
+                <p style={{ fontSize: "0.78rem", color: "#b45309", background: "#fffbeb", border: "1px solid #fde68a", padding: "8px 12px", borderRadius: 10, margin: 0 }}>
+                  {cameraError}
+                </p>
+              )}
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -591,9 +628,11 @@ export default function RegistryPanel() {
                   placeholder="Or paste QR token / URL..."
                   value={manualToken}
                   onChange={(e) => setManualToken(e.target.value)}
-                  style={{ flex: 1 }}
+                  style={{ flex: 1, minWidth: 0 }}
                 />
-                <button type="submit" className="btn-primary" style={{ padding: "0 16px" }}>Open</button>
+                <button type="submit" className="btn-primary" style={{ padding: "0 16px", background: "#0f766e", flexShrink: 0 }}>
+                  Open
+                </button>
               </form>
             </div>
           </div>

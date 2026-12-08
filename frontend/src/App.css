@@ -88,8 +88,8 @@
   /* Z-index */
   --z-header: 40;
   --z-nav: 45;
-  --z-modal: 50;
-  --z-toast: 60;
+  --z-modal: 1200;
+  --z-toast: 1300;
 }
 
 /* ---- Typography ---- */
@@ -2325,6 +2325,59 @@ input:focus, select:focus, textarea:focus {
   background: #f0fdfa;
   border-color: #0f766e;
   color: #0f766e;
+}
+
+.qr-scanner-frame {
+  position: relative;
+  width: 100%;
+  height: 260px;
+  border-radius: 16px;
+  overflow: hidden;
+  background: #0f172a;
+}
+
+.qr-scanner-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.qr-reticle {
+  position: relative;
+  width: 176px;
+  height: 176px;
+  box-shadow: 0 0 0 999px rgba(15, 23, 42, 0.36);
+  border-radius: 14px;
+}
+
+.qr-corner {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  border-color: #2dd4bf;
+  border-style: solid;
+}
+.qr-corner.tl { top: -2px; left: -2px; border-width: 3.5px 0 0 3.5px; border-top-left-radius: 10px; }
+.qr-corner.tr { top: -2px; right: -2px; border-width: 3.5px 3.5px 0 0; border-top-right-radius: 10px; }
+.qr-corner.bl { bottom: -2px; left: -2px; border-width: 0 0 3.5px 3.5px; border-bottom-left-radius: 10px; }
+.qr-corner.br { bottom: -2px; right: -2px; border-width: 0 3.5px 3.5px 0; border-bottom-right-radius: 10px; }
+
+.qr-scan-line {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #2dd4bf, transparent);
+  box-shadow: 0 0 8px rgba(45, 212, 191, 0.9);
+  animation: qrScanSweep 2.2s ease-in-out infinite;
+}
+
+@keyframes qrScanSweep {
+  0%, 100% { top: 14px; opacity: 0.7; }
+  50% { top: calc(100% - 16px); opacity: 1; }
 }
 
 @keyframes smoothFadeSlide {
