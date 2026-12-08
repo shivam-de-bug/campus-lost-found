@@ -247,24 +247,24 @@ export default function Home() {
               </div>
 
               {/* Filter Toolbar */}
-              <div className="grid gap-2" style={{ gridTemplateColumns: "minmax(160px, 1.4fr) repeat(3, minmax(110px, 1fr))" }}>
+              <div className="flex flex-wrap items-center gap-2">
                 <input
                   type="text"
                   placeholder="Search by keywords..."
                   value={feedFilter}
                   onChange={(e) => setFeedFilter(e.target.value)}
-                  style={{ padding: "8px 12px", fontSize: "0.8rem" }}
+                  style={{ flex: "1 1 180px", minWidth: 160, padding: "7px 12px", fontSize: "0.8rem" }}
                 />
-                <select value={locationFilter} onChange={(e) => setLocationFilter(e.target.value)} style={{ padding: "8px 10px", fontSize: "0.8rem" }}>
+                <select value={locationFilter} onChange={(e) => setLocationFilter(e.target.value)} style={{ width: "auto", padding: "7px 30px 7px 10px", fontSize: "0.8rem" }}>
                   <option value="">All Locations</option>
                   {uniqueLocations.map((loc) => <option key={loc} value={loc}>{loc}</option>)}
                 </select>
-                <select value={feedCategory} onChange={(e) => setFeedCategory(e.target.value)} style={{ padding: "8px 10px", fontSize: "0.8rem" }}>
+                <select value={feedCategory} onChange={(e) => setFeedCategory(e.target.value)} style={{ width: "auto", padding: "7px 30px 7px 10px", fontSize: "0.8rem" }}>
                   {["All", "Electronics", "Bottles", "ID Cards", "Bags", "Books", "Accessories", "Others"].map((c) => (
                     <option key={c} value={c}>{c === "All" ? "All Categories" : c}</option>
                   ))}
                 </select>
-                <select value={sortOrder} onChange={(e) => setSortOrder(e.target.value)} style={{ padding: "8px 10px", fontSize: "0.8rem" }}>
+                <select value={sortOrder} onChange={(e) => setSortOrder(e.target.value)} style={{ width: "auto", padding: "7px 30px 7px 10px", fontSize: "0.8rem" }}>
                   <option value="newest">Newest First</option>
                   <option value="oldest">Oldest First</option>
                 </select>
