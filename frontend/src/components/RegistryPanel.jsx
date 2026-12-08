@@ -24,7 +24,21 @@ export default function RegistryPanel() {
   // Download / Print QR Sticker Modal
   const [stickerItem, setStickerItem] = useState(null);
   const [stickerMm, setStickerMm] = useState(25);
+  const [stickerHeightMm, setStickerHeightMm] = useState(25);
+  const [lockAspect, setLockAspect] = useState(true);
   const [includeLabel, setIncludeLabel] = useState(true);
+
+  const updateWidthMm = (val) => {
+    const clean = Math.max(15, Math.min(120, Number(val) || 25));
+    setStickerMm(clean);
+    if (lockAspect) setStickerHeightMm(clean);
+  };
+
+  const updateHeightMm = (val) => {
+    const clean = Math.max(15, Math.min(120, Number(val) || 25));
+    setStickerHeightMm(clean);
+    if (lockAspect) setStickerMm(clean);
+  };
 
   // In-Site QR Scanner Modal
   const [scannerOpen, setScannerOpen] = useState(false);
@@ -150,20 +164,22 @@ export default function RegistryPanel() {
 
   const downloadSizedSticker = async () => {
     if (!stickerItem) return;
-    const mm = Math.max(15, Math.min(120, Number(stickerMm) || 25));
+    const wMm = Math.max(15, Math.min(120, Number(stickerMm) || 25));
+    const hMm = Math.max(15, Math.min(120, Number(lockAspect ? wMm : stickerHeightMm) || wMm));
     const dpi = 300;
-    const sizePx = Math.round((mm / 25.4) * dpi);
-    const labelH = includeLabel ? Math.round(sizePx * 0.2) : 0;
+    const widthPx = Math.round((wMm / 25.4) * dpi);
+    const heightPx = Math.round((hMm / 25.4) * dpi);
+    const labelH = includeLabel ? Math.round(Math.min(widthPx, heightPx) * 0.2) : 0;
     const canvas = document.createElement("canvas");
-    canvas.width = sizePx;
-    canvas.height = sizePx + labelH;
+    canvas.width = widthPx;
+    canvas.height = heightPx + labelH;
     const ctx = canvas.getContext("2d");
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
     // Subtle cut border
     ctx.strokeStyle = "#cbd5e1";
-    ctx.lineWidth = Math.max(2, Math.round(sizePx * 0.01));
+    ctx.lineWidth = Math.max(2, Math.round(Math.min(widthPx, heightPx) * 0.01));
     ctx.setLineDash([6, 4]);
     ctx.strokeRect(2, 2, canvas.width - 4, canvas.height - 4);
     ctx.setLineDash([]);
@@ -176,9 +192,13 @@ export default function RegistryPanel() {
         img.onerror = reject;
         img.src = API.getQrPngUrl(stickerItem.qr_token);
       });
-      const pad = Math.round(sizePx * 0.07);
+      const qrBox = Math.min(widthPx, heightPx);
+      const pad = Math.round(qrBox * 0.07);
+      const drawSize = qrBox - pad * 2;
+      const offsetX = Math.round((widthPx - drawSize) / 2);
+      const offsetY = Math.round((heightPx - drawSize) / 2);
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(img, pad, pad, sizePx - pad * 2, sizePx - pad * 2);
+      ctx.drawImage(img, offsetX, offsetY, drawSize, drawSize);
 
       if (includeLabel) {
         ctx.fillStyle = "#0f172a";
@@ -186,14 +206,14 @@ export default function RegistryPanel() {
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         const label = `${stickerItem.item_name || "404 Found"}`.slice(0, 28);
-        ctx.fillText(label, canvas.width / 2, sizePx + labelH * 0.45);
+        ctx.fillText(label, canvas.width / 2, heightPx + labelH * 0.45);
       }
 
       const link = document.createElement("a");
-      link.download = `qr-sticker-${stickerItem.qr_token}-${mm}mm.png`;
+      link.download = `qr-sticker-${stickerItem.qr_token}-${wMm}x${hMm}mm.png`;
       link.href = canvas.toDataURL("image/png");
       link.click();
-      toast.success(`Downloaded ${mm}×${mm}mm QR sticker!`);
+      toast.success(`Downloaded ${wMm}×${hMm}mm QR sticker!`);
     } catch {
       window.open(API.getQrPngUrl(stickerItem.qr_token), "_blank");
     }
@@ -201,7 +221,8 @@ export default function RegistryPanel() {
 
   const printSizedSticker = () => {
     if (!stickerItem) return;
-    const mm = Math.max(15, Math.min(120, Number(stickerMm) || 25));
+    const wMm = Math.max(15, Math.min(120, Number(stickerMm) || 25));
+    const hMm = Math.max(15, Math.min(120, Number(lockAspect ? wMm : stickerHeightMm) || wMm));
     const qrUrl = API.getQrPngUrl(stickerItem.qr_token);
     const win = window.open("", "_blank", "width=460,height=520");
     if (!win) {
@@ -217,16 +238,21 @@ export default function RegistryPanel() {
             @page { margin: 8mm; }
             body { margin: 0; font-family: Arial, sans-serif; display: flex; flex-direction: column; align-items: center; padding: 12mm; }
             .sticker {
-              width: ${mm}mm;
+              width: ${wMm}mm;
+              min-height: ${hMm}mm;
               border: 1px dashed #94a3b8;
               border-radius: 2mm;
               padding: 1.5mm;
               box-sizing: border-box;
               text-align: center;
               background: #fff;
+              display: flex;
+              flex-direction: column;
+              align-items: center;
+              justify-content: center;
             }
-            .sticker img { width: 100%; aspect-ratio: 1 / 1; display: block; image-rendering: pixelated; }
-            .label { font-size: ${Math.max(6, Math.round(mm * 0.22))}pt; font-weight: 700; color: #0f172a; margin-top: 1mm; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+            .sticker img { width: 100%; max-height: ${Math.max(12, hMm - 3)}mm; object-fit: contain; display: block; image-rendering: pixelated; }
+            .label { font-size: ${Math.max(6, Math.round(Math.min(wMm, hMm) * 0.22))}pt; font-weight: 700; color: #0f172a; margin-top: 1mm; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
           </style>
         </head>
         <body>
@@ -745,110 +771,390 @@ export default function RegistryPanel() {
 
       {/* Download / Print Sized QR Sticker Modal */}
       {stickerItem && createPortal(
-        <div className="modal-overlay" onClick={() => setStickerItem(null)}>
-          <div className="modal-card" style={{ maxWidth: 420, background: "#ffffff" }} onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <div>
-                <h3>Download QR Sticker</h3>
-                <p>Choose compact physical dimensions to paste on objects</p>
-              </div>
-              <button className="modal-close" onClick={() => setStickerItem(null)}>
-                <i className="fas fa-times"></i>
-              </button>
-            </div>
-            <div className="modal-body space-y-4">
-              <div style={{
-                display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center",
-                padding: 16, borderRadius: 14, background: "#f8fafc", border: "1px dashed #cbd5e1"
-              }}>
-                <div style={{
-                  padding: 8, background: "#ffffff", border: "1px dashed #94a3b8", borderRadius: 8,
-                  textAlign: "center", width: Math.min(180, Math.max(84, stickerMm * 3))
-                }}>
-                  <img
-                    src={API.getQrPngUrl(stickerItem.qr_token)}
-                    alt="QR Sticker Preview"
-                    style={{ width: "100%", aspectRatio: "1 / 1", display: "block", imageRendering: "pixelated" }}
-                  />
-                  {includeLabel && (
-                    <div className="truncate" style={{ fontSize: "0.66rem", fontWeight: 700, color: "#0f172a", marginTop: 4 }}>
-                      {stickerItem.item_name || "404 Found"}
-                    </div>
-                  )}
-                </div>
-                <span style={{ fontSize: "0.72rem", color: "var(--text-muted)", marginTop: 8 }}>
-                  Print size: <strong>{stickerMm} × {stickerMm} mm</strong> ({(stickerMm / 10).toFixed(1)} cm)
+        <div
+          className="modal-overlay"
+          style={{ background: "rgba(15, 23, 42, 0.48)", backdropFilter: "blur(3px)" }}
+          onClick={() => setStickerItem(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              width: "100%",
+              maxWidth: 780,
+              maxHeight: "92vh",
+              background: "#ffffff",
+              borderRadius: 20,
+              border: "1px solid #e2e8f0",
+              boxShadow: "0 24px 60px rgba(15, 23, 42, 0.18)",
+              overflow: "hidden",
+              display: "flex",
+              flexDirection: "column",
+            }}
+          >
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+                overflowY: "auto",
+              }}
+            >
+              {/* Left Preview Column */}
+              <div
+                style={{
+                  background: "linear-gradient(155deg, #f0fdfa 0%, #e6f7f5 55%, #f8fafc 100%)",
+                  padding: "28px 24px",
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 20,
+                  borderRight: "1px solid #e2e8f0",
+                }}
+              >
+                <span
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 6,
+                    padding: "5px 12px",
+                    borderRadius: 999,
+                    background: "rgba(255, 255, 255, 0.85)",
+                    border: "1px solid #ccfbf1",
+                    color: "#0f766e",
+                    fontSize: "0.76rem",
+                    fontWeight: 600,
+                  }}
+                >
+                  <i className="fas fa-eye"></i> Sticker Preview
                 </span>
+
+                {/* Corner-bracketed preview stage */}
+                <div style={{ position: "relative", padding: 18 }}>
+                  {/* 4 Corner Crop Marks */}
+                  <span style={{ position: "absolute", top: 0, left: 0, width: 16, height: 16, borderTop: "2px solid #99f6e4", borderLeft: "2px solid #99f6e4", borderTopLeftRadius: 6 }} />
+                  <span style={{ position: "absolute", top: 0, right: 0, width: 16, height: 16, borderTop: "2px solid #99f6e4", borderRight: "2px solid #99f6e4", borderTopRightRadius: 6 }} />
+                  <span style={{ position: "absolute", bottom: 0, left: 0, width: 16, height: 16, borderBottom: "2px solid #99f6e4", borderLeft: "2px solid #99f6e4", borderBottomLeftRadius: 6 }} />
+                  <span style={{ position: "absolute", bottom: 0, right: 0, width: 16, height: 16, borderBottom: "2px solid #99f6e4", borderRight: "2px solid #99f6e4", borderBottomRightRadius: 6 }} />
+
+                  <div
+                    style={{
+                      padding: 14,
+                      background: "#ffffff",
+                      borderRadius: 16,
+                      boxShadow: "0 14px 30px rgba(15, 118, 110, 0.1)",
+                      border: "1px solid #e2e8f0",
+                      textAlign: "center",
+                      width: Math.min(200, Math.max(124, stickerMm * 3.8)),
+                    }}
+                  >
+                    <img
+                      src={API.getQrPngUrl(stickerItem.qr_token)}
+                      alt="QR Sticker Preview"
+                      style={{ width: "100%", aspectRatio: "1 / 1", display: "block", imageRendering: "pixelated" }}
+                    />
+                    {includeLabel && (
+                      <div
+                        className="truncate"
+                        style={{ fontSize: "0.86rem", fontWeight: 700, color: "#0f172a", marginTop: 8 }}
+                      >
+                        {stickerItem.item_name || "404 Found"}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div style={{ textAlign: "center" }}>
+                  <span
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 6,
+                      padding: "5px 14px",
+                      borderRadius: 999,
+                      background: "#ffffff",
+                      border: "1px solid #e2e8f0",
+                      fontSize: "0.78rem",
+                      fontWeight: 600,
+                      color: "#0f172a",
+                    }}
+                  >
+                    <i className="fas fa-ruler-combined" style={{ color: "#0f766e", fontSize: "0.75rem" }}></i>
+                    {stickerMm} × {lockAspect ? stickerMm : stickerHeightMm} mm
+                  </span>
+                  <div style={{ fontSize: "0.7rem", color: "#64748b", marginTop: 6 }}>
+                    Actual print size ({(stickerMm / 10).toFixed(1)} × {((lockAspect ? stickerMm : stickerHeightMm) / 10).toFixed(1)} cm)
+                  </div>
+                </div>
               </div>
 
-              <div>
-                <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, marginBottom: 8 }}>
-                  Quick Sticker Size
-                </label>
-                <div className="grid gap-2" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
-                  {[
-                    { mm: 20, label: "20 mm", sub: "Keys / Buds" },
-                    { mm: 25, label: "25 mm", sub: "Bottle / Card" },
-                    { mm: 40, label: "40 mm", sub: "Laptop / Bag" },
-                  ].map((preset) => (
+              {/* Right Customization Column */}
+              <div style={{ padding: "24px 24px 20px", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 20 }}>
+                <div className="space-y-5">
+                  {/* Title + Close */}
+                  <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                      <div
+                        style={{
+                          width: 42,
+                          height: 42,
+                          borderRadius: 12,
+                          background: "#e6f7f5",
+                          color: "#0f766e",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          fontSize: "1.15rem",
+                          flexShrink: 0,
+                        }}
+                      >
+                        <i className="fas fa-qrcode"></i>
+                      </div>
+                      <div>
+                        <h3 style={{ margin: 0, fontSize: "1.15rem", fontWeight: 800, color: "#0f172a" }}>
+                          Download QR Sticker
+                        </h3>
+                        <p style={{ margin: "2px 0 0", fontSize: "0.78rem", color: "#64748b" }}>
+                          Customize your sticker before downloading or printing.
+                        </p>
+                      </div>
+                    </div>
                     <button
-                      key={preset.mm}
                       type="button"
-                      onClick={() => setStickerMm(preset.mm)}
-                      className={stickerMm === preset.mm ? "btn-primary" : "btn-secondary"}
+                      onClick={() => setStickerItem(null)}
                       style={{
-                        padding: "8px 6px", fontSize: "0.76rem", flexDirection: "column", gap: 2,
-                        background: stickerMm === preset.mm ? "#0f766e" : undefined
+                        width: 30,
+                        height: 30,
+                        borderRadius: 8,
+                        border: "1px solid #e2e8f0",
+                        background: "#ffffff",
+                        color: "#64748b",
+                        cursor: "pointer",
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
                       }}
                     >
-                      <span>{preset.label}</span>
-                      <span style={{ fontSize: "0.62rem", opacity: 0.85 }}>{preset.sub}</span>
+                      <i className="fas fa-times"></i>
                     </button>
-                  ))}
-                </div>
-              </div>
+                  </div>
 
-              <div className="flex items-center gap-3">
-                <div style={{ flex: 1 }}>
-                  <label style={{ display: "block", fontSize: "0.74rem", fontWeight: 700, marginBottom: 4 }}>
-                    Custom Width/Height (mm)
-                  </label>
-                  <input
-                    type="number"
-                    min="15"
-                    max="120"
-                    value={stickerMm}
-                    onChange={(e) => setStickerMm(Number(e.target.value) || 25)}
-                  />
-                </div>
-                <label className="flex items-center gap-2" style={{ fontSize: "0.78rem", fontWeight: 600, cursor: "pointer", paddingTop: 18 }}>
-                  <input
-                    type="checkbox"
-                    checked={includeLabel}
-                    onChange={(e) => setIncludeLabel(e.target.checked)}
-                    style={{ width: "auto" }}
-                  />
-                  Include Label
-                </label>
-              </div>
+                  {/* Select Sticker Size */}
+                  <div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 7, fontSize: "0.82rem", fontWeight: 700, color: "#0f172a", marginBottom: 10 }}>
+                      <i className="fas fa-expand-arrows-alt" style={{ color: "#0f766e" }}></i>
+                      Select Sticker Size
+                    </div>
+                    <div className="grid gap-2.5" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
+                      {[
+                        { mm: 20, label: "20 mm", sub: "Keys / Buds", icon: "fa-key" },
+                        { mm: 25, label: "25 mm", sub: "Bottle / Card", icon: "fa-bottle-water" },
+                        { mm: 40, label: "40 mm", sub: "Laptop / Bag", icon: "fa-laptop" },
+                      ].map((preset) => {
+                        const active = stickerMm === preset.mm && (!lockAspect ? stickerHeightMm === preset.mm : true);
+                        return (
+                          <button
+                            key={preset.mm}
+                            type="button"
+                            onClick={() => {
+                              setStickerMm(preset.mm);
+                              setStickerHeightMm(preset.mm);
+                            }}
+                            style={{
+                              position: "relative",
+                              padding: "12px 8px",
+                              borderRadius: 12,
+                              border: active ? "1.5px solid #0f766e" : "1px solid #e2e8f0",
+                              background: active ? "#f0fdfa" : "#ffffff",
+                              color: "#0f172a",
+                              display: "flex",
+                              flexDirection: "column",
+                              alignItems: "center",
+                              gap: 4,
+                              cursor: "pointer",
+                            }}
+                          >
+                            {active && (
+                              <span
+                                style={{
+                                  position: "absolute",
+                                  top: 6,
+                                  right: 6,
+                                  width: 16,
+                                  height: 16,
+                                  borderRadius: "50%",
+                                  background: "#0f766e",
+                                  color: "#ffffff",
+                                  fontSize: "0.55rem",
+                                  display: "flex",
+                                  alignItems: "center",
+                                  justifyContent: "center",
+                                }}
+                              >
+                                <i className="fas fa-check"></i>
+                              </span>
+                            )}
+                            <i className={`fas ${preset.icon}`} style={{ color: active ? "#0f766e" : "#64748b", fontSize: "0.95rem", marginBottom: 2 }}></i>
+                            <span style={{ fontSize: "0.82rem", fontWeight: 700 }}>{preset.label}</span>
+                            <span style={{ fontSize: "0.68rem", color: "#64748b" }}>{preset.sub}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
 
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={downloadSizedSticker}
-                  className="btn-primary flex-1"
-                  style={{ padding: "10px 14px", background: "#0f766e" }}
+                  {/* Custom Dimensions */}
+                  <div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 7, fontSize: "0.82rem", fontWeight: 700, color: "#0f172a", marginBottom: 8 }}>
+                      <i className="fas fa-up-right-and-down-left-from-center" style={{ color: "#0f766e" }}></i>
+                      Custom Dimensions
+                    </div>
+                    <div style={{ display: "flex", alignItems: "flex-end", gap: 10 }}>
+                      <div style={{ flex: 1 }}>
+                        <label style={{ display: "block", fontSize: "0.7rem", color: "#64748b", marginBottom: 4 }}>
+                          Width (mm)
+                        </label>
+                        <input
+                          type="number"
+                          min="15"
+                          max="120"
+                          value={stickerMm}
+                          onChange={(e) => updateWidthMm(e.target.value)}
+                          style={{ borderRadius: 10, padding: "8px 10px" }}
+                        />
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = !lockAspect;
+                          setLockAspect(next);
+                          if (next) setStickerHeightMm(stickerMm);
+                        }}
+                        title={lockAspect ? "Aspect ratio locked" : "Aspect ratio unlocked"}
+                        style={{
+                          width: 34,
+                          height: 36,
+                          borderRadius: 10,
+                          border: "none",
+                          background: lockAspect ? "#ccfbf1" : "#f1f5f9",
+                          color: lockAspect ? "#0f766e" : "#64748b",
+                          cursor: "pointer",
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          flexShrink: 0,
+                        }}
+                      >
+                        <i className={`fas ${lockAspect ? "fa-lock" : "fa-lock-open"}`} style={{ fontSize: "0.8rem" }}></i>
+                      </button>
+
+                      <div style={{ flex: 1 }}>
+                        <label style={{ display: "block", fontSize: "0.7rem", color: "#64748b", marginBottom: 4 }}>
+                          Height (mm)
+                        </label>
+                        <input
+                          type="number"
+                          min="15"
+                          max="120"
+                          value={lockAspect ? stickerMm : stickerHeightMm}
+                          onChange={(e) => updateHeightMm(e.target.value)}
+                          style={{ borderRadius: 10, padding: "8px 10px" }}
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Include Sticker Label Toggle */}
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 12,
+                      paddingTop: 6,
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
+                      <i className="fas fa-tag" style={{ color: "#0f766e", marginTop: 3 }}></i>
+                      <div>
+                        <div style={{ fontSize: "0.84rem", fontWeight: 700, color: "#0f172a" }}>
+                          Include Sticker Label
+                        </div>
+                        <div style={{ fontSize: "0.72rem", color: "#64748b" }}>
+                          Show item name below the QR code.
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={includeLabel}
+                      onClick={() => setIncludeLabel((v) => !v)}
+                      style={{
+                        width: 44,
+                        height: 24,
+                        borderRadius: 999,
+                        border: "none",
+                        background: includeLabel ? "#0f766e" : "#cbd5e1",
+                        position: "relative",
+                        cursor: "pointer",
+                        transition: "background 0.2s ease",
+                        flexShrink: 0,
+                      }}
+                    >
+                      <span
+                        style={{
+                          position: "absolute",
+                          top: 3,
+                          left: includeLabel ? 23 : 3,
+                          width: 18,
+                          height: 18,
+                          borderRadius: "50%",
+                          background: "#ffffff",
+                          boxShadow: "0 1px 3px rgba(0,0,0,0.2)",
+                          transition: "left 0.2s ease",
+                        }}
+                      />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Footer Bar */}
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 10,
+                    paddingTop: 14,
+                    borderTop: "1px solid #f1f5f9",
+                    flexWrap: "wrap",
+                  }}
                 >
-                  <i className="fas fa-download mr-1"></i> Download PNG
-                </button>
-                <button
-                  type="button"
-                  onClick={printSizedSticker}
-                  className="btn-secondary"
-                  style={{ padding: "10px 14px" }}
-                >
-                  <i className="fas fa-print mr-1"></i> Print
-                </button>
+                  <span style={{ fontSize: "0.72rem", color: "#64748b", display: "flex", alignItems: "center", gap: 6 }}>
+                    <i className="fas fa-info-circle"></i>
+                    High-resolution PNG · Print-ready
+                  </span>
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <button
+                      type="button"
+                      onClick={printSizedSticker}
+                      className="btn-secondary"
+                      style={{ padding: "9px 14px", borderRadius: 10 }}
+                    >
+                      <i className="fas fa-print mr-1"></i> Print
+                    </button>
+                    <button
+                      type="button"
+                      onClick={downloadSizedSticker}
+                      className="btn-primary"
+                      style={{ padding: "9px 16px", borderRadius: 10, background: "#0f766e" }}
+                    >
+                      <i className="fas fa-download mr-1"></i> Download PNG
+                    </button>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
