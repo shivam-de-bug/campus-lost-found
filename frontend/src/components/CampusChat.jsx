@@ -56,16 +56,7 @@ export default function CampusChat({ portalRole = "" }) {
       const d = await API.getChatThreads();
       const threads = d.threads || [];
       setChatThreads(threads);
-      if (threads.length > 0 && !activeThreadRef.current) {
-        const first = threads[0];
-        activeThreadRef.current = first.thread_id;
-        setActiveThread(first.thread_id);
-        markThreadSeen(first.thread_id, first.count || 0);
-        try {
-          const msgs = await API.getChatMessages(first.thread_id);
-          setChatMessages(msgs.messages || []);
-        } catch {}
-      } else if (activeThreadRef.current) {
+      if (activeThreadRef.current) {
         const cur = threads.find((t) => t.thread_id === activeThreadRef.current);
         if (cur) markThreadSeen(cur.thread_id, cur.count || 0);
       }
@@ -122,12 +113,12 @@ export default function CampusChat({ portalRole = "" }) {
   const formatThreadTitle = (thread) => {
     if (!thread) return "Campus Desk";
     const tid = thread.thread_id || "";
-    if (currentUser.role === "student" || !currentUser.role) {
+    if (effectiveRole === "student" || !effectiveRole) {
       if (tid.startsWith("guard_")) return "Security Guard (Direct)";
       if (tid.startsWith("admin_") || tid.startsWith("support_")) return "Campus Admin (Direct)";
       if (tid === "gate_desk") return "Gate 1 Guard Desk";
     }
-    return thread.name;
+    return (thread.name || "").replace(/^(Guard|Admin|Support):\s*/i, "");
   };
 
   const formatDayLabel = (ts) => {
@@ -384,6 +375,41 @@ export default function CampusChat({ portalRole = "" }) {
 
         {/* Right Window: Active Chat */}
         <div className="chat-window-pane">
+          {!activeThread ? (
+            <div style={{
+              flex: 1,
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              padding: 32,
+              background: "#f8fafc",
+              textAlign: "center",
+              color: "#64748b",
+            }}>
+              <div style={{
+                width: 64,
+                height: 64,
+                borderRadius: "50%",
+                background: "#e6f7f5",
+                color: "#008069",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontSize: "1.6rem",
+                marginBottom: 14,
+              }}>
+                <i className="fas fa-comments"></i>
+              </div>
+              <h3 style={{ margin: "0 0 6px", fontSize: "1.05rem", fontWeight: 700, color: "#0f172a" }}>
+                Select a conversation
+              </h3>
+              <p style={{ margin: 0, fontSize: "0.82rem", maxWidth: 280 }}>
+                Choose a chat from the left list{isStaff ? " or click New Chat" : ""} to start messaging.
+              </p>
+            </div>
+          ) : (
+            <>
           {/* WhatsApp Header */}
           <div style={{ padding: "10px 16px", borderBottom: "1px solid #e9edef", display: "flex", alignItems: "center", gap: 12, background: "#f0f2f5" }}>
             <button onClick={() => setMobileChatView("list")} className="chat-back-btn">
@@ -753,6 +779,8 @@ export default function CampusChat({ portalRole = "" }) {
               <i className={`fas ${editingMsg ? "fa-check" : "fa-paper-plane"}`}></i>
             </button>
           </form>
+            </>
+          )}
         </div>
       </div>
 

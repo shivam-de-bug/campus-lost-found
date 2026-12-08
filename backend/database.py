@@ -573,7 +573,7 @@ class DatabaseManager:
                 """)
                 threads = [r["thread_id"] for r in cursor.fetchall()]
                 if "gate_desk" not in threads:
-                    threads.insert(0, "gate_desk")
+                    threads.append("gate_desk")
                 return threads
             elif role == "admin":
                 cursor.execute("""
@@ -585,7 +585,7 @@ class DatabaseManager:
                 """)
                 threads = [r["thread_id"] for r in cursor.fetchall()]
                 if "admin_desk" not in threads:
-                    threads.insert(0, "admin_desk")
+                    threads.append("admin_desk")
                 return threads
             else:
                 guard_thread = f"guard_{user_email}"
