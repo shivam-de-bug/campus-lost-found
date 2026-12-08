@@ -831,6 +831,16 @@ def start_claim_verification(req: ClaimStartRequest, user: dict = Depends(get_cu
         raise HTTPException(status_code=404, detail="Item not found")
     if item.get("reported_by") == user["email"]:
         raise HTTPException(status_code=403, detail="You cannot claim an item that you reported")
+
+    prior_claims = [
+        c for c in db.get_claim_verifications(item_filename=req.item_filename)
+        if c.get("claimant_email") == user["email"] and c.get("recommendation") != "pending"
+    ]
+    if prior_claims:
+        raise HTTPException(
+            status_code=403,
+            detail="You have already attempted the AI interview for this item. Please claim it by meeting an Admin or Security Guard in person with your campus ID.",
+        )
     questions = vlm.generate_verification_questions(item)
     claim_id = db.create_claim_verification({
         "item_filename": req.item_filename,

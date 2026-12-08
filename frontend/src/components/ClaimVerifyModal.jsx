@@ -4,7 +4,8 @@ import { useToast } from "./ToastContext";
 
 export default function ClaimVerifyModal({ item, onClose, onSubmitted }) {
   const toast = useToast();
-  const [step, setStep] = useState("init"); // init -> questions -> result
+  const [step, setStep] = useState("init"); // init -> questions -> result | blocked
+  const [blockedReason, setBlockedReason] = useState("");
   const [claimId, setClaimId] = useState(null);
   const [questions, setQuestions] = useState([]);
   const [answers, setAnswers] = useState([]);
@@ -20,7 +21,12 @@ export default function ClaimVerifyModal({ item, onClose, onSubmitted }) {
       setAnswers((data.questions || []).map(() => ""));
       setStep("questions");
     } catch (err) {
-      toast.error(err.message);
+      if ((err.message || "").toLowerCase().includes("already attempted") || (err.message || "").toLowerCase().includes("guard")) {
+        setBlockedReason(err.message);
+        setStep("blocked");
+      } else {
+        toast.error(err.message);
+      }
     } finally {
       setLoading(false);
     }
@@ -40,7 +46,12 @@ export default function ClaimVerifyModal({ item, onClose, onSubmitted }) {
       toast.success("Claim submitted for Admin review!");
       if (onSubmitted) onSubmitted();
     } catch (err) {
-      toast.error(err.message);
+      if ((err.message || "").toLowerCase().includes("already attempted") || (err.message || "").toLowerCase().includes("guard")) {
+        setBlockedReason(err.message);
+        setStep("blocked");
+      } else {
+        toast.error(err.message);
+      }
     } finally {
       setLoading(false);
     }
@@ -98,22 +109,48 @@ export default function ClaimVerifyModal({ item, onClose, onSubmitted }) {
             </form>
           )}
 
+          {step === "blocked" && (
+            <div className="space-y-4">
+              <div style={{
+                padding: 16,
+                borderRadius: 12,
+                background: "#fef2f2",
+                border: "1px solid #fecaca",
+                color: "#991b1b",
+              }}>
+                <p style={{ margin: 0, fontWeight: 700, fontSize: "0.95rem" }}>
+                  <i className="fas fa-user-shield mr-2"></i>In-Person Verification Required
+                </p>
+                <p style={{ margin: "6px 0 0", fontSize: "0.85rem", lineHeight: 1.5 }}>
+                  {blockedReason || "You have already attempted the AI interview for this item. Please claim it by meeting an Admin or Security Guard in person with your campus ID."}
+                </p>
+              </div>
+              <button onClick={onClose} className="btn-primary btn-full" style={{ background: "#0f766e" }}>Close</button>
+            </div>
+          )}
+
           {step === "result" && result && (
             <div className="space-y-4">
               <div style={{
                 padding: 14,
                 borderRadius: 12,
-                background: result.auto_approved ? "var(--success-subtle)" : "rgba(59,130,246,0.1)",
-                border: result.auto_approved ? "1px solid var(--success)" : "1px solid rgba(59,130,246,0.3)"
+                background: result.auto_approved ? "var(--success-subtle)" : result.recommendation === "reject" ? "#fef2f2" : "rgba(59,130,246,0.1)",
+                border: result.auto_approved ? "1px solid var(--success)" : result.recommendation === "reject" ? "1px solid #fecaca" : "1px solid rgba(59,130,246,0.3)"
               }}>
-                <p style={{ margin: 0, fontWeight: 700 }}>
-                  {result.auto_approved ? "Auto-Approved (≥ 90% Gate)" : `Agent Assessment: ${String(result.recommendation || "").toUpperCase()}`} ({Math.round((result.confidence || 0) * 100)}% confidence)
+                <p style={{ margin: 0, fontWeight: 700, color: result.recommendation === "reject" ? "#991b1b" : "inherit" }}>
+                  {result.auto_approved
+                    ? "Auto-Approved (≥ 90% Gate)"
+                    : result.recommendation === "reject"
+                    ? "AI Interview Not Passed"
+                    : `Agent Assessment: ${String(result.recommendation || "").toUpperCase()}`} ({Math.round((result.confidence || 0) * 100)}% confidence)
                 </p>
                 <p style={{ margin: "6px 0 0", fontSize: "0.85rem", color: "var(--text-secondary)" }}>{result.reasoning}</p>
               </div>
-              <p style={{ fontSize: "0.8rem", color: "var(--text-muted)" }}>
+              <p style={{ fontSize: "0.82rem", color: result.recommendation === "reject" ? "#991b1b" : "var(--text-muted)", fontWeight: result.recommendation === "reject" ? 600 : 400 }}>
                 {result.auto_approved
                   ? "Your claim passed the 90% confidence gate! Please visit the Security Desk with your student ID for physical handover."
+                  : result.recommendation === "reject"
+                  ? "Since the AI interview was not passed, please claim this item in person by meeting an Admin or Security Guard with your campus ID."
                   : "Your claim is below the 90% auto-approve threshold and has been routed to the Campus Admin for final review."}
               </p>
               <button onClick={onClose} className="btn-secondary btn-full">Done</button>
