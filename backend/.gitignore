@@ -24,6 +24,9 @@ Thumbs.db
 # Data (generated during runtime)
 found_items/
 lost_items/
+registry_items/
+database.db
+database.db-*
 *.index
 found_items.index
 

@@ -26,6 +26,12 @@ export default function Guard() {
   const [actionLoading, setActionLoading] = useState(false);
 
   const [stats, setStats] = useState({ held: 0, claimed: 0 });
+  const [invQuery, setInvQuery] = useState("");
+  const [invCategory, setInvCategory] = useState("All");
+  const [invLocation, setInvLocation] = useState("All");
+  const [logQuery, setLogQuery] = useState("");
+  const [logCategory, setLogCategory] = useState("All");
+  const [logLocation, setLogLocation] = useState("All");
 
   useEffect(() => { loadInventory(); }, []);
 
@@ -44,33 +50,56 @@ export default function Guard() {
     } finally { setLoading(false); }
   };
 
-  const handleReportFound = async (formData, reportFile) => {
-    if (!reportFile || !formData.location || !formData.contact) {
-      toast.warning("Please fill all required fields");
-      return;
+  const handleReportIntake = async (formData, reportFile, reportType = "found") => {
+    if (reportType === "found") {
+      if (!reportFile || !formData.location || !formData.contact) {
+        toast.warning("Please fill all required fields");
+        return;
+      }
+      const form = new FormData();
+      form.append("file", reportFile);
+      form.append("location", formData.location);
+      form.append("contact", formData.contact);
+      form.append("description", formData.description);
+      form.append("category", formData.category);
+      if (formData.hidden_detail) form.append("hidden_detail", formData.hidden_detail);
+      if (formData.vlm_tags) form.append("vlm_tags", formData.vlm_tags);
+      (formData.extraFiles || []).forEach((ef) => form.append("extra_files", ef));
+      setLoading(true);
+      try {
+        const res = await API.reportFound(form);
+        toast.success(
+          res.proactive_alerts > 0
+            ? `Logged at gate & sent ${res.proactive_alerts} proactive alert(s)!`
+            : "Item logged successfully at gate inventory!"
+        );
+        setActiveTab("inventory");
+        loadInventory();
+      } catch (error) {
+        toast.error("Error reporting item: " + error.message);
+      } finally { setLoading(false); }
+    } else {
+      if (!formData.description || !formData.location || !formData.contact) {
+        toast.warning("Please fill description, location, and contact");
+        return;
+      }
+      const form = new FormData();
+      if (reportFile) form.append("file", reportFile);
+      form.append("location", formData.location);
+      form.append("contact", formData.contact);
+      form.append("description", formData.description);
+      form.append("category", formData.category || "Others");
+      if (formData.time_window) form.append("time_window", formData.time_window);
+      setLoading(true);
+      try {
+        await API.reportLost(form);
+        toast.success("Lost report logged at gate!");
+        setActiveTab("inventory");
+        loadInventory();
+      } catch (error) {
+        toast.error("Error reporting lost item: " + error.message);
+      } finally { setLoading(false); }
     }
-    const form = new FormData();
-    form.append("file", reportFile);
-    form.append("location", formData.location);
-    form.append("contact", formData.contact);
-    form.append("description", formData.description);
-    form.append("category", formData.category);
-    if (formData.hidden_detail) form.append("hidden_detail", formData.hidden_detail);
-    if (formData.vlm_tags) form.append("vlm_tags", formData.vlm_tags);
-    (formData.extraFiles || []).forEach((ef) => form.append("extra_files", ef));
-    setLoading(true);
-    try {
-      const res = await API.reportFound(form);
-      toast.success(
-        res.proactive_alerts > 0
-          ? `Logged at gate & sent ${res.proactive_alerts} proactive alert(s)!`
-          : "Item logged successfully at gate inventory!"
-      );
-      setActiveTab("inventory");
-      loadInventory();
-    } catch (error) {
-      toast.error("Error reporting item: " + error.message);
-    } finally { setLoading(false); }
   };
 
   const handleProcessClaim = async (e) => {
@@ -93,8 +122,23 @@ export default function Guard() {
     } finally { setActionLoading(false); }
   };
 
-  const activeHeldItems = items.filter(item => item.status === "held" || !item.status);
-  const claimedHistory = items.filter(item => item.status === "claimed");
+  const uniqueLocations = Array.from(new Set(items.map(i => (i.location || "").trim()).filter(Boolean)));
+  const activeHeldItems = items.filter(item => {
+    if (item.status !== "held" && item.status) return false;
+    const q = invQuery.trim().toLowerCase();
+    const okQ = !q || (item.description || "").toLowerCase().includes(q) || (item.location || "").toLowerCase().includes(q) || (item.category || "").toLowerCase().includes(q);
+    const okCat = invCategory === "All" || (item.category || "Others") === invCategory;
+    const okLoc = invLocation === "All" || (item.location || "").trim() === invLocation;
+    return okQ && okCat && okLoc;
+  });
+  const claimedHistory = items.filter(item => {
+    if (item.status !== "claimed") return false;
+    const q = logQuery.trim().toLowerCase();
+    const okQ = !q || (item.description || "").toLowerCase().includes(q) || (item.claimed_by_name || "").toLowerCase().includes(q) || (item.claimed_by || "").toLowerCase().includes(q);
+    const okCat = logCategory === "All" || (item.category || "Others") === logCategory;
+    const okLoc = logLocation === "All" || (item.location || "").trim() === logLocation;
+    return okQ && okCat && okLoc;
+  });
 
   return (
     <div className="page animate-fade-in">
@@ -125,7 +169,32 @@ export default function Guard() {
 
         {/* Inventory Tab */}
         {activeTab === "inventory" && (
-          <div className="animate-slide-up">
+          <div className="space-y-4 animate-slide-up">
+            <div className="card" style={{ padding: "var(--space-5)" }}>
+              <div className="flex justify-between items-center flex-wrap gap-3 mb-4">
+                <div className="section-header" style={{ margin: 0 }}>
+                  <i className="fas fa-cube" style={{ color: "#0f766e" }}></i>
+                  <h3 style={{ margin: 0 }}>Current Inventory ({activeHeldItems.length})</h3>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-3">
+                <div className="input-icon-wrapper" style={{ flex: "1 1 220px" }}>
+                  <span className="input-icon"><i className="fas fa-search"></i></span>
+                  <input type="text" placeholder="Search by item, description, or location..." value={invQuery} onChange={(e) => setInvQuery(e.target.value)} style={{ paddingLeft: "2.5rem" }} />
+                </div>
+                <select value={invCategory} onChange={(e) => setInvCategory(e.target.value)} style={{ width: 150 }}>
+                  <option value="All">All Categories</option>
+                  {["Electronics", "Bottles", "ID Cards", "Bags", "Books", "Accessories", "Others"].map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+                <select value={invLocation} onChange={(e) => setInvLocation(e.target.value)} style={{ width: 150 }}>
+                  <option value="All">All Locations</option>
+                  {uniqueLocations.map((loc) => <option key={loc} value={loc}>{loc}</option>)}
+                </select>
+              </div>
+            </div>
+
             {loading ? (
               <SkeletonGrid count={4} />
             ) : activeHeldItems.length === 0 ? (
@@ -181,9 +250,9 @@ export default function Guard() {
 
         {/* Intake Tab */}
         {activeTab === "intake" && (
-          <div className="max-w-2xl mx-auto animate-slide-up">
+          <div className="max-w-3xl mx-auto animate-slide-up">
             <ReportForm
-              onSubmit={handleReportFound}
+              onSubmit={handleReportIntake}
               loading={loading}
               onCancel={() => setActiveTab("inventory")}
             />
@@ -192,12 +261,42 @@ export default function Guard() {
 
         {/* Handover Logs Tab */}
         {activeTab === "logs" && (
-          <div className="card animate-slide-up">
-            <div className="card-body" style={{ padding: "var(--space-6)" }}>
-              <div className="section-header" style={{ marginBottom: "var(--space-5)" }}>
-                <i className="fas fa-history"></i>
-                <h3>Verified Claim Logs</h3>
+          <div className="space-y-4 animate-slide-up">
+            <div className="card" style={{ padding: "var(--space-5)" }}>
+              <div className="flex justify-between items-center flex-wrap gap-3 mb-4">
+                <div>
+                  <div className="section-header" style={{ margin: 0 }}>
+                    <i className="fas fa-history" style={{ color: "#0f766e" }}></i>
+                    <h3 style={{ margin: 0 }}>Verified Claim Logs</h3>
+                  </div>
+                  <p style={{ margin: "4px 0 0", fontSize: "0.82rem", color: "var(--text-muted)" }}>
+                    Record of items that were successfully handed over to their owners.
+                  </p>
+                </div>
+                <span className="badge badge-info" style={{ padding: "6px 12px" }}>
+                  <i className="far fa-calendar mr-1"></i> Last 30 Days
+                </span>
               </div>
+              <div className="flex flex-wrap gap-3">
+                <div className="input-icon-wrapper" style={{ flex: "1 1 220px" }}>
+                  <span className="input-icon"><i className="fas fa-search"></i></span>
+                  <input type="text" placeholder="Search by item, description, or owner..." value={logQuery} onChange={(e) => setLogQuery(e.target.value)} style={{ paddingLeft: "2.5rem" }} />
+                </div>
+                <select value={logCategory} onChange={(e) => setLogCategory(e.target.value)} style={{ width: 150 }}>
+                  <option value="All">All Categories</option>
+                  {["Electronics", "Bottles", "ID Cards", "Bags", "Books", "Accessories", "Others"].map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+                <select value={logLocation} onChange={(e) => setLogLocation(e.target.value)} style={{ width: 150 }}>
+                  <option value="All">All Locations</option>
+                  {uniqueLocations.map((loc) => <option key={loc} value={loc}>{loc}</option>)}
+                </select>
+              </div>
+            </div>
+
+            <div className="card">
+              <div className="card-body" style={{ padding: "var(--space-5)" }}>
               {claimedHistory.length === 0 ? (
                 <div className="empty-state">
                   <div className="empty-state-icon"><i className="fas fa-folder-open"></i></div>
@@ -230,6 +329,7 @@ export default function Guard() {
                   ))}
                 </div>
               )}
+            </div>
             </div>
           </div>
         )}

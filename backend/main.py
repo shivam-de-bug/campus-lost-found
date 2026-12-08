@@ -257,7 +257,8 @@ async def startup_event():
         print("Rebuilding FAISS index...")
         matcher.rebuild_index(BASE_DIR)
         matcher.save(path=BASE_DIR)
-        storage.upload_data(BASE_DIR)
+        if len(items) > 0:
+            storage.upload_data(BASE_DIR)
 
     print(f"Items currently in database: {len(matcher.metadata)}")
     print("=" * 50)
