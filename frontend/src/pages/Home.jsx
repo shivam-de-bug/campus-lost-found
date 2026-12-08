@@ -197,6 +197,43 @@ export default function Home() {
               </div>
             </div>
 
+            {/* Bento Quick-Overview Strip */}
+            <div className="grid gap-4 mb-6" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
+              <div className="card" style={{ padding: "var(--space-4)", cursor: "pointer" }} onClick={() => setActiveTab("report")}>
+                <div className="flex items-center gap-3">
+                  <div style={{ width: 42, height: 42, borderRadius: 12, background: "var(--primary-subtle)", color: "var(--primary-light)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                    <i className="fas fa-camera"></i>
+                  </div>
+                  <div>
+                    <p style={{ margin: 0, fontSize: "0.72rem", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase" }}>Intake &amp; Auto-Tag</p>
+                    <p style={{ margin: 0, fontSize: "0.95rem", fontWeight: 700 }}>Report Found / Lost</p>
+                  </div>
+                </div>
+              </div>
+              <div className="card" style={{ padding: "var(--space-4)", cursor: "pointer" }} onClick={() => setActiveTab("registry")}>
+                <div className="flex items-center gap-3">
+                  <div style={{ width: 42, height: 42, borderRadius: 12, background: "var(--success-subtle)", color: "var(--success)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                    <i className="fas fa-qrcode"></i>
+                  </div>
+                  <div>
+                    <p style={{ margin: 0, fontSize: "0.72rem", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase" }}>Preventive Shield</p>
+                    <p style={{ margin: 0, fontSize: "0.95rem", fontWeight: 700 }}>QR Belongings Registry</p>
+                  </div>
+                </div>
+              </div>
+              <div className="card" style={{ padding: "var(--space-4)", cursor: "pointer" }} onClick={() => setActiveTab("alerts")}>
+                <div className="flex items-center gap-3">
+                  <div style={{ width: 42, height: 42, borderRadius: 12, background: "var(--info-subtle)", color: "var(--info)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                    <i className="fas fa-paper-plane"></i>
+                  </div>
+                  <div>
+                    <p style={{ margin: 0, fontSize: "0.72rem", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase" }}>Proactive Alerts</p>
+                    <p style={{ margin: 0, fontSize: "0.95rem", fontWeight: 700 }}>{notifications.length} Match Alert(s)</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
             {topHotspots.length > 0 && (
               <div className="card mb-6 animate-slide-up" style={{ padding: "var(--space-4)", background: "var(--bg-surface)", borderLeft: "4px solid var(--warning)", display: "flex", gap: "1rem", alignItems: "center" }}>
                 <div style={{ width: 40, height: 40, borderRadius: "50%", background: "var(--warning-subtle)", color: "var(--warning)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>

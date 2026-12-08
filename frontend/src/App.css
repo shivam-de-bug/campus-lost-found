@@ -5,51 +5,51 @@
 
 /* ---- Design Tokens ---- */
 :root {
-  /* Primary palette */
-  --primary: #7C3AED;
-  --primary-hover: #6D28D9;
-  --primary-light: #8B5CF6;
-  --primary-glow: rgba(124, 58, 237, 0.25);
-  --primary-subtle: rgba(124, 58, 237, 0.08);
+  /* Primary palette — Electric Indigo / Blue */
+  --primary: #3B82F6;
+  --primary-hover: #2563EB;
+  --primary-light: #60A5FA;
+  --primary-glow: rgba(59, 130, 246, 0.28);
+  --primary-subtle: rgba(59, 130, 246, 0.1);
 
   /* Accent */
   --accent: #06B6D4;
   --accent-hover: #0891B2;
-  --accent-glow: rgba(6, 182, 212, 0.2);
+  --accent-glow: rgba(6, 182, 212, 0.22);
 
   /* Semantic */
   --success: #10B981;
   --success-hover: #059669;
-  --success-subtle: rgba(16, 185, 129, 0.1);
+  --success-subtle: rgba(16, 185, 129, 0.12);
   --danger: #EF4444;
   --danger-hover: #DC2626;
-  --danger-subtle: rgba(239, 68, 68, 0.1);
+  --danger-subtle: rgba(239, 68, 68, 0.12);
   --warning: #F59E0B;
   --warning-hover: #D97706;
-  --warning-subtle: rgba(245, 158, 11, 0.1);
-  --info: #3B82F6;
-  --info-subtle: rgba(59, 130, 246, 0.1);
+  --warning-subtle: rgba(245, 158, 11, 0.12);
+  --info: #38BDF8;
+  --info-subtle: rgba(56, 189, 248, 0.12);
 
-  /* Surfaces — dark layered system */
-  --bg-base: #0f0a1a;
-  --bg-surface: #161125;
-  --bg-elevated: #1e1735;
-  --bg-card: #1a1329;
-  --bg-input: #140f22;
-  --bg-hover: #241c3a;
-  --bg-modal-overlay: rgba(8, 4, 16, 0.75);
+  /* Surfaces — Deep Slate / Obsidian system */
+  --bg-base: #090d16;
+  --bg-surface: #0f172a;
+  --bg-elevated: #1e293b;
+  --bg-card: #111827;
+  --bg-input: #0b1120;
+  --bg-hover: #1e293b;
+  --bg-modal-overlay: rgba(2, 6, 23, 0.8);
 
   /* Borders */
-  --border: rgba(139, 92, 246, 0.12);
-  --border-hover: rgba(139, 92, 246, 0.25);
-  --border-active: rgba(124, 58, 237, 0.5);
-  --border-subtle: rgba(255, 255, 255, 0.05);
+  --border: rgba(148, 163, 184, 0.14);
+  --border-hover: rgba(96, 165, 250, 0.35);
+  --border-active: rgba(59, 130, 246, 0.6);
+  --border-subtle: rgba(255, 255, 255, 0.06);
 
   /* Text */
-  --text-primary: #f0edf6;
-  --text-secondary: #a09bb0;
-  --text-muted: #6b6580;
-  --text-inverse: #0f0a1a;
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --text-inverse: #090d16;
 
   /* Spacing */
   --space-1: 0.25rem;
@@ -1372,66 +1372,110 @@ input[type="checkbox"] {
   .page-content {
     margin: 0 auto !important;
     width: 100% !important;
-    max-width: 1200px !important;
-    padding: var(--space-8) var(--space-6) !important;
+  /* Modern Desktop Left Sidebar Navigation */
+  .page {
+    padding-left: 248px !important;
+  }
+  .page-content {
+    max-width: 1280px !important;
+    padding: var(--space-8) var(--space-8) !important;
   }
 
-  /* Centered Floating Dock Navigation */
   .bottom-nav {
     position: fixed !important;
+    top: 0 !important;
     bottom: 0 !important;
-    left: 50% !important;
+    left: 0 !important;
     right: auto !important;
-    transform: translateX(-50%) !important;
-    width: 100% !important;
-    max-width: 640px !important;
-    height: 64px !important;
-    flex-direction: row !important;
-    justify-content: space-around !important;
-    align-items: center !important;
-    border-radius: var(--radius-xl) var(--radius-xl) 0 0 !important;
-    border: 1px solid var(--border) !important;
-    border-bottom: none !important;
-    background: rgba(22, 17, 37, 0.95) !important;
-    box-shadow: var(--shadow-lg) !important;
-    padding: 0 var(--space-4) !important;
+    transform: none !important;
+    width: 248px !important;
+    max-width: 248px !important;
+    height: 100vh !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    align-items: stretch !important;
+    border-radius: 0 !important;
+    border: none !important;
+    border-right: 1px solid var(--border) !important;
+    background: rgba(15, 23, 42, 0.96) !important;
+    backdrop-filter: blur(16px) !important;
+    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.35) !important;
+    padding: var(--space-5) var(--space-4) !important;
     z-index: var(--z-nav) !important;
   }
 
-  /* Navigation items container inside floating bottom nav */
   .sidebar-nav-links {
     display: flex !important;
-    flex-direction: row !important;
-    justify-content: space-around !important;
-    align-items: center !important;
-    width: 100% !important;
-    height: 100% !important;
-  }
-
-  /* Hide left-sidebar branding and user details */
-  .sidebar-brand, .sidebar-user {
-    display: none !important;
-  }
-
-  /* Revert navigation buttons to normal horizontal tab style */
-  .nav-item {
-    flex: 1 !important;
     flex-direction: column !important;
-    justify-content: center !important;
+    justify-content: flex-start !important;
+    align-items: stretch !important;
+    gap: 6px !important;
+    width: 100% !important;
+    height: auto !important;
+    margin-top: var(--space-4) !important;
+    flex: 1 !important;
+  }
+
+  .sidebar-brand, .sidebar-user {
+    display: flex !important;
+  }
+  .sidebar-user {
+    flex-direction: column !important;
+    padding-top: var(--space-4) !important;
+    border-top: 1px solid var(--border) !important;
+  }
+
+  .nav-item {
+    flex: 0 0 auto !important;
+    flex-direction: row !important;
+    justify-content: flex-start !important;
     align-items: center !important;
-    min-height: 48px !important;
-    width: auto !important;
-    background: transparent !important;
-    padding: var(--space-1) 0 !important;
+    gap: 12px !important;
+    min-height: 42px !important;
+    width: 100% !important;
+    border-radius: var(--radius-lg) !important;
+    padding: 10px 14px !important;
     color: var(--text-muted) !important;
+    font-size: 0.85rem !important;
+    font-weight: 600 !important;
+  }
+  .nav-item span {
+    font-size: 0.85rem !important;
   }
   .nav-item:hover {
-    background: transparent !important;
-    color: var(--text-secondary) !important;
+    background: rgba(59, 130, 246, 0.08) !important;
+    color: var(--text-primary) !important;
   }
   .nav-item.active {
-    background: transparent !important;
-    color: var(--primary-light) !important;
+    background: linear-gradient(90deg, rgba(59, 130, 246, 0.2), rgba(6, 182, 212, 0.08)) !important;
+    color: #93c5fd !important;
+    border: 1px solid rgba(59, 130, 246, 0.3) !important;
+  }
+  .nav-fab {
+    flex-direction: row !important;
+    justify-content: flex-start !important;
+    gap: 12px !important;
+    width: 100% !important;
+    padding: 10px 14px !important;
+    margin: 4px 0 !important;
+    border-radius: var(--radius-lg) !important;
+    background: linear-gradient(135deg, var(--primary), var(--accent)) !important;
+    color: white !important;
+    position: static !important;
+    transform: none !important;
+  }
+  .nav-fab-circle {
+    width: 22px !important;
+    height: 22px !important;
+    background: rgba(255,255,255,0.2) !important;
+    box-shadow: none !important;
+    position: static !important;
+    transform: none !important;
+  }
+  .nav-fab span {
+    color: white !important;
+    font-size: 0.85rem !important;
+    font-weight: 700 !important;
   }
   .nav-item.active::before {
     content: '' !important;
@@ -1603,8 +1647,8 @@ input[type="checkbox"] {
    Semester 3 UI Overhaul & Visual Polish
    ============================================ */
 .hero-banner {
-  background: linear-gradient(135deg, rgba(124, 58, 237, 0.16), rgba(6, 182, 212, 0.08));
-  border: 1px solid rgba(139, 92, 246, 0.25);
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.16), rgba(6, 182, 212, 0.08));
+  border: 1px solid rgba(59, 130, 246, 0.28);
   border-radius: var(--radius-2xl);
   padding: var(--space-6);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
@@ -1612,7 +1656,7 @@ input[type="checkbox"] {
 }
 
 .card {
-  background: linear-gradient(180deg, rgba(30, 23, 53, 0.92), rgba(22, 17, 37, 0.96));
+  background: linear-gradient(180deg, rgba(17, 24, 39, 0.94), rgba(15, 23, 42, 0.98));
   border: 1px solid var(--border);
   box-shadow: var(--shadow-md);
   transition: transform var(--transition-base), border-color var(--transition-base), box-shadow var(--transition-base);
@@ -1620,7 +1664,7 @@ input[type="checkbox"] {
 
 .card:hover {
   border-color: var(--border-hover);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45), 0 0 24px rgba(124, 58, 237, 0.08);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45), 0 0 24px rgba(59, 130, 246, 0.1);
 }
 
 .badge-info {
