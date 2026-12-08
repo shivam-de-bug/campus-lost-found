@@ -7,6 +7,7 @@ import ReportForm from "../components/ReportForm";
 import { SkeletonGrid } from "../components/Skeleton";
 import ImageLightbox from "../components/ImageLightbox";
 import CampusChat from "../components/CampusChat";
+import { BoxIcon, PlusCircleIcon, ClipboardCheckIcon, ChatIcon } from "../components/Icons";
 
 export default function Guard() {
   const navigate = useNavigate();
@@ -344,19 +345,19 @@ export default function Guard() {
         {/* Navigation Links */}
         <div className="sidebar-nav-links">
           <button onClick={() => setActiveTab("inventory")} className={`nav-item ${activeTab === "inventory" ? "active" : ""}`}>
-            <i className="fas fa-boxes-stacked"></i>
+            <BoxIcon />
             <span>Inventory</span>
           </button>
           <button onClick={() => setActiveTab("intake")} className={`nav-item ${activeTab === "intake" ? "active" : ""}`}>
-            <i className="fas fa-plus-circle"></i>
+            <PlusCircleIcon />
             <span>Intake</span>
           </button>
           <button onClick={() => setActiveTab("logs")} className={`nav-item ${activeTab === "logs" ? "active" : ""}`}>
-            <i className="fas fa-clipboard-check"></i>
+            <ClipboardCheckIcon />
             <span>Logs</span>
           </button>
           <button onClick={() => setActiveTab("chat")} className={`nav-item ${activeTab === "chat" ? "active" : ""}`}>
-            <i className="fas fa-comments"></i>
+            <ChatIcon />
             <span>Chat</span>
           </button>
         </div>

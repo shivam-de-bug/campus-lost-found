@@ -1426,7 +1426,12 @@ input[type="checkbox"] {
   }
   .bottom-nav.collapsed .nav-item {
     justify-content: center !important;
-    padding: 8px !important;
+    width: 40px !important;
+    height: 40px !important;
+    min-height: 40px !important;
+    margin: 2px auto !important;
+    padding: 0 !important;
+    border-radius: 10px !important;
   }
 
   .sidebar-nav-links {

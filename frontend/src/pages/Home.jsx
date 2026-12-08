@@ -9,6 +9,17 @@ import { SkeletonGrid } from "../components/Skeleton";
 import RegistryPanel from "../components/RegistryPanel";
 import ClaimVerifyModal from "../components/ClaimVerifyModal";
 import CampusChat from "../components/CampusChat";
+import {
+  HomeIcon,
+  SparklesIcon,
+  PlusCircleIcon,
+  ChatIcon,
+  QrIcon,
+  BellIcon,
+  FileTextIcon,
+  CollapseLeftIcon,
+  ExpandRightIcon,
+} from "../components/Icons";
 
 export default function Home() {
   const toast = useToast();
@@ -672,36 +683,36 @@ export default function Home() {
             onClick={() => setSidebarCollapsed((c) => !c)}
             title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
             style={{
-              width: 26, height: 26, borderRadius: 6, border: "1px solid var(--border)",
+              width: 28, height: 28, borderRadius: 8, border: "1px solid var(--border)",
               background: "#f8fafc", color: "var(--text-secondary)", cursor: "pointer",
               display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0
             }}
           >
-            <i className={`fas ${sidebarCollapsed ? "fa-angles-right" : "fa-angles-left"}`} style={{ fontSize: "0.7rem" }}></i>
+            {sidebarCollapsed ? <ExpandRightIcon /> : <CollapseLeftIcon />}
           </button>
         </div>
 
         <div className="sidebar-nav-links">
           <button onClick={() => setActiveTab("home")} title="Browse Items" className={`nav-item ${activeTab === "home" || activeTab === "found" ? "active" : ""}`}>
-            <i className="fas fa-home"></i><span>Browse Items</span>
+            <HomeIcon /><span>Browse Items</span>
           </button>
           <button onClick={() => setActiveTab("lost")} title="AI Search" className={`nav-item ${activeTab === "lost" ? "active" : ""}`}>
-            <i className="fas fa-wand-magic-sparkles"></i><span>AI Search</span>
+            <SparklesIcon /><span>AI Search</span>
           </button>
           <button onClick={() => setActiveTab("report")} title="Report Item" className={`nav-item ${activeTab === "report" ? "active" : ""}`}>
-            <i className="fas fa-plus-circle"></i><span>Report Item</span>
+            <PlusCircleIcon /><span>Report Item</span>
           </button>
           <button onClick={() => setActiveTab("chat")} title="Chat & Support" className={`nav-item ${activeTab === "chat" ? "active" : ""}`}>
-            <i className="fas fa-comments"></i><span>Chat &amp; Support</span>
+            <ChatIcon /><span>Chat &amp; Support</span>
           </button>
           <button onClick={() => setActiveTab("registry")} title="QR Registry" className={`nav-item ${activeTab === "registry" ? "active" : ""}`}>
-            <i className="fas fa-qrcode"></i><span>QR Registry</span>
+            <QrIcon /><span>QR Registry</span>
           </button>
           <button onClick={() => setActiveTab("alerts")} title="Alerts" className={`nav-item ${activeTab === "alerts" ? "active" : ""}`}>
-            <i className="fas fa-bell"></i><span>Alerts</span>
+            <BellIcon /><span>Alerts</span>
           </button>
           <button onClick={() => setActiveTab("my-reports")} title="My Reports" className={`nav-item ${activeTab === "my-reports" ? "active" : ""}`}>
-            <i className="fas fa-clipboard-list"></i><span>My Reports</span>
+            <FileTextIcon /><span>My Reports</span>
           </button>
         </div>
 
