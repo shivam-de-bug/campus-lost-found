@@ -129,7 +129,15 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
                     <label style={{ display: "block", fontSize: "0.72rem", color: "var(--text-muted)", marginBottom: 4 }}>
                       Extra Angles (Optional, up to 2):
                     </label>
-                    <input type="file" accept="image/*" multiple onChange={(e) => setExtraFiles(Array.from(e.target.files || []).slice(0, 2))} />
+                    <label style={{ display: "block", cursor: "pointer" }}>
+                      <div className="upload-zone" style={{ padding: "8px 12px", borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                        <input type="file" accept="image/*" multiple onChange={(e) => setExtraFiles(Array.from(e.target.files || []).slice(0, 2))} style={{ display: "none" }} />
+                        <span style={{ fontSize: "0.76rem", color: extraFiles.length ? "#1d4ed8" : "var(--text-secondary)", fontWeight: 600 }}>
+                          {extraFiles.length ? `${extraFiles.length} extra photo(s) selected` : "Add extra angle photos"}
+                        </span>
+                        <span className="btn-secondary" style={{ padding: "4px 10px", fontSize: "0.7rem", borderRadius: 6 }}>Choose Files</span>
+                      </div>
+                    </label>
                   </div>
                 )}
 

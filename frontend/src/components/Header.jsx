@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import API from "../api/apiClient";
 
@@ -8,6 +8,7 @@ export default function Header({ onGlobalSearch }) {
   const [showNotifications, setShowNotifications] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [globalQ, setGlobalQ] = useState("");
+  const searchInputRef = useRef(null);
   const user = API.getCurrentUser();
 
   useEffect(() => {
@@ -17,6 +18,18 @@ export default function Header({ onGlobalSearch }) {
         .catch(() => {});
     }
   }, []);
+
+  useEffect(() => {
+    if (!onGlobalSearch) return;
+    const onKey = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onGlobalSearch]);
 
   const unreadCount = notifications.filter((n) => !n.is_read).length;
 
@@ -84,6 +97,7 @@ export default function Header({ onGlobalSearch }) {
           >
             <i className="fas fa-search" style={{ color: "var(--text-muted)", fontSize: "0.8rem" }}></i>
             <input
+              ref={searchInputRef}
               type="text"
               placeholder="Search items, categories, or locations..."
               value={globalQ}
