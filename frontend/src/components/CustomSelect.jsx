@@ -56,7 +56,7 @@ export default function CustomSelect({ value, onChange, options, placeholder = "
                 }}
                 className={`custom-select-option ${isSelected ? "selected" : ""}`}
               >
-                <span className="truncate">{opt.label}</span>
+                <span style={{ whiteSpace: "nowrap" }}>{opt.label}</span>
                 {isSelected && <i className="fas fa-check custom-select-check"></i>}
               </button>
             );

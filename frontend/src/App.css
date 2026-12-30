@@ -2534,16 +2534,17 @@ input:focus, select:focus, textarea:focus {
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
+  width: max-content;
   min-width: 100%;
-  max-width: 240px;
-  max-height: 240px;
+  max-width: 320px;
+  max-height: 320px;
   overflow-y: auto;
   z-index: 60;
   background: #ffffff;
   border: 1px solid #e2e8f0;
   border-radius: 14px;
   box-shadow: 0 12px 30px rgba(15, 23, 42, 0.12);
-  padding: 5px;
+  padding: 6px;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -2564,6 +2565,7 @@ input:focus, select:focus, textarea:focus {
   font-size: 0.8rem;
   font-weight: 500;
   text-align: left;
+  white-space: nowrap;
   cursor: pointer;
   transition: background 120ms ease, color 120ms ease;
 }
@@ -2590,7 +2592,7 @@ input:focus, select:focus, textarea:focus {
   position: relative;
 }
 
-[data-tooltip]:not(.nav-item)::after {
+[data-tooltip]::after {
   content: attr(data-tooltip);
   position: absolute;
   bottom: calc(100% + 7px);
@@ -2611,7 +2613,7 @@ input:focus, select:focus, textarea:focus {
   z-index: 120;
 }
 
-[data-tooltip]:not(.nav-item):hover::after {
+[data-tooltip]:hover::after {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
 }
@@ -2619,6 +2621,7 @@ input:focus, select:focus, textarea:focus {
 .bottom-nav.collapsed .nav-item[data-tooltip]::after {
   content: attr(data-tooltip);
   position: absolute;
+  bottom: auto;
   left: calc(100% + 10px);
   top: 50%;
   transform: translateY(-50%) translateX(-4px);
