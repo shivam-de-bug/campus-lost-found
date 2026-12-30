@@ -1,6 +1,10 @@
 import os
+import html
 import json
 import time
+import shutil
+import threading
+from collections import deque
 import httpx
 
 
@@ -64,6 +68,76 @@ class TelegramBotHandler:
         self.notifier = notifier
         self.base_dir = base_dir
         self.token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+        self._seen_updates = deque(maxlen=500)
+        self._seen_lock = threading.Lock()
+
+    def _is_duplicate_update(self, update: dict) -> bool:
+        uid = update.get("update_id")
+        if uid is None:
+            return False
+        with self._seen_lock:
+            if uid in self._seen_updates:
+                return True
+            self._seen_updates.append(uid)
+            return False
+
+    def _tg_api(self, method: str, payload: dict, timeout: float = 12.0) -> bool:
+        if not self.token:
+            return False
+        try:
+            with httpx.Client(timeout=timeout) as client:
+                r = client.post(f"https://api.telegram.org/bot{self.token}/{method}", json=payload)
+                if r.status_code != 200:
+                    print(f"TG_API_ERR ({method}): {r.status_code} {r.text[:200]}")
+                    return False
+                return True
+        except Exception as e:
+            print(f"TG_API_EXC ({method}): {e}")
+            return False
+
+    def _send_typing(self, chat_id: str):
+        self._tg_api("sendChatAction", {"chat_id": chat_id, "action": "typing"}, timeout=5.0)
+
+    def _answer_callback(self, callback_id: str):
+        if callback_id:
+            self._tg_api("answerCallbackQuery", {"callback_query_id": callback_id}, timeout=5.0)
+
+    def process_update_background(self, update: dict):
+        """Runs in a background thread so the webhook returns 200 OK immediately."""
+        if self._is_duplicate_update(update):
+            return
+
+        callback = update.get("callback_query")
+        chat_id = None
+        if callback:
+            self._answer_callback(callback.get("id"))
+            chat_id = str(callback.get("message", {}).get("chat", {}).get("id", "")) or None
+        else:
+            msg = update.get("message") or update.get("edited_message")
+            if msg:
+                chat_id = str(msg.get("chat", {}).get("id", "")) or None
+
+        if chat_id:
+            self._send_typing(chat_id)
+
+        try:
+            reply_payload = self.handle_update(update)
+            if isinstance(reply_payload, dict) and reply_payload.get("method") == "sendMessage":
+                body = {k: v for k, v in reply_payload.items() if k != "method"}
+                if not self._tg_api("sendMessage", body):
+                    # Retry without parse_mode in case of malformed HTML entities
+                    body.pop("parse_mode", None)
+                    self._tg_api("sendMessage", body)
+        except Exception as e:
+            print(f"TG_HANDLE_EXC: {e}")
+            import traceback
+            traceback.print_exc()
+            if chat_id:
+                self._tg_api("sendMessage", {
+                    "chat_id": chat_id,
+                    "text": "Something went wrong while processing that. Please try again or tap ❌ Cancel.",
+                    "reply_markup": MAIN_KEYBOARD,
+                })
 
     def _reply(self, chat_id: str, text: str, inline_markup: dict = None) -> dict:
         payload = {
@@ -79,8 +153,8 @@ class TelegramBotHandler:
         if not self.token:
             return False
         try:
-            transport = httpx.HTTPTransport(local_address="0.0.0.0", retries=1)
-            with httpx.Client(timeout=20.0, transport=transport) as client:
+            os.makedirs(os.path.dirname(dest_path), exist_ok=True)
+            with httpx.Client(timeout=20.0) as client:
                 r = client.get(f"https://api.telegram.org/bot{self.token}/getFile", params={"file_id": file_id})
                 if r.status_code != 200:
                     return False
@@ -259,12 +333,18 @@ class TelegramBotHandler:
             if not photo_id:
                 return self._reply(chat_id, "Please send a <b>photo</b> of the found item (or tap ❌ Cancel).")
             fn = f"tg_{ts}.jpg"
-            save_path = os.path.join(self.base_dir, "found_items", fn)
-            if not self._download_telegram_file(photo_id, save_path):
+            raw_dir = os.path.join(self.base_dir, "found_items_raw")
+            found_dir = os.path.join(self.base_dir, "found_items")
+            os.makedirs(raw_dir, exist_ok=True)
+            os.makedirs(found_dir, exist_ok=True)
+            raw_path = os.path.join(raw_dir, fn)
+            save_path = os.path.join(found_dir, fn)
+            if not self._download_telegram_file(photo_id, raw_path):
                 return self._reply(
                     chat_id,
                     "Could not download photo from Telegram right now (network timeout). Please try sending the photo again or use the website.",
                 )
+            shutil.copy2(raw_path, save_path)
             blur_info = self.privacy.blur_sensitive_regions(save_path)
             tags = self.vlm.auto_tag_image(save_path)
             data["filename"] = fn
@@ -276,10 +356,12 @@ class TelegramBotHandler:
             state.update({"step": "description", "data": data})
             self.db.upsert_telegram_user(chat_id, state_dict=state)
 
-            ai_summary = tags.get("summary", "Found item")
+            ai_summary = html.escape(str(tags.get("summary", "Found item")))
+            brand = html.escape(str(tags.get("brand", "Unknown")))
+            color = html.escape(str(tags.get("color", "Unknown")))
             return self._reply(
                 chat_id,
-                f"Photo received! AI Auto-Tag: <i>{ai_summary}</i> (Brand: {tags.get('brand')}, Color: {tags.get('color')})\n\n"
+                f"Photo received! AI Auto-Tag: <i>{ai_summary}</i> (Brand: {brand}, Color: {color})\n\n"
                 "<b>Step 2/6:</b> Type a brief <b>Description</b>, or tap Skip to use the AI description:",
                 inline_markup=SKIP_INLINE,
             )

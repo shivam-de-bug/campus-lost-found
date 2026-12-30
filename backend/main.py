@@ -1186,6 +1186,9 @@ def mark_notification_read(notif_id: int, user: dict = Depends(get_current_user)
 @app.post("/api/telegram/webhook")
 async def telegram_webhook(request: Request):
     update = await request.json()
+    if tg_handler.token:
+        asyncio.create_task(asyncio.to_thread(tg_handler.process_update_background, update))
+        return {"ok": True}
     return tg_handler.handle_update(update)
 
 
