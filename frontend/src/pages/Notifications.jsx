@@ -73,16 +73,16 @@ export default function Notifications() {
   });
 
   return (
-    <div className="page animate-fade-in" style={{ paddingLeft: "0 !important" }}>
+    <div className="page page-standalone animate-fade-in">
       <Header />
 
-      <main style={{ maxWidth: 720, margin: "0 auto", padding: "20px 14px 64px", width: "100%" }}>
-        <div className="flex items-center justify-between gap-2 mb-4">
+      <main style={{ maxWidth: 680, margin: "0 auto", padding: "14px 14px 40px", width: "100%" }}>
+        <div className="flex items-center justify-between gap-2 mb-3">
           <button
             type="button"
             onClick={() => navigate(dashboardPath)}
             className="btn-secondary"
-            style={{ padding: "7px 12px", fontSize: "0.8rem", borderRadius: 10 }}
+            style={{ padding: "6px 12px", fontSize: "0.78rem", borderRadius: 10 }}
           >
             <i className="fas fa-arrow-left mr-1"></i>Back
           </button>
@@ -92,18 +92,18 @@ export default function Notifications() {
               type="button"
               onClick={handleMarkAllRead}
               className="btn-secondary"
-              style={{ padding: "7px 12px", fontSize: "0.78rem", borderRadius: 10, color: "#0f766e" }}
+              style={{ padding: "6px 12px", fontSize: "0.76rem", borderRadius: 10, color: "#0f766e" }}
             >
               <i className="fas fa-check-double mr-1"></i>Mark all read ({unreadCount})
             </button>
           )}
         </div>
 
-        <div className="mb-4">
+        <div className="mb-3">
           <h1
             style={{
               fontFamily: "'Plus Jakarta Sans', sans-serif",
-              fontSize: "1.45rem",
+              fontSize: "1.35rem",
               fontWeight: 800,
               margin: 0,
               color: "#0f172a",
@@ -112,13 +112,13 @@ export default function Notifications() {
             <i className="fas fa-bell mr-2" style={{ color: "#0f766e" }}></i>
             Notifications
           </h1>
-          <p style={{ margin: "4px 0 0", fontSize: "0.82rem", color: "#64748b" }}>
+          <p style={{ margin: "2px 0 0", fontSize: "0.8rem", color: "#64748b" }}>
             Proactive AI matches, found tips, and claim updates.
           </p>
         </div>
 
         {/* Filter Pills */}
-        <div className="flex flex-wrap gap-2 mb-4">
+        <div className="flex flex-wrap gap-1.5 mb-3">
           {[
             { id: "all", label: `All (${notifications.length})` },
             { id: "unread", label: `Unread (${unreadCount})` },
@@ -186,47 +186,48 @@ export default function Notifications() {
         )}
 
         {/* Notifications List */}
-        <div className="card" style={{ borderRadius: 18, padding: 14 }}>
-          {loading ? (
-            <p style={{ textAlign: "center", color: "#64748b", padding: 24, fontSize: "0.85rem" }}>
-              Loading notifications...
-            </p>
-          ) : visible.length === 0 ? (
-            <div style={{ textAlign: "center", padding: "32px 16px", color: "#64748b" }}>
-              <i className="fas fa-bell-slash" style={{ fontSize: "1.6rem", color: "#cbd5e1", marginBottom: 8 }}></i>
-              <p style={{ margin: 0, fontSize: "0.86rem", fontWeight: 600 }}>No notifications here yet.</p>
-            </div>
-          ) : (
-            <div className="space-y-2.5">
-              {visible.map((n) => (
-                <div
-                  key={n.id}
-                  onClick={() => !n.is_read && handleMarkRead(n.id)}
-                  style={{
-                    padding: "12px 14px",
-                    borderRadius: 12,
-                    background: n.is_read ? "#ffffff" : "#f0fdfa",
-                    border: n.is_read ? "1px solid #f1f5f9" : "1px solid #99f6e4",
-                    cursor: n.is_read ? "default" : "pointer",
-                  }}
-                >
-                  <div className="flex items-center justify-between gap-2 mb-1">
-                    <span style={{ fontSize: "0.84rem", fontWeight: 700, color: "#0f172a", display: "flex", alignItems: "center", gap: 6 }}>
-                      {!n.is_read && (
-                        <span style={{ width: 7, height: 7, borderRadius: "50%", background: "#0f766e", flexShrink: 0 }} />
-                      )}
-                      {n.title}
-                    </span>
-                    <span style={{ fontSize: "0.68rem", color: "#64748b", flexShrink: 0 }}>
-                      {n.created_at ? new Date(n.created_at * 1000).toLocaleDateString() : ""}
-                    </span>
-                  </div>
-                  <p style={{ margin: 0, fontSize: "0.8rem", color: "#475569", lineHeight: 1.4 }}>{n.message}</p>
+        {loading ? (
+          <div className="card" style={{ borderRadius: 14, padding: 24, textAlign: "center", color: "#64748b", fontSize: "0.84rem" }}>
+            Loading notifications...
+          </div>
+        ) : visible.length === 0 ? (
+          <div className="card" style={{ borderRadius: 14, padding: "28px 16px", textAlign: "center", color: "#64748b" }}>
+            <i className="fas fa-bell-slash" style={{ fontSize: "1.5rem", color: "#cbd5e1", marginBottom: 8 }}></i>
+            <p style={{ margin: 0, fontSize: "0.85rem", fontWeight: 600 }}>No notifications here yet.</p>
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {visible.map((n) => (
+              <div
+                key={n.id}
+                onClick={() => !n.is_read && handleMarkRead(n.id)}
+                style={{
+                  padding: "12px 14px",
+                  borderRadius: 14,
+                  background: n.is_read ? "#ffffff" : "#f0fdfa",
+                  border: n.is_read ? "1px solid #e2e8f0" : "1px solid #99f6e4",
+                  boxShadow: "0 1px 2px rgba(15, 23, 42, 0.03)",
+                  cursor: n.is_read ? "default" : "pointer",
+                }}
+              >
+                <div className="flex items-start justify-between gap-2 mb-1">
+                  <span style={{ fontSize: "0.84rem", fontWeight: 700, color: "#0f172a", display: "flex", alignItems: "flex-start", gap: 7, lineHeight: 1.3 }}>
+                    {!n.is_read && (
+                      <span style={{ width: 7, height: 7, borderRadius: "50%", background: "#0f766e", flexShrink: 0, marginTop: 5 }} />
+                    )}
+                    <span>{n.title}</span>
+                  </span>
+                  <span style={{ fontSize: "0.68rem", color: "#64748b", flexShrink: 0, marginTop: 2 }}>
+                    {n.created_at ? new Date(n.created_at * 1000).toLocaleDateString() : ""}
+                  </span>
                 </div>
-              ))}
-            </div>
-          )}
-        </div>
+                <p style={{ margin: 0, fontSize: "0.78rem", color: "#475569", lineHeight: 1.45, paddingLeft: !n.is_read ? 14 : 0 }}>
+                  {n.message}
+                </p>
+              </div>
+            ))}
+          </div>
+        )}
       </main>
     </div>
   );

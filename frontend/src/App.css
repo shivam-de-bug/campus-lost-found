@@ -1403,6 +1403,9 @@ input[type="checkbox"] {
     padding-left: 204px !important;
     transition: padding-left 220ms cubic-bezier(0.22, 1, 0.36, 1);
   }
+  .page.page-standalone {
+    padding-left: 0 !important;
+  }
   .page.sidebar-collapsed {
     padding-left: 68px !important;
   }
