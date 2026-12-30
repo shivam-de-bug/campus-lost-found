@@ -10,6 +10,7 @@ import RegistryPanel from "../components/RegistryPanel";
 import ClaimVerifyModal from "../components/ClaimVerifyModal";
 import ItemOverviewModal from "../components/ItemOverviewModal";
 import CampusChat from "../components/CampusChat";
+import CustomSelect from "../components/CustomSelect";
 import {
   HomeIcon,
   SparklesIcon,
@@ -381,19 +382,33 @@ export default function Home() {
                   )}
                 </button>
                 <div className="desktop-filters-only flex flex-wrap items-center gap-2">
-                  <select value={locationFilter} onChange={(e) => setLocationFilter(e.target.value)} style={{ width: "auto", padding: "7px 30px 7px 10px", fontSize: "0.8rem" }}>
-                    <option value="">All Locations</option>
-                    {uniqueLocations.map((loc) => <option key={loc} value={loc}>{loc}</option>)}
-                  </select>
-                  <select value={feedCategory} onChange={(e) => setFeedCategory(e.target.value)} style={{ width: "auto", padding: "7px 30px 7px 10px", fontSize: "0.8rem" }}>
-                    {["All", "Electronics", "Bottles", "ID Cards", "Bags", "Books", "Accessories", "Others"].map((c) => (
-                      <option key={c} value={c}>{c === "All" ? "All Categories" : c}</option>
-                    ))}
-                  </select>
-                  <select value={sortOrder} onChange={(e) => setSortOrder(e.target.value)} style={{ width: "auto", padding: "7px 30px 7px 10px", fontSize: "0.8rem" }}>
-                    <option value="newest">Newest First</option>
-                    <option value="oldest">Oldest First</option>
-                  </select>
+                  <CustomSelect
+                    value={locationFilter}
+                    onChange={setLocationFilter}
+                    minWidth={140}
+                    options={[
+                      { value: "", label: "All Locations" },
+                      ...uniqueLocations.map((loc) => ({ value: loc, label: loc })),
+                    ]}
+                  />
+                  <CustomSelect
+                    value={feedCategory}
+                    onChange={setFeedCategory}
+                    minWidth={146}
+                    options={["All", "Electronics", "Bottles", "ID Cards", "Bags", "Books", "Accessories", "Others"].map((c) => ({
+                      value: c,
+                      label: c === "All" ? "All Categories" : c,
+                    }))}
+                  />
+                  <CustomSelect
+                    value={sortOrder}
+                    onChange={setSortOrder}
+                    minWidth={132}
+                    options={[
+                      { value: "newest", label: "Newest First" },
+                      { value: "oldest", label: "Oldest First" },
+                    ]}
+                  />
                 </div>
               </div>
 
