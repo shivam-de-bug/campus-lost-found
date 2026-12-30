@@ -1217,6 +1217,13 @@ def _can_access_thread(thread_id: str, user: dict) -> bool:
         return thread_id == "gate_desk" or thread_id.startswith("guard_")
     if role == "admin":
         return thread_id == "admin_desk" or thread_id.startswith("admin_") or thread_id.startswith("support_")
+    if thread_id.startswith("lost_tip_"):
+        try:
+            tip_id = int(thread_id[len("lost_tip_"):])
+            tip = db.get_lost_tip(tip_id)
+            return bool(tip and tip.get("status") == "accepted" and email in (tip.get("owner_email"), tip.get("finder_email")))
+        except Exception:
+            return False
     return thread_id in (f"guard_{email}", f"admin_{email}", f"support_{email}")
 
 
@@ -1225,11 +1232,132 @@ def _format_thread_label(tid: str) -> str:
         return "Gate 1 Guard Desk"
     if tid == "admin_desk":
         return "Campus Admin Desk"
+    if tid.startswith("lost_tip_"):
+        return f"Found Tip #{tid[len('lost_tip_'):]}"
     if tid.startswith("guard_"):
         return f"Guard: {tid[len('guard_'):]}"
     if tid.startswith("admin_"):
         return f"Admin: {tid[len('admin_'):]}"
     return tid.replace("support_", "Admin: ")
+
+
+class LostTipDecisionRequest(BaseModel):
+    decision: str  # "accept" | "dismiss"
+
+
+@app.post("/api/lost-tips")
+async def create_lost_tip(
+    lost_filename: str = Form(...),
+    handoff_type: str = Form("direct_connect"),
+    note: str = Form(...),
+    file: UploadFile = File(None),
+    user: dict = Depends(get_current_user),
+):
+    item = db.get_item_by_filename(lost_filename)
+    if not item or item.get("status") != "lost":
+        raise HTTPException(status_code=404, detail="Lost report not found or already resolved")
+
+    owner_email = (item.get("reported_by") or "").strip()
+    finder_email = (user.get("email") or "").strip()
+    if owner_email == finder_email:
+        raise HTTPException(status_code=400, detail="You cannot submit a found tip on your own lost report")
+
+    if db.has_existing_lost_tip(lost_filename, finder_email):
+        raise HTTPException(status_code=409, detail="You have already notified the owner about this item")
+
+    if db.count_recent_lost_tips(finder_email, int(time.time()) - 86400) >= 5:
+        raise HTTPException(status_code=429, detail="Daily limit reached (max 5 found tips per 24 hours)")
+
+    clean_note = (note or "").strip()
+    if len(clean_note) < 3:
+        raise HTTPException(status_code=400, detail="Please include a short note (at least 3 characters)")
+
+    if handoff_type not in ("guard_desk", "direct_connect"):
+        handoff_type = "direct_connect"
+
+    proof_filename = None
+    if file and file.filename:
+        os.makedirs(LOST_DIR, exist_ok=True)
+        ext = os.path.splitext(file.filename)[1].lower()
+        if ext not in (".jpg", ".jpeg", ".png", ".webp"):
+            ext = ".jpg"
+        proof_filename = f"tip_{int(time.time())}_{uuid.uuid4().hex[:8]}{ext}"
+        proof_path = os.path.join(LOST_DIR, proof_filename)
+        with open(proof_path, "wb") as buf:
+            shutil.copyfileobj(file.file, buf)
+        privacy.blur_sensitive_regions(proof_path, category=item.get("category", ""))
+
+    tip_id = db.create_lost_tip({
+        "lost_filename": lost_filename,
+        "finder_email": finder_email,
+        "finder_name": user.get("name") or finder_email,
+        "owner_email": owner_email,
+        "handoff_type": handoff_type,
+        "note": clean_note[:500],
+        "proof_filename": proof_filename,
+        "status": "pending",
+    })
+
+    if owner_email and owner_email != "anonymous":
+        if handoff_type == "guard_desk":
+            notifier.notify_user(
+                user_email=owner_email,
+                title="Lost Item Dropped at Security Desk!",
+                message=f"Someone found '{item.get('description') or lost_filename}' and left it at the Security Desk. Note: {clean_note[:160]}",
+                found_filename=lost_filename,
+            )
+        else:
+            notifier.notify_user(
+                user_email=owner_email,
+                title="Someone Found Your Lost Item!",
+                message=f"A finder wants to connect about '{item.get('description') or lost_filename}': \"{clean_note[:160]}\". Open Alerts to accept or dismiss.",
+                found_filename=lost_filename,
+            )
+
+    storage.upload_data(BASE_DIR)
+    return {"status": "success", "tip_id": tip_id}
+
+
+@app.get("/api/lost-tips")
+def list_lost_tips(user: dict = Depends(get_current_user)):
+    tips = db.get_lost_tips_for_user(user["email"])
+    return {"tips": tips}
+
+
+@app.post("/api/lost-tips/{tip_id}/decide")
+def decide_lost_tip(tip_id: int, req: LostTipDecisionRequest, user: dict = Depends(get_current_user)):
+    tip = db.get_lost_tip(tip_id)
+    if not tip:
+        raise HTTPException(status_code=404, detail="Tip not found")
+    if tip["owner_email"] != user["email"] and user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Only the item owner can respond to this tip")
+    if req.decision not in ("accept", "dismiss"):
+        raise HTTPException(status_code=400, detail="Decision must be 'accept' or 'dismiss'")
+
+    if req.decision == "accept":
+        thread_id = tip.get("chat_thread_id") or f"lost_tip_{tip_id}"
+        db.update_lost_tip_status(tip_id, "accepted", chat_thread_id=thread_id)
+        if not db.get_chat_messages(thread_id):
+            db.add_chat_message(
+                thread_id,
+                tip["finder_email"],
+                tip["finder_name"],
+                "student",
+                f"Hi! I found your lost item. Note: {tip['note']}",
+                image_filename=None,
+            )
+        notifier.notify_user(
+            user_email=tip["finder_email"],
+            title="Owner Accepted Your Found Tip!",
+            message="The owner accepted your connect request. Open Chat & Support to coordinate handover.",
+            found_filename=tip["lost_filename"],
+        )
+        storage.upload_data(BASE_DIR)
+        return {"status": "accepted", "chat_thread_id": thread_id}
+
+    db.update_lost_tip_status(tip_id, "dismissed")
+    storage.upload_data(BASE_DIR)
+    return {"status": "dismissed"}
 
 
 @app.get("/api/chat/threads")

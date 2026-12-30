@@ -522,6 +522,40 @@ const API = {
     if (!response.ok) return { translations: texts };
     return await response.json();
   },
+
+  async submitLostTip(formData) {
+    const response = await fetch(`${this.baseURL}/api/lost-tips`, {
+      method: "POST",
+      headers: this.getHeaders(),
+      body: formData,
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.detail || "Failed to send tip");
+    }
+    return await response.json();
+  },
+
+  async getLostTips() {
+    const response = await fetch(`${this.baseURL}/api/lost-tips`, {
+      headers: this.getHeaders(),
+    });
+    if (!response.ok) return { tips: [] };
+    return await response.json();
+  },
+
+  async decideLostTip(tipId, decision) {
+    const response = await fetch(`${this.baseURL}/api/lost-tips/${tipId}/decide`, {
+      method: "POST",
+      headers: this.getHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ decision }),
+    });
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.detail || "Failed to respond to tip");
+    }
+    return await response.json();
+  },
 };
 
 export default API;

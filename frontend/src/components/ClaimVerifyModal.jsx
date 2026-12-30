@@ -141,6 +141,30 @@ export default function ClaimVerifyModal({ item, onClose, onSubmitted }) {
                   {result.auto_approved ? "AI can surely say" : "AI cannot surely say"}
                 </p>
               </div>
+              {(result.auto_approved || result.recommendation === "accept") && item.filename && (
+                <div style={{
+                  padding: 12,
+                  borderRadius: 12,
+                  border: "1px solid var(--border)",
+                  background: "#f8fafc",
+                }}>
+                  <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "#0f172a", marginBottom: 8 }}>
+                    Confirm this is your item before visiting the Security Desk:
+                  </div>
+                  <img
+                    src={API.getImageUrl(item.filename)}
+                    alt={item.description || "Verified item"}
+                    style={{
+                      width: "100%",
+                      maxHeight: 220,
+                      objectFit: "contain",
+                      borderRadius: 10,
+                      background: "#ffffff",
+                      border: "1px solid #e2e8f0",
+                    }}
+                  />
+                </div>
+              )}
               <p style={{ fontSize: "0.82rem", color: result.recommendation === "reject" ? "#991b1b" : "var(--text-muted)", fontWeight: result.recommendation === "reject" ? 600 : 400 }}>
                 {result.auto_approved
                   ? "Your ownership verification is approved! Please visit the Security Desk with your student ID for physical handover."
@@ -148,7 +172,9 @@ export default function ClaimVerifyModal({ item, onClose, onSubmitted }) {
                   ? "Please claim this item in person by meeting a Security Guard with your campus ID."
                   : "Your claim has been routed to the Security Guard for verification."}
               </p>
-              <button onClick={onClose} className="btn-secondary btn-full">Done</button>
+              <button onClick={onClose} className="btn-primary btn-full" style={{ background: "#0f766e" }}>
+                {(result.auto_approved || result.recommendation === "accept") ? "Yes, That's Mine — Done" : "Done"}
+              </button>
             </div>
           )}
         </div>

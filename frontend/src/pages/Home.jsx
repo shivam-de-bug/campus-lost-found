@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from "react";
+import { createPortal } from "react-dom";
 import API from "../api/apiClient";
 import { useToast } from "../components/ToastContext";
 import Header from "../components/Header";
@@ -33,6 +34,12 @@ export default function Home() {
   const [searchResults, setSearchResults] = useState([]);
   const [loading, setLoading] = useState(false);
   const [verifyItem, setVerifyItem] = useState(null);
+  const [foundTipTarget, setFoundTipTarget] = useState(null);
+  const [tipHandoffType, setTipHandoffType] = useState("guard_desk");
+  const [tipNote, setTipNote] = useState("");
+  const [tipFile, setTipFile] = useState(null);
+  const [submittingTip, setSubmittingTip] = useState(false);
+  const [lostTips, setLostTips] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [alertFilter, setAlertFilter] = useState("all");
   const [listMode, setListMode] = useState("found"); // found | lost
@@ -127,8 +134,60 @@ export default function Home() {
   useEffect(() => {
     if (activeTab === "alerts" || activeTab === "home") {
       loadNotifications();
+      loadLostTips();
     }
   }, [activeTab]);
+
+  const loadLostTips = async () => {
+    try {
+      const data = await API.getLostTips();
+      setLostTips(data.tips || []);
+    } catch {}
+  };
+
+  const handleSubmitLostTip = async (e) => {
+    e.preventDefault();
+    if (!foundTipTarget) return;
+    if (tipNote.trim().length < 3) {
+      toast.warning("Please enter a short note (at least 3 characters)");
+      return;
+    }
+    setSubmittingTip(true);
+    try {
+      const form = new FormData();
+      form.append("lost_filename", foundTipTarget.filename);
+      form.append("handoff_type", tipHandoffType);
+      form.append("note", tipNote.trim());
+      if (tipFile) form.append("file", tipFile);
+      await API.submitLostTip(form);
+      toast.success(
+        tipHandoffType === "guard_desk"
+          ? "Owner notified! Please drop the item at Gate 1 Security Desk."
+          : "Connect request sent! The owner can now accept and chat with you."
+      );
+      setFoundTipTarget(null);
+      setTipNote("");
+      setTipFile(null);
+      loadLostTips();
+    } catch (err) {
+      toast.error(err.message || "Could not send found tip");
+    } finally {
+      setSubmittingTip(false);
+    }
+  };
+
+  const handleDecideLostTip = async (tipId, decision) => {
+    try {
+      const res = await API.decideLostTip(tipId, decision);
+      toast.success(decision === "accept" ? "Accepted! Opening Chat & Support..." : "Tip dismissed.");
+      loadLostTips();
+      if (decision === "accept" && res.chat_thread_id) {
+        setActiveTab("chat");
+      }
+    } catch (err) {
+      toast.error(err.message || "Action failed");
+    }
+  };
 
   const loadFoundItems = async () => {
     setLoading(true);
@@ -647,6 +706,66 @@ export default function Home() {
                 Updates ({updateNotifs.length})
               </button>
             </div>
+
+            {/* Incoming Found Tips (Owner-Gated) */}
+            {lostTips.filter((t) => (t.owner_email || "").toLowerCase() === currentEmail && t.status === "pending").length > 0 && (
+              <div className="card" style={{ borderRadius: "var(--radius-xl)", borderColor: "#99f6e4", background: "#f0fdfa" }}>
+                <div className="card-body mobile-compact-card-body" style={{ padding: "var(--space-4)" }}>
+                  <div style={{ fontSize: "0.92rem", fontWeight: 700, color: "#0f766e", marginBottom: 10 }}>
+                    <i className="fas fa-hand-holding-heart mr-2"></i>
+                    Found Tips on Your Lost Items
+                  </div>
+                  <div className="space-y-3">
+                    {lostTips
+                      .filter((t) => (t.owner_email || "").toLowerCase() === currentEmail && t.status === "pending")
+                      .map((tip) => (
+                        <div key={tip.id} style={{ background: "#ffffff", borderRadius: 12, padding: 12, border: "1px solid #ccfbf1" }}>
+                          <div className="flex items-start justify-between gap-3 flex-wrap">
+                            <div style={{ flex: 1, minWidth: 200 }}>
+                              <div style={{ fontSize: "0.84rem", fontWeight: 700, color: "#0f172a" }}>
+                                {tip.handoff_type === "guard_desk"
+                                  ? "Dropped at Security Desk"
+                                  : "Finder wants to connect"}
+                              </div>
+                              <p style={{ fontSize: "0.8rem", color: "#334155", margin: "4px 0 6px" }}>
+                                {tip.note}
+                              </p>
+                              <div style={{ fontSize: "0.7rem", color: "#64748b" }}>
+                                Item Ref: {tip.lost_filename}
+                              </div>
+                            </div>
+                            {tip.proof_filename && (
+                              <img
+                                src={`${API.baseURL}/lost_items/${tip.proof_filename}`}
+                                alt="Proof"
+                                style={{ width: 64, height: 64, objectFit: "cover", borderRadius: 8, border: "1px solid #e2e8f0" }}
+                              />
+                            )}
+                          </div>
+                          <div className="flex gap-2 mt-3">
+                            <button
+                              type="button"
+                              onClick={() => handleDecideLostTip(tip.id, "accept")}
+                              className="btn-primary"
+                              style={{ padding: "6px 12px", fontSize: "0.76rem", background: "#0f766e" }}
+                            >
+                              <i className="fas fa-comments mr-1"></i> Accept &amp; Chat
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDecideLostTip(tip.id, "dismiss")}
+                              className="btn-secondary"
+                              style={{ padding: "6px 12px", fontSize: "0.76rem", color: "#dc2626" }}
+                            >
+                              Dismiss
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                  </div>
+                </div>
+              </div>
+            )}
 
             <div className="card" style={{ borderRadius: "var(--radius-xl)" }}>
               <div className="card-body mobile-compact-card-body" style={{ padding: "var(--space-4)" }}>
@@ -1190,9 +1309,124 @@ export default function Home() {
           role="student"
           currentUserEmail={currentUser.email}
           onClaimClick={(it) => setVerifyItem(it)}
+          onFoundThisClick={(it) => {
+            setFoundTipTarget(it);
+            setTipHandoffType("guard_desk");
+            setTipNote("");
+            setTipFile(null);
+          }}
           onRemoveReport={(fname) => handleRemoveReport(fname)}
           onRaiseDispute={(it) => handleFlagDispute(it.filename)}
         />
+      )}
+
+      {/* I Found This Modal */}
+      {foundTipTarget && createPortal(
+        <div className="modal-overlay" onClick={() => setFoundTipTarget(null)}>
+          <div className="modal-card" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+              <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700 }}>
+                <i className="fas fa-hand-holding-heart mr-2" style={{ color: "#0f766e" }}></i>
+                I Found This Item
+              </h3>
+              <button
+                type="button"
+                onClick={() => setFoundTipTarget(null)}
+                style={{ background: "none", border: "none", fontSize: "1rem", color: "#64748b", cursor: "pointer" }}
+              >
+                <i className="fas fa-times"></i>
+              </button>
+            </div>
+            <p style={{ fontSize: "0.8rem", color: "var(--text-muted)", marginBottom: 14 }}>
+              Help return <b>{foundTipTarget.description || "this item"}</b> safely. The owner&apos;s contact stays private until they accept.
+            </p>
+            <form onSubmit={handleSubmitLostTip} className="space-y-3">
+              <div className="grid gap-2" style={{ gridTemplateColumns: "1fr 1fr" }}>
+                <button
+                  type="button"
+                  onClick={() => setTipHandoffType("guard_desk")}
+                  style={{
+                    padding: "10px 8px",
+                    borderRadius: 10,
+                    border: tipHandoffType === "guard_desk" ? "2px solid #0f766e" : "1px solid var(--border)",
+                    background: tipHandoffType === "guard_desk" ? "#e6f4f1" : "#ffffff",
+                    color: tipHandoffType === "guard_desk" ? "#0f766e" : "#334155",
+                    fontSize: "0.78rem",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  }}
+                >
+                  <i className="fas fa-shield-halved mr-1"></i> Dropped at Guard Desk
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTipHandoffType("direct_connect")}
+                  style={{
+                    padding: "10px 8px",
+                    borderRadius: 10,
+                    border: tipHandoffType === "direct_connect" ? "2px solid #0f766e" : "1px solid var(--border)",
+                    background: tipHandoffType === "direct_connect" ? "#e6f4f1" : "#ffffff",
+                    color: tipHandoffType === "direct_connect" ? "#0f766e" : "#334155",
+                    fontSize: "0.78rem",
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  }}
+                >
+                  <i className="fas fa-comments mr-1"></i> Connect with Owner
+                </button>
+              </div>
+
+              <div>
+                <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, marginBottom: 6 }}>
+                  Where did you find it / handover note *
+                </label>
+                <textarea
+                  required
+                  minLength={3}
+                  placeholder={
+                    tipHandoffType === "guard_desk"
+                      ? "E.g., Found in C101 and handed to Gate 1 Security Guard."
+                      : "E.g., Found near Library 2nd floor, let's meet at Student Center."
+                  }
+                  value={tipNote}
+                  onChange={(e) => setTipNote(e.target.value)}
+                  style={{ minHeight: 86, resize: "vertical" }}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, marginBottom: 6 }}>
+                  Photo proof (optional)
+                </label>
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => setTipFile(e.target.files?.[0] || null)}
+                />
+              </div>
+
+              <div className="flex gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setFoundTipTarget(null)}
+                  className="btn-secondary"
+                  style={{ flex: 1 }}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingTip}
+                  className="btn-primary"
+                  style={{ flex: 2, background: "#0f766e" }}
+                >
+                  {submittingTip ? "Sending..." : "Notify Owner"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>,
+        document.body
       )}
 
       {verifyItem && (

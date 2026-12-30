@@ -188,6 +188,23 @@ class DatabaseManager:
                 )
             """)
 
+            # Lost Item Finder Tips (Anti-abuse owner-gated connect flow)
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS lost_tips (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    lost_filename TEXT NOT NULL,
+                    finder_email TEXT NOT NULL,
+                    finder_name TEXT NOT NULL,
+                    owner_email TEXT NOT NULL,
+                    handoff_type TEXT NOT NULL,
+                    note TEXT NOT NULL,
+                    proof_filename TEXT,
+                    status TEXT NOT NULL DEFAULT 'pending',
+                    chat_thread_id TEXT,
+                    created_at INTEGER NOT NULL
+                )
+            """)
+
             conn.commit()
 
     def migrate_from_json(self, users_file, metadata_file):
@@ -645,4 +662,84 @@ class DatabaseManager:
                 ordered = [guard_thread, admin_thread]
                 if legacy_support in found and legacy_support not in ordered:
                     ordered.append(legacy_support)
+                # Include owner-accepted lost_tip_* threads for this student
+                cursor.execute("""
+                    SELECT chat_thread_id FROM lost_tips
+                    WHERE status = 'accepted' AND chat_thread_id IS NOT NULL
+                      AND (owner_email = ? OR finder_email = ?)
+                    ORDER BY created_at DESC
+                """, (user_email, user_email))
+                for r in cursor.fetchall():
+                    tid = r["chat_thread_id"]
+                    if tid and tid not in ordered:
+                        ordered.append(tid)
                 return ordered
+
+    # --- Lost Item Finder Tips ---
+    def create_lost_tip(self, tip: dict) -> int:
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("""
+                INSERT INTO lost_tips (
+                    lost_filename, finder_email, finder_name, owner_email,
+                    handoff_type, note, proof_filename, status, chat_thread_id, created_at
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                tip["lost_filename"],
+                tip["finder_email"],
+                tip["finder_name"],
+                tip["owner_email"],
+                tip["handoff_type"],
+                tip["note"],
+                tip.get("proof_filename"),
+                tip.get("status", "pending"),
+                tip.get("chat_thread_id"),
+                int(time.time()),
+            ))
+            conn.commit()
+            return cursor.lastrowid
+
+    def get_lost_tip(self, tip_id: int):
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM lost_tips WHERE id = ?", (tip_id,))
+            row = cursor.fetchone()
+            return dict(row) if row else None
+
+    def has_existing_lost_tip(self, lost_filename: str, finder_email: str) -> bool:
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT 1 FROM lost_tips WHERE lost_filename = ? AND finder_email = ? LIMIT 1",
+                (lost_filename, finder_email),
+            )
+            return cursor.fetchone() is not None
+
+    def count_recent_lost_tips(self, finder_email: str, since_ts: int) -> int:
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT COUNT(*) FROM lost_tips WHERE finder_email = ? AND created_at >= ?",
+                (finder_email, since_ts),
+            )
+            return int(cursor.fetchone()[0])
+
+    def get_lost_tips_for_user(self, email: str) -> list:
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("""
+                SELECT * FROM lost_tips
+                WHERE owner_email = ? OR finder_email = ?
+                ORDER BY created_at DESC
+            """, (email, email))
+            return [dict(r) for r in cursor.fetchall()]
+
+    def update_lost_tip_status(self, tip_id: int, status: str, chat_thread_id: str = None):
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "UPDATE lost_tips SET status = ?, chat_thread_id = COALESCE(?, chat_thread_id) WHERE id = ?",
+                (status, chat_thread_id, tip_id),
+            )
+            conn.commit()

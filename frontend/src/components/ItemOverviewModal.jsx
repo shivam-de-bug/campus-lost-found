@@ -8,6 +8,7 @@ export default function ItemOverviewModal({
   role = "student", // "student" | "guard" | "admin"
   currentUserEmail = "",
   onClaimClick,
+  onFoundThisClick,
   onRemoveReport,
   onRaiseDispute,
   onGuardHandover,
@@ -411,6 +412,19 @@ export default function ItemOverviewModal({
         >
           {role === "student" && (
             <>
+              {item.status === "lost" && !isOwner && onFoundThisClick && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onFoundThisClick(item);
+                    onClose();
+                  }}
+                  className="btn-primary"
+                  style={{ flex: 1, background: "#0f766e", borderRadius: 10, padding: "10px 14px" }}
+                >
+                  <i className="fas fa-hand-holding-heart mr-1"></i> I Found This
+                </button>
+              )}
               {item.status !== "lost" && item.status !== "claimed" && !isOwner && onClaimClick && (
                 <button
                   type="button"

@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { createPortal } from "react-dom";
 
 export default function ImageLightbox({ src, alt, onClose }) {
   useEffect(() => {
@@ -13,17 +14,32 @@ export default function ImageLightbox({ src, alt, onClose }) {
     };
   }, [onClose]);
 
-  return (
-    <div className="lightbox-overlay" onClick={onClose}>
+  return createPortal(
+    <div
+      className="lightbox-overlay"
+      onClick={(e) => {
+        e.stopPropagation();
+        onClose();
+      }}
+    >
       <img
         src={src}
         alt={alt || "Full size preview"}
         className="lightbox-img"
         onClick={(e) => e.stopPropagation()}
       />
-      <button className="lightbox-close" onClick={onClose}>
+      <button
+        type="button"
+        className="lightbox-close"
+        onClick={(e) => {
+          e.stopPropagation();
+          onClose();
+        }}
+        aria-label="Close image preview"
+      >
         <i className="fas fa-times"></i>
       </button>
-    </div>
+    </div>,
+    document.body
   );
 }
