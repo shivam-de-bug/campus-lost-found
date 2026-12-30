@@ -35,9 +35,11 @@ class DatabaseManager:
                     salt TEXT NOT NULL,
                     role TEXT NOT NULL,
                     roll_number TEXT,
+                    picture TEXT,
                     created_at INTEGER NOT NULL
                 )
             """)
+            self._ensure_columns(cursor, "users", {"picture": "TEXT"})
             # Items table (found & lost reports)
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS items (
@@ -264,9 +266,24 @@ class DatabaseManager:
         with self.get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute("""
-                INSERT INTO users (name, email, password_hash, salt, role, roll_number, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-            """, (user_dict["name"], user_dict["email"], user_dict["password_hash"], user_dict["salt"], user_dict["role"], user_dict["roll_number"], user_dict["created_at"]))
+                INSERT INTO users (name, email, password_hash, salt, role, roll_number, picture, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """, (
+                user_dict["name"],
+                user_dict["email"],
+                user_dict["password_hash"],
+                user_dict["salt"],
+                user_dict["role"],
+                user_dict["roll_number"],
+                user_dict.get("picture", ""),
+                user_dict["created_at"],
+            ))
+            conn.commit()
+
+    def update_user_picture(self, email: str, picture: str):
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("UPDATE users SET picture = ? WHERE email = ?", (picture, email))
             conn.commit()
 
     # --- Item operations ---

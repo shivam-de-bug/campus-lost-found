@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
+import { useNavigate } from "react-router-dom";
 import API from "../api/apiClient";
 import { useToast } from "../components/ToastContext";
 import Header from "../components/Header";
@@ -27,6 +28,7 @@ import {
 } from "../components/Icons";
 
 export default function Home() {
+  const navigate = useNavigate();
   const toast = useToast();
   const [activeTab, setActiveTab] = useState("home"); // home | lost (AI Search) | report | found (Browse) | registry | alerts | my-reports | chat
   const [reportMode, setReportMode] = useState("lost");
@@ -393,30 +395,35 @@ export default function Home() {
               </div>
 
               {/* Desktop-Only Header */}
-              <div className="desktop-hero-only space-y-4">
-                <div>
-                  <h1 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "clamp(1.5rem, 3vw, 1.9rem)", fontWeight: 800, margin: 0 }}>
-                    Find and Recover Your Belongings
-                  </h1>
-                </div>
+              <div className="desktop-hero-only" style={{ paddingTop: 6, marginBottom: 18 }}>
+                <h1 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "clamp(1.55rem, 3vw, 1.95rem)", fontWeight: 800, margin: 0, lineHeight: 1.2 }}>
+                  Find and Recover Your Belongings
+                </h1>
+                <p style={{ margin: "6px 0 0", fontSize: "0.88rem", color: "var(--text-muted)", lineHeight: 1.45 }}>
+                  Browse items held at campus security or help return lost belongings to their owners.
+                </p>
               </div>
 
               <div className="mobile-sheet-body space-y-4">
-              {/* Underline Tabs: Found Items | Lost Reports */}
+              {/* Segmented Tabs: Found Items | Lost Reports */}
               <div className="underline-tabs">
                 <button
                   type="button"
                   onClick={() => setListMode("found")}
                   className={`underline-tab ${listMode === "found" ? "active" : ""}`}
                 >
-                  <i className="fas fa-cube"></i> Found Items ({foundOnlyItems.length})
+                  <i className="fas fa-cube"></i>
+                  <span>Found Items</span>
+                  <span className="tab-count">{foundOnlyItems.length}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setListMode("lost")}
                   className={`underline-tab ${listMode === "lost" ? "active" : ""}`}
                 >
-                  <i className="fas fa-flag"></i> Lost Reports ({lostOnlyItems.length})
+                  <i className="fas fa-flag"></i>
+                  <span>Lost Reports</span>
+                  <span className="tab-count">{lostOnlyItems.length}</span>
                 </button>
               </div>
 
@@ -1163,14 +1170,32 @@ export default function Home() {
             display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8,
             paddingTop: 10, borderTop: "1px solid var(--border)"
           }}>
-            <div className="flex items-center gap-2" style={{ minWidth: 0 }}>
+            <div
+              className="flex items-center gap-2"
+              style={{ minWidth: 0, cursor: "pointer" }}
+              onClick={() => navigate("/profile")}
+              data-tooltip="View Profile"
+            >
               <div style={{
-                width: 28, height: 28, borderRadius: 8,
+                width: 30, height: 30, borderRadius: 8,
                 background: "linear-gradient(135deg, var(--primary), var(--accent))",
                 color: "#ffffff", fontWeight: 700, fontSize: "0.78rem",
-                display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0
+                display: "flex", alignItems: "center", justifyContent: "center",
+                flexShrink: 0, overflow: "hidden"
               }}>
-                {(currentUser.name || "U").charAt(0).toUpperCase()}
+                {currentUser.picture ? (
+                  <img
+                    src={currentUser.picture}
+                    alt={currentUser.name || "User"}
+                    referrerPolicy="no-referrer"
+                    style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                    onError={(e) => {
+                      e.target.style.display = "none";
+                    }}
+                  />
+                ) : (
+                  (currentUser.name || "U").charAt(0).toUpperCase()
+                )}
               </div>
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: "0.76rem", fontWeight: 700, color: "var(--text-primary)" }} className="truncate">

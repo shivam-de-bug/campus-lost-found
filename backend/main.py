@@ -114,6 +114,7 @@ def generate_token(user_data: dict) -> str:
         "role": user_data["role"],
         "name": user_data["name"],
         "roll_number": user_data.get("roll_number", "N/A"),
+        "picture": user_data.get("picture", ""),
         "exp": time.time() + 86400,
     }
     header = {"alg": "HS256", "typ": "JWT"}
@@ -331,7 +332,7 @@ def login(req: LoginRequest):
     }
 
 
-def _upsert_google_user(email: str, name: str) -> dict:
+def _upsert_google_user(email: str, name: str, picture: str = "") -> dict:
     """Enforces campus email domain and creates/fetches the user record."""
     clean_email = (email or "").strip().lower()
     if not clean_email.endswith(f"@{ALLOWED_EMAIL_DOMAIN}"):
@@ -347,9 +348,14 @@ def _upsert_google_user(email: str, name: str) -> dict:
             "salt": salt,
             "role": "student",
             "roll_number": "N/A",
+            "picture": picture or "",
             "created_at": int(time.time()),
         }
         db.add_user(user)
+        storage.upload_data(BASE_DIR)
+    elif picture and user.get("picture") != picture:
+        user["picture"] = picture
+        db.update_user_picture(clean_email, picture)
         storage.upload_data(BASE_DIR)
     return user
 
@@ -443,7 +449,7 @@ def google_oauth_callback(
                 raise HTTPException(status_code=401, detail="Failed to fetch Google user profile")
             info = user_resp.json()
 
-        user = _upsert_google_user(info.get("email", ""), info.get("name", ""))
+        user = _upsert_google_user(info.get("email", ""), info.get("name", ""), info.get("picture", ""))
         jwt_token = generate_token(user)
         return RedirectResponse(f"{target_fe}/login?{urlencode({'oauth_token': jwt_token})}")
     except HTTPException as he:
@@ -469,7 +475,7 @@ def google_oauth_login(req: GoogleAuthRequest):
     if GOOGLE_CLIENT_ID and info.get("aud") != GOOGLE_CLIENT_ID:
         raise HTTPException(status_code=401, detail="Google token audience mismatch")
 
-    user = _upsert_google_user(info.get("email", ""), info.get("name", ""))
+    user = _upsert_google_user(info.get("email", ""), info.get("name", ""), info.get("picture", ""))
 
     token = generate_token(user)
     return {
@@ -479,6 +485,7 @@ def google_oauth_login(req: GoogleAuthRequest):
             "email": user["email"],
             "role": user["role"],
             "roll_number": user["roll_number"],
+            "picture": user.get("picture", ""),
         },
     }
 

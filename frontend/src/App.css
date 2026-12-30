@@ -1903,30 +1903,60 @@ input:focus, select:focus, textarea:focus {
 }
 
 .underline-tabs {
-  display: flex;
-  gap: 24px;
-  border-bottom: 1px solid var(--border);
-  margin-bottom: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: #eef2f6;
+  border-bottom: none;
+  margin-bottom: 14px;
 }
 
 .underline-tab {
-  background: none;
-  border: none;
-  border-bottom: 2px solid transparent;
-  padding: 10px 4px;
-  font-size: 0.88rem;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  padding: 7px 14px;
+  font-size: 0.85rem;
   font-weight: 600;
-  color: var(--text-muted);
+  color: #475569;
   cursor: pointer;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: -1px;
+  gap: 7px;
+  margin-bottom: 0;
+  transition: background 150ms ease, color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.underline-tab:hover:not(.active) {
+  color: #0f172a;
 }
 
 .underline-tab.active {
+  background: #ffffff;
   color: #0f766e;
-  border-bottom-color: #0f766e;
+  border-color: #e2e8f0;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+.underline-tab .tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: #e2e8f0;
+  color: #475569;
+}
+
+.underline-tab.active .tab-count {
+  background: #e6f4f1;
+  color: #0f766e;
 }
 
 /* Quick Actions Fix (no horizontal overflow) */
@@ -2130,15 +2160,15 @@ input:focus, select:focus, textarea:focus {
 
   .mobile-more-popover {
     position: fixed;
-    right: 12px;
-    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+    right: 10px;
+    bottom: calc(74px + env(safe-area-inset-bottom, 0px));
     z-index: 110;
-    min-width: 188px;
+    min-width: 156px;
     background: #ffffff;
     border: 1px solid #e2e8f0;
-    border-radius: 16px;
+    border-radius: 14px;
     box-shadow: 0 12px 32px rgba(15, 23, 42, 0.14);
-    padding: 6px;
+    padding: 5px;
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -2148,17 +2178,19 @@ input:focus, select:focus, textarea:focus {
   .mobile-more-item {
     display: flex;
     align-items: center;
-    gap: 10px;
+    justify-content: flex-start;
+    gap: 9px;
     width: 100%;
-    padding: 10px 12px;
+    padding: 8px 12px;
     border: none;
-    border-radius: 11px;
+    border-radius: 10px;
     background: transparent;
     color: #334155;
-    font-size: 0.86rem;
+    font-size: 0.84rem;
     font-weight: 600;
     cursor: pointer;
     text-align: left;
+    white-space: nowrap;
   }
 
   .mobile-more-item svg {
@@ -2539,6 +2571,7 @@ input:focus, select:focus, textarea:focus {
   max-width: 320px;
   max-height: 320px;
   overflow-y: auto;
+  overscroll-behavior: contain;
   z-index: 60;
   background: #ffffff;
   border: 1px solid #e2e8f0;

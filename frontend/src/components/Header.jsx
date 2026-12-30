@@ -63,10 +63,19 @@ export default function Header() {
         {/* User context menu */}
         {user ? (
           <div className="flex items-center gap-3" style={{ marginLeft: "auto" }}>
-            {/* Notification Bell */}
+            {/* Notification Bell (opens /notifications page on mobile, popover on desktop) */}
             <div className="relative">
               <button
-                onClick={() => { setShowNotifications(!showNotifications); setShowDropdown(false); }}
+                onClick={() => {
+                  if (window.innerWidth < 768) {
+                    setShowNotifications(false);
+                    setShowDropdown(false);
+                    navigate("/notifications");
+                    return;
+                  }
+                  setShowNotifications(!showNotifications);
+                  setShowDropdown(false);
+                }}
                 className="btn-icon"
                 style={{
                   width: 32,
@@ -135,12 +144,21 @@ export default function Header() {
               )}
             </div>
 
-            {/* User Dropdown (Icon Only) */}
+            {/* User Avatar (opens /profile on mobile, dropdown with My Profile on desktop) */}
             <div className="relative">
             <button
               type="button"
-              onClick={() => { setShowDropdown(!showDropdown); setShowNotifications(false); }}
-              title={`${user.name} (${user.role})`}
+              onClick={() => {
+                if (window.innerWidth < 768) {
+                  setShowDropdown(false);
+                  setShowNotifications(false);
+                  navigate("/profile");
+                  return;
+                }
+                setShowDropdown(!showDropdown);
+                setShowNotifications(false);
+              }}
+              data-tooltip={`${user.name} (${user.role})`}
               style={{
                 width: 34,
                 height: 34,
@@ -154,9 +172,23 @@ export default function Header() {
                 justifyContent: "center",
                 border: "none",
                 cursor: "pointer",
+                overflow: "hidden",
+                padding: 0,
               }}
             >
-              {user.name.charAt(0).toUpperCase()}
+              {user.picture ? (
+                <img
+                  src={user.picture}
+                  alt={user.name || "User"}
+                  referrerPolicy="no-referrer"
+                  style={{ width: "100%", height: "100%", objectFit: "cover" }}
+                  onError={(e) => {
+                    e.target.style.display = "none";
+                  }}
+                />
+              ) : (
+                user.name.charAt(0).toUpperCase()
+              )}
             </button>
 
             {/* Dropdown Menu */}
@@ -168,6 +200,13 @@ export default function Header() {
                 </div>
 
                 <div style={{ padding: "var(--space-1)" }}>
+                  <Link
+                    to="/profile"
+                    onClick={() => setShowDropdown(false)}
+                    className="dropdown-item"
+                  >
+                    <i className="fas fa-user-circle" style={{ width: 16 }}></i>My Profile
+                  </Link>
                   {user.role !== "student" && (
                     <Link
                       to={getDashboardLink()}

@@ -41,7 +41,20 @@ export default function CustomSelect({ value, onChange, options, placeholder = "
       </button>
 
       {open && (
-        <div className="custom-select-menu" role="listbox">
+        <div
+          className="custom-select-menu"
+          role="listbox"
+          onWheel={(e) => {
+            const el = e.currentTarget;
+            const canScroll = el.scrollHeight > el.clientHeight;
+            const atTop = el.scrollTop <= 0 && e.deltaY < 0;
+            const atBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 1 && e.deltaY > 0;
+            if (!canScroll || atTop || atBottom) {
+              e.preventDefault();
+            }
+            e.stopPropagation();
+          }}
+        >
           {normalized.map((opt) => {
             const isSelected = opt.value === value;
             return (

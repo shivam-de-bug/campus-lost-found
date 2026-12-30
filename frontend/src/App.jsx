@@ -7,6 +7,8 @@ import Admin from "./pages/Admin";
 import Guard from "./pages/Guard";
 import Login from "./pages/Login";
 import QrLanding from "./pages/QrLanding";
+import Profile from "./pages/Profile";
+import Notifications from "./pages/Notifications";
 import ProtectedRoute from "./components/ProtectedRoute";
 import "./App.css";
 
@@ -46,6 +48,24 @@ function App() {
             element={
               <ProtectedRoute allowedRoles={["admin"]}>
                 <Admin />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Common Profile & Mobile Notifications routes */}
+          <Route
+            path="/profile"
+            element={
+              <ProtectedRoute allowedRoles={["student", "guard", "admin"]}>
+                <Profile />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/notifications"
+            element={
+              <ProtectedRoute allowedRoles={["student", "guard", "admin"]}>
+                <Notifications />
               </ProtectedRoute>
             }
           />
