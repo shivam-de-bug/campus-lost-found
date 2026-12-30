@@ -155,9 +155,11 @@ export default function ItemOverviewModal({
                 >
                   {item.item_name || description}
                 </div>
-                <div style={{ fontSize: "0.76rem", color: "#64748b", fontFamily: "monospace", marginTop: 2 }}>
-                  REF-{shortRef}
-                </div>
+                {(isAdminOrGuard || isOwner) && (
+                  <div style={{ fontSize: "0.76rem", color: "#64748b", fontFamily: "monospace", marginTop: 2 }}>
+                    REF-{shortRef}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -244,160 +246,143 @@ export default function ItemOverviewModal({
             )}
           </div>
 
-          {/* Images */}
-          <div>
-            <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "#0f172a", marginBottom: 6 }}>
-              Images
-            </div>
-            {canViewImages && visibleImages.length > 0 ? (
-              <>
-                <div
-                  style={{
-                    display: "grid",
-                    gridTemplateColumns: "repeat(4, 1fr)",
-                    gap: 8,
-                  }}
-                >
-                  {visibleImages.map((fname, idx) => (
-                    <div
-                      key={idx}
-                      style={{
-                        height: 76,
-                        borderRadius: 10,
-                        border: "1px solid #e2e8f0",
-                        background: "#f8fafc",
-                        padding: 4,
-                        overflow: "hidden",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <img
-                        src={API.getImageUrl(fname)}
-                        alt={`Item view ${idx + 1}`}
-                        style={{ width: "100%", height: "100%", objectFit: "contain", borderRadius: 6 }}
-                        onError={(e) => {
-                          e.target.src = "/placeholder.svg";
-                        }}
-                      />
-                    </div>
-                  ))}
-                </div>
-                {allImages.length > 6 && (
-                  <button
-                    type="button"
-                    onClick={() => setShowAllImages((v) => !v)}
-                    style={{
-                      background: "none",
-                      border: "none",
-                      padding: 0,
-                      marginTop: 8,
-                      fontSize: "0.78rem",
-                      fontWeight: 600,
-                      color: "#0f172a",
-                      textDecoration: "underline",
-                      cursor: "pointer",
-                    }}
-                  >
-                    {showAllImages ? "Show Fewer" : `View More (${allImages.length})`}
-                  </button>
-                )}
-              </>
-            ) : (
+          {/* Images (only shown when viewer is allowed to see photos) */}
+          {canViewImages && visibleImages.length > 0 && (
+            <div>
+              <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "#0f172a", marginBottom: 6 }}>
+                Images
+              </div>
               <div
                 style={{
-                  padding: "14px 16px",
-                  borderRadius: 12,
-                  border: "1px dashed #cbd5e1",
-                  background: "#f8fafc",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 10,
-                  color: "#64748b",
-                  fontSize: "0.8rem",
+                  display: "grid",
+                  gridTemplateColumns: "repeat(4, 1fr)",
+                  gap: 8,
                 }}
               >
-                <i className="fas fa-lock" style={{ color: "#0f766e" }}></i>
-                <span>Photos are hidden for security until ownership is verified.</span>
+                {visibleImages.map((fname, idx) => (
+                  <div
+                    key={idx}
+                    style={{
+                      height: 76,
+                      borderRadius: 10,
+                      border: "1px solid #e2e8f0",
+                      background: "#f8fafc",
+                      padding: 4,
+                      overflow: "hidden",
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <img
+                      src={API.getImageUrl(fname)}
+                      alt={`Item view ${idx + 1}`}
+                      style={{ width: "100%", height: "100%", objectFit: "contain", borderRadius: 6 }}
+                      onError={(e) => {
+                        e.target.src = "/placeholder.svg";
+                      }}
+                    />
+                  </div>
+                ))}
               </div>
-            )}
-          </div>
-
-          {/* Item Details List */}
-          <div>
-            <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "#0f172a", marginBottom: 6 }}>
-              Tracking &amp; Custody
-            </div>
-            <div className="space-y-1.5" style={{ fontSize: "0.8rem" }}>
-              {item.time_window && (
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <span style={{ color: "#64748b", display: "flex", alignItems: "center", gap: 8 }}>
-                    <i className="fas fa-clock" style={{ width: 14, textAlign: "center" }}></i>
-                    Time Window
-                  </span>
-                  <strong style={{ color: "#0f172a" }}>{item.time_window}</strong>
-                </div>
-              )}
-
-              {isAdminOrGuard && (
-                <>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-                    <span style={{ color: "#64748b", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-                      <i className="fas fa-user" style={{ width: 14, textAlign: "center" }}></i>
-                      Reported By
-                    </span>
-                    <strong style={{ color: "#0f172a", wordBreak: "break-all", textAlign: "right" }}>
-                      {item.reported_by || "anonymous"}
-                    </strong>
-                  </div>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-                    <span style={{ color: "#64748b", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-                      <i className="fas fa-phone" style={{ width: 14, textAlign: "center" }}></i>
-                      Contact
-                    </span>
-                    <strong style={{ color: "#0f172a", wordBreak: "break-all", textAlign: "right" }}>
-                      {item.contact || "Not provided"}
-                    </strong>
-                  </div>
-                </>
-              )}
-
-              {item.claimed_by_name && (
-                <div
+              {allImages.length > 6 && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllImages((v) => !v)}
                   style={{
-                    marginTop: 6,
-                    padding: "10px 12px",
-                    borderRadius: 10,
-                    background: "#ecfdf5",
-                    border: "1px solid #a7f3d0",
-                    fontSize: "0.8rem",
-                    color: "#065f46",
+                    background: "none",
+                    border: "none",
+                    padding: 0,
+                    marginTop: 8,
+                    fontSize: "0.78rem",
+                    fontWeight: 600,
+                    color: "#0f172a",
+                    textDecoration: "underline",
+                    cursor: "pointer",
                   }}
                 >
-                  <strong>Claimed By:</strong> {item.claimed_by_name} ({item.claimed_by || "N/A"})
-                </div>
-              )}
-
-              {(isAdminOrGuard || isOwner) && item.hidden_detail && (
-                <div
-                  style={{
-                    marginTop: 6,
-                    padding: "10px 12px",
-                    borderRadius: 10,
-                    background: "#fefce8",
-                    border: "1px solid #fde68a",
-                    fontSize: "0.8rem",
-                  }}
-                >
-                  <strong style={{ display: "block", color: "#92400e", fontSize: "0.7rem", textTransform: "uppercase" }}>
-                    Private Verification Detail
-                  </strong>
-                  <span style={{ color: "#78350f" }}>{item.hidden_detail}</span>
-                </div>
+                  {showAllImages ? "Show Fewer" : `View More (${allImages.length})`}
+                </button>
               )}
             </div>
-          </div>
+          )}
+
+          {/* Tracking & Custody (only shown when there are relevant details) */}
+          {(item.time_window || isAdminOrGuard || ((isAdminOrGuard || isOwner) && (item.claimed_by_name || item.hidden_detail))) && (
+            <div>
+              <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "#0f172a", marginBottom: 6 }}>
+                {isAdminOrGuard ? "Tracking & Custody" : "Details"}
+              </div>
+              <div className="space-y-1.5" style={{ fontSize: "0.8rem" }}>
+                {item.time_window && (
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <span style={{ color: "#64748b", display: "flex", alignItems: "center", gap: 8 }}>
+                      <i className="fas fa-clock" style={{ width: 14, textAlign: "center" }}></i>
+                      Time Window
+                    </span>
+                    <strong style={{ color: "#0f172a" }}>{item.time_window}</strong>
+                  </div>
+                )}
+
+                {isAdminOrGuard && (
+                  <>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+                      <span style={{ color: "#64748b", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+                        <i className="fas fa-user" style={{ width: 14, textAlign: "center" }}></i>
+                        Reported By
+                      </span>
+                      <strong style={{ color: "#0f172a", wordBreak: "break-all", textAlign: "right" }}>
+                        {item.reported_by || "anonymous"}
+                      </strong>
+                    </div>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+                      <span style={{ color: "#64748b", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+                        <i className="fas fa-phone" style={{ width: 14, textAlign: "center" }}></i>
+                        Contact
+                      </span>
+                      <strong style={{ color: "#0f172a", wordBreak: "break-all", textAlign: "right" }}>
+                        {item.contact || "Not provided"}
+                      </strong>
+                    </div>
+                  </>
+                )}
+
+                {(isAdminOrGuard || isOwner) && item.claimed_by_name && (
+                  <div
+                    style={{
+                      marginTop: 6,
+                      padding: "10px 12px",
+                      borderRadius: 10,
+                      background: "#ecfdf5",
+                      border: "1px solid #a7f3d0",
+                      fontSize: "0.8rem",
+                      color: "#065f46",
+                    }}
+                  >
+                    <strong>Claimed By:</strong> {item.claimed_by_name} ({item.claimed_by || "N/A"})
+                  </div>
+                )}
+
+                {(isAdminOrGuard || isOwner) && item.hidden_detail && (
+                  <div
+                    style={{
+                      marginTop: 6,
+                      padding: "10px 12px",
+                      borderRadius: 10,
+                      background: "#fefce8",
+                      border: "1px solid #fde68a",
+                      fontSize: "0.8rem",
+                    }}
+                  >
+                    <strong style={{ display: "block", color: "#92400e", fontSize: "0.7rem", textTransform: "uppercase" }}>
+                      Private Verification Detail
+                    </strong>
+                    <span style={{ color: "#78350f" }}>{item.hidden_detail}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Bottom Action Bar */}

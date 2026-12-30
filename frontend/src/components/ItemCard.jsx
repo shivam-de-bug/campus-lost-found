@@ -12,9 +12,20 @@ const CATEGORY_ICONS = {
   Others: "fa-cube",
 };
 
-export default function ItemCard({ item, onClaimClick, hideImage = false, blurPreview = false }) {
+const CATEGORY_COLORS = {
+  Electronics: { bg: "#eef2ff", color: "#4338ca", border: "#c7d2fe" },
+  Bottles: { bg: "#e0f2fe", color: "#0369a1", border: "#bae6fd" },
+  "ID Cards": { bg: "#fef3c7", color: "#b45309", border: "#fde68a" },
+  Bags: { bg: "#f3e8ff", color: "#7e22ce", border: "#e9d5ff" },
+  Books: { bg: "#ffe4e6", color: "#be123c", border: "#fecdd3" },
+  Accessories: { bg: "#f1f5f9", color: "#334155", border: "#cbd5e1" },
+  Others: { bg: "#f3f4f6", color: "#4b5563", border: "#e5e7eb" },
+};
+
+export default function ItemCard({ item, onClaimClick, onFoundThisClick, hideImage = false, blurPreview = false }) {
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const catIcon = CATEGORY_ICONS[item.category] || "fa-cube";
+  const catStyle = CATEGORY_COLORS[item.category] || CATEGORY_COLORS.Others;
   const imageUrl = item.image_url || (item.filename ? API.getImageUrl(item.filename) : null);
 
   // Format Date for display
@@ -55,7 +66,12 @@ export default function ItemCard({ item, onClaimClick, hideImage = false, blurPr
             <div
               className="item-img-container"
               style={{ cursor: blurPreview ? "default" : "pointer" }}
-              onClick={() => !blurPreview && imageUrl && setLightboxOpen(true)}
+              onClick={(e) => {
+                if (!blurPreview && imageUrl) {
+                  e.stopPropagation();
+                  setLightboxOpen(true);
+                }
+              }}
             >
               {imageUrl ? (
                 <img
@@ -105,7 +121,9 @@ export default function ItemCard({ item, onClaimClick, hideImage = false, blurPr
               {/* Status Badge */}
               <div style={{ position: "absolute", top: "var(--space-2)", right: "var(--space-2)", zIndex: 1 }}>
                 <span className={`badge ${statusClass}`} style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                  <span className={`status-dot ${statusDotClass}`} style={{ width: 6, height: 6 }}></span>
+                  {(item.status && item.status !== "held") && (
+                    <span className={`status-dot ${statusDotClass}`} style={{ width: 6, height: 6 }}></span>
+                  )}
                   {item.status || "held"}
                 </span>
               </div>
@@ -116,12 +134,25 @@ export default function ItemCard({ item, onClaimClick, hideImage = false, blurPr
           <div className="card-body" style={{ padding: "12px 14px" }}>
             {hideImage && (
               <div className="flex items-center justify-between gap-2 mb-2">
-                <span className="badge badge-info" style={{ fontSize: "0.65rem", display: "inline-flex", alignItems: "center", gap: 4 }}>
+                <span
+                  className="badge"
+                  style={{
+                    fontSize: "0.65rem",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 4,
+                    background: catStyle.bg,
+                    color: catStyle.color,
+                    border: `1px solid ${catStyle.border}`,
+                  }}
+                >
                   <i className={`fas ${catIcon}`} style={{ fontSize: "0.6rem" }}></i>
                   {item.category || "Others"}
                 </span>
                 <span className={`badge ${statusClass}`} style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: "0.65rem" }}>
-                  <span className={`status-dot ${statusDotClass}`} style={{ width: 6, height: 6 }}></span>
+                  {(item.status && item.status !== "held") && (
+                    <span className={`status-dot ${statusDotClass}`} style={{ width: 6, height: 6 }}></span>
+                  )}
                   {item.status || "held"}
                 </span>
               </div>
@@ -146,7 +177,7 @@ export default function ItemCard({ item, onClaimClick, hideImage = false, blurPr
 
               <div className="info-row">
                 <span className="info-row-icon"><i className="fas fa-calendar"></i></span>
-                <span>Logged: <span className="info-row-value">{displayDate}</span></span>
+                <span>Reported at: <span className="info-row-value">{displayDate}</span></span>
               </div>
             </div>
 
@@ -192,6 +223,19 @@ export default function ItemCard({ item, onClaimClick, hideImage = false, blurPr
               style={{ padding: "8px 10px", fontSize: "0.8rem" }}
             >
               <i className="fas fa-handshake"></i>I Claim This Item
+            </button>
+          </div>
+        )}
+
+        {/* Lost item finder connect action */}
+        {onFoundThisClick && item.status === "lost" && (
+          <div style={{ padding: "0 14px 12px" }}>
+            <button
+              onClick={(e) => { e.stopPropagation(); onFoundThisClick(item); }}
+              className="btn-primary btn-full"
+              style={{ padding: "8px 10px", fontSize: "0.8rem", background: "#0f766e" }}
+            >
+              <i className="fas fa-hand-holding-heart"></i>I Found This
             </button>
           </div>
         )}

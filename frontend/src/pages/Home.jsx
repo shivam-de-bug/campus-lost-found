@@ -487,8 +487,18 @@ export default function Home() {
                           item={item}
                           hideImage={listMode === "found"}
                           onClaimClick={
-                            item.status !== "lost" && item.status !== "claimed" && item.reported_by !== currentUser.email
+                            item.status !== "lost" && item.status !== "claimed" && (item.reported_by || "").trim().toLowerCase() !== currentEmail
                               ? () => setVerifyItem(item)
+                              : undefined
+                          }
+                          onFoundThisClick={
+                            item.status === "lost" && (item.reported_by || "").trim().toLowerCase() !== currentEmail
+                              ? () => {
+                                  setFoundTipTarget(item);
+                                  setTipHandoffType("guard_desk");
+                                  setTipNote("");
+                                  setTipFile(null);
+                                }
                               : undefined
                           }
                         />
