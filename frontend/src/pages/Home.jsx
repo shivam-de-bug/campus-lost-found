@@ -249,7 +249,10 @@ export default function Home() {
     }
   };
 
-  const myReportedItems = foundItems.filter((item) => item.reported_by === currentUser.email);
+  const currentEmail = (currentUser.email || "").trim().toLowerCase();
+  const myReportedItems = foundItems.filter(
+    (item) => currentEmail && (item.reported_by || "").trim().toLowerCase() === currentEmail
+  );
   const myLostCount = myReportedItems.filter((i) => i.status === "lost").length;
   const myClosedCount = myReportedItems.filter((i) => i.status === "claimed" || i.status === "resolved").length;
   const myFoundCount = myReportedItems.filter((i) => i.status !== "lost" && i.status !== "claimed" && i.status !== "resolved").length;
@@ -335,23 +338,6 @@ export default function Home() {
                   <h1 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "clamp(1.5rem, 3vw, 1.9rem)", fontWeight: 800, margin: 0 }}>
                     Find and Recover Your Belongings
                   </h1>
-                </div>
-
-                <div className="flex gap-3 flex-wrap">
-                  <button
-                    onClick={() => { setReportMode("lost"); setActiveTab("report"); }}
-                    className="btn-primary"
-                    style={{ padding: "10px 20px", fontSize: "0.85rem", background: "#0f766e" }}
-                  >
-                    <i className="fas fa-flag mr-2"></i> Report Lost Item
-                  </button>
-                  <button
-                    onClick={() => { setReportMode("found"); setActiveTab("report"); }}
-                    className="btn-secondary"
-                    style={{ padding: "10px 20px", fontSize: "0.85rem" }}
-                  >
-                    <i className="fas fa-box-open mr-2"></i> Report Found Item
-                  </button>
                 </div>
               </div>
 
@@ -450,6 +436,24 @@ export default function Home() {
             <div className="space-y-4 mobile-hide-rail">
               {/* Top-Right Blended Campus Header Visual */}
               <div className="desktop-only-block desktop-campus-blend" aria-hidden="true" />
+
+              {/* Compact Report Actions above My Alerts */}
+              <div className="grid gap-2" style={{ gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)" }}>
+                <button
+                  onClick={() => { setReportMode("lost"); setActiveTab("report"); }}
+                  className="btn-primary"
+                  style={{ padding: "9px 8px", fontSize: "0.75rem", background: "#0f766e", whiteSpace: "nowrap" }}
+                >
+                  <i className="fas fa-flag mr-1"></i> Report Lost
+                </button>
+                <button
+                  onClick={() => { setReportMode("found"); setActiveTab("report"); }}
+                  className="btn-secondary"
+                  style={{ padding: "9px 8px", fontSize: "0.75rem", whiteSpace: "nowrap" }}
+                >
+                  <i className="fas fa-box-open mr-1"></i> Report Found
+                </button>
+              </div>
 
               {/* My Alerts */}
               <div className="card" style={{ padding: "var(--space-4)" }}>
@@ -834,14 +838,18 @@ export default function Home() {
                 <i className="fas fa-clipboard-list"></i>
                 <h3>My Reports Registry</h3>
               </div>
-              {myReportedItems.length === 0 ? (
+              {visibleMyReports.length === 0 ? (
                 <div className="card empty-state">
                   <div className="empty-state-icon"><i className="fas fa-file-circle-exclamation"></i></div>
-                  <p style={{ fontWeight: 600 }}>You have not reported any items yet.</p>
+                  <p style={{ fontWeight: 600 }}>
+                    {myReportedItems.length === 0
+                      ? "You have not reported any items yet."
+                      : "No reports match this filter."}
+                  </p>
                 </div>
               ) : (
                 <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))" }}>
-                  {myReportedItems.map((item, idx) => (
+                  {visibleMyReports.map((item, idx) => (
                     <div key={idx} className="flex flex-col gap-2" onClick={() => setDetailItem(item)} style={{ cursor: "pointer" }}>
                       <ItemCard item={item} />
                       {item.status === "claimed" ? (

@@ -4,6 +4,7 @@ from huggingface_hub import HfApi, snapshot_download
 
 PERSIST_PATTERNS = [
     "found_items/*",
+    "found_items_raw/*",
     "lost_items/*",
     "registry_items/*",
     "chat_media/*",

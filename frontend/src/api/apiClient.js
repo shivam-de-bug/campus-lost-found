@@ -450,6 +450,7 @@ const API = {
     const response = await fetch(`${this.baseURL}/api/chat/threads/${encodeURIComponent(threadId)}`, {
       headers: this.getHeaders(),
     });
+    if (response.status === 403) return { messages: [], forbidden: true };
     if (!response.ok) return { messages: [] };
     return await response.json();
   },

@@ -307,14 +307,14 @@ class VLMService:
                 f"Found location: {item.get('location', 'N/A')}\n"
                 f"VLM tags (including unique_marks like stickers/keychains/scratches): {item.get('vlm_tags', 'N/A')}\n"
                 f"Private hidden detail (DO NOT reveal or hint at this in the questions!): {item.get('hidden_detail', 'None recorded')}\n\n"
-                "Inspect the attached photo carefully for any stickers, decals, keychains, engravings, wear, or markings. "
+                "Inspect the attached photo carefully for any stickers, decals, keychains, engravings, wear, markings, or printed details (such as name, ID/roll number, department, or card/document text if it is an ID card or document). "
                 "Generate 4 short, specific questions to test whether a claimant is the true owner "
-                "(specifically probing unique marks/stickers/attachments visible in the photo or hidden detail without giving them away, plus loss location/time and brand/model details). "
+                "(specifically probing printed text/ID details if visible, unique marks/stickers/attachments visible in the photo, or hidden detail without revealing them, plus loss location/time and brand/model details). "
                 "Return ONLY a JSON array of 4 question strings."
             )
             parts = [{"text": prompt}]
             base_dir = os.path.dirname(os.path.abspath(__file__))
-            for folder in ("found_items", "lost_items"):
+            for folder in ("found_items_raw", "found_items", "lost_items"):
                 img_path = os.path.join(base_dir, folder, fn)
                 if fn and os.path.exists(img_path):
                     b64, _, mime = self._encode_image(img_path)
@@ -354,7 +354,7 @@ class VLMService:
                 f"found_location='{item.get('location')}', vlm_tags={item.get('vlm_tags')}.\n"
                 f"PRIVATE HIDDEN DETAIL recorded at intake: '{item.get('hidden_detail', 'None')}'\n"
                 f"Claimant Q&A: {json.dumps(qa_pairs)}\n\n"
-                "Compare the claimant's answers carefully against the hidden detail, VLM tags, and found location. "
+                "Compare the claimant's answers carefully against the attached photo (including any printed name, ID/roll number, or unique markings), hidden detail, VLM tags, and found location. "
                 "Be strict against generic answers that only repeat the public listing.\n"
                 'Return ONLY a JSON object: {"recommendation": "accept" | "reject" | "needs_more_review", '
                 '"confidence": <float 0.0-1.0>, "reasoning": "<2-3 sentence explanation for the admin>"}.'
@@ -362,7 +362,7 @@ class VLMService:
             parts = [{"text": prompt}]
             fn = item.get("filename", "")
             base_dir = os.path.dirname(os.path.abspath(__file__))
-            for folder in ("found_items", "lost_items"):
+            for folder in ("found_items_raw", "found_items", "lost_items"):
                 img_path = os.path.join(base_dir, folder, fn)
                 if fn and os.path.exists(img_path):
                     b64, _, mime = self._encode_image(img_path)

@@ -60,7 +60,12 @@ export default function CampusChat({ portalRole = "" }) {
       setChatThreads(threads);
       if (activeThreadRef.current) {
         const cur = threads.find((t) => t.thread_id === activeThreadRef.current);
-        if (cur) markThreadSeen(cur.thread_id, cur.count || 0);
+        if (cur) {
+          markThreadSeen(cur.thread_id, cur.count || 0);
+        } else if (threads.length > 0 && !activeThreadRef.current.startsWith("guard_") && !activeThreadRef.current.startsWith("admin_")) {
+          setActiveThread(null);
+          setChatMessages([]);
+        }
       }
     } catch {}
   };
@@ -100,6 +105,11 @@ export default function CampusChat({ portalRole = "" }) {
       const ver = syncVersionRef.current;
       try {
         const d = await API.getChatMessages(activeThread);
+        if (d.forbidden) {
+          setActiveThread(null);
+          setChatMessages([]);
+          return;
+        }
         if (ver === syncVersionRef.current) {
           setChatMessages(d.messages || []);
         }
@@ -124,7 +134,6 @@ export default function CampusChat({ portalRole = "" }) {
     if (effectiveRole === "student" || !effectiveRole) {
       if (tid.startsWith("guard_")) return "Security Guard (Direct)";
       if (tid.startsWith("admin_") || tid.startsWith("support_")) return "Campus Admin (Direct)";
-      if (tid === "gate_desk") return "Gate 1 Guard Desk";
     }
     return (thread.name || "").replace(/^(Guard|Admin|Support):\s*/i, "");
   };

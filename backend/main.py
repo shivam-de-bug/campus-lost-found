@@ -42,6 +42,7 @@ app.add_middleware(
 
 # Ensure directories exist locally
 FOUND_DIR = os.path.join(BASE_DIR, "found_items")
+FOUND_RAW_DIR = os.path.join(BASE_DIR, "found_items_raw")
 LOST_DIR = os.path.join(BASE_DIR, "lost_items")
 REGISTRY_DIR = os.path.join(BASE_DIR, "registry_items")
 CHAT_MEDIA_DIR = os.path.join(BASE_DIR, "chat_media")
@@ -50,6 +51,7 @@ DIST_ASSETS_DIR = os.path.join(FRONTEND_DIR, "dist", "assets")
 USERS_FILE = os.path.join(BASE_DIR, "users.json")
 
 os.makedirs(FOUND_DIR, exist_ok=True)
+os.makedirs(FOUND_RAW_DIR, exist_ok=True)
 os.makedirs(LOST_DIR, exist_ok=True)
 os.makedirs(REGISTRY_DIR, exist_ok=True)
 os.makedirs(CHAT_MEDIA_DIR, exist_ok=True)
@@ -250,7 +252,7 @@ async def startup_event():
         if is_old:
             print(f"Pruning expired item {item['filename']} (age > 30 days)")
             db.delete_item(item["filename"])
-            for folder in (FOUND_DIR, LOST_DIR):
+            for folder in (FOUND_DIR, FOUND_RAW_DIR, LOST_DIR):
                 path = os.path.join(folder, item["filename"])
                 if os.path.exists(path):
                     try:
@@ -609,7 +611,7 @@ def delete_item(filename: str, user: dict = Depends(get_current_user)):
     if user["role"] != "admin" and target_item.get("reported_by") != user["email"]:
         raise HTTPException(status_code=403, detail="Only administrators or the reporter can delete this item")
 
-    for folder in (FOUND_DIR, LOST_DIR):
+    for folder in (FOUND_DIR, FOUND_RAW_DIR, LOST_DIR):
         file_path = os.path.join(folder, filename)
         if os.path.exists(file_path):
             try:
@@ -648,14 +650,18 @@ async def report_found(
                 reported_by = payload["email"]
 
         os.makedirs(FOUND_DIR, exist_ok=True)
+        os.makedirs(FOUND_RAW_DIR, exist_ok=True)
         timestamp = int(time.time())
         safe_filename = f"{timestamp}_{file.filename.replace(' ', '_')}"
+        raw_path = os.path.join(FOUND_RAW_DIR, safe_filename)
         save_path = os.path.join(FOUND_DIR, safe_filename)
 
-        with open(save_path, "wb") as f:
+        # Store unblurred original privately for backend AI claim verification
+        with open(raw_path, "wb") as f:
             shutil.copyfileobj(file.file, f)
+        shutil.copy2(raw_path, save_path)
 
-        # Privacy Protection: blur faces & ID numbers before storage/VLM
+        # Privacy Protection: blur faces & ID numbers on the public copy before storage/VLM auto-tag
         blur_info = privacy.blur_sensitive_regions(save_path, category=category)
 
         # Optional extra photos (2-3 photo pooling)
@@ -664,9 +670,11 @@ async def report_found(
         for idx, ef in enumerate(extra_files[:2]):
             if ef and ef.filename:
                 ef_name = f"{timestamp}_extra{idx}_{ef.filename.replace(' ', '_')}"
+                ef_raw_path = os.path.join(FOUND_RAW_DIR, ef_name)
                 ef_path = os.path.join(FOUND_DIR, ef_name)
-                with open(ef_path, "wb") as f:
+                with open(ef_raw_path, "wb") as f:
                     shutil.copyfileobj(ef.file, f)
+                shutil.copy2(ef_raw_path, ef_path)
                 privacy.blur_sensitive_regions(ef_path, category=category)
                 extra_paths.append(ef_path)
                 extra_names.append(ef_name)
@@ -842,14 +850,21 @@ async def search_lost(
 @app.get("/all-found")
 def all_found(authorization: str = Header(None)):
     is_privileged = False
+    user_email = ""
     if authorization and authorization.startswith("Bearer "):
         payload = verify_token(authorization.split(" ")[1])
-        if payload and payload["role"] in ["admin", "guard"]:
-            is_privileged = True
+        if payload:
+            user_email = (payload.get("email") or "").strip().lower()
+            if payload.get("role") in ["admin", "guard"]:
+                is_privileged = True
 
     raw_items = matcher.metadata
     if not is_privileged:
-        filtered = [i for i in raw_items if i.get("status", "held") not in ["claimed", "resolved"]]
+        filtered = [
+            i for i in raw_items
+            if i.get("status", "held") not in ["claimed", "resolved"]
+            or (user_email and (i.get("reported_by") or "").strip().lower() == user_email)
+        ]
     else:
         filtered = [i for i in raw_items if i.get("status", "held") != "resolved"]
 
@@ -1143,12 +1158,12 @@ async def stream_notifications(request: Request, token: Optional[str] = None):
 
     async def event_generator():
         try:
-            yield ": connected\n\n"
+            yield "retry: 10000\n: connected\n\n"
             while True:
                 if await request.is_disconnected():
                     break
                 try:
-                    item = await asyncio.wait_for(q.get(), timeout=25.0)
+                    item = await asyncio.wait_for(q.get(), timeout=15.0)
                     yield f"data: {json.dumps(item)}\n\n"
                 except asyncio.TimeoutError:
                     yield ": keepalive\n\n"
@@ -1317,7 +1332,7 @@ def reset_site_data(user: dict = Depends(get_current_user)):
         raise HTTPException(status_code=403, detail="Only administrators can reset site data")
 
     db.clear_all_data()
-    for folder in (FOUND_DIR, LOST_DIR, REGISTRY_DIR, CHAT_MEDIA_DIR):
+    for folder in (FOUND_DIR, FOUND_RAW_DIR, LOST_DIR, REGISTRY_DIR, CHAT_MEDIA_DIR):
         if os.path.isdir(folder):
             for fname in os.listdir(folder):
                 fpath = os.path.join(folder, fname)
