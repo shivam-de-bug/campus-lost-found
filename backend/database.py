@@ -639,10 +639,10 @@ class DatabaseManager:
                 legacy_support = f"support_{user_email}"
                 cursor.execute("""
                     SELECT DISTINCT thread_id FROM chat_messages
-                    WHERE thread_id IN (?, ?, ?, 'gate_desk')
+                    WHERE thread_id IN (?, ?, ?)
                 """, (guard_thread, admin_thread, legacy_support))
                 found = [r["thread_id"] for r in cursor.fetchall()]
-                ordered = [guard_thread, admin_thread, "gate_desk"]
+                ordered = [guard_thread, admin_thread]
                 if legacy_support in found and legacy_support not in ordered:
                     ordered.append(legacy_support)
                 return ordered

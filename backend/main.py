@@ -1199,7 +1199,7 @@ def _can_access_thread(thread_id: str, user: dict) -> bool:
         return thread_id == "gate_desk" or thread_id.startswith("guard_")
     if role == "admin":
         return thread_id == "admin_desk" or thread_id.startswith("admin_") or thread_id.startswith("support_")
-    return thread_id in ("gate_desk", f"guard_{email}", f"admin_{email}", f"support_{email}")
+    return thread_id in (f"guard_{email}", f"admin_{email}", f"support_{email}")
 
 
 def _format_thread_label(tid: str) -> str:
