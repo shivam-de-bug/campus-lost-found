@@ -923,29 +923,29 @@ export default function Home() {
         </div>
 
         <div className="sidebar-nav-links">
-          <button onClick={() => setActiveTab("home")} title="Browse Items" className={`nav-item ${activeTab === "home" || activeTab === "found" ? "active" : ""}`}>
+          <button onClick={() => setActiveTab("home")} data-tooltip="Browse Items" className={`nav-item ${activeTab === "home" || activeTab === "found" ? "active" : ""}`}>
             <HomeIcon />
             <span className="nav-label-desktop">Browse Items</span>
             <span className="nav-label-mobile">Browse</span>
           </button>
-          <button onClick={() => setActiveTab("lost")} title="AI Search" className={`nav-item ${activeTab === "lost" ? "active" : ""}`}>
+          <button onClick={() => setActiveTab("lost")} data-tooltip="AI Search" className={`nav-item ${activeTab === "lost" ? "active" : ""}`}>
             <SparklesIcon />
             <span>AI Search</span>
           </button>
-          <button onClick={() => setActiveTab("report")} title="Report Item" className={`nav-item ${activeTab === "report" ? "active" : ""}`}>
+          <button onClick={() => setActiveTab("report")} data-tooltip="Report Item" className={`nav-item ${activeTab === "report" ? "active" : ""}`}>
             <PlusCircleIcon />
             <span className="nav-label-desktop">Report Item</span>
             <span className="nav-label-mobile">Report</span>
           </button>
-          <button onClick={() => setActiveTab("chat")} title="Chat & Support" className={`nav-item ${activeTab === "chat" ? "active" : ""}`}>
+          <button onClick={() => setActiveTab("chat")} data-tooltip="Chat & Support" className={`nav-item ${activeTab === "chat" ? "active" : ""}`}>
             <ChatIcon />
             <span className="nav-label-desktop">Chat &amp; Support</span>
             <span className="nav-label-mobile">Chat</span>
           </button>
-          <button onClick={() => setActiveTab("registry")} title="QR Registry" className={`nav-item nav-desktop-only ${activeTab === "registry" ? "active" : ""}`}>
+          <button onClick={() => setActiveTab("registry")} data-tooltip="QR Registry" className={`nav-item nav-desktop-only ${activeTab === "registry" ? "active" : ""}`}>
             <QrIcon /><span>QR Registry</span>
           </button>
-          <button onClick={() => setActiveTab("alerts")} title="Alerts" className={`nav-item nav-desktop-only ${activeTab === "alerts" ? "active" : ""}`} style={{ position: "relative" }}>
+          <button onClick={() => setActiveTab("alerts")} data-tooltip="Alerts" className={`nav-item nav-desktop-only ${activeTab === "alerts" ? "active" : ""}`} style={{ position: "relative" }}>
             <BellIcon /><span>Alerts</span>
             {notifications.some((n) => !n.is_read) && (
               <span style={{
@@ -961,7 +961,7 @@ export default function Home() {
               </span>
             )}
           </button>
-          <button onClick={() => setActiveTab("my-reports")} title="My Reports" className={`nav-item nav-desktop-only ${activeTab === "my-reports" ? "active" : ""}`}>
+          <button onClick={() => setActiveTab("my-reports")} data-tooltip="My Reports" className={`nav-item nav-desktop-only ${activeTab === "my-reports" ? "active" : ""}`}>
             <FileTextIcon /><span>My Reports</span>
           </button>
 
@@ -969,7 +969,7 @@ export default function Home() {
           <button
             type="button"
             onClick={() => setShowMoreMenu((prev) => !prev)}
-            title="More options"
+            aria-label="More options"
             className={`nav-item nav-mobile-only ${showMoreMenu || ["registry", "alerts", "my-reports"].includes(activeTab) ? "active" : ""}`}
             style={{ position: "relative" }}
           >
@@ -1055,7 +1055,8 @@ export default function Home() {
             <button
               type="button"
               onClick={() => { API.logout(); window.location.href = "/login"; }}
-              title="Sign Out"
+              data-tooltip="Sign Out"
+              aria-label="Sign Out"
               style={{
                 width: 28, height: 28, borderRadius: 8,
                 border: "1px solid var(--border)", background: "#fff",

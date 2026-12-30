@@ -429,7 +429,7 @@ class VLMService:
             clean = (txt or "").strip()
             if not clean:
                 continue
-            cache_key = f"{target_lang}:{self._hash_str(clean)}"
+            cache_key = f"v2:{target_lang}:{self._hash_str(clean)}"
             if self.db:
                 cached = self.db.get_translation(cache_key)
                 if cached:
@@ -442,9 +442,14 @@ class VLMService:
             return results
 
         prompt = (
-            "Translate each string in the JSON array below into natural, conversational Romanized Hinglish "
-            "(Hindi + common English words written strictly in Latin/English letters, NO Devanagari script), "
-            "suitable for a campus security guard in India. Keep filenames, emails, roll numbers, and timestamps unchanged. "
+            "Translate each string in the JSON array below into casual, everyday urban Hinglish "
+            "(the way college students & staff in Delhi actually text — mostly simple English nouns/terms mixed with easy Hindi verbs/connectors in Latin script, NO Devanagari). "
+            "IMPORTANT: Keep common English nouns, UI words, and object names in English "
+            "(e.g., item, ID card, wallet, bottle, charger, laptop, claim, verify, approve, reject, location, photo, message, chat, search, status, student, guard, desk, date). "
+            "NEVER use heavy/formal Hindi words like 'sandesh', 'vivad', 'malikana haq', 'darj', 'faisla', 'khojein', or 'samaan'. "
+            "Keep filenames, emails, roll numbers, and timestamps unchanged. "
+            "Example: 'Can I come now to receive item?' -> 'Kya main abhi item lene aa sakta hoon?' "
+            "Example: 'Please bring your ID card to the desk.' -> 'Apna ID card desk par le aayein.' "
             "Return ONLY a JSON array of translated strings in the exact same order and length.\n\n"
             f"Input JSON array: {json.dumps(missing_texts, ensure_ascii=False)}"
         )
@@ -455,6 +460,6 @@ class VLMService:
                 val = str(trans or orig).strip() or orig
                 results[idx] = val
                 if self.db:
-                    cache_key = f"{target_lang}:{self._hash_str(orig)}"
+                    cache_key = f"v2:{target_lang}:{self._hash_str(orig)}"
                     self.db.save_translation(cache_key, target_lang, orig, val)
         return results

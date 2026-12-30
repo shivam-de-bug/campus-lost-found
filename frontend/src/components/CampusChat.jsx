@@ -551,7 +551,8 @@ export default function CampusChat({ portalRole = "" }) {
                             lineHeight: 1,
                             zIndex: 5,
                           }}
-                          title="Message options"
+                          data-tooltip="Message options"
+                          aria-label="Message options"
                         >
                           <i className="fas fa-chevron-down"></i>
                         </button>
@@ -742,7 +743,8 @@ export default function CampusChat({ portalRole = "" }) {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                title="Share photo"
+                data-tooltip="Share photo"
+                aria-label="Share photo"
                 style={{
                   width: 38,
                   height: 38,

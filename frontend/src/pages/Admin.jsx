@@ -409,7 +409,8 @@ export default function Admin() {
                     onClick={handleResetSiteData}
                     className="btn-danger"
                     style={{ padding: "7px 12px", fontSize: "0.78rem" }}
-                    title="Clear all items, claims, chats, notifications, and QR tags (preserves user accounts)"
+                    data-tooltip="Clear all items, claims, chats, notifications, and QR tags"
+                    aria-label="Clear all items, claims, chats, notifications, and QR tags"
                   >
                     <i className="fas fa-rotate-left mr-1"></i> Reset Data
                   </button>
@@ -713,10 +714,10 @@ export default function Admin() {
                             </td>
                             <td onClick={(e) => e.stopPropagation()}>
                               <div className="flex gap-2 justify-center">
-                                <button onClick={() => setDetailItem(item)} className="btn-icon" title="View Details">
+                                <button onClick={() => setDetailItem(item)} className="btn-icon" data-tooltip="View Details" aria-label="View Details">
                                   <i className="fas fa-eye" style={{ fontSize: "0.8rem" }}></i>
                                 </button>
-                                <button onClick={() => handleDeleteItem(item.filename)} className="btn-icon" style={{ color: "var(--danger)", background: "var(--danger-subtle)", borderColor: "rgba(239,68,68,0.18)" }} title="Delete Item">
+                                <button onClick={() => handleDeleteItem(item.filename)} className="btn-icon" style={{ color: "var(--danger)", background: "var(--danger-subtle)", borderColor: "rgba(239,68,68,0.18)" }} data-tooltip="Delete Item" aria-label="Delete Item">
                                   <TrashIcon />
                                 </button>
                               </div>
