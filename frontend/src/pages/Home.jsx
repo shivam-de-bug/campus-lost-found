@@ -21,6 +21,7 @@ import {
   CollapseLeftIcon,
   ExpandRightIcon,
   SlidersIcon,
+  MoreHorizontalIcon,
 } from "../components/Icons";
 
 export default function Home() {
@@ -45,10 +46,12 @@ export default function Home() {
   const [showFilterSheet, setShowFilterSheet] = useState(false);
   const [reportFilter, setReportFilter] = useState("all");
   const [mobileBarsHidden, setMobileBarsHidden] = useState(false);
+  const [showMoreMenu, setShowMoreMenu] = useState(false);
   const lastScrollY = useRef(0);
 
   useEffect(() => {
     setMobileBarsHidden(false);
+    setShowMoreMenu(false);
   }, [activeTab]);
 
   useEffect(() => {
@@ -63,6 +66,7 @@ export default function Home() {
         setMobileBarsHidden(false);
       } else if (diff > 8 && y > 48) {
         setMobileBarsHidden(true);
+        setShowMoreMenu(false);
       } else if (diff < -8) {
         setMobileBarsHidden(false);
       }
@@ -897,21 +901,28 @@ export default function Home() {
 
         <div className="sidebar-nav-links">
           <button onClick={() => setActiveTab("home")} title="Browse Items" className={`nav-item ${activeTab === "home" || activeTab === "found" ? "active" : ""}`}>
-            <HomeIcon /><span>Browse Items</span>
+            <HomeIcon />
+            <span className="nav-label-desktop">Browse Items</span>
+            <span className="nav-label-mobile">Browse</span>
           </button>
           <button onClick={() => setActiveTab("lost")} title="AI Search" className={`nav-item ${activeTab === "lost" ? "active" : ""}`}>
-            <SparklesIcon /><span>AI Search</span>
+            <SparklesIcon />
+            <span>AI Search</span>
           </button>
           <button onClick={() => setActiveTab("report")} title="Report Item" className={`nav-item ${activeTab === "report" ? "active" : ""}`}>
-            <PlusCircleIcon /><span>Report Item</span>
+            <PlusCircleIcon />
+            <span className="nav-label-desktop">Report Item</span>
+            <span className="nav-label-mobile">Report</span>
           </button>
           <button onClick={() => setActiveTab("chat")} title="Chat & Support" className={`nav-item ${activeTab === "chat" ? "active" : ""}`}>
-            <ChatIcon /><span>Chat &amp; Support</span>
+            <ChatIcon />
+            <span className="nav-label-desktop">Chat &amp; Support</span>
+            <span className="nav-label-mobile">Chat</span>
           </button>
-          <button onClick={() => setActiveTab("registry")} title="QR Registry" className={`nav-item ${activeTab === "registry" ? "active" : ""}`}>
+          <button onClick={() => setActiveTab("registry")} title="QR Registry" className={`nav-item nav-desktop-only ${activeTab === "registry" ? "active" : ""}`}>
             <QrIcon /><span>QR Registry</span>
           </button>
-          <button onClick={() => setActiveTab("alerts")} title="Alerts" className={`nav-item ${activeTab === "alerts" ? "active" : ""}`} style={{ position: "relative" }}>
+          <button onClick={() => setActiveTab("alerts")} title="Alerts" className={`nav-item nav-desktop-only ${activeTab === "alerts" ? "active" : ""}`} style={{ position: "relative" }}>
             <BellIcon /><span>Alerts</span>
             {notifications.some((n) => !n.is_read) && (
               <span style={{
@@ -927,10 +938,63 @@ export default function Home() {
               </span>
             )}
           </button>
-          <button onClick={() => setActiveTab("my-reports")} title="My Reports" className={`nav-item ${activeTab === "my-reports" ? "active" : ""}`}>
+          <button onClick={() => setActiveTab("my-reports")} title="My Reports" className={`nav-item nav-desktop-only ${activeTab === "my-reports" ? "active" : ""}`}>
             <FileTextIcon /><span>My Reports</span>
           </button>
+
+          {/* Mobile "More" button */}
+          <button
+            type="button"
+            onClick={() => setShowMoreMenu((prev) => !prev)}
+            title="More options"
+            className={`nav-item nav-mobile-only ${showMoreMenu || ["registry", "alerts", "my-reports"].includes(activeTab) ? "active" : ""}`}
+            style={{ position: "relative" }}
+          >
+            <MoreHorizontalIcon />
+            <span>More</span>
+            {notifications.some((n) => !n.is_read) && (
+              <span className="mobile-more-dot" aria-label="Unread alerts" />
+            )}
+          </button>
         </div>
+
+        {/* Mobile "More" Popover Menu */}
+        {showMoreMenu && (
+          <>
+            <div className="mobile-more-backdrop" onClick={() => setShowMoreMenu(false)} />
+            <div className="mobile-more-popover" role="menu">
+              <button
+                type="button"
+                onClick={() => { setActiveTab("registry"); setShowMoreMenu(false); }}
+                className={`mobile-more-item ${activeTab === "registry" ? "active" : ""}`}
+              >
+                <QrIcon />
+                <span>QR Registry</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => { setActiveTab("alerts"); setShowMoreMenu(false); }}
+                className={`mobile-more-item ${activeTab === "alerts" ? "active" : ""}`}
+              >
+                <BellIcon />
+                <span>Alerts</span>
+                {notifications.some((n) => !n.is_read) && (
+                  <span className="mobile-more-badge">
+                    {notifications.filter((n) => !n.is_read).length}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => { setActiveTab("my-reports"); setShowMoreMenu(false); }}
+                className={`mobile-more-item ${activeTab === "my-reports" ? "active" : ""}`}
+              >
+                <FileTextIcon />
+                <span>My Reports</span>
+              </button>
+            </div>
+          </>
+        )}
 
         <div className="sidebar-user">
           <div style={{ padding: "4px 6px" }}>
