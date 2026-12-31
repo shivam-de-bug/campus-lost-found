@@ -524,7 +524,7 @@ const API = {
       headers: this.getHeaders(),
     });
     if (response.status === 403) return { messages: [], forbidden: true };
-    if (!response.ok) return { messages: [] };
+    if (!response.ok) throw new Error("Could not load the messages");
     const data = await response.json();
     rememberPhotoLinks(data.messages);
     return data;

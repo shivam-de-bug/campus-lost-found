@@ -17,6 +17,21 @@ const EMPTY_CHATS = [
 const DESK_PHONES = { guard_: "", admin_: "" };
 const EMOJIS = ["😀", "😂", "🙂", "😅", "😊", "😍", "🤔", "😢", "🙏", "👍", "👎", "👋", "👌", "🎉", "❤️", "✅", "❌", "📍", "🔑", "🎒", "📱", "💻", "🎧", "⌚"];
 
+// Chats already loaded since the page was opened, by account, so they show at once next time
+const loaded = { account: "", threads: [], messages: new Map() };
+const loadedFor = (account) => {
+  if (loaded.account !== account) Object.assign(loaded, { account, threads: [], messages: new Map() });
+  return loaded;
+};
+const rememberThreads = (threads) => { loaded.threads = threads; };
+const PRELOAD_CHATS = 6;
+
+const newDraft = (threadId, body, user, role) => ({
+  id: `sending-${Date.now()}-${Math.random()}`,
+  threadId, body, sending: true, created_at: Date.now() / 1000,
+  sender_email: user.email, sender_name: user.name, sender_role: user.role || role,
+});
+
 export default function CampusChat({ portalRole = "" }) {
   const toast = useToast();
   const { lang, t, tx, translateBatch } = useLanguage();
@@ -24,9 +39,13 @@ export default function CampusChat({ portalRole = "" }) {
   const effectiveRole = portalRole || currentUser.role || "student";
   const isStaff = effectiveRole === "admin" || effectiveRole === "guard";
   const [mobileChatView, setMobileChatView] = useState("list");
-  const [chatThreads, setChatThreads] = useState([]);
+  const cache = loadedFor(`${effectiveRole} ${currentUser.email}`);
+  const [chatThreads, setChatThreads] = useState(cache.threads);
+  const [threadsReady, setThreadsReady] = useState(cache.threads.length > 0);
   const [activeThread, setActiveThread] = useState(null);
   const [chatMessages, setChatMessages] = useState([]);
+  const [loadingChat, setLoadingChat] = useState(false);
+  const [outgoing, setOutgoing] = useState([]); // shown right away, until the server has them
   const [chatInput, setChatInput] = useState("");
   const [sendingChat, setSendingChat] = useState(false);
   const [showUserPicker, setShowUserPicker] = useState(false);
@@ -67,16 +86,33 @@ export default function CampusChat({ portalRole = "" }) {
   const fileInputRef = useRef(null);
   const syncVersionRef = useRef(0);
   const activeThreadRef = useRef(null);
+  const sendQueueRef = useRef(Promise.resolve());
+  const unsentRef = useRef(0);
 
   useEffect(() => {
     activeThreadRef.current = activeThread;
   }, [activeThread]);
 
+  const showMessages = (threadId, messages) => {
+    cache.messages.set(threadId, messages);
+    if (activeThreadRef.current !== threadId) return; // another chat was opened meanwhile
+    setChatMessages(messages);
+    setLoadingChat(false);
+  };
+
   const loadThreads = async () => {
     try {
       const d = await API.getChatThreads();
       const threads = d.threads || [];
+      rememberThreads(threads);
       setChatThreads(threads);
+      setThreadsReady(true);
+      // Fetch the chats most likely to be opened, so that opening one needs no waiting
+      threads.slice(0, PRELOAD_CHATS).forEach((thread) => {
+        const { thread_id: tid, count } = thread;
+        if (tid === activeThreadRef.current || (cache.messages.get(tid)?.length ?? 0) === count) return;
+        API.getChatMessages(tid).then((r) => { if (!r.forbidden && tid !== activeThreadRef.current) cache.messages.set(tid, r.messages); }).catch(() => {});
+      });
       if (activeThreadRef.current) {
         const cur = threads.find((t) => t.thread_id === activeThreadRef.current);
         if (cur) {
@@ -129,9 +165,7 @@ export default function CampusChat({ portalRole = "" }) {
           setChatMessages([]);
           return;
         }
-        if (ver === syncVersionRef.current) {
-          setChatMessages(d.messages || []);
-        }
+        if (ver === syncVersionRef.current && !unsentRef.current) showMessages(activeThread, d.messages || []);
       } catch {}
     }, 2500);
     return () => clearInterval(timer);
@@ -139,7 +173,7 @@ export default function CampusChat({ portalRole = "" }) {
 
   useEffect(() => {
     if (chatMessages.length) messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }, [chatMessages.length]);
+  }, [chatMessages.length, outgoing.length]);
 
   useEffect(() => {
     if (lang !== "hinglish" || chatMessages.length === 0) return;
@@ -154,7 +188,8 @@ export default function CampusChat({ portalRole = "" }) {
       if (tid.startsWith("guard_")) return "Security Guard (Direct)";
       if (tid.startsWith("admin_") || tid.startsWith("support_")) return "Campus Admin (Direct)";
     }
-    return (thread.name || "").replace(/^(Guard|Admin|Support):\s*/i, "");
+    const label = (thread.name || "").replace(/^(Guard|Admin|Support):\s*/i, "");
+    return platformUsers.find((u) => u.email === label)?.name || label;
   };
 
   const formatDayLabel = (ts) => {
@@ -173,15 +208,18 @@ export default function CampusChat({ portalRole = "" }) {
     window.scrollTo(0, 0);
     setShowInfo(false);
     setShowEmojis(false);
-    if (threadId !== activeThread) setChatMessages([]);
     setEditingMsg(null);
     setOpenMenuId(null);
     const tObj = chatThreads.find((t) => t.thread_id === threadId);
     if (tObj) markThreadSeen(threadId, tObj.count || 0);
+    const known = cache.messages.get(threadId);
+    setChatMessages(known || []);
+    setLoadingChat(!known && tObj?.count !== 0);
+    const ver = syncVersionRef.current;
     try {
       const d = await API.getChatMessages(threadId);
       const list = d.messages || [];
-      setChatMessages(list);
+      if (ver === syncVersionRef.current) showMessages(threadId, list);
       markThreadSeen(threadId, Math.max(tObj?.count || 0, list.length));
     } catch {}
   };
@@ -216,13 +254,13 @@ export default function CampusChat({ portalRole = "" }) {
     try {
       await API.deleteChatMessage(msgId);
       const d = await API.getChatMessages(activeThread);
-      setChatMessages(d.messages || []);
+      showMessages(activeThread, d.messages || []);
       loadThreads();
     } catch (err) {
       toast.error(err.message);
       try {
         const d = await API.getChatMessages(activeThread);
-        setChatMessages(d.messages || []);
+        showMessages(activeThread, d.messages || []);
       } catch {}
     }
   };
@@ -241,7 +279,7 @@ export default function CampusChat({ portalRole = "" }) {
         setEditingMsg(null);
         setChatInput("");
         const d = await API.getChatMessages(activeThread);
-        setChatMessages(d.messages || []);
+        showMessages(activeThread, d.messages || []);
         loadThreads();
       } catch (err) {
         toast.error(err.message);
@@ -251,18 +289,19 @@ export default function CampusChat({ portalRole = "" }) {
       return;
     }
 
-    if (!chatInput.trim() && !attachedFile) return;
+    const body = chatInput.trim();
+    if (!body && !attachedFile) return;
+    if (!attachedFile) {
+      sendText(activeThread, body);
+      return;
+    }
     setSendingChat(true);
     try {
-      if (attachedFile) {
-        await API.sendChatMedia(activeThread, attachedFile, chatInput.trim());
-        clearAttachment();
-      } else {
-        await API.sendChatMessage(activeThread, chatInput.trim());
-      }
+      await API.sendChatMedia(activeThread, attachedFile, body);
+      clearAttachment();
       setChatInput("");
       const d = await API.getChatMessages(activeThread);
-      setChatMessages(d.messages || []);
+      showMessages(activeThread, d.messages || []);
       loadThreads();
     } catch (err) {
       toast.error(err.message);
@@ -271,7 +310,34 @@ export default function CampusChat({ portalRole = "" }) {
     }
   };
 
+  // The message appears at once and is sent behind it, one after another to keep the order.
+  const sendText = (threadId, body) => {
+    const draft = newDraft(threadId, body, currentUser, effectiveRole);
+    setChatInput("");
+    setOutgoing((prev) => [...prev, draft]);
+    unsentRef.current += 1;
+    sendQueueRef.current = sendQueueRef.current.then(async () => {
+      try {
+        const { id } = await API.sendChatMessage(threadId, body);
+        const before = cache.messages.get(threadId) || [];
+        if (!before.some((m) => m.id === id)) showMessages(threadId, [...before, { ...draft, id, sending: false }]);
+      } catch (err) {
+        toast.error(err.message);
+        if (activeThreadRef.current === threadId) setChatInput((text) => text || body); // to try again
+      } finally {
+        syncVersionRef.current += 1; // drop answers that were on their way
+        unsentRef.current -= 1;
+        setOutgoing((prev) => prev.filter((m) => m.id !== draft.id));
+      }
+      loadThreads();
+    });
+  };
+
   const activeThreadObj = chatThreads.find((t) => t.thread_id === activeThread);
+  // In a chat between two sides the header already says who writes
+  const namesOnMessages = /^lost_tip_|_desk$/.test(activeThread || "");
+  const studentEmail = isStaff && !namesOnMessages ? (activeThread || "").replace(/^(guard|admin|support)_/, "") : "";
+  const shownMessages = [...chatMessages, ...outgoing.filter((m) => m.threadId === activeThread)];
   const emptyChat = EMPTY_CHATS.find((c) => (activeThread || "").startsWith(c.prefix));
   const deskPhone = isStaff ? "" : DESK_PHONES[(activeThread || "").match(/^(guard_|admin_)/)?.[0]];
   const shownThreads = chatThreads.filter((t) =>
@@ -390,6 +456,12 @@ export default function CampusChat({ portalRole = "" }) {
             </div>
           ) : (
             <div className="chat-threads">
+              {!threadsReady && [1, 2].map((i) => (
+                <div key={i} className="chat-thread" aria-hidden="true">
+                  <span className="chat-avatar skeleton"></span>
+                  <span className="chat-thread-text"><span className="skeleton skeleton-text"></span><span className="skeleton skeleton-text-sm"></span></span>
+                </div>
+              ))}
               {shownThreads.length === 0 && threadSearch && <p>No chats match your search</p>}
               {shownThreads.map((t) => {
                 const active = activeThread === t.thread_id;
@@ -405,7 +477,7 @@ export default function CampusChat({ portalRole = "" }) {
                     <span className="chat-avatar">{(formatThreadTitle(t) || "C").charAt(0).toUpperCase()}</span>
                     <span className="chat-thread-text">
                       <strong>{formatThreadTitle(t)}</strong>
-                      <span>{t.last_msg}</span>
+                      <span>{t.count ? t.last_msg : "Start a conversation"}</span>
                     </span>
                     {unreadCount > 0 && <span className="chat-unread" aria-label={`${unreadCount} unread`}>{unreadCount}</span>}
                     <ChevronRightIcon />
@@ -461,7 +533,7 @@ export default function CampusChat({ portalRole = "" }) {
             <div className="chat-head-text">
               <strong>{formatThreadTitle(activeThreadObj).replace(" (Direct)", "")}</strong>
               {typeof activeThreadObj?.online === "boolean" && (
-                <span className={activeThreadObj.online ? "online" : undefined}>{activeThreadObj.online ? "Online" : "Offline"}</span>
+                <span className={activeThreadObj.online ? "online" : undefined}>{activeThreadObj.online ? "Online" : "Offline"}{studentEmail && ` · ${studentEmail}`}</span>
               )}
             </div>
             {deskPhone && <a className="chat-call" href={`tel:${deskPhone}`} aria-label="Call"><PhoneIcon size={20} /></a>}
@@ -486,8 +558,12 @@ export default function CampusChat({ portalRole = "" }) {
             </div>
           )}
 
-          <div className={`chat-messages-area no-scrollbar ${chatMessages.length === 0 ? "is-empty" : ""}`}>
-            {chatMessages.length === 0 ? (
+          <div className={`chat-messages-area no-scrollbar ${shownMessages.length === 0 && !loadingChat ? "is-empty" : ""}`}>
+            {loadingChat && shownMessages.length === 0 ? (
+              <div className="chat-loading" role="status" aria-label="Loading messages">
+                <span className="skeleton"></span><span className="skeleton"></span><span className="skeleton"></span>
+              </div>
+            ) : shownMessages.length === 0 ? (
               isStaff ? (
                 <p className="chat-note"><LockIcon /><span>Messages are private to this support channel. Say hello or share a photo!</span></p>
               ) : (
@@ -507,7 +583,7 @@ export default function CampusChat({ portalRole = "" }) {
                 </>
               )
             ) : (
-              chatMessages.map((m, idx) => {
+              shownMessages.map((m, idx) => {
                 const sameEmail =
                   (m.sender_email || "").trim().toLowerCase() ===
                   (currentUser.email || "").trim().toLowerCase();
@@ -516,7 +592,7 @@ export default function CampusChat({ portalRole = "" }) {
                   : sameEmail;
                 const canDelete = isMine || effectiveRole === "admin";
                 const dayLabel = formatDayLabel(m.created_at);
-                const prevDayLabel = idx > 0 ? formatDayLabel(chatMessages[idx - 1].created_at) : null;
+                const prevDayLabel = idx > 0 ? formatDayLabel(shownMessages[idx - 1].created_at) : null;
                 const showDatePill = dayLabel !== prevDayLabel;
 
                 return (
@@ -551,14 +627,14 @@ export default function CampusChat({ portalRole = "" }) {
                       }}
                     >
                       {/* Incoming Sender Name */}
-                      {!isMine && (
+                      {!isMine && namesOnMessages && (
                         <div style={{ fontSize: "0.68rem", fontWeight: 700, color: "#047857", marginBottom: 2, paddingRight: 18 }}>
-                          {m.sender_name} · {m.sender_role}
+                          {m.sender_name}{m.sender_role !== "student" && ` · ${m.sender_role}`}
                         </div>
                       )}
 
                       {/* Floating Hover Chevron */}
-                      {!m.is_deleted && (isMine || canDelete) && (
+                      {!m.is_deleted && !m.sending && (isMine || canDelete) && (
                         <button
                           type="button"
                           className={`chat-msg-menu-btn ${openMenuId === m.id ? "is-open" : ""}`}
@@ -689,7 +765,7 @@ export default function CampusChat({ portalRole = "" }) {
                               {m.edited_at && <span style={{ fontStyle: "italic" }}>edited</span>}
                               {new Date(m.created_at * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                               {isMine && (
-                                <i className="fas fa-check-double" style={{ fontSize: "0.62rem", color: "#047857" }}></i>
+                                <i className={`fas ${m.sending ? "fa-clock" : "fa-check-double"}`} style={{ fontSize: "0.62rem", color: "#047857" }}></i>
                               )}
                             </span>
                           </div>

@@ -507,8 +507,6 @@ select {
 .nav-item span {
   font-size: 0.6rem;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
 }
 .nav-item:active { transform: scale(0.92); }
 
@@ -1560,10 +1558,8 @@ input[type="checkbox"] {
   }
   .nav-item span {
     display: inline !important;
-    font-size: 0.6rem !important;
-    font-weight: 700 !important;
-    text-transform: uppercase !important;
-    letter-spacing: 0.05em !important;
+    font-size: 0.82rem !important;
+    font-weight: 600 !important;
   }
 
   /* Revert FAB style on desktop bottom dock */
@@ -2480,6 +2476,8 @@ input:focus, select:focus, textarea:focus {
   transform: translateX(-50%) translateY(0);
 }
 
+/* The menu names are already visible unless the sidebar is collapsed */
+.bottom-nav:not(.collapsed) .nav-item[data-tooltip]::after { display: none; }
 .bottom-nav.collapsed .nav-item[data-tooltip]::after {
   content: attr(data-tooltip);
   position: absolute;

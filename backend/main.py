@@ -42,6 +42,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    max_age=7200,  # browsers ask for permission before each kind of request; let them remember the answer
 )
 
 # Ensure directories exist locally
@@ -1771,7 +1772,7 @@ def post_thread_message(thread_id: str, req: ChatMessageRequest, user: dict = De
         raise HTTPException(status_code=400, detail="Message cannot be empty")
     msg_id = db.add_chat_message(thread_id, user["email"], user["name"], user["role"], body)
     _alert_new_message(thread_id, user)
-    storage.upload_data(BASE_DIR)
+    storage.upload_soon(BASE_DIR)
     return {"status": "success", "id": msg_id}
 
 
@@ -1794,7 +1795,7 @@ def upload_chat_media(
         shutil.copyfileobj(file.file, buf)
     msg_id = db.add_chat_message(thread_id, user["email"], user["name"], user["role"], (body or "").strip(), image_filename=fname)
     _alert_new_message(thread_id, user)
-    storage.upload_data(BASE_DIR)
+    storage.upload_soon(BASE_DIR)
     return {"status": "success", "id": msg_id, "image_filename": fname}
 
 
@@ -1811,7 +1812,7 @@ def edit_chat_message(msg_id: int, req: ChatMessageRequest, user: dict = Depends
     if not new_body:
         raise HTTPException(status_code=400, detail="Message cannot be empty")
     db.update_chat_message(msg_id, new_body)
-    storage.upload_data(BASE_DIR)
+    storage.upload_soon(BASE_DIR)
     return {"status": "success"}
 
 
@@ -1823,7 +1824,7 @@ def delete_chat_message(msg_id: int, user: dict = Depends(get_current_user)):
     if msg["sender_email"] != user["email"] and user.get("role") != "admin":
         raise HTTPException(status_code=403, detail="Not authorized to delete this message")
     db.delete_chat_message(msg_id)
-    storage.upload_data(BASE_DIR)
+    storage.upload_soon(BASE_DIR)
     return {"status": "success"}
 
 

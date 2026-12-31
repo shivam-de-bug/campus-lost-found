@@ -1,7 +1,7 @@
 import { useState } from "react";
 import PageBanner from "./PageBanner";
 import {
-  BackpackIcon, BottleIcon, HeadphonesIcon, IdCardIcon, ImageIcon, InfoIcon, LaptopIcon, SearchIcon, SparklesIcon, WatchIcon,
+  BackpackIcon, BottleIcon, HeadphonesIcon, IdCardIcon, ImageIcon, LaptopIcon, SearchIcon, SparklesIcon, WatchIcon,
 } from "./Icons";
 
 const IDEAS = [
@@ -10,9 +10,9 @@ const IDEAS = [
 ];
 const CATEGORIES = ["Electronics", "Bottles", "ID Cards", "Bags", "Books", "Accessories", "Others"];
 
-// AI Search: the search card, then "children" (the results), then ideas and how it works.
+// AI Search: one form for a photo, words or both; the server matches on whatever is given.
+// Then "children" (the results), then ideas.
 export default function SearchBar({ onSearch, loading, children }) {
-  const [mode, setMode] = useState("text"); // text | image
   const [photo, setPhoto] = useState(null);
   const [preview, setPreview] = useState(null);
   const [text, setText] = useState("");
@@ -27,47 +27,43 @@ export default function SearchBar({ onSearch, loading, children }) {
     setPreview(URL.createObjectURL(file));
   };
 
-  const imageMode = mode === "image";
-  const ready = imageMode ? Boolean(photo) : Boolean(text.trim());
-  const missing = showMissing && !ready;
+  const removePhoto = () => {
+    if (preview) URL.revokeObjectURL(preview);
+    setPhoto(null);
+    setPreview(null);
+  };
 
-  const search = (words = text) =>
-    onSearch({ file: imageMode ? photo : null, text_query: words.trim(), location: location.trim(), category });
+  const ready = Boolean(photo || text.trim());
+  const missing = showMissing && !ready;
 
   const submit = (e) => {
     e.preventDefault();
-    if (ready) search();
+    if (ready) onSearch({ file: photo, text_query: text.trim(), location: location.trim(), category });
     else setShowMissing(true);
   };
-
-  const switchTo = (next) => { setMode(next); setShowMissing(false); };
 
   return (
     <div className="animate-slide-up">
       <PageBanner scene="search" title="AI Search" />
 
       <form onSubmit={submit} className="card ai-search">
-        <div className="mode-switch">
-          <button type="button" aria-pressed={!imageMode} onClick={() => switchTo("text")}><SearchIcon />Text Search</button>
-          <button type="button" aria-pressed={imageMode} onClick={() => switchTo("image")}><ImageIcon />Image Search</button>
-        </div>
-
-        {imageMode && (
+        <div className="photo-field">
           <label className="photo-pick">
-            <input type="file" accept="image/*" onChange={(e) => pickPhoto(e.target.files?.[0])} />
+            <input type="file" accept="image/*" onChange={(e) => { pickPhoto(e.target.files?.[0]); e.target.value = ""; }} />
             {preview ? <img src={preview} alt="The photo to search with" /> : <ImageIcon size={26} />}
             <strong>{preview ? "Change photo" : "Choose a photo"}</strong>
             <span>Faces and ID numbers are blurred automatically</span>
           </label>
-        )}
+          {preview && <button type="button" aria-label="Remove photo" onClick={removePhoto}><i className="fas fa-times"></i></button>}
+        </div>
 
         <div className="search-field">
           <SearchIcon />
           <input
             type="text"
-            aria-label={imageMode ? "Add details (optional)" : "Describe the item"}
-            aria-invalid={missing && !imageMode}
-            placeholder={imageMode ? "Add details (optional)" : 'Describe the item (e.g., "black laptop")'}
+            aria-label="Describe the item"
+            aria-invalid={missing}
+            placeholder={photo ? "Add details (optional)" : 'Describe the item (e.g., "black laptop")'}
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
@@ -84,7 +80,7 @@ export default function SearchBar({ onSearch, loading, children }) {
           </div>
         </details>
 
-        {missing && <p role="alert">{imageMode ? "Choose a photo to search with." : "Describe your item to search."}</p>}
+        {missing && <p role="alert">Add a photo or describe your item to search.</p>}
 
         <button type="submit" disabled={loading} className="btn-primary ai-search-go">
           {loading ? <i className="fas fa-circle-notch fa-spin"></i> : <SparklesIcon size={20} />}
@@ -102,7 +98,7 @@ export default function SearchBar({ onSearch, loading, children }) {
             type="button"
             disabled={loading}
             onClick={() => {
-              switchTo("text");
+              removePhoto();
               setText(label);
               onSearch({ file: null, text_query: label, location: location.trim(), category });
             }}
@@ -111,18 +107,6 @@ export default function SearchBar({ onSearch, loading, children }) {
           </button>
         ))}
       </div>
-
-      <details className="card how-card">
-        <summary>
-          <span className="round-icon"><SparklesIcon /></span>
-          <span>
-            <strong>How it works</strong>
-            Our AI matches your search with items handed in on campus, using images and descriptions.
-          </span>
-          <InfoIcon size={20} />
-        </summary>
-        <p>For better matches, name the colour, the brand and any marks. A clear photo of the same item, or one just like it, works too.</p>
-      </details>
     </div>
   );
 }

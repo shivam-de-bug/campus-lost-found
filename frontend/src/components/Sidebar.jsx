@@ -83,7 +83,7 @@ export default function Sidebar({ activeSection, onSectionChange }) {
             <span style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: "0.8rem", display: "block", lineHeight: 1.2 }} className="truncate">
               {user.name}
             </span>
-            <span style={{ fontSize: "0.6rem", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", display: "block", marginTop: 2 }}>
+            <span style={{ fontSize: "0.68rem", color: "var(--text-muted)", fontWeight: 700, textTransform: "capitalize", display: "block", marginTop: 2 }}>
               {user.role}
             </span>
           </div>

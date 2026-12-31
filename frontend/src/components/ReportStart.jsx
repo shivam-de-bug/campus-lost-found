@@ -28,7 +28,7 @@ export default function ReportStart({ reports, onChoose, onViewAll, ...cardActio
             <h3>Your Recent Reports</h3>
             <button type="button" onClick={onViewAll}>View All <ArrowRightIcon size={15} /></button>
           </div>
-          <div className="report-grid">
+          <div className="report-grid recent">
             {reports.map((item) => <ReportCard key={item.filename} item={item} {...cardActions} />)}
           </div>
         </>

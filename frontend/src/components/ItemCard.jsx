@@ -1,7 +1,7 @@
 import { useState } from "react";
 import API from "../api/apiClient";
 import { formatLocation } from "../utils/formatLocation";
-import { BookmarkIcon, CalendarIcon, PinIcon } from "./Icons";
+import { BookmarkIcon } from "./Icons";
 
 const CATEGORY_ICONS = {
   Electronics: "fa-laptop",
@@ -46,14 +46,14 @@ export default function ItemCard({ item, onOpen, saved, onToggleSaved, blurPrevi
           aria-label={saved ? `Remove ${name} from saved` : `Save ${name}`}
           onClick={() => onToggleSaved(item.filename)}
         >
-          <BookmarkIcon filled={saved} size={19} />
+          <BookmarkIcon filled={saved} size={17} />
         </button>
       )}
       <span className={`item-badge ${tone}`}>{badge}</span>
       <h3><button type="button" className="item-open" onClick={() => onOpen(item)}><span>{name}</span></button></h3>
-      <p><PinIcon size={13} /><span>{formatLocation(item.location) || "Campus"}</span></p>
+      <p><b>Location:</b><span>{formatLocation(item.location) || "Campus"}</span></p>
       <p>
-        <CalendarIcon size={13} />
+        <b>Date:</b>
         <span>{item.timestamp ? new Date(item.timestamp * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "Recently"}</span>
       </p>
       {children && <div className="item-extra">{children}</div>}

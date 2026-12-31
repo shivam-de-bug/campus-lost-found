@@ -1,5 +1,6 @@
 import os
 import sqlite3
+import threading
 from huggingface_hub import CommitOperationDelete, HfApi, snapshot_download
 
 PERSIST_PATTERNS = [
@@ -26,6 +27,8 @@ class StorageManager:
         self.token = (token or os.environ.get("HF_TOKEN") or "").strip() or None
         self.api = HfApi(token=self.token) if self.token else None
         self._repo_ensured = False
+        self._sync_lock = threading.RLock()  # one change to the dataset at a time
+        self._upload_waiting = threading.Event()
 
     def _ensure_repo(self):
         if self._repo_ensured or not self.api or not self.repo_id:
@@ -70,19 +73,34 @@ class StorageManager:
         if not self.repo_id or not self.token:
             return True
         try:
-            existing = set(self.api.list_repo_files(self.repo_id, repo_type="dataset"))
-            ops = [CommitOperationDelete(path_in_repo=p) for p in rel_paths if p in existing]
-            if ops:
-                self.api.create_commit(
-                    repo_id=self.repo_id,
-                    repo_type="dataset",
-                    operations=ops,
-                    commit_message="Erase item photos",
-                )
+            with self._sync_lock:
+                existing = set(self.api.list_repo_files(self.repo_id, repo_type="dataset"))
+                ops = [CommitOperationDelete(path_in_repo=p) for p in rel_paths if p in existing]
+                if ops:
+                    self.api.create_commit(
+                        repo_id=self.repo_id,
+                        repo_type="dataset",
+                        operations=ops,
+                        commit_message="Erase item photos",
+                    )
             return True
         except Exception as e:
             print(f"STORAGE_DEBUG: Could not delete files from dataset: {e}")
             return False
+
+    def upload_soon(self, local_dir):
+        """Like upload_data, but in the background, so the request does not wait for it.
+        Changes made while an upload runs are covered by a single next one."""
+        if not self.repo_id or not self.token or self._upload_waiting.is_set():
+            return
+        self._upload_waiting.set()
+
+        def run():
+            with self._sync_lock:
+                self._upload_waiting.clear()
+                self.upload_data(local_dir)
+
+        threading.Thread(target=run, name="storage-upload").start()
 
     def upload_data(self, local_dir):
         """Flushes SQLite WAL and uploads local files to the dataset."""
@@ -99,13 +117,14 @@ class StorageManager:
                     print(f"STORAGE_DEBUG: WAL checkpoint note: {wal_err}")
             self._ensure_repo()
             print(f"STORAGE_DEBUG: Syncing data to dataset {self.repo_id}...")
-            self.api.upload_folder(
-                folder_path=local_dir,
-                repo_id=self.repo_id,
-                repo_type="dataset",
-                path_in_repo=".",
-                allow_patterns=PERSIST_PATTERNS,
-            )
+            with self._sync_lock:
+                self.api.upload_folder(
+                    folder_path=local_dir,
+                    repo_id=self.repo_id,
+                    repo_type="dataset",
+                    path_in_repo=".",
+                    allow_patterns=PERSIST_PATTERNS,
+                )
             print("STORAGE_DEBUG: Sync-up complete.")
         except Exception as e:
             print(f"STORAGE_DEBUG: Sync-up failed: {e}")

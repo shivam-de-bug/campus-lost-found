@@ -50,7 +50,7 @@ export default function Profile() {
     <div className="page page-standalone animate-fade-in">
       <Header title="Profile" />
 
-      <main style={{ maxWidth: 680, margin: "0 auto", padding: "14px 14px 40px", width: "100%" }}>
+      <main style={{ maxWidth: 680, margin: "0 auto", padding: "14px 14px 24px", width: "100%" }}>
         <PageBanner scene="profile" title="Profile" />
         <div className="flex items-center justify-between mb-3">
           <button

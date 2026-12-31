@@ -215,6 +215,7 @@ class DatabaseManager:
                 "edited_at": "INTEGER",
                 "is_deleted": "INTEGER DEFAULT 0",
             })
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_chat_thread ON chat_messages (thread_id)")
 
             # On-Demand Translation Cache (e.g. English -> Hinglish)
             cursor.execute("""

@@ -506,18 +506,16 @@ export default function Home() {
             {/* Right Rail (hidden on mobile) */}
             <div className="space-y-4 mobile-hide-rail">
               {/* Compact Report Actions above My Alerts */}
-              <div className="grid gap-2" style={{ gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)" }}>
+              <div className="rail-actions">
                 <button
                   onClick={() => { setReportMode("lost"); setActiveTab("report"); }}
                   className="btn-primary"
-                  style={{ padding: "9px 8px", fontSize: "0.75rem", background: "#047857", whiteSpace: "nowrap" }}
                 >
                   <i className="fas fa-flag mr-1"></i> Report Lost
                 </button>
                 <button
                   onClick={() => { setReportMode("found"); setActiveTab("report"); }}
                   className="btn-secondary"
-                  style={{ padding: "9px 8px", fontSize: "0.75rem", whiteSpace: "nowrap" }}
                 >
                   <i className="fas fa-box-open mr-1"></i> Report Found
                 </button>

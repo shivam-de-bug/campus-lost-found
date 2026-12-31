@@ -708,7 +708,7 @@ export default function Guard() {
               <span style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: "0.8rem", display: "block", lineHeight: 1.2 }}>
                 Security Staff
               </span>
-              <span style={{ fontSize: "0.6rem", color: "var(--text-muted)", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", display: "block", marginTop: 2 }}>
+              <span style={{ fontSize: "0.68rem", color: "var(--text-muted)", fontWeight: 700, display: "block", marginTop: 2 }}>
                 Guard Panel
               </span>
             </div>
