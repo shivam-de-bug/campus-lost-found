@@ -1,4 +1,4 @@
-/* The pale header at the top of every student page, with the page's own illustration.
+/* The pale header at the top of every page, with the page's own illustration.
    The pictures are in public/banners, cropped to the drawing and 340px high. */
 
 const PICTURES = { // file name, width, line under the title
@@ -13,10 +13,24 @@ const PICTURES = { // file name, width, line under the title
   alerts: ["alerts", 647, "Stay updated on your reports, matches and messages"],
   reports: ["reports", 585, "Track and manage your reported items"],
   profile: ["profile", 483, "Your account and activity"],
+  "guard-desk": ["guard-desk", 598],
+  "guard-add": ["guard-add", 571],
+  "guard-claims": ["guard-claims", 633],
+  "guard-handover": ["guard-handover", 590],
+  "guard-given": ["guard-given", 535],
+  "guard-chat": ["guard-chat", 626],
+  "admin-dashboard": ["admin-dashboard", 738, "Lost and found activity across campus"],
+  "admin-items": ["admin-items", 596, "Every lost and found item, in one place"],
+  "admin-disputes": ["admin-disputes", 704, "Claims and disputed items"],
+  "admin-trends": ["admin-trends", 529, "What gets lost, where, and how much comes back"],
+  "admin-reports": ["admin-reports", 529, "Create and download reports"],
+  "admin-chat": ["admin-chat", 559, "Messages with students and guards"],
+  "admin-staff": ["admin-staff", 552, "Add or remove guards and admins"],
 };
 
-export default function PageBanner({ scene, title, beside, children, as: Heading = "h2" }) {
-  const [file, width, line] = PICTURES[scene];
+// Guard pages give their own line, in the chosen language. Buttons (action) go on the right, before the picture.
+export default function PageBanner({ scene, title, line: ownLine, action, beside, children, as: Heading = "h2" }) {
+  const [file, width, line = ownLine] = PICTURES[scene];
   return (
     <div className="page-banner">
       <div className="page-banner-row">
@@ -27,6 +41,7 @@ export default function PageBanner({ scene, title, beside, children, as: Heading
           </div>
           <p>{line}</p>
         </div>
+        {action && <div className="page-banner-action">{action}</div>}
         <img className="page-banner-art" src={`/banners/${file}.webp`} alt="" width={width} height={340} />
       </div>
       {children}

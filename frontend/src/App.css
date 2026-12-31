@@ -2355,6 +2355,7 @@ input:focus, select:focus, textarea:focus {
   gap: 10px;
   padding: 7px 12px;
   font-size: 0.8rem;
+  line-height: 1.4; /* room for the tails of letters like y and g */
   font-weight: 600;
   color: #334155;
   background: #ffffff;

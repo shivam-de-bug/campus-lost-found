@@ -1270,6 +1270,7 @@ def decide_claim(claim_id: int, req: ClaimDecisionRequest, user: dict = Depends(
                 item["status"] = "claimed"
                 item["claimed_by"] = claim["claimant_email"]
                 item["claimed_by_name"] = claim["claimant_name"]
+                item["handed_over_by"] = user["email"]
                 item["claimed_at"] = int(time.time())
                 break
         db.resolve_lost_requests(claim["claimant_email"])

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import PageBanner from "./PageBanner";
 import API from "../api/apiClient";
 import ConfirmModal from "./ConfirmModal";
 import { useToast } from "./ToastContext";
@@ -67,14 +68,10 @@ export default function StaffPanel() {
 
   return (
     <div className="space-y-6 animate-slide-up">
-      <div>
-        <h2 className="page-title">Staff</h2>
-        <p style={{ color: "var(--text-muted)", fontSize: "0.84rem", margin: "4px 0 0" }}>
-          Add or remove guards and admins. They sign in with Google, using the address you add here.
-        </p>
-      </div>
+      <PageBanner scene="admin-staff" title="Staff" />
 
       <form className="card staff-form" onSubmit={add}>
+        <p>They sign in with Google, using the address you add here.</p>
         <label>
           <span>Name</span>
           <input type="text" value={form.name} onChange={change("name")} placeholder="Full name" maxLength={80} autoComplete="off" required />

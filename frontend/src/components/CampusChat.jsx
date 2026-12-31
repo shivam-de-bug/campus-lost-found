@@ -351,16 +351,8 @@ export default function CampusChat({ portalRole = "" }) {
   return (
     <div className={`animate-slide-up campus-chat ${isStaff ? "max-w-4xl mx-auto" : `student-chat view-${mobileChatView}`}`}>
       {!isStaff && <PageBanner scene="chat" title="Chat & Support" />}
-      {isStaff && <div className="mb-4 desktop-only-block">
-        <h2 className="page-title">
-          Chat &amp; Support
-        </h2>
-        <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", marginTop: 4 }}>
-          {currentUser.role === "guard"
-            ? "Security Guard desk and direct guard support conversations."
-            : "Campus Admin desk and direct admin support conversations."}
-        </p>
-      </div>}
+      {effectiveRole === "guard" && <PageBanner scene="guard-chat" title={t("chat")} line={t("chatSubtitleGuard")} />}
+      {effectiveRole === "admin" && <PageBanner scene="admin-chat" title="Chat" />}
 
       <div
         className={`${isStaff ? "card " : ""}chat-workspace view-${mobileChatView}`}

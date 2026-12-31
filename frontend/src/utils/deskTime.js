@@ -1,0 +1,17 @@
+const DAY = 86400;
+const REMOVED_AFTER_DAYS = 30; // the server deletes unclaimed items after this
+const WARN_DAYS = 7;
+
+export const daysWaiting = (item, now) => Math.max(0, Math.floor((now - item.timestamp) / DAY));
+
+// Days until an unclaimed item is deleted, or null while that is still far away.
+export const daysUntilRemoval = (item, now) => {
+  if (!item.timestamp) return null;
+  const left = REMOVED_AFTER_DAYS - daysWaiting(item, now);
+  return left <= WARN_DAYS ? left : null;
+};
+
+export const formatDay = (seconds) =>
+  new Date(seconds * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+export const formatDayTime = (seconds) =>
+  `${formatDay(seconds)}, ${new Date(seconds * 1000).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}`;

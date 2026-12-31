@@ -1,10 +1,8 @@
 import { useState } from "react";
 import API from "../api/apiClient";
+import { daysUntilRemoval, daysWaiting } from "../utils/deskTime";
 import { formatLocation } from "../utils/formatLocation";
 
-const DAY = 86400;
-const REMOVED_AFTER_DAYS = 30; // the server deletes unclaimed items after this
-const WARN_DAYS = 7;
 const SHOWN = 5;
 
 const days = (n) => `${n} ${n === 1 ? "day" : "days"}`;
@@ -27,8 +25,8 @@ export default function WaitingLongest({ items, onOpen }) {
         ) : (
           <ul className="waiting-list">
             {waiting.slice(0, SHOWN).map((item) => {
-              const waited = Math.max(0, Math.floor((now - item.timestamp) / DAY));
-              const left = REMOVED_AFTER_DAYS - waited;
+              const waited = daysWaiting(item, now);
+              const left = daysUntilRemoval(item, now);
               return (
                 <li key={item.filename}>
                   <button type="button" onClick={() => onOpen(item)}>
@@ -39,7 +37,7 @@ export default function WaitingLongest({ items, onOpen }) {
                     </span>
                     <span className="waiting-time">
                       <strong>{waited === 0 ? "Today" : days(waited)}</strong>
-                      {left <= WARN_DAYS && <span>{left > 0 ? `Removed in ${days(left)}` : "Due to be removed"}</span>}
+                      {left !== null && <span>{left > 0 ? `Removed in ${days(left)}` : "Due to be removed"}</span>}
                     </span>
                   </button>
                 </li>

@@ -66,6 +66,9 @@
   .page-banner { --banner-gap: 20px; }
   .page-banner-row { gap: 24px; }
   .page-banner-text { align-self: flex-start; } /* level with the sidebar logo */
+  .page-banner .page-title { padding-left: 18px; font-size: 2.125rem; font-weight: 800; letter-spacing: -0.02em; }
+  .page-banner .page-title::before { top: 3px; bottom: -28px; width: 5px; }
+  .page-banner-text > p { margin-top: 4px; padding-left: 18px; font-size: 1rem; color: #3d4c5c; }
   .page-banner-art { height: 112px; }
 }
 
@@ -265,7 +268,7 @@
 .chat-head { display: flex; align-items: center; gap: 12px; padding: 9px 12px; border-bottom: 1px solid #e8eeec; background: #ffffff; }
 .chat-head .chat-avatar { width: 42px; height: 42px; }
 .chat-head-text { flex: 1; min-width: 0; }
-.chat-head-text strong { display: block; overflow: hidden; color: #0f172a; font-size: 0.95rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.chat-head-text strong { display: block; color: #0f172a; font-size: 0.95rem; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
 .chat-head-text span { display: flex; align-items: center; gap: 6px; color: #5f6b7a; font-size: 0.75rem; font-weight: 500; }
 .chat-head-text span::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #94a3b8; }
 .chat-head-text .online { color: #047857; }
@@ -369,11 +372,14 @@
   .choice-card > svg { width: 28px; height: 28px; }
   .choice-card strong { font-size: 0.95rem; }
   .round-arrow { width: 32px; height: 32px; }
-  .registry-top { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
   .qr-picture { width: 190px; height: 190px; }
   .qr-logo { width: 34px; height: 34px; }
   .how-steps .how-arrow { left: -8px; }
   .ai-search { padding: 20px !important; }
+}
+
+@media (min-width: 1200px) { /* narrower windows would cut off the text beside the QR code */
+  .registry-top { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; }
 }
 
 /* Admin: staff page */
@@ -409,8 +415,10 @@
 .claim-answers p { margin: 0 0 8px; color: #334155; }
 .claim-answers ol { margin: 0; padding-left: 20px; list-style: decimal; }
 .claim-answers li + li { margin-top: 8px; }
-.claim-answers strong { display: block; font-weight: 600; color: #0f172a; overflow-wrap: anywhere; }
-.claim-answers .claim-expected { display: block; color: #047857; overflow-wrap: anywhere; }
+.claim-answers li > div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 5px; }
+.claim-answers li p { flex: 1 1 150px; min-width: 0; margin: 0; padding: 7px 10px; border-radius: 10px; background: #f1f5f4; color: #0f172a; font-weight: 600; overflow-wrap: anywhere; }
+.claim-answers li p span { display: block; color: #5f6b7a; font-size: 0.72rem; font-weight: 500; }
+.claim-answers li .claim-expected, .claim-answers .claim-expected span { background: #dff2ea; color: #04684b; }
 
 /* Trends: unclaimed items waiting longest */
 .waiting-list { margin: 0; padding: 0; list-style: none; }
@@ -489,8 +497,6 @@
   .staff-stats .stat-icon { width: 28px; height: 28px; flex-shrink: 0; font-size: 0.8rem; }
   .staff-stats .stat-icon svg { width: 16px; height: 16px; }
   .staff-stats .stat-meta { margin-top: 4px; font-size: 0.7rem; }
-  .guard-stats { width: 100%; }
-  .guard-stats .stat-card { flex: 1 1 0; min-width: 0 !important; padding: 8px 10px !important; }
 
   .staff-split { grid-template-columns: minmax(0, 1fr) !important; }
   .staff-actions { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px; }

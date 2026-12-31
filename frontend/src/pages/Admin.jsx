@@ -5,6 +5,8 @@ import API from "../api/apiClient";
 import { formatLocation } from "../utils/formatLocation";
 import { useToast } from "../components/ToastContext";
 import Sidebar from "../components/Sidebar";
+import CustomSelect from "../components/CustomSelect";
+import PageBanner from "../components/PageBanner";
 import CampusChat from "../components/CampusChat";
 import StaffPanel from "../components/StaffPanel";
 import WaitingLongest from "../components/WaitingLongest";
@@ -474,26 +476,11 @@ export default function Admin() {
           {/* === DASHBOARD === */}
           {activeSection === "dashboard" && (
             <div className="space-y-6 animate-slide-up">
-              <div className="flex justify-between items-center flex-wrap gap-3">
-                <div>
-                  <h2 className="page-title">Dashboard</h2>
-                  <p style={{ color: "var(--text-muted)", fontSize: "0.84rem", margin: "4px 0 0" }}>
-                    Overview of lost &amp; found activity across campus
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <select
-                    value={dateRangeDays}
-                    onChange={(e) => setDateRangeDays(e.target.value)}
-                    style={{ width: "auto", padding: "7px 30px 7px 12px", fontSize: "0.8rem", fontWeight: 600 }}
-                  >
-                    <option value="7">Last 7 Days</option>
-                    <option value="30">Last 30 Days</option>
-                    <option value="90">Last 90 Days</option>
-                    <option value="all">All Time</option>
-                  </select>
-                </div>
-              </div>
+              <PageBanner scene="admin-dashboard" title="Dashboard" action={
+                <CustomSelect value={dateRangeDays} onChange={setDateRangeDays} options={[
+                  { value: "7", label: "Last 7 days" }, { value: "30", label: "Last 30 days" }, { value: "90", label: "Last 90 days" }, { value: "all", label: "All time" },
+                ]} />
+              } />
 
               {/* 4 KPI Cards */}
               <div className="grid grid-4 staff-stats">
@@ -693,14 +680,7 @@ export default function Admin() {
           {/* === ITEMS === */}
           {activeSection === "items" && (
             <div className="space-y-6 animate-slide-up">
-              <div>
-                <h2 className="page-title">
-                  Inventory Management
-                </h2>
-                <p style={{ color: "var(--text-muted)", fontSize: "0.84rem", margin: "4px 0 0" }}>
-                  Manage all reported lost and found items, verify claims, and update their status.
-                </p>
-              </div>
+              <PageBanner scene="admin-items" title="Items" />
 
               <div className="grid grid-4 staff-stats">
                 {[
@@ -899,14 +879,7 @@ export default function Admin() {
           {/* === DISPUTES === */}
           {activeSection === "disputes" && (
             <div className="space-y-6 animate-slide-up">
-              <div>
-                <h2 className="page-title">
-                  Disputes &amp; Claim Verifications
-                </h2>
-                <p style={{ color: "var(--text-muted)", fontSize: "0.84rem", margin: "4px 0 0" }}>
-                  Manage conflicting claims, verify ownership, and resolve disputes.
-                </p>
-              </div>
+              <PageBanner scene="admin-disputes" title="Disputes" />
 
               <div className="grid grid-4 staff-stats">
                 {[
@@ -1042,15 +1015,7 @@ export default function Admin() {
           {/* === ANALYTICS === */}
           {activeSection === "analytics" && (
             <div className="space-y-6 animate-slide-up">
-              <div className="flex justify-between items-center flex-wrap gap-3">
-                <div>
-                  <h2 className="page-title">
-                    Trends &amp; Analytics
-                  </h2>
-                  <p style={{ color: "var(--text-muted)", fontSize: "0.84rem", margin: "4px 0 0" }}>
-                    Platform usage, recovery performance, and category insights.
-                  </p>
-                </div>
+              <PageBanner scene="admin-trends" title="Trends" action={
                 <button
                   type="button"
                   onClick={() => handleDownloadSystemReport("Trends_Analytics_Export")}
@@ -1059,7 +1024,7 @@ export default function Admin() {
                 >
                   <i className="fas fa-download mr-2"></i>Export CSV
                 </button>
-              </div>
+              } />
 
               <div className="grid grid-4 staff-stats">
                 {[
@@ -1229,14 +1194,7 @@ export default function Admin() {
           {/* === REPORTS === */}
           {activeSection === "reports" && (
             <div className="space-y-6 animate-slide-up">
-              <div>
-                <h2 className="page-title">
-                  Reports
-                </h2>
-                <p style={{ color: "var(--text-muted)", fontSize: "0.84rem", margin: "4px 0 0" }}>
-                  Generate, manage, and download system reports for inventory, claims, users, and activity.
-                </p>
-              </div>
+              <PageBanner scene="admin-reports" title="Reports" />
 
               <div className="grid grid-4 staff-stats">
                 {[

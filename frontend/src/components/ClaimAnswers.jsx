@@ -17,11 +17,13 @@ export default function ClaimAnswers({ claim, translate = same }) {
         {pairs.map((pair, i) => (
           <li key={i}>
             {translate(pair.q)}
-            {answered && <strong>{pair.a ? translate(pair.a) : "No answer"}</strong>}
-            {hasExpected && (
-              <span className="claim-expected">
-                {pair.expected ? <>AI expected: {translate(pair.expected)}</> : "AI couldn't tell the right answer"}
-              </span>
+            {answered && (
+              <div>
+                <p><span>Student said</span>{pair.a ? translate(pair.a) : "No answer"}</p>
+                {hasExpected && (
+                  <p className="claim-expected"><span>AI expected</span>{pair.expected ? translate(pair.expected) : "AI couldn't tell the right answer"}</p>
+                )}
+              </div>
             )}
           </li>
         ))}

@@ -210,7 +210,7 @@ export default function ItemOverviewModal({
                   }}
                   className="flat-btn primary"
                 >
-                  {item.status === "disputed" ? "Resolve dispute" : "Process claim"}
+                  {item.status === "disputed" ? "Resolve dispute" : "Hand over"}
                 </button>
               ) : (
                 <button

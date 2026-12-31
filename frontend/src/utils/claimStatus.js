@@ -8,6 +8,8 @@ const NOT_ANSWERED = { label: "NOT ANSWERED", badge: "badge-glass", color: "#5f6
 // The server keeps "pending" until the claimant sends their answers.
 export const isAnswered = (claim) => Boolean(claim.recommendation) && claim.recommendation !== "pending";
 
+export const isPending = (claim) => !claim.admin_decision || claim.admin_decision === "pending";
+
 export const aiVerdict = (claim) => VERDICTS[claim.recommendation] || NOT_ANSWERED;
 
 // What the claim is for, in words. Items are erased two weeks after handover.
