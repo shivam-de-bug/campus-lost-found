@@ -82,6 +82,14 @@ def test_guard_admin_and_reporter_get_the_original(main, client, email, role):
     assert is_original(main, client.get(got[LOST]), LOST, main.LOST_DIR)
 
 
+def test_blurred_links_stay_blurred_without_their_marker(main, client):
+    link = links(client, auth(main, "other@iiitd.ac.in"))[FOUND]
+    assert link.endswith("&blurred=1")
+    assert_blurred(client.get(link.replace("&blurred=1", "")))
+    assert_blurred(client.get(link.replace("&blurred=1", "&blurred=0")))
+    assert "blurred=1" not in links(client, auth(main, "g@iiitd.ac.in", "guard"))[FOUND]
+
+
 def test_tampered_expired_or_reused_links_are_refused(main, client):
     good = links(client, auth(main, "g@iiitd.ac.in", "guard"))[FOUND]
     query = good.split("?")[1]

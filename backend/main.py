@@ -28,6 +28,7 @@ from vlm_service import VLMService
 from notifications import NotificationService
 from telegram_bot import TelegramBotHandler
 from analytics import compute_analytics
+import claims
 import photos
 
 # No public API docs: they would list every endpoint to visitors who are not signed in
@@ -72,7 +73,7 @@ matcher.load(path=BASE_DIR)
 privacy = PrivacyProtector()
 vlm = VLMService(db=db)
 notifier = NotificationService(db=db)
-tg_handler = TelegramBotHandler(db, matcher, vlm, privacy, notifier, BASE_DIR)
+tg_handler = TelegramBotHandler(db, matcher, vlm, privacy, notifier, BASE_DIR, persist=lambda: storage.upload_data(BASE_DIR))
 
 # Mount Static Directories
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
@@ -965,8 +966,7 @@ async def search_lost(
 def hide_handover_details(item: dict, viewer: dict) -> dict:
     """Everyone may see that an item was handed over, but only staff and its reporter see to whom."""
     item = dict(item)
-    ids = {(viewer.get(k) or "").strip().lower() for k in ("email", "roll_number")} - {"", "n/a"}
-    item["claimed_by_me"] = (item.get("claimed_by") or "").strip().lower() in ids
+    item["claimed_by_me"] = claims.was_handed_to(item, viewer)
     is_reporter = (item.get("reported_by") or "").strip().lower() == (viewer.get("email") or "-").strip().lower()
     if viewer.get("role") not in ("guard", "admin") and not is_reporter:
         for key in ("claimed_by", "claimed_by_name", "handed_over_by"):
@@ -1013,20 +1013,9 @@ def start_claim_verification(req: ClaimStartRequest, user: dict = Depends(get_cu
     item = db.get_item_by_filename(req.item_filename)
     if not item:
         raise HTTPException(status_code=404, detail="Item not found")
-    if item.get("reported_by") == user["email"]:
-        raise HTTPException(status_code=403, detail="You cannot claim an item that you reported")
-    if item.get("status") == "claimed" and hide_handover_details(item, user)["claimed_by_me"]:
-        raise HTTPException(status_code=403, detail="This item was already handed over to you")
-
-    prior_claims = [
-        c for c in db.get_claim_verifications(item_filename=req.item_filename)
-        if c.get("claimant_email") == user["email"] and c.get("recommendation") != "pending"
-    ]
-    if prior_claims:
-        raise HTTPException(
-            status_code=403,
-            detail="You have already attempted the AI interview for this item. Please claim it by meeting an Admin or Security Guard in person with your campus ID.",
-        )
+    blocked = claims.block_reason(db, item, user)
+    if blocked:
+        raise HTTPException(status_code=403, detail=blocked)
     questions = vlm.generate_verification_questions(item)
     claim_id = db.create_claim_verification({
         "item_filename": req.item_filename,
@@ -1049,6 +1038,10 @@ def submit_claim_answers(claim_id: int, req: ClaimSubmitRequest, user: dict = De
     if not item:
         raise HTTPException(status_code=404, detail="Item not found")
 
+    # One attempt per item: answers cannot be changed until the AI accepts them
+    if claims.already_tried(db, claim["item_filename"], claim["claimant_email"]):
+        raise HTTPException(status_code=403, detail=claims.ALREADY_TRIED)
+
     questions = json.loads(claim["questions_json"])
     eval_res = vlm.evaluate_claim(item, questions, req.answers)
     db.update_claim_evaluation(
@@ -1059,17 +1052,9 @@ def submit_claim_answers(claim_id: int, req: ClaimSubmitRequest, user: dict = De
         eval_res["reasoning"],
     )
 
-    # Once an item has been handed over, only a person can decide who it really belongs to.
-    contested = item.get("status") == "claimed" or bool(item.get("claimed_at"))
+    contested = claims.is_contested(item)
     if contested and eval_res["recommendation"] != "reject":
-        for u in db.get_users():
-            if u.get("role") in ("guard", "admin"):
-                notifier.notify_user(
-                    user_email=u["email"],
-                    title="New claim on a handed-over item",
-                    message=f"{user.get('name', user['email'])} ({user['email']}) also claims '{item.get('description') or claim['item_filename']}'. Please review the claim.",
-                    found_filename=claim["item_filename"],
-                )
+        claims.alert_staff_of_reclaim(db, notifier, item, user)
 
     auto_approved = False
     if not contested and eval_res["recommendation"] == "accept" and float(eval_res["confidence"]) >= 0.90:
@@ -1091,10 +1076,10 @@ def submit_claim_answers(claim_id: int, req: ClaimSubmitRequest, user: dict = De
 @app.get("/api/claims")
 def list_claims(user: dict = Depends(get_current_user)):
     if user["role"] in ["admin", "guard"]:
-        claims = db.get_claim_verifications()
+        records = db.get_claim_verifications()
     else:
-        claims = db.get_claim_verifications(claimant_email=user["email"])
-    return {"claims": claims}
+        records = db.get_claim_verifications(claimant_email=user["email"])
+    return {"claims": records}
 
 
 @app.post("/api/claims/{claim_id}/decide")
@@ -1168,7 +1153,6 @@ async def register_belonging(
         privacy.blur_sensitive_regions(save_path, category=category)
         vlm_tags = vlm.auto_tag_image(save_path)
 
-    chat_id = db.get_chat_id_by_email(user["email"])
     db.add_registry_item({
         "qr_token": qr_token,
         "owner_email": user["email"],
@@ -1178,7 +1162,6 @@ async def register_belonging(
         "notes": notes.strip(),
         "filename": filename,
         "vlm_tags": vlm_tags,
-        "telegram_chat_id": chat_id,
     })
     storage.upload_data(BASE_DIR)
     return {
@@ -1259,7 +1242,6 @@ def notify_qr_owner(qr_token: str, req: QRNotifyRequest, user: dict = Depends(ge
         user_email=reg["owner_email"],
         title=f"QR Tag Scanned: {reg['item_name']}",
         message=msg,
-        chat_id=reg.get("telegram_chat_id"),
     )
     db.record_qr_scan(
         qr_token, req.message, req.location, req.contact or scanner_email,
@@ -1336,6 +1318,38 @@ async def telegram_webhook(request: Request):
     update = await request.json()
     asyncio.create_task(asyncio.to_thread(tg_handler.process_update_background, update))
     return {"ok": True}
+
+
+TELEGRAM_CODE_SECONDS = 10 * 60
+
+
+@app.get("/api/telegram/link")
+def get_telegram_link(user: dict = Depends(get_current_user)):
+    return {"configured": bool(tg_handler.token), "connected": bool(db.get_chat_id_by_email(user["email"]))}
+
+
+@app.post("/api/telegram/link")
+def create_telegram_link(user: dict = Depends(get_current_user)):
+    """One-time code that connects a Telegram chat to the signed-in account."""
+    if not tg_handler.token:
+        raise HTTPException(status_code=503, detail="The Telegram bot is not set up on the server")
+    if not db.get_user_by_email(user["email"]):
+        raise HTTPException(status_code=403, detail="Account not found")
+    code = db.create_telegram_code(user["email"], TELEGRAM_CODE_SECONDS)
+    username = tg_handler.bot_username()
+    return {
+        "code": code,
+        "expires_in": TELEGRAM_CODE_SECONDS,
+        "bot_username": username,
+        "url": f"https://t.me/{username}?start={code}" if username else None,
+    }
+
+
+@app.delete("/api/telegram/link")
+def remove_telegram_link(user: dict = Depends(get_current_user)):
+    db.unlink_telegram_email(user["email"])
+    storage.upload_data(BASE_DIR)
+    return {"status": "success"}
 
 
 @app.get("/api/telegram/status")

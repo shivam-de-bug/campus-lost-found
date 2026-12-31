@@ -8,6 +8,16 @@ import threading
 from collections import deque
 import httpx
 
+import claims
+
+
+NOT_CONNECTED = (
+    "<b>Connect your campus account first</b>\n\n"
+    "1. Sign in to 404 Found on the website.\n"
+    "2. Open <b>Profile</b> and tap <b>Connect Telegram</b>.\n"
+    "3. Tap the link there, or send me <code>/link YOUR-CODE</code>."
+)
+NO_KEYBOARD = {"remove_keyboard": True}
 
 MAIN_KEYBOARD = {
     "keyboard": [
@@ -61,18 +71,21 @@ class TelegramBotHandler:
       - Full parity with website ReportForm & SearchBar
     """
 
-    def __init__(self, db, matcher, vlm, privacy, notifier, base_dir):
+    def __init__(self, db, matcher, vlm, privacy, notifier, base_dir, persist=None):
         self.db = db
         self.matcher = matcher
         self.vlm = vlm
         self.privacy = privacy
         self.notifier = notifier
         self.base_dir = base_dir
+        self._persist = persist or (lambda: None)
+        self._bot_username = os.environ.get("TELEGRAM_BOT_USERNAME", "").strip().lstrip("@")
         self.token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
         # Sent by Telegram with every webhook call, so nobody else can pose as Telegram
         self.webhook_secret = hashlib.sha256(f"webhook:{self.token}".encode()).hexdigest() if self.token else ""
         self._seen_updates = deque(maxlen=500)
         self._seen_lock = threading.Lock()
+        self._unsaved = threading.Event()
 
     def _is_duplicate_update(self, update: dict) -> bool:
         uid = update.get("update_id")
@@ -97,6 +110,17 @@ class TelegramBotHandler:
         except Exception as e:
             print(f"TG_API_EXC ({method}): {e}")
             return False
+
+    def bot_username(self) -> str:
+        """The bot's @name, for the t.me link. Asked from Telegram once unless TELEGRAM_BOT_USERNAME is set."""
+        if not self._bot_username and self.token:
+            try:
+                with httpx.Client(timeout=5.0) as client:
+                    info = client.get(f"https://api.telegram.org/bot{self.token}/getMe").json()
+                self._bot_username = (info.get("result") or {}).get("username") or ""
+            except Exception as e:
+                print(f"TELEGRAM: could not read the bot name: {type(e).__name__}")
+        return self._bot_username
 
     def secure_webhook(self):
         """Registers the current webhook address again, this time with our secret. The webhook
@@ -149,6 +173,9 @@ class TelegramBotHandler:
                     # Retry without parse_mode in case of malformed HTML entities
                     body.pop("parse_mode", None)
                     self._tg_api("sendMessage", body)
+            if self._unsaved.is_set():
+                self._unsaved.clear()
+                self._persist()
         except Exception as e:
             print(f"TG_HANDLE_EXC: {e}")
             import traceback
@@ -190,11 +217,18 @@ class TelegramBotHandler:
             print(f"TG_DOWNLOAD_ERR: {e}")
             return False
 
+    def _connected_user(self, chat_id: str) -> dict | None:
+        """The campus account this chat was connected to from the website, if it still exists."""
+        link = self.db.get_telegram_user(chat_id)
+        if not link or not link.get("verified_at"):
+            return None
+        return self.db.get_user_by_email(link["user_email"])
+
     def handle_update(self, update: dict) -> dict:
         # Handle inline button clicks (callback_query)
         callback = update.get("callback_query")
         if callback:
-            chat_id = str(callback["message"]["chat"]["id"])
+            chat = callback["message"]["chat"]
             cb_data = callback.get("data", "")
             if cb_data.startswith("cmd:"):
                 text = "/" + cb_data.split(":", 1)[1]
@@ -209,9 +243,15 @@ class TelegramBotHandler:
             message = update.get("message") or update.get("edited_message")
             if not message:
                 return {"ok": True, "ignored": True}
-            chat_id = str(message["chat"]["id"])
+            chat = message["chat"]
             text = (message.get("text") or message.get("caption") or "").strip()
             photo_id = message["photo"][-1]["file_id"] if message.get("photo") else None
+
+        chat_id = str(chat["id"])
+
+        # In a group everyone would act as, and read the alerts of, whoever connected it
+        if chat.get("type") != "private":
+            return self._reply(chat_id, "Please message me in a private chat.", inline_markup=NO_KEYBOARD)
 
         # Map friendly button labels to commands
         button_map = {
@@ -223,38 +263,53 @@ class TelegramBotHandler:
         if text in button_map:
             text = button_map[text]
 
-        tg_user = self.db.get_telegram_user(chat_id)
-        linked_email = tg_user["user_email"] if tg_user and tg_user.get("user_email") else "telegram_user"
-        state = {}
-        if tg_user and tg_user.get("state_json"):
-            try:
-                state = json.loads(tg_user["state_json"])
-            except Exception:
-                state = {}
-
-        if text.startswith("/cancel"):
-            self.db.upsert_telegram_user(chat_id, state_dict={})
-            return self._reply(chat_id, "Cancelled. Tap a button below anytime!", inline_markup=MAIN_KEYBOARD)
-
-        if text.startswith("/start"):
-            self.db.upsert_telegram_user(chat_id, state_dict={})
+        # /start CODE comes from the t.me link, /link CODE is typed by hand
+        command, _, arg = text.partition(" ")
+        if command in ("/start", "/link") and arg.strip():
+            email = self.db.connect_telegram(chat_id, arg)
+            if not email:
+                return self._reply(
+                    chat_id,
+                    "That code is wrong, already used or expired. Get a new one from your Profile page on the website.",
+                    inline_markup=NO_KEYBOARD,
+                )
+            self._unsaved.set()
             return self._reply(
                 chat_id,
-                "<b>Welcome to 404 Found Bot!</b>\n\n"
-                "Tap a button below to get started, or send <code>/link your@iiitd.ac.in</code> to receive match alerts:",
+                f"Connected to <b>{html.escape(email)}</b>. Match alerts will arrive here.\n"
+                "Not your account? Send /unlink.",
                 inline_markup=START_INLINE,
             )
 
-        if text.startswith("/link"):
-            parts = text.split(maxsplit=1)
-            if len(parts) < 2 or "@" not in parts[1]:
-                return self._reply(chat_id, "Usage: <code>/link name@iiitd.ac.in</code>")
-            email = parts[1].strip().lower()
-            self.db.upsert_telegram_user(chat_id, user_email=email, state_dict={})
-            return self._reply(chat_id, f"Linked this chat to <b>{email}</b>. You will now receive proactive match alerts here!")
+        user = self._connected_user(chat_id)
+        if not user:
+            return self._reply(chat_id, NOT_CONNECTED, inline_markup=NO_KEYBOARD)
+        linked_email = user["email"]
+        try:
+            state = json.loads(self.db.get_telegram_user(chat_id)["state_json"] or "{}")
+        except ValueError:
+            state = {}
+
+        if command == "/unlink":
+            self.db.unlink_telegram_email(linked_email)
+            self._unsaved.set()
+            return self._reply(chat_id, "Disconnected. You won't get alerts here any more.", inline_markup=NO_KEYBOARD)
+
+        if text.startswith("/cancel"):
+            self.db.set_telegram_state(chat_id, {})
+            return self._reply(chat_id, "Cancelled. Tap a button below anytime!", inline_markup=MAIN_KEYBOARD)
+
+        if command in ("/start", "/link"):
+            self.db.set_telegram_state(chat_id, {})
+            return self._reply(
+                chat_id,
+                f"<b>Welcome to 404 Found Bot!</b>\n\nYou are connected as <b>{html.escape(linked_email)}</b>. "
+                "Tap a button below to get started. Send /unlink to disconnect.",
+                inline_markup=START_INLINE,
+            )
 
         if text.startswith("/found"):
-            self.db.upsert_telegram_user(chat_id, state_dict={"mode": "found", "step": "photo", "data": {}})
+            self.db.set_telegram_state(chat_id, {"mode": "found", "step": "photo", "data": {}})
             return self._reply(
                 chat_id,
                 "<b>Report a Found Item (Step 1/6)</b>\n"
@@ -265,16 +320,16 @@ class TelegramBotHandler:
         if text.startswith("/lost"):
             arg = text[len("/lost"):].strip()
             if arg:
-                self.db.upsert_telegram_user(chat_id, state_dict={
+                self.db.set_telegram_state(chat_id, {
                     "mode": "lost", "step": "category",
                     "data": {"description": arg, "save_path": None}
                 })
                 return self._reply(
                     chat_id,
-                    f"<b>Report a Lost Item (Step 3/6)</b>\nDescription: <i>{arg}</i>\n\nSelect a <b>Category</b>:",
+                    f"<b>Report a Lost Item (Step 3/6)</b>\nDescription: <i>{html.escape(arg)}</i>\n\nSelect a <b>Category</b>:",
                     inline_markup=CATEGORY_INLINE,
                 )
-            self.db.upsert_telegram_user(chat_id, state_dict={"mode": "lost", "step": "photo", "data": {}})
+            self.db.set_telegram_state(chat_id, {"mode": "lost", "step": "photo", "data": {}})
             return self._reply(
                 chat_id,
                 "<b>Report a Lost Item (Step 1/6)</b>\nSend a <b>photo</b> of your lost item (optional):",
@@ -284,16 +339,16 @@ class TelegramBotHandler:
         if text.startswith("/search"):
             arg = text[len("/search"):].strip()
             if arg:
-                self.db.upsert_telegram_user(chat_id, state_dict={
+                self.db.set_telegram_state(chat_id, {
                     "mode": "search", "step": "location",
                     "data": {"text_query": arg, "img_path": None}
                 })
                 return self._reply(
                     chat_id,
-                    f"<b>Search Found Items (Step 2/3)</b>\nQuery: <i>{arg}</i>\n\nEnter approximate <b>Location</b> (e.g. Library, LHC):",
+                    f"<b>Search Found Items (Step 2/3)</b>\nQuery: <i>{html.escape(arg)}</i>\n\nEnter approximate <b>Location</b> (e.g. Library, LHC):",
                     inline_markup=SKIP_INLINE,
                 )
-            self.db.upsert_telegram_user(chat_id, state_dict={"mode": "search", "step": "query", "data": {}})
+            self.db.set_telegram_state(chat_id, {"mode": "search", "step": "query", "data": {}})
             return self._reply(
                 chat_id,
                 "<b>Search Found Items (Step 1/3)</b>\n"
@@ -307,15 +362,18 @@ class TelegramBotHandler:
             fn = parts[1].strip()
             item = self.db.get_item_by_filename(fn)
             if not item:
-                return self._reply(chat_id, f"Item <code>{fn}</code> not found.")
+                return self._reply(chat_id, "That item is no longer listed.", inline_markup=START_INLINE)
+            blocked = claims.block_reason(self.db, item, user)
+            if blocked:
+                return self._reply(chat_id, f"{html.escape(blocked)}.".replace("..", "."), inline_markup=START_INLINE)
             questions = self.vlm.generate_verification_questions(item)
             claim_id = self.db.create_claim_verification({
                 "item_filename": fn,
                 "claimant_email": linked_email,
-                "claimant_name": linked_email,
+                "claimant_name": user.get("name") or linked_email,
                 "questions": questions,
             })
-            self.db.upsert_telegram_user(chat_id, state_dict={
+            self.db.set_telegram_state(chat_id, {
                 "mode": "verifying",
                 "claim_id": claim_id,
                 "item_filename": fn,
@@ -333,7 +391,7 @@ class TelegramBotHandler:
         if mode == "search":
             return self._handle_search_step(chat_id, state, text, photo_id)
         if mode == "verifying" and text:
-            return self._handle_verification_answer(chat_id, state, text)
+            return self._handle_verification_answer(chat_id, user, state, text)
 
         if photo_id:
             if text.lower().startswith("search"):
@@ -375,7 +433,7 @@ class TelegramBotHandler:
             data["timestamp"] = ts
 
             state.update({"step": "description", "data": data})
-            self.db.upsert_telegram_user(chat_id, state_dict=state)
+            self.db.set_telegram_state(chat_id, state)
 
             ai_summary = html.escape(str(tags.get("summary", "Found item")))
             brand = html.escape(str(tags.get("brand", "Unknown")))
@@ -391,7 +449,7 @@ class TelegramBotHandler:
             tags = data.get("vlm_tags", {})
             data["description"] = tags.get("summary", "Found item") if text.lower() == "skip" or not text else text
             state.update({"step": "category", "data": data})
-            self.db.upsert_telegram_user(chat_id, state_dict=state)
+            self.db.set_telegram_state(chat_id, state)
             sug = tags.get("suggested_category", "Others")
             return self._reply(
                 chat_id,
@@ -403,19 +461,19 @@ class TelegramBotHandler:
             tags = data.get("vlm_tags", {})
             data["category"] = tags.get("suggested_category", "Others") if text.lower() == "skip" or not text else text
             state.update({"step": "location", "data": data})
-            self.db.upsert_telegram_user(chat_id, state_dict=state)
+            self.db.set_telegram_state(chat_id, state)
             return self._reply(chat_id, "<b>Step 4/6:</b> Where did you find it? (e.g. <i>Library 2nd floor, LHC C01</i>)")
 
         if step == "location":
             data["location"] = text or "Campus"
             state.update({"step": "contact", "data": data})
-            self.db.upsert_telegram_user(chat_id, state_dict=state)
+            self.db.set_telegram_state(chat_id, state)
             return self._reply(chat_id, "<b>Step 5/6:</b> Enter your <b>Contact Details</b> (phone number or @iiitd.ac.in email):")
 
         if step == "contact":
             data["contact"] = text or linked_email
             state.update({"step": "hidden_detail", "data": data})
-            self.db.upsert_telegram_user(chat_id, state_dict=state)
+            self.db.set_telegram_state(chat_id, state)
             return self._reply(
                 chat_id,
                 "<b>Step 6/6:</b> Enter a <b>Private Verification Detail</b> (e.g. sticker, scratch, lockscreen — never shown publicly):",
@@ -436,20 +494,20 @@ class TelegramBotHandler:
             meta["reported_by"] = linked_email
             meta["vlm_tags"] = json.dumps(data.get("vlm_tags", {}))
             meta["hidden_detail"] = hidden
-            meta["telegram_chat_id"] = chat_id
             meta["privacy_blurred"] = data.get("privacy_blurred", 0)
 
             self.db.add_item(meta)
+            self._unsaved.set()
             self.matcher.save(path=self.base_dir)
             alerts = self.notifier.check_found_against_lost_and_registry(meta, self.matcher, self.base_dir)
-            self.db.upsert_telegram_user(chat_id, state_dict={})
+            self.db.set_telegram_state(chat_id, {})
 
             return self._reply(
                 chat_id,
                 "<b>Found Item Reported!</b>\n"
-                f"• <b>Description:</b> {data['description']}\n"
-                f"• <b>Category:</b> {data['category']}\n"
-                f"• <b>Location:</b> {data['location']}\n"
+                f"• <b>Description:</b> {html.escape(data['description'])}\n"
+                f"• <b>Category:</b> {html.escape(data['category'])}\n"
+                f"• <b>Location:</b> {html.escape(data['location'])}\n"
                 f"• <b>Proactive alerts sent:</b> {len(alerts)}",
                 inline_markup=START_INLINE,
             )
@@ -474,30 +532,30 @@ class TelegramBotHandler:
                 data["save_path"] = None
                 data["description"] = text
                 state.update({"step": "category", "data": data})
-                self.db.upsert_telegram_user(chat_id, state_dict=state)
+                self.db.set_telegram_state(chat_id, state)
                 return self._reply(chat_id, "<b>Step 3/6:</b> Select a <b>Category</b>:", inline_markup=CATEGORY_INLINE)
 
             data["save_path"] = save_path
             state.update({"step": "description", "data": data})
-            self.db.upsert_telegram_user(chat_id, state_dict=state)
+            self.db.set_telegram_state(chat_id, state)
             return self._reply(chat_id, "<b>Step 2/6:</b> Describe what you lost (color, brand, distinct marks):")
 
         if step == "description":
             data["description"] = text or "Lost item"
             state.update({"step": "category", "data": data})
-            self.db.upsert_telegram_user(chat_id, state_dict=state)
+            self.db.set_telegram_state(chat_id, state)
             return self._reply(chat_id, "<b>Step 3/6:</b> Select a <b>Category</b>:", inline_markup=CATEGORY_INLINE)
 
         if step == "category":
             data["category"] = "Others" if text.lower() == "skip" or not text else text
             state.update({"step": "location", "data": data})
-            self.db.upsert_telegram_user(chat_id, state_dict=state)
+            self.db.set_telegram_state(chat_id, state)
             return self._reply(chat_id, "<b>Step 4/6:</b> Where did you approximately lose it? (e.g. <i>LHC, Library</i>)")
 
         if step == "location":
             data["location"] = text or "Campus"
             state.update({"step": "time_window", "data": data})
-            self.db.upsert_telegram_user(chat_id, state_dict=state)
+            self.db.set_telegram_state(chat_id, state)
             return self._reply(
                 chat_id,
                 "<b>Step 5/6:</b> Approximate <b>Time Window</b> (e.g. <i>Today 10am-12pm</i>):",
@@ -507,7 +565,7 @@ class TelegramBotHandler:
         if step == "time_window":
             data["time_window"] = "" if text.lower() == "skip" else text
             state.update({"step": "contact", "data": data})
-            self.db.upsert_telegram_user(chat_id, state_dict=state)
+            self.db.set_telegram_state(chat_id, state)
             return self._reply(chat_id, "<b>Step 6/6:</b> Enter your <b>Contact Details</b> (phone or @iiitd.ac.in email):")
 
         if step == "contact":
@@ -521,22 +579,22 @@ class TelegramBotHandler:
             meta["timestamp"] = ts
             meta["reported_by"] = linked_email
             meta["time_window"] = data.get("time_window", "")
-            meta["telegram_chat_id"] = chat_id
 
             self.db.add_item(meta)
+            self._unsaved.set()
             self.matcher.save(path=self.base_dir)
             immediate = self.notifier.check_lost_against_found(meta, self.matcher, self.base_dir)
-            self.db.upsert_telegram_user(chat_id, state_dict={})
+            self.db.set_telegram_state(chat_id, {})
 
             reply = (
                 "<b>Lost Report Logged!</b>\n"
-                f"• <b>Item:</b> {data['description']} ({data['category']})\n"
-                f"• <b>Location:</b> {data['location']}\n"
+                f"• <b>Item:</b> {html.escape(data['description'])} ({html.escape(data['category'])})\n"
+                f"• <b>Location:</b> {html.escape(data['location'])}\n"
             )
             markup = START_INLINE
             if immediate:
                 best = immediate[0]
-                reply += f"\n<b>Immediate Match Found ({int(best['similarity']*100)}%):</b>\n{best.get('description') or best['filename']} at {best.get('location')}"
+                reply += f"\n<b>Immediate Match Found ({int(best['similarity']*100)}%):</b>\n{html.escape(best.get('description') or best['filename'])} at {html.escape(best.get('location') or 'Campus')}"
                 markup = {"inline_keyboard": [[{"text": "🛡 Claim & Verify Match", "callback_data": f"verify:{best['filename']}"}]]}
             else:
                 reply += "\nWe'll alert you here as soon as a matching item is found."
@@ -562,7 +620,7 @@ class TelegramBotHandler:
             data["img_path"] = img_path
             data["text_query"] = text
             state.update({"step": "location", "data": data})
-            self.db.upsert_telegram_user(chat_id, state_dict=state)
+            self.db.set_telegram_state(chat_id, state)
             return self._reply(
                 chat_id,
                 "<b>Step 2/3:</b> Type approximate <b>Location</b> lost (or tap Skip):",
@@ -572,12 +630,12 @@ class TelegramBotHandler:
         if step == "location":
             data["location"] = "" if text.lower() == "skip" else text
             state.update({"step": "category", "data": data})
-            self.db.upsert_telegram_user(chat_id, state_dict=state)
+            self.db.set_telegram_state(chat_id, state)
             return self._reply(chat_id, "<b>Step 3/3:</b> Select <b>Category</b> (or tap Skip):", inline_markup=CATEGORY_INLINE)
 
         if step == "category":
             data["category"] = "" if text.lower() == "skip" else text
-            self.db.upsert_telegram_user(chat_id, state_dict={})
+            self.db.set_telegram_state(chat_id, {})
 
             candidates = self.matcher.hybrid_search(
                 text_query=data.get("text_query", ""),
@@ -611,7 +669,7 @@ class TelegramBotHandler:
             for r in results:
                 pct = int(round(r["similarity"] * 100))
                 title = r.get("description") or r["filename"]
-                lines.append(f"{r['rank']}. <b>{title}</b> ({pct}% {r['confidence']})\n   Location: {r.get('location')}")
+                lines.append(f"{r['rank']}. <b>{html.escape(title)}</b> ({pct}% {r['confidence']})\n   Location: {html.escape(r.get('location') or 'Campus')}")
                 verify_buttons.append([{"text": f"🛡 Claim #{r['rank']}: {title[:20]}", "callback_data": f"verify:{r['filename']}"}])
 
             return self._reply(chat_id, "\n".join(lines), inline_markup={"inline_keyboard": verify_buttons})
@@ -619,7 +677,7 @@ class TelegramBotHandler:
     # ------------------------------------------------------------------
     # Verification Q&A flow
     # ------------------------------------------------------------------
-    def _handle_verification_answer(self, chat_id: str, state: dict, answer_text: str):
+    def _handle_verification_answer(self, chat_id: str, user: dict, state: dict, answer_text: str):
         answers = state.get("answers", [])
         answers.append(answer_text)
         questions = state.get("questions", [])
@@ -628,10 +686,16 @@ class TelegramBotHandler:
         if next_idx < len(questions):
             state["answers"] = answers
             state["q_idx"] = next_idx
-            self.db.upsert_telegram_user(chat_id, state_dict=state)
+            self.db.set_telegram_state(chat_id, state)
             return self._reply(chat_id, f"Question {next_idx + 1}/{len(questions)}:\n{questions[next_idx]}")
 
+        self.db.set_telegram_state(chat_id, {})
         item = self.db.get_item_by_filename(state["item_filename"])
+        if not item:
+            return self._reply(chat_id, "That item is no longer listed.", inline_markup=START_INLINE)
+        blocked = claims.block_reason(self.db, item, user)
+        if blocked:
+            return self._reply(chat_id, f"{html.escape(blocked)}.".replace("..", "."), inline_markup=START_INLINE)
         eval_res = self.vlm.evaluate_claim(item, questions, answers)
         self.db.update_claim_evaluation(
             state["claim_id"],
@@ -640,7 +704,9 @@ class TelegramBotHandler:
             eval_res["confidence"],
             eval_res["reasoning"],
         )
-        self.db.upsert_telegram_user(chat_id, state_dict={})
+        self._unsaved.set()
+        if claims.is_contested(item) and eval_res["recommendation"] != "reject":
+            claims.alert_staff_of_reclaim(self.db, self.notifier, item, user)
         verdict_text = (
             "AI can surely say"
             if eval_res["recommendation"] == "accept" and float(eval_res["confidence"]) >= 0.90

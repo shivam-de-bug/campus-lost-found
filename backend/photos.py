@@ -49,7 +49,8 @@ def signed_path(secret: str, filename: str) -> str:
 def blurred_path(secret: str, filename: str) -> str:
     # Signed under its own name, so it cannot be turned into a link to the original.
     folder = folder_for(filename)
-    return signed_url(secret, f"blurred/{folder}", filename, f"/{folder}/{quote(filename)}")
+    # "blurred=1" only tells the page not to blur it a second time; the signature decides what is sent.
+    return signed_url(secret, f"blurred/{folder}", filename, f"/{folder}/{quote(filename)}") + "&blurred=1"
 
 
 def is_valid(secret: str, folder: str, filename: str, expires, sig) -> bool:

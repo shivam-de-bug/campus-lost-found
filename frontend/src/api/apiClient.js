@@ -253,15 +253,18 @@ const API = {
     }
   },
 
-  // Helper to get image URL for found items
+  // The photo's address, or null when there is no photo this user can load.
+  getPhotoUrl(filename) {
+    return photoLinks.has(filename) ? `${this.baseURL}${photoLinks.get(filename)}` : null;
+  },
+
+  // True when the server already sent a blurred copy, so the page must not blur it again.
+  isBlurredCopy(url) {
+    return Boolean(url) && url.includes("blurred=1");
+  },
+
   getImageUrl(filename) {
-    if (!filename || filename === "text_only" || filename.startsWith("text_")) {
-      return "/placeholder.svg";
-    }
-    if (photoLinks.has(filename)) {
-      return `${this.baseURL}${photoLinks.get(filename)}`;
-    }
-    return "/placeholder.svg";
+    return this.getPhotoUrl(filename) || "/placeholder.svg";
   },
 
   getRegistryImageUrl(filename) {
@@ -435,6 +438,16 @@ const API = {
     if (!response.ok) return { scans: [] };
     return await response.json();
   },
+
+  async telegramLink(method) {
+    const response = await authFetch(`${this.baseURL}/api/telegram/link`, { method, headers: this.getHeaders() });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.detail || "Could not reach the Telegram settings. Please try again.");
+    return data;
+  },
+  getTelegramLink() { return this.telegramLink("GET"); },
+  createTelegramLink() { return this.telegramLink("POST"); },
+  removeTelegramLink() { return this.telegramLink("DELETE"); },
 
   getNotificationStreamUrl() {
     const token = localStorage.getItem("token") || "";

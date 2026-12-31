@@ -27,7 +27,10 @@ export default function ItemCard({ item, onClaimClick, onFoundThisClick, onDispu
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const catIcon = CATEGORY_ICONS[item.category] || "fa-cube";
   const catStyle = CATEGORY_COLORS[item.category] || CATEGORY_COLORS.Others;
-  const imageUrl = item.image_url || (item.filename ? API.getImageUrl(item.filename) : null);
+  const photoUrl = item.image_url || API.getPhotoUrl(item.filename);
+  const [failedUrl, setFailedUrl] = useState(null);
+  const imageUrl = photoUrl && photoUrl !== failedUrl ? photoUrl : null;
+  const addBlur = blurPreview && !API.isBlurredCopy(imageUrl);
 
   // Format Date for display
   const displayDate = item.timestamp
@@ -82,11 +85,8 @@ export default function ItemCard({ item, onClaimClick, onFoundThisClick, onDispu
                 <img
                   src={imageUrl}
                   alt={blurPreview ? "Protected preview" : (item.description || "Found Item")}
-                  style={blurPreview ? { filter: "blur(14px)", transform: "scale(1.08)", pointerEvents: "none" } : undefined}
-                  onError={(e) => {
-                    e.target.style.display = "none";
-                    e.target.nextElementSibling && (e.target.nextElementSibling.style.display = "flex");
-                  }}
+                  style={blurPreview ? { pointerEvents: "none", ...(addBlur && { filter: "blur(14px)", transform: "scale(1.08)" }) } : undefined}
+                  onError={() => setFailedUrl(imageUrl)}
                 />
               ) : null}
               {blurPreview && imageUrl && (
@@ -108,10 +108,12 @@ export default function ItemCard({ item, onClaimClick, onFoundThisClick, onDispu
                   <i className="fas fa-eye-slash mr-1"></i>Protected Preview
                 </div>
               )}
-              <div className="item-no-img" style={imageUrl ? { display: "none" } : {}}>
-                <i className="fas fa-image"></i>
-                <span>No Image</span>
-              </div>
+              {!imageUrl && (
+                <div className="item-no-img">
+                  <i className={`fas ${catIcon}`}></i>
+                  <span>Photo not available</span>
+                </div>
+              )}
 
               {/* Category Badge */}
               {showBadges && item.category && (

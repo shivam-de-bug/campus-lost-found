@@ -1,4 +1,5 @@
 import os
+import html
 import json
 import time
 import asyncio
@@ -101,7 +102,7 @@ class NotificationService:
             print(f"TG_WARN: {e}")
             return False
 
-    def notify_user(self, user_email: str, title: str, message: str, found_filename=None, lost_filename=None, match_score=None, chat_id=None):
+    def notify_user(self, user_email: str, title: str, message: str, found_filename=None, lost_filename=None, match_score=None):
         """Sends in-app notification and dispatches Email / Telegram if configured."""
         if user_email and user_email != "anonymous":
             notif_id = self.db.add_notification(
@@ -127,8 +128,9 @@ class NotificationService:
             })
             self.send_email(user_email, f"[404 Found] {title}", message)
 
-        tg_chat = chat_id or (self.db.get_chat_id_by_email(user_email) if user_email else None)
-        if tg_chat and self.send_telegram(tg_chat, f"<b>{title}</b>\n{message}"):
+        # Only the chat this account has connected itself; it may have changed since the report
+        tg_chat = self.db.get_chat_id_by_email(user_email) if user_email else None
+        if tg_chat and self.send_telegram(tg_chat, f"<b>{html.escape(title)}</b>\n{html.escape(message)}"):
             if user_email:
                 self.db.add_notification(
                     user_email=user_email,
@@ -168,7 +170,6 @@ class NotificationService:
                     found_filename=found_item.get("filename"),
                     lost_filename=item.get("filename"),
                     match_score=score,
-                    chat_id=item.get("telegram_chat_id"),
                 )
                 alerts.append({"type": "lost_report", "owner": owner_email, "score": score, "lost_filename": item.get("filename")})
 
@@ -196,7 +197,6 @@ class NotificationService:
                     message=msg,
                     found_filename=found_item.get("filename"),
                     match_score=score,
-                    chat_id=reg.get("telegram_chat_id"),
                 )
                 alerts.append({"type": "registry_item", "owner": reg.get("owner_email"), "score": score, "qr_token": reg.get("qr_token")})
 
@@ -235,6 +235,5 @@ class NotificationService:
                 found_filename=best.get("filename"),
                 lost_filename=lost_item.get("filename"),
                 match_score=best.get("similarity"),
-                chat_id=lost_item.get("telegram_chat_id"),
             )
         return top_matches

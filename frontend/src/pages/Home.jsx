@@ -460,7 +460,7 @@ export default function Home() {
               </div>
 
               {/* Filter Toolbar */}
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="browse-toolbar flex flex-wrap items-center gap-2">
                 <input
                   type="text"
                   placeholder="Search by keywords..."

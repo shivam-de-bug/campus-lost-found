@@ -1,0 +1,158 @@
+"""The bot only works for chats connected from a signed-in campus account.
+Run: python -m pytest test_telegram_bot.py"""
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app_for_tests import auth, load_app
+
+ANA, BEN, CHAT, OTHER_CHAT = "ana@iiitd.ac.in", "ben@iiitd.ac.in", 11, 22
+
+
+@pytest.fixture()
+def main(tmp_path, monkeypatch):
+    app = load_app(tmp_path)
+    pw, salt = app.hash_password("x")
+    for email, role in ((ANA, "student"), (BEN, "student"), ("guard@iiitd.ac.in", "guard")):
+        app.db.add_user({"name": email.split("@")[0], "email": email, "password_hash": pw, "salt": salt, "role": role, "roll_number": "N/A", "created_at": 1})
+    monkeypatch.setattr(app.tg_handler, "token", "1:abc")
+    monkeypatch.setattr(app.tg_handler, "bot_username", lambda: "found_bot")
+    monkeypatch.setattr(app.tg_handler, "_download_telegram_file", lambda *_: False)
+    app.sent = []
+    app.notifier.send_telegram = lambda chat, text: app.sent.append((str(chat), text)) or True
+    return app
+
+
+@pytest.fixture()
+def client(main):
+    return TestClient(main.app)
+
+
+def say(main, text, chat=CHAT, kind="private"):
+    return main.tg_handler.handle_update({"message": {"chat": {"id": chat, "type": kind}, "text": text}})["text"]
+
+
+def tap(main, data, chat=CHAT):
+    return main.tg_handler.handle_update({"callback_query": {"data": data, "message": {"chat": {"id": chat, "type": "private"}}}})["text"]
+
+
+def new_code(main, client, email=ANA):
+    return client.post("/api/telegram/link", headers=auth(main, email)).json()["code"]
+
+
+def connect(main, client, email=ANA, chat=CHAT):
+    assert email in say(main, f"/start {new_code(main, client, email)}", chat)
+
+
+def add_item(main, name="1_a.jpg", **extra):
+    main.db.add_item({"filename": name, "location": "Library", "contact": "x", "description": "Id card", "timestamp": int(time.time()), "reported_by": BEN, **extra})
+    return name
+
+
+def test_unconnected_chats_can_do_nothing(main):
+    name = add_item(main)
+    for text in ("/start", "/found", "/lost keys", "/search wallet", f"/verify {name}", "/cancel", "/unlink", "🔍 Search Item", "hello"):
+        assert "Connect your campus account" in say(main, text), text
+    assert "Connect your campus account" in tap(main, f"verify:{name}")
+    assert main.db.get_claim_verifications() == []
+
+
+def test_an_email_address_is_no_longer_enough(main):
+    assert "wrong, already used or expired" in say(main, f"/link {ANA}")
+    assert main.db.get_chat_id_by_email(ANA) is None
+
+
+def test_old_unchecked_links_stop_working(main):
+    with main.db.get_connection() as conn:
+        conn.execute("INSERT INTO user_telegram (chat_id, user_email, state_json, updated_at) VALUES (?, ?, '{}', 1)", (str(CHAT), ANA))
+    assert "Connect your campus account" in say(main, "/search wallet")
+    main.notifier.notify_user(ANA, "t", "m")
+    assert main.sent == []
+
+
+def test_code_connects_once_and_expires(main, client):
+    code = new_code(main, client)
+    assert ANA in say(main, f"/link {code.lower()}")
+    assert client.get("/api/telegram/link", headers=auth(main, ANA)).json() == {"configured": True, "connected": True}
+    assert "wrong, already used or expired" in say(main, f"/link {code}", OTHER_CHAT)
+    old = main.db.create_telegram_code(BEN, -1)
+    assert "wrong, already used or expired" in say(main, f"/link {old}", OTHER_CHAT)
+    first, second = new_code(main, client, BEN), new_code(main, client, BEN)
+    assert "wrong, already used or expired" in say(main, f"/link {first}", OTHER_CHAT)
+    assert BEN in say(main, f"/link {second}", OTHER_CHAT)
+
+
+def test_an_account_has_one_chat(main, client):
+    connect(main, client, chat=CHAT)
+    connect(main, client, chat=OTHER_CHAT)
+    assert main.db.get_chat_id_by_email(ANA) == str(OTHER_CHAT)
+    assert "Connect your campus account" in say(main, "/found", CHAT)
+
+
+def test_groups_are_refused(main, client):
+    code = new_code(main, client)
+    assert "private chat" in say(main, f"/link {code}", -5, "group")
+    assert main.db.get_chat_id_by_email(ANA) is None
+
+
+@pytest.mark.parametrize("how", ["bot", "website"])
+def test_disconnecting_stops_access_and_alerts(main, client, how):
+    connect(main, client)
+    if how == "bot":
+        assert "Disconnected" in say(main, "/unlink")
+    else:
+        assert client.delete("/api/telegram/link", headers=auth(main, ANA)).status_code == 200
+    assert "Connect your campus account" in say(main, "/found")
+    main.notifier.notify_user(ANA, "t", "m")
+    assert main.sent == []
+
+
+def test_deleted_accounts_lose_the_bot(main, client):
+    connect(main, client)
+    with main.db.get_connection() as conn:
+        conn.execute("DELETE FROM users WHERE email = ?", (ANA,))
+    assert "Connect your campus account" in say(main, "/found")
+
+
+def test_alerts_go_to_the_connected_chat_without_markup_from_others(main, client):
+    connect(main, client)
+    main.notifier.notify_user(ANA, "QR Tag Scanned", 'Finder message: <a href="https://evil.example">sign in</a>')
+    assert main.sent[0][0] == str(CHAT) and "<a " not in main.sent[0][1]
+
+
+def test_lost_report_is_filed_under_the_real_account(main, client):
+    connect(main, client)
+    for text in ("/lost <b>keys</b>", "Others", "Library", "skip", "ana's phone"):
+        reply = say(main, text)
+    assert "Lost Report Logged" in reply and "&lt;b&gt;keys" in reply
+    assert [i["reported_by"] for i in main.db.get_items()] == [ANA]
+
+
+def test_bot_claims_follow_the_website_rules(main, client, monkeypatch):
+    monkeypatch.setattr(main.vlm, "generate_verification_questions", lambda _i: ["q1"])
+    monkeypatch.setattr(main.vlm, "evaluate_claim", lambda *_: {"recommendation": "accept", "confidence": 0.99, "reasoning": ""})
+    connect(main, client)
+    mine = add_item(main, "2_b.jpg", reported_by=ANA)
+    got = add_item(main, "3_c.jpg", status="claimed", claimed_by=ANA, claimed_at=5)
+    lost = add_item(main, "lost_4.jpg", status="lost")
+    assert "you reported" in tap(main, f"verify:{mine}")
+    assert "already handed over to you" in tap(main, f"verify:{got}")
+    assert "lost report" in tap(main, f"verify:{lost}")
+
+    taken = add_item(main, "5_d.jpg", status="claimed", claimed_by=BEN, claimed_at=5)
+    assert "Question 1/1" in tap(main, f"verify:{taken}")
+    assert "Verification Submitted" in say(main, "blue sticker")
+    claim = main.db.get_claim_verifications(item_filename=taken)[0]
+    assert (claim["claimant_email"], claim["admin_decision"]) == (ANA, "pending")
+    assert main.db.get_notifications("guard@iiitd.ac.in")
+    assert "already attempted" in tap(main, f"verify:{taken}")
+
+
+def test_website_claim_answers_cannot_be_retried(main, client, monkeypatch):
+    monkeypatch.setattr(main.vlm, "generate_verification_questions", lambda _i: ["q1"])
+    monkeypatch.setattr(main.vlm, "evaluate_claim", lambda *_: {"recommendation": "reject", "confidence": 0.9, "reasoning": ""})
+    name, who = add_item(main), auth(main, ANA)
+    ids = [client.post("/api/claims/start", json={"item_filename": name}, headers=who).json()["claim_id"] for _ in range(2)]
+    codes = [client.post(f"/api/claims/{i}/submit", json={"answers": ["a"]}, headers=who).status_code for i in (ids[0], ids[0], ids[1])]
+    assert codes == [200, 403, 403]

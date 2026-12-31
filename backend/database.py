@@ -1,6 +1,8 @@
 import sqlite3
 import os
+import hashlib
 import json
+import secrets
 import time
 
 
@@ -174,6 +176,17 @@ class DatabaseManager:
                     user_email TEXT,
                     state_json TEXT,
                     updated_at INTEGER NOT NULL
+                )
+            """)
+
+            # Set only when a signed-in user connected the chat with a one-time code. Links made
+            # before that existed were never checked, so they count as not connected.
+            self._ensure_columns(cursor, "user_telegram", {"verified_at": "INTEGER"})
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS telegram_codes (
+                    code_hash TEXT PRIMARY KEY,
+                    user_email TEXT NOT NULL,
+                    expires_at INTEGER NOT NULL
                 )
             """)
 
@@ -614,20 +627,65 @@ class DatabaseManager:
     def get_chat_id_by_email(self, email):
         with self.get_connection() as conn:
             cursor = conn.cursor()
-            cursor.execute("SELECT chat_id FROM user_telegram WHERE user_email = ?", (email,))
+            cursor.execute(
+                "SELECT chat_id FROM user_telegram WHERE LOWER(user_email) = LOWER(?) AND verified_at IS NOT NULL",
+                (email,),
+            )
             row = cursor.fetchone()
             return row[0] if row else None
 
-    def upsert_telegram_user(self, chat_id, user_email=None, state_dict=None):
+    def set_telegram_state(self, chat_id, state_dict):
+        """Saves where a connected chat is in a conversation."""
+        with self.get_connection() as conn:
+            conn.execute(
+                "UPDATE user_telegram SET state_json = ?, updated_at = ? WHERE chat_id = ?",
+                (json.dumps(state_dict), int(time.time()), str(chat_id)),
+            )
+            conn.commit()
+
+    @staticmethod
+    def _telegram_code_hash(code):
+        return hashlib.sha256((code or "").strip().upper().encode()).hexdigest()
+
+    def create_telegram_code(self, user_email, valid_seconds):
+        """New one-time code; replaces any earlier one for this account. Only its hash is stored."""
+        code = "".join(secrets.choice("ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(12))
+        now = int(time.time())
+        with self.get_connection() as conn:
+            conn.execute("DELETE FROM telegram_codes WHERE LOWER(user_email) = LOWER(?) OR expires_at < ?", (user_email, now))
+            conn.execute(
+                "INSERT INTO telegram_codes (code_hash, user_email, expires_at) VALUES (?, ?, ?)",
+                (self._telegram_code_hash(code), user_email, now + valid_seconds),
+            )
+            conn.commit()
+        return code
+
+    def connect_telegram(self, chat_id, code):
+        """Uses up a code and connects the chat. Returns the account's email, or None if the code is
+        wrong, used or expired. An account has one chat at a time."""
+        now = int(time.time())
         with self.get_connection() as conn:
             cursor = conn.cursor()
-            existing = self.get_telegram_user(chat_id)
-            email_val = user_email if user_email is not None else (existing["user_email"] if existing else None)
-            state_val = json.dumps(state_dict) if state_dict is not None else (existing["state_json"] if existing else "{}")
-            cursor.execute("""
-                INSERT OR REPLACE INTO user_telegram (chat_id, user_email, state_json, updated_at)
-                VALUES (?, ?, ?, ?)
-            """, (str(chat_id), email_val, state_val, int(time.time())))
+            code_hash = self._telegram_code_hash(code)
+            cursor.execute("SELECT user_email FROM telegram_codes WHERE code_hash = ? AND expires_at >= ?", (code_hash, now))
+            row = cursor.fetchone()
+            cursor.execute("DELETE FROM telegram_codes WHERE code_hash = ?", (code_hash,))
+            if not row or cursor.rowcount != 1:
+                conn.commit()
+                return None
+            email = row["user_email"]
+            cursor.execute("DELETE FROM user_telegram WHERE chat_id = ? OR LOWER(user_email) = LOWER(?)", (str(chat_id), email))
+            cursor.execute(
+                "INSERT INTO user_telegram (chat_id, user_email, state_json, updated_at, verified_at) VALUES (?, ?, '{}', ?, ?)",
+                (str(chat_id), email, now, now),
+            )
+            conn.commit()
+            return email
+
+    def unlink_telegram_email(self, user_email):
+        with self.get_connection() as conn:
+            conn.execute("DELETE FROM user_telegram WHERE LOWER(user_email) = LOWER(?)", (user_email,))
+            conn.execute("DELETE FROM telegram_codes WHERE LOWER(user_email) = LOWER(?)", (user_email,))
             conn.commit()
 
     # --- Chat Messages ---

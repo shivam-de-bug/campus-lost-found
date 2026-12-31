@@ -71,7 +71,7 @@ export default function ItemOverviewModal({
   const allImages = [
     ...(item.filename ? [item.filename] : []),
     ...(Array.isArray(item.extra_filenames) ? item.extra_filenames : []),
-  ].filter((f) => f && f !== "text_only" && !f.startsWith("text_"));
+  ].filter((f) => API.getPhotoUrl(f));
 
   const facts = [
     ["Location", formatLocation(item.location) || "Campus"],
@@ -105,7 +105,7 @@ export default function ItemOverviewModal({
                   key={activeImage}
                   src={API.getImageUrl(allImages[canViewImages ? activeImage : 0])}
                   alt={canViewImages ? title : "Blurred photo of the item"}
-                  className={canViewImages ? undefined : "is-blurred"}
+                  className={canViewImages || API.isBlurredCopy(API.getPhotoUrl(allImages[0])) ? undefined : "is-blurred"}
                   onError={(e) => { e.target.style.display = "none"; }}
                 />
               </div>

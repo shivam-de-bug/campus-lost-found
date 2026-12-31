@@ -628,6 +628,7 @@ select {
   background: var(--bg-base);
   padding-bottom: 80px;
   overflow-x: hidden;
+  overflow-x: clip; /* unlike hidden, lets position: sticky work inside */
 }
 .page-content {
   max-width: 1200px;
@@ -2040,6 +2041,7 @@ input:focus, select:focus, textarea:focus {
     padding: 14px 12px !important;
     max-width: 100% !important;
     overflow-x: hidden !important;
+    overflow-x: clip !important;
   }
 
   .workspace-with-rail {

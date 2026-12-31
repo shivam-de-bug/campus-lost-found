@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import API from "../api/apiClient";
 import Header from "../components/Header";
+import TelegramConnect from "../components/TelegramConnect";
 
 export default function Profile() {
   const navigate = useNavigate();
@@ -180,6 +181,8 @@ export default function Profile() {
             </div>
           </div>
         </div>
+
+        <TelegramConnect />
 
         {/* Account Actions */}
         <div className="card" style={{ borderRadius: 16, padding: "14px 16px" }}>
