@@ -178,3 +178,31 @@ def test_a_slow_website_search_does_not_hold_up_the_bot(main, monkeypatch):
         assert time.time() - start < 1
         release.set()
         search.join()
+
+
+def test_registering_from_another_computer_is_enough(main, monkeypatch):
+    import register_telegram_webhook as script
+
+    calls = []
+    monkeypatch.setattr(script, "call", lambda token, method, payload=None: calls.append((method, payload)) or {"username": "found_bot"})
+    assert script.register("1:abc", "https://srv.example/") == "found_bot"
+    sent = calls[-1][1]
+    assert sent["url"] == "https://srv.example/api/telegram/webhook"
+
+    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "1:abc")
+    handler = main.bot_module.TelegramBotHandler(main.db, main.matcher, main.vlm, main.privacy, main.notifier, main.BASE_DIR)
+    assert sent["secret_token"] == handler.webhook_secret
+
+    # The server cannot reach Telegram, yet accepts messages and stops retrying
+    tries = []
+    monkeypatch.setattr(main.bot_module, "SECURE_RETRY_SECONDS", 0.05)
+    monkeypatch.setattr(main.tg_handler, "secure_webhook", lambda: tries.append(1) and False)
+    monkeypatch.setattr(main.tg_handler, "webhook_secret", sent["secret_token"])
+    use(main, lambda *_: httpx.ConnectTimeout("x"))
+    with TestClient(main.app) as client:
+        head = {"X-Telegram-Bot-Api-Secret-Token": sent["secret_token"]}
+        assert client.post("/api/telegram/webhook", json=message(1), headers=head).json()["method"] == "sendMessage"
+        time.sleep(0.3)
+        count = len(tries)
+        time.sleep(0.5)
+        assert main.tg_handler.webhook_secured and len(tries) == count

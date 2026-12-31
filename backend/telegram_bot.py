@@ -171,20 +171,25 @@ class TelegramBotHandler:
     async def keep_securing_webhook(self):
         """Until this succeeds the bot has to refuse every message, so it keeps trying."""
         wait = SECURE_RETRY_SECONDS
-        while self.token:
+        while self.token and not self.webhook_secured:
             try:
                 if await asyncio.to_thread(self.secure_webhook):
                     print("TELEGRAM: webhook secured")
                     return
             except Exception as e:
                 self.last_error = f"setWebhook: {type(e).__name__}"
-            print(f"TELEGRAM: webhook NOT secured ({self.last_error}), so bot messages are refused. Trying again in {wait}s.")
+            print(f"TELEGRAM: webhook NOT secured ({self.last_error}), so bot messages are refused. Trying again in {wait}s. "
+                  "If this server cannot reach Telegram, run register_telegram_webhook.py once on another computer.")
             await asyncio.sleep(wait)
             wait = min(wait * 2, 600)
 
     async def answer_update(self, update: dict) -> dict:
         """Handles an update and returns the reply, for the webhook to give as its answer. That
         needs no connection from here to Telegram, which is slow or blocked on some hosts."""
+        if not self.webhook_secured:
+            # Only Telegram knows the secret, so it was registered, maybe from another computer
+            self.webhook_secured = True
+            print("TELEGRAM: webhook secured (Telegram sent the right secret)")
         uid = update.get("update_id")
         # Telegram repeats an update it got no answer to: wait for the same work, don't redo it
         task = self._updates.get(uid) if uid is not None else None
