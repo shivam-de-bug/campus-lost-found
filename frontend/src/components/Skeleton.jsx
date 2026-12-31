@@ -33,13 +33,12 @@ export function SkeletonGrid({ count = 4 }) {
   );
 }
 
-// Mirrors ItemCard: photo, badge, title, place, date and button.
+// Mirrors ItemCard: photo, title, place, date and button.
 function SkeletonItemCard() {
   return (
     <div className="card item-card" aria-hidden="true">
       <div className="skeleton item-photo"></div>
-      <div className="skeleton" style={{ width: 52, height: 20, borderRadius: 999, margin: "8px 0 6px" }}></div>
-      <div className="skeleton" style={{ width: "80%", height: 14, marginBottom: 10 }}></div>
+      <div className="skeleton" style={{ width: "80%", height: 14, margin: "12px 0 10px" }}></div>
       <div className="skeleton" style={{ width: "55%", height: 11, marginBottom: 7 }}></div>
       <div className="skeleton" style={{ width: "62%", height: 11 }}></div>
       <div className="skeleton" style={{ height: 38, marginTop: 12, borderRadius: 10 }}></div>

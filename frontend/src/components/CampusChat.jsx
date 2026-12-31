@@ -376,7 +376,7 @@ export default function CampusChat({ portalRole = "", openWith = null }) {
       {effectiveRole === "admin" && <PageBanner scene="admin-chat" title="Chat" />}
 
       <div
-        className={`${isStaff ? "card " : ""}chat-workspace view-${mobileChatView}`}
+        className={`chat-workspace view-${mobileChatView}`}
         onClick={() => setOpenMenuId(null)}
       >
         {/* Left Sidebar: Thread List */}
@@ -421,7 +421,7 @@ export default function CampusChat({ portalRole = "", openWith = null }) {
           )}
 
           {showUserPicker && isStaff ? (
-            <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+            <div className="chat-picker">
               <div style={{ padding: "10px 12px", borderBottom: "1px solid #e9edef" }}>
                 <input
                   type="text"

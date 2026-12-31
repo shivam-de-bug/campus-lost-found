@@ -131,16 +131,13 @@
 .page-banner-action:has(+ .page-banner-art) { margin-left: auto; }
 .staff-form > p { flex: 1 1 100%; margin: 0; color: #5f6b7a; font-size: 0.84rem; }
 .campus-chat:not(.student-chat) .page-banner { margin-bottom: 14px; }
-@media (min-width: 768px) {
-  .campus-chat:not(.student-chat) .chat-workspace { height: clamp(380px, calc(100svh - 176px), 760px); }
-}
 @media (max-width: 767px) {
   .admin-page .page-banner-row:has(.page-banner-action) { flex-wrap: wrap; row-gap: 10px; }
   .admin-page .page-banner-row:has(.page-banner-action) .page-banner-text { flex: 1 1 0; }
   .admin-page .page-banner-action { order: 1; width: 100%; margin: 0; }
   .admin-page .page-banner-action > * { width: 100% !important; min-height: 42px; }
   /* The chat list sits under the header; an open chat takes the whole space */
-  .campus-chat:not(.student-chat):has(.view-list) .chat-workspace { width: 100%; height: calc(100svh - 268px); margin: 0; border-radius: 18px; }
+  .campus-chat:not(.student-chat):has(.view-list) .chat-workspace { width: 100%; height: auto; margin: 0; }
   .campus-chat:not(.student-chat):has(.view-chat) .page-banner { display: none; }
 }
 
