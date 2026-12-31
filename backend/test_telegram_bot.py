@@ -123,7 +123,7 @@ def test_alerts_go_to_the_connected_chat_without_markup_from_others(main, client
 
 def test_lost_report_is_filed_under_the_real_account(main, client):
     connect(main, client)
-    for text in ("/lost <b>keys</b>", "Others", "Library", "skip", "ana's phone"):
+    for text in ("/lost <b>keys</b>", "Others", "Library", "skip"):
         reply = say(main, text)
     assert "Lost Report Logged" in reply and "&lt;b&gt;keys" in reply
     assert [i["reported_by"] for i in main.db.get_items()] == [ANA]
@@ -161,3 +161,34 @@ def test_website_claim_answers_cannot_be_retried(main, client, monkeypatch):
     assert codes == [200, 403] and saved == [main.BASE_DIR]
     claim, = client.get("/api/claims", headers=auth(main, "guard@iiitd.ac.in", "guard")).json()["claims"]
     assert (claim["answers_json"], claim["recommendation"]) == ('["a"]', "reject")
+
+
+def test_reports_use_the_connected_account_as_contact(main, client, monkeypatch):
+    connect(main, client)
+    monkeypatch.setattr(main.tg_handler, "_download_telegram_file", lambda _id, path: open(path, "wb").write(b"photo") > 0)
+    monkeypatch.setattr(main.privacy, "blur_sensitive_regions", lambda *_a, **_k: {"blurred": False})
+    monkeypatch.setattr(main.vlm, "auto_tag_image", lambda *_a, **_k: {"summary": "Keys"})
+
+    replies = [say(main, "/found")]
+    photo = {"message": {"chat": {"id": CHAT, "type": "private"}, "photo": [{"file_id": "p"}]}}
+    replies.append(main.tg_handler.handle_update(photo)["text"])
+    replies += [say(main, "Car keys"), tap(main, "val:Others"), say(main, "Main gate")]
+    assert [f"Step {n}/5" in r for n, r in enumerate(replies, 1)] == [True] * 5
+    assert "Found Item Reported" in say(main, "Red keyring")
+    found = main.matcher.metadata[-1]
+    assert (found["contact"], found["location"], found["hidden_detail"], found["status"]) == (ANA, "Main gate", "Red keyring", "held")
+
+    replies = [say(main, "/lost"), tap(main, "val:skip"), say(main, "Umbrella"), tap(main, "val:Others"), say(main, "Library")]
+    assert [f"Step {n}/5" in r for n, r in enumerate(replies, 1)] == [True] * 5
+    assert "Lost Report Logged" in say(main, "Today 10am")
+    lost = main.matcher.metadata[-1]
+    assert (lost["contact"], lost["location"], lost["time_window"], lost["status"]) == (ANA, "Library", "Today 10am", "lost")
+    assert not [r for r in replies if "contact" in r.lower()]
+
+
+def test_report_begun_before_the_update_can_be_finished(main, client):
+    connect(main, client)
+    data = {"save_path": None, "location": "Library", "description": "Umbrella", "category": "Others", "time_window": "Today"}
+    main.db.set_telegram_state(str(CHAT), {"mode": "lost", "step": "contact", "data": data})
+    assert "Lost Report Logged" in say(main, "9999999999")
+    assert (main.matcher.metadata[-1]["contact"], main.matcher.metadata[-1]["time_window"]) == (ANA, "Today")

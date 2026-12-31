@@ -292,6 +292,7 @@ class ChatMessageRequest(BaseModel):
 
 
 ERASE_AFTER_SECONDS = 14 * 24 * 60 * 60
+UNCLAIMED_AFTER_SECONDS = 30 * 24 * 60 * 60  # also in frontend/src/components/WaitingLongest.jsx
 ERASE_CHECK_SECONDS = 60 * 60
 
 
@@ -335,10 +336,26 @@ def erase_handed_over_items(now: Optional[int] = None) -> list:
     return erased
 
 
+def erase_unclaimed_items(now: Optional[int] = None) -> list:
+    """After 30 days an item nobody collected is erased; only its text record stays, for the admin
+    CSV. Items with a claim in progress wait."""
+    now = now or int(time.time())
+    erased = []
+    for item in db.get_items():
+        filename = item["filename"]
+        if (item.get("status") or "held") != "held" or now - (item.get("timestamp") or now) <= UNCLAIMED_AFTER_SECONDS:
+            continue
+        if db.has_live_claim(filename, now - ERASE_AFTER_SECONDS):
+            continue
+        if erase_photos(item) and db.archive_and_erase_item(filename, None, now):
+            erased.append(filename)
+    return erased
+
+
 def run_erase_job():
-    erased = set(erase_handed_over_items())
+    erased = set(erase_handed_over_items() + erase_unclaimed_items())
     if erased:
-        print(f"Erased {len(erased)} item(s) handed over more than two weeks ago")
+        print(f"Erased {len(erased)} old item(s), keeping their text records")
         with matcher.lock:
             matcher.metadata = [i for i in matcher.metadata if i["filename"] not in erased]
             matcher.rebuild_index(BASE_DIR)
@@ -367,19 +384,18 @@ async def startup_event():
 
     print(f"Registered Users count: {len(db.get_users())}")
 
-    # Items handed over more than two weeks ago; checked again every hour while running
-    pruned = bool(erase_handed_over_items())
+    # Items handed over two weeks ago or unclaimed for 30 days; checked again every hour while running
+    pruned = bool(erase_handed_over_items() + erase_unclaimed_items())
     app.state.erase_task = asyncio.create_task(erase_loop())
     app.state.webhook_task = asyncio.create_task(tg_handler.keep_securing_webhook())
 
-    # Auto-cleanup of other items older than 30 days (handed-over and disputed items follow the rule above)
+    # Auto-cleanup of lost reports older than 30 days (found items follow the rules above)
     now = int(time.time())
-    thirty_days = 30 * 24 * 60 * 60
     items = db.get_items()
     valid_items = []
 
     for item in items:
-        is_old = (now - item.get("timestamp", now)) > thirty_days and item.get("status") not in ("claimed", "disputed")
+        is_old = (now - item.get("timestamp", now)) > UNCLAIMED_AFTER_SECONDS and item.get("status") in ("lost", "resolved")
 
         if is_old:
             print(f"Pruning expired item {item['filename']} (age > 30 days)")

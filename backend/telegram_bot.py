@@ -386,7 +386,7 @@ class TelegramBotHandler:
             self.db.set_telegram_state(chat_id, {"mode": "found", "step": "photo", "data": {}})
             return self._reply(
                 chat_id,
-                "<b>Report a Found Item (Step 1/6)</b>\n"
+                "<b>Report a Found Item (Step 1/5)</b>\n"
                 "Please send a <b>photo</b> of the item.\n"
                 "<i>(Faces &amp; ID numbers are blurred automatically before storage.)</i>",
             )
@@ -400,13 +400,13 @@ class TelegramBotHandler:
                 })
                 return self._reply(
                     chat_id,
-                    f"<b>Report a Lost Item (Step 3/6)</b>\nDescription: <i>{html.escape(arg)}</i>\n\nSelect a <b>Category</b>:",
+                    f"<b>Report a Lost Item (Step 3/5)</b>\nDescription: <i>{html.escape(arg)}</i>\n\nSelect a <b>Category</b>:",
                     inline_markup=CATEGORY_INLINE,
                 )
             self.db.set_telegram_state(chat_id, {"mode": "lost", "step": "photo", "data": {}})
             return self._reply(
                 chat_id,
-                "<b>Report a Lost Item (Step 1/6)</b>\nSend a <b>photo</b> of your lost item (optional):",
+                "<b>Report a Lost Item (Step 1/5)</b>\nSend a <b>photo</b> of your lost item (optional):",
                 inline_markup=SKIP_INLINE,
             )
 
@@ -519,7 +519,7 @@ class TelegramBotHandler:
             return self._reply(
                 chat_id,
                 f"Photo received! AI Auto-Tag: <i>{ai_summary}</i> (Brand: {brand}, Color: {color})\n\n"
-                "<b>Step 2/6:</b> Type a brief <b>Description</b>, or tap Skip to use the AI description:",
+                "<b>Step 2/5:</b> Type a brief <b>Description</b>, or tap Skip to use the AI description:",
                 inline_markup=SKIP_INLINE,
             )
 
@@ -531,7 +531,7 @@ class TelegramBotHandler:
             sug = tags.get("suggested_category", "Others")
             return self._reply(
                 chat_id,
-                f"<b>Step 3/6:</b> Tap a <b>Category</b> (AI suggests: <b>{html.escape(str(sug))}</b>):",
+                f"<b>Step 3/5:</b> Tap a <b>Category</b> (AI suggests: <b>{html.escape(str(sug))}</b>):",
                 inline_markup=CATEGORY_INLINE,
             )
 
@@ -540,21 +540,17 @@ class TelegramBotHandler:
             data["category"] = tags.get("suggested_category", "Others") if text.lower() == "skip" or not text else text
             state.update({"step": "location", "data": data})
             self.db.set_telegram_state(chat_id, state)
-            return self._reply(chat_id, "<b>Step 4/6:</b> Where did you find it? (e.g. <i>Library 2nd floor, LHC C01</i>)")
+            return self._reply(chat_id, "<b>Step 4/5:</b> Where did you find it? (e.g. <i>Library 2nd floor, LHC C01</i>)")
 
-        if step == "location":
-            data["location"] = text or "Campus"
-            state.update({"step": "contact", "data": data})
-            self.db.set_telegram_state(chat_id, state)
-            return self._reply(chat_id, "<b>Step 5/6:</b> Enter your <b>Contact Details</b> (phone number or @iiitd.ac.in email):")
-
-        if step == "contact":
-            data["contact"] = text or linked_email
+        if step in ("location", "contact"):  # "contact": a report begun when the bot still asked for it
+            if step == "location":
+                data["location"] = text or "Campus"
+            data["contact"] = linked_email
             state.update({"step": "hidden_detail", "data": data})
             self.db.set_telegram_state(chat_id, state)
             return self._reply(
                 chat_id,
-                "<b>Step 6/6:</b> Enter a <b>Private Verification Detail</b> (e.g. sticker, scratch, lockscreen — never shown publicly):",
+                "<b>Step 5/5:</b> Enter a <b>Private Verification Detail</b> (e.g. sticker, scratch, lockscreen — never shown publicly):",
                 inline_markup=SKIP_INLINE,
             )
 
@@ -614,24 +610,24 @@ class TelegramBotHandler:
                 data["description"] = text
                 state.update({"step": "category", "data": data})
                 self.db.set_telegram_state(chat_id, state)
-                return self._reply(chat_id, "<b>Step 3/6:</b> Select a <b>Category</b>:", inline_markup=CATEGORY_INLINE)
+                return self._reply(chat_id, "<b>Step 3/5:</b> Select a <b>Category</b>:", inline_markup=CATEGORY_INLINE)
 
             data["save_path"] = save_path
             state.update({"step": "description", "data": data})
             self.db.set_telegram_state(chat_id, state)
-            return self._reply(chat_id, note + "<b>Step 2/6:</b> Describe what you lost (color, brand, distinct marks):")
+            return self._reply(chat_id, note + "<b>Step 2/5:</b> Describe what you lost (color, brand, distinct marks):")
 
         if step == "description":
             data["description"] = text or "Lost item"
             state.update({"step": "category", "data": data})
             self.db.set_telegram_state(chat_id, state)
-            return self._reply(chat_id, "<b>Step 3/6:</b> Select a <b>Category</b>:", inline_markup=CATEGORY_INLINE)
+            return self._reply(chat_id, "<b>Step 3/5:</b> Select a <b>Category</b>:", inline_markup=CATEGORY_INLINE)
 
         if step == "category":
             data["category"] = "Others" if text.lower() == "skip" or not text else text
             state.update({"step": "location", "data": data})
             self.db.set_telegram_state(chat_id, state)
-            return self._reply(chat_id, "<b>Step 4/6:</b> Where did you approximately lose it? (e.g. <i>LHC, Library</i>)")
+            return self._reply(chat_id, "<b>Step 4/5:</b> Where did you approximately lose it? (e.g. <i>LHC, Library</i>)")
 
         if step == "location":
             data["location"] = text or "Campus"
@@ -639,21 +635,16 @@ class TelegramBotHandler:
             self.db.set_telegram_state(chat_id, state)
             return self._reply(
                 chat_id,
-                "<b>Step 5/6:</b> Approximate <b>Time Window</b> (e.g. <i>Today 10am-12pm</i>):",
+                "<b>Step 5/5:</b> Approximate <b>Time Window</b> (e.g. <i>Today 10am-12pm</i>):",
                 inline_markup=SKIP_INLINE,
             )
 
-        if step == "time_window":
-            data["time_window"] = "" if text.lower() == "skip" else text
-            state.update({"step": "contact", "data": data})
-            self.db.set_telegram_state(chat_id, state)
-            return self._reply(chat_id, "<b>Step 6/6:</b> Enter your <b>Contact Details</b> (phone or @iiitd.ac.in email):")
-
-        if step == "contact":
-            contact = text or linked_email
+        if step in ("time_window", "contact"):  # "contact": as in the found flow
+            if step == "time_window":
+                data["time_window"] = "" if text.lower() == "skip" else text
             save_path = data.get("save_path")
             with self.matcher.lock:
-                self.matcher.add_found_item(save_path, data["location"], contact, data["description"], data["category"])
+                self.matcher.add_found_item(save_path, data["location"], linked_email, data["description"], data["category"])
                 meta = self.matcher.metadata[-1]
                 if not save_path:
                     meta["filename"] = f"tg_lost_{ts}_{uuid.uuid4().hex[:6]}.png"

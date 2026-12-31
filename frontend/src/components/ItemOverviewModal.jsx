@@ -42,7 +42,7 @@ export default function ItemOverviewModal({
   if (!item) return null;
 
   const isAdminOrGuard = role === "admin" || role === "guard";
-  const isOwner = Boolean(currentUserEmail && item.reported_by === currentUserEmail);
+  const isOwner = Boolean(currentUserEmail) && (item.reported_by || "").trim().toLowerCase() === currentUserEmail.trim().toLowerCase();
   const canViewImages = isAdminOrGuard || item.status === "lost" || isOwner;
 
   const statusRaw = (item.status || "held").toLowerCase();

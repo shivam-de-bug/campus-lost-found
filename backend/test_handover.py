@@ -164,7 +164,50 @@ def test_startup_keeps_a_recent_handover_of_an_old_report(main):
     add(main, "old_done.jpg", age_days=40, status="claimed", claimed_at=now - 15 * DAY)
     with TestClient(main.app):
         assert [i["filename"] for i in main.matcher.metadata] == ["old_recent.jpg"]
-    assert [r["filename"] for r in main.db.get_item_archive()] == ["old_done.jpg"]
+    assert {r["filename"]: r["status"] for r in main.db.get_item_archive()} == {"old_done.jpg": "claimed", "old_held.jpg": "unclaimed"}
+
+
+def test_unclaimed_item_leaves_a_text_record_after_30_days(main, client):
+    now = int(time.time())
+    old, recent = add(main, "1_old.jpg", age_days=31), add(main, "2_recent.jpg", age_days=29)
+    lost, disputed = add(main, "3_lost.jpg", age_days=40, status="lost"), add(main, "4_disputed.jpg", age_days=40, status="disputed")
+    main.run_erase_job()
+    assert {i["filename"] for i in main.db.get_items()} == {i["filename"] for i in main.matcher.metadata} == {recent, lost, disputed}
+    assert not [f for f in photo_files(main) if old in f]
+    record, = client.get("/api/admin/archive", headers=auth(main, ADMIN, "admin")).json()["items"]
+    assert (record["filename"], record["status"], record["description"], record["location"], record["claimed_at"]) == (old, "unclaimed", "Id card", "Library", None)
+    assert record["erased_at"] >= now and not {"hidden_detail", "extra_photos", "vlm_tags"} & set(record)
+
+
+@pytest.mark.parametrize("recommendation,decision,waits", [
+    ("needs_more_review", "pending", True), ("accept", "auto_approved", True),
+    ("pending", "pending", False), ("reject", "pending", False), ("accept", "rejected", False),
+])
+def test_unclaimed_item_waits_for_a_claim_in_progress(main, recommendation, decision, waits):
+    name = add(main, age_days=31)
+    claim = main.db.create_claim_verification({"item_filename": name, "claimant_email": OTHER, "claimant_name": "O", "questions": ["q"]})
+    main.db.update_claim_evaluation(claim, ["a"], recommendation, 0.9, "")
+    if decision != "pending":
+        main.db.decide_claim(claim, decision, GUARD)
+    assert main.erase_unclaimed_items() == ([] if waits else [name])
+    if decision == "auto_approved":  # never collected
+        assert main.erase_unclaimed_items(int(time.time()) + 15 * DAY) == [name]
+
+
+def test_unclaimed_item_stays_when_its_photos_cannot_be_erased(main, monkeypatch):
+    name = add(main, age_days=31)
+    monkeypatch.setattr(main.storage, "delete_files", lambda _p: False)
+    assert main.erase_unclaimed_items() == [] and main.db.get_item_by_filename(name) and main.db.get_item_archive() == []
+
+
+def test_existing_archive_records_count_as_handed_over(main, client):
+    name = add(main)
+    hand_over(main, client, name)
+    assert main.erase_handed_over_items(int(time.time()) + 15 * DAY) == [name]
+    with main.db.get_connection() as conn:
+        conn.execute("ALTER TABLE item_archive DROP COLUMN status")
+    main.db._init_db()
+    assert main.db.get_item_archive()[0]["status"] == "claimed"
 
 
 def test_erased_photos_are_removed_from_the_dataset_too(main):

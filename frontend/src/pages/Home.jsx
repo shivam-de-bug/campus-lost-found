@@ -547,7 +547,7 @@ export default function Home() {
                       <div key={idx} onClick={() => setDetailItem(item)} style={{ cursor: "pointer" }}>
                         <ItemCard
                           item={item}
-                          blurPreview={listMode === "found"}
+                          blurPreview={listMode === "found" && !isOwnReport(item)}
                           onClaimClick={
                             item.status !== "lost" && !(item.status === "claimed" && item.claimed_by_me) && (item.reported_by || "").trim().toLowerCase() !== currentEmail
                               ? () => setVerifyItem(item)
@@ -711,7 +711,7 @@ export default function Home() {
                 <div className="grid grid-4">
                   {searchResults.map((item, idx) => (
                     <div key={idx} className="relative flex flex-col gap-2">
-                      <ItemCard item={item} blurPreview={item.reported_by !== currentUser.email} />
+                      <ItemCard item={item} blurPreview={item.status !== "lost" && !isOwnReport(item)} />
                       <div className="match-badge">
                         <span className={`badge ${
                           String(item.confidence || "").toLowerCase() === "high" ? "badge-success"
@@ -721,7 +721,7 @@ export default function Home() {
                           {item.confidence} ({Math.round(item.similarity * 100)}%)
                         </span>
                       </div>
-                      {item.reported_by !== currentUser.email && item.status !== "claimed" && (
+                      {!isOwnReport(item) && item.status !== "claimed" && (
                         <button onClick={() => setVerifyItem(item)} className="btn-primary" style={{ fontSize: "0.75rem", padding: "6px 10px" }}>
                           <i className="fas fa-shield-halved"></i> Claim &amp; Verify
                         </button>

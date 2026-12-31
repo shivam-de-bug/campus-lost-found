@@ -129,7 +129,7 @@ export default function Admin() {
     const kind = (title || "").toLowerCase();
     // Erased items live on only as text records, and only these reports use them.
     const known = new Set(items.map((i) => i.filename));
-    const erasedItems = archivedItems.filter((i) => !known.has(i.filename)).map((i) => ({ ...i, status: "claimed" }));
+    const erasedItems = archivedItems.filter((i) => !known.has(i.filename)).map((i) => ({ ...i, status: i.status === "unclaimed" ? "unclaimed (removed)" : "claimed" }));
     const baseFiltered = [...items, ...erasedItems].filter((i) =>
       (reportCat === "All" || (i.category || "Others") === reportCat) &&
       (reportLoc === "All" || (i.location || "").toLowerCase() === reportLoc.toLowerCase())

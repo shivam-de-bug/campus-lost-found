@@ -55,7 +55,7 @@ def blurred_path(secret: str, filename: str) -> str:
 
 def unedited_path(secret: str, filename: str) -> str:
     """The photo as it was uploaded. The usual copy has faces and ID numbers blurred, but staff
-    need them to see whose item it is. Signed under its own name, like the blurred copy."""
+    need them to see whose item it is, and the reporter took the photo. Signed under its own name, like the blurred copy."""
     folder = folder_for(filename)
     return signed_url(secret, f"unedited/{folder}", filename, f"/{folder}/{quote(filename)}")
 
@@ -74,12 +74,8 @@ def is_staff(user: dict | None) -> bool:
     return bool(user) and user.get("role") in ("guard", "admin")
 
 
-def can_view_original(item: dict, user: dict | None) -> bool:
-    if not user:
-        return False
-    if is_staff(user) or item.get("status") == "lost":
-        return True
-    email = (user.get("email") or "").strip().lower()
+def is_reporter(item: dict, user: dict | None) -> bool:
+    email = ((user or {}).get("email") or "").strip().lower()
     return bool(email) and (item.get("reported_by") or "").strip().lower() == email
 
 
@@ -97,14 +93,15 @@ def photo_names(item: dict) -> list:
 
 
 def links_for(secret: str, item: dict, user: dict | None) -> dict:
-    """{filename: signed path} for every photo of the item: as uploaded for staff, with private
-    details blurred for its reporter, and a fully blurred preview for others. Nothing without a login."""
+    """{filename: signed path} for every photo of the item: as uploaded for staff and its
+    reporter. Others get lost items with private details blurred, and only a fully blurred preview of
+    found ones. Nothing without a login."""
     if not user:
         return {}
-    if is_staff(user):
+    if is_staff(user) or is_reporter(item, user):
         link = unedited_path
     else:
-        link = signed_path if can_view_original(item, user) else blurred_path
+        link = signed_path if item.get("status") == "lost" else blurred_path
     return {name: link(secret, name) for name in photo_names(item)}
 
 

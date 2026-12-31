@@ -88,6 +88,9 @@ class DatabaseManager:
                 )
             """)
 
+            # "claimed" for items handed over, "unclaimed" for items nobody collected
+            self._ensure_columns(cursor, "item_archive", {"status": "TEXT DEFAULT 'claimed'"})
+
             # VLM response cache
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS vlm_cache (
@@ -438,20 +441,37 @@ class DatabaseManager:
             """, (filename, claimed_at))
             return cursor.fetchone() is not None
 
-    def archive_and_erase_item(self, filename, claimed_at, erased_at):
-        """Moves a handed-over item to the text archive and erases the rest, in one transaction.
-        Returns False if the item changed (disputed, handed over again) in the meantime."""
+    def has_live_claim(self, filename, approved_since):
+        """True if a claim on an unclaimed item waits for staff, or the AI approved one after
+        approved_since and the owner may still be on the way to collect it."""
         with self.get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute("""
+                SELECT 1 FROM claim_verifications
+                WHERE item_filename = ? AND (
+                    (admin_decision = 'pending' AND recommendation NOT IN ('pending', 'reject'))
+                    OR (admin_decision = 'auto_approved' AND updated_at > ?)
+                )
+                LIMIT 1
+            """, (filename, approved_since))
+            return cursor.fetchone() is not None
+
+    def archive_and_erase_item(self, filename, claimed_at, erased_at):
+        """Moves an item to the text archive and erases the rest, in one transaction. claimed_at is
+        None for an item nobody collected. Returns False if the item changed (claimed, disputed,
+        handed over again) in the meantime."""
+        unchanged = "status = 'claimed' AND claimed_at = ?" if claimed_at else "COALESCE(status, 'held') IN ('held', '') AND ? IS NULL"
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(f"""
                 INSERT OR REPLACE INTO item_archive (
                     filename, description, category, location, contact, reported_by, timestamp,
-                    claimed_by, claimed_by_name, handed_over_by, claimed_at, erased_at
+                    claimed_by, claimed_by_name, handed_over_by, claimed_at, erased_at, status
                 )
                 SELECT filename, description, category, location, contact, reported_by, timestamp,
-                       claimed_by, claimed_by_name, handed_over_by, claimed_at, ?
-                FROM items WHERE filename = ? AND status = 'claimed' AND claimed_at = ?
-            """, (erased_at, filename, claimed_at))
+                       claimed_by, claimed_by_name, handed_over_by, claimed_at, ?, ?
+                FROM items WHERE filename = ? AND {unchanged}
+            """, (erased_at, "claimed" if claimed_at else "unclaimed", filename, claimed_at))
             if cursor.rowcount != 1:
                 conn.rollback()
                 return False
@@ -464,7 +484,7 @@ class DatabaseManager:
     def get_item_archive(self):
         with self.get_connection() as conn:
             cursor = conn.cursor()
-            cursor.execute("SELECT * FROM item_archive ORDER BY claimed_at DESC")
+            cursor.execute("SELECT * FROM item_archive ORDER BY COALESCE(claimed_at, erased_at) DESC")
             return [dict(row) for row in cursor.fetchall()]
 
     def delete_items_by_filenames(self, filenames):
