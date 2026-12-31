@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 // Erases everything but the accounts. The button works once RESET is typed.
-export default function ResetData({ busy, onReset }) {
+export default function ResetData({ onReset }) {
   const [phrase, setPhrase] = useState("");
   const submit = async (e) => {
     e.preventDefault();
@@ -13,7 +13,7 @@ export default function ResetData({ busy, onReset }) {
       <p>Clears all items, claims, disputes, chats, alerts, QR tags and the text records of erased items. Accounts are kept. This cannot be undone.</p>
       <div>
         <input type="text" autoComplete="off" placeholder="Type RESET to confirm" aria-label="Type RESET to confirm" value={phrase} onChange={(e) => setPhrase(e.target.value)} />
-        <button type="submit" className="line-btn is-danger" disabled={phrase !== "RESET" || busy}>Delete all data</button>
+        <button type="submit" className="line-btn is-danger" disabled={phrase !== "RESET"}>Delete all data</button>
       </div>
     </form>
   );

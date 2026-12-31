@@ -2,6 +2,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { ToastProvider } from "./components/ToastContext";
 import { LanguageProvider } from "./components/LanguageContext";
 import Toast from "./components/Toast";
+import Progress from "./components/Progress";
 import Home from "./pages/Home";
 import Admin from "./pages/Admin";
 import Guard from "./pages/Guard";
@@ -79,6 +80,7 @@ function App() {
         </Routes>
       </BrowserRouter>
       <Toast />
+      <Progress />
     </ToastProvider>
     </LanguageProvider>
   );

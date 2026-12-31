@@ -719,3 +719,21 @@ a:is(.btn-primary, .btn-secondary), .pick-btn { display: inline-flex; align-item
   .reports-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 24px; }
   .reports-split > .report-card { position: sticky; top: 16px; }
 }
+
+/* "In progress" window, over everything until a search or an upload is done.
+   The page is blocked at once, but the window only shows if it takes a moment, so quick ones don't flash. */
+.progress-window { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 16px; border: none; background: transparent; }
+.progress-window[open] { display: grid; place-items: center; }
+.progress-window::backdrop { background: var(--bg-modal-overlay); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); animation: fadeIn 200ms ease-out 150ms backwards; }
+.progress-box { display: grid; gap: 8px; width: 100%; max-width: 340px; padding: 22px 20px; border-radius: 20px; background: #ffffff; box-shadow: var(--soft-shadow); outline: none; text-align: center; animation: progress-drop 280ms var(--ease-out) 150ms backwards; }
+.progress-box h3 { margin: 0; font-size: 1.05rem; font-weight: 700; }
+.progress-box p { margin: 0; color: #475569; font-size: 0.84rem; line-height: 1.5; }
+.progress-box button { min-height: 44px; margin-top: 8px; }
+.progress-line { height: 6px; margin-top: 8px; overflow: hidden; border-radius: 6px; background: var(--mint); }
+.progress-line span { display: block; width: 40%; height: 100%; border-radius: 6px; background: #047857; animation: progress-run 1.3s ease-in-out infinite; }
+@keyframes progress-drop { from { opacity: 0; transform: translateY(-24px); } }
+@keyframes progress-run { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@media (prefers-reduced-motion: reduce) {
+  @keyframes progress-drop { from { opacity: 0; } }
+  @keyframes progress-run { from { opacity: 0.4; transform: translateX(75%); } 50% { opacity: 1; transform: translateX(75%); } to { opacity: 0.4; transform: translateX(75%); } }
+}

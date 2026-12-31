@@ -1,3 +1,5 @@
+import { hideProgress, withProgress } from "../utils/progress";
+
 // API Client for 404 Found Backend
 // Configure the backend URL - adjust based on your deployment
 
@@ -20,6 +22,7 @@ const rememberPhotoLinks = (records) => {
 const authFetch = async (url, options) => {
   const response = await fetch(url, options);
   if (response.status === 401 && window.location.pathname !== "/login") {
+    hideProgress();
     API.logout();
     rememberReturnPath();
     window.location.assign("/login");
@@ -686,5 +689,23 @@ const API = {
     return await response.json();
   },
 };
+
+// Searches, uploads and anything the AI reads show the "in progress" window until they are done.
+Object.entries({
+  searchLost: "search",
+  reportFound: "report",
+  reportLost: "report",
+  autoTagImage: "readPhoto",
+  startClaim: "questions",
+  submitClaim: "answers",
+  registerBelonging: "register",
+  submitLostTip: "tip",
+  sendChatMedia: "sendPhoto",
+  deleteItem: "deleteItem",
+  resetSiteData: "deleteAll",
+}).forEach(([name, step]) => {
+  const send = API[name];
+  API[name] = (...details) => withProgress(step, () => send.apply(API, details));
+});
 
 export default API;

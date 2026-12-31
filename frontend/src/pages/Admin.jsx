@@ -41,7 +41,6 @@ export default function Admin() {
   const [claims, setClaims] = useState([]);
   const [qrTags, setQrTags] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState("");
   const [period, setPeriod] = useState("30");
   const [itemsTab, setItemsTab] = useState("all");
   const [claimsTab, setClaimsTab] = useState("waiting");
@@ -106,14 +105,13 @@ export default function Admin() {
 
   const deleteItem = async ({ filename }) => {
     setDeleting(null);
-    setBusy("Deleting the item…");
     try {
       await API.deleteItem(filename);
       toast.success("Item deleted");
       load();
     } catch (err) {
       toast.failed("Could not delete the item", err, () => deleteItem({ filename }));
-    } finally { setBusy(""); }
+    }
   };
 
   const putBack = async (item) => {
@@ -140,7 +138,6 @@ export default function Admin() {
   };
 
   const resetData = async () => {
-    setBusy("Deleting all data…");
     try {
       await API.resetSiteData();
       toast.success("All data deleted");
@@ -149,7 +146,7 @@ export default function Admin() {
     } catch (err) {
       toast.failed("Could not delete the data", err);
       return false;
-    } finally { setBusy(""); }
+    }
   };
 
   const links = adminLinks(waiting, unreadAlerts);
@@ -171,17 +168,12 @@ export default function Admin() {
           {section === "trends" && <Trends items={items} records={records} period={period} onPeriod={setPeriod} onOpen={setDetailItem} onExport={() => download({ ...READY_REPORTS[0], name: "Trends export" })} />}
           {section === "reports" && <Reports reports={reports} locations={locations} onCreate={createReport} onDownload={download} />}
           {section === "alerts" && <StaffAlerts items={items} notifications={alerts} setNotifications={setAlerts} onOpenItem={setDetailItem} onOpenChat={() => go("chat")} onChanged={() => load(true)} />}
-          {section === "staff" && <><StaffPanel /><ResetData busy={Boolean(busy)} onReset={resetData} /></>}
+          {section === "staff" && <><StaffPanel /><ResetData onReset={resetData} /></>}
         </main>}
         <Sidebar links={links} active={section} onGo={go} />
       </EnglishOnly>
       {section === "chat" && <main className="page-content"><CampusChat portalRole="admin" openWith={chatWith} /></main>}
 
-      {busy && (
-        <div className="modal-overlay" style={{ zIndex: 100 }}>
-          <p className="card busy-note" role="status"><i className="fas fa-circle-notch fa-spin"></i>{busy}</p>
-        </div>
-      )}
       {detailItem && (
         <ItemOverviewModal item={detailItem} role="admin" onClose={() => closeSmoothly(".details-overlay", () => setDetailItem(null))} onAdminDelete={setDeleting} onAdminPutBack={setPuttingBack} keptPlaces={keptPlaces} onKeptAt={saveKeptAt} />
       )}

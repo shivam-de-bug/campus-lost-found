@@ -110,6 +110,12 @@ const DICTIONARY = {
     chatSubtitleGuard: "Messages with students and the security desk",
   },
   hinglish: {
+    progress_report: "Report bhej rahe hain",
+    progress_readPhoto: "Photo dekh rahe hain",
+    progress_sendPhoto: "Photo bhej rahe hain",
+    progressWait: "Jab tak yeh poora na ho, isi page par rahein.",
+    progressSlow: "Isme zyada time lag raha hai.",
+    progressHide: "Wait karna band karein",
     typeMessage: "Message type karein...",
     desk: "Desk",
     itemsHeld: "items jama hain",

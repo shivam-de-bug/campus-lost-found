@@ -256,7 +256,6 @@
 .reset-data input { flex: 1 1 200px; min-width: 0; height: 44px; }
 .reset-data .line-btn { min-height: 44px; }
 .reset-data .line-btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.busy-note { display: flex; align-items: center; gap: 12px; margin: 0; padding: 20px 24px !important; font-weight: 600; }
 
 @media (max-width: 1199px) {
   .report-form > div:last-child { grid-template-columns: repeat(2, minmax(0, 1fr)); }
