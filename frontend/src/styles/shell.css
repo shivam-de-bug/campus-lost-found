@@ -294,7 +294,7 @@
 
 /* Chat */
 .chat-picker { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow: hidden; border-radius: 18px; background: #ffffff; box-shadow: var(--soft-shadow); }
-.campus-chat { --chat-paper: linear-gradient(180deg, #bfe2d5, #a8d5c4); } /* the site's own green, deep enough for both kinds of message to stand out */
+.campus-chat { --chat-paper: linear-gradient(180deg, #ccd6e6, #bcc9dd); } /* a soft slate blue: away from the green of the page and of your own messages */
 .chat-workspace { display: flex; overflow: hidden; }
 .chat-list-pane { display: flex; flex-direction: column; flex: 0 0 30%; min-width: 0; }
 .chat-window-pane { display: flex; flex-direction: column; flex: 1; min-width: 0; }
