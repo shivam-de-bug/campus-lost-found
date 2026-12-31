@@ -24,7 +24,7 @@
   .page-content { padding-top: var(--shell-top) !important; }
   /* Fills the window below the page title (110px) and above the bottom gap (24px) */
   .chat-workspace { height: clamp(380px, calc(100svh - 134px), 760px); }
-  .student-chat .chat-workspace { height: clamp(380px, calc(100svh - 156px), 760px); } /* below the banner */
+  .student-chat .chat-workspace { height: clamp(380px, calc(100svh - 176px), 760px); } /* below the banner */
   .admin-content { padding: 0; }
 
   /* A hidden mobile block must not push the desktop version down */
@@ -53,12 +53,9 @@
 .page-banner-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding-top: var(--banner-gap); }
 .page-banner-text { display: flex; align-items: center; gap: 8px; align-self: center; min-width: 0; }
 .page-banner .page-title { color: #04342c; }
-.page-banner-art { display: block; flex-shrink: 0; width: 168px; fill: #ffffff; stroke: #0f766e; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.page-banner-art { display: block; flex-shrink: 0; width: auto; height: 88px; fill: #ffffff; stroke: #0f766e; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
 .page-banner-art .tint { fill: #a9dfcd; }
 .page-banner-art .line { fill: none; }
-.page-banner-art .glass { fill: rgba(255, 255, 255, 0.55); stroke-width: 3; }
-.page-banner-art .thick { stroke-width: 6; }
-.page-banner-art .dot { fill: #0f766e; }
 
 @media (max-width: 767px) {
   .page-banner { margin-bottom: 12px; padding-bottom: 18px; }
@@ -73,13 +70,13 @@
   /* The chat list starts below the banner; an open chat takes the whole screen */
   .student-chat .page-banner { margin-bottom: 0; }
   .student-chat.view-chat .page-banner { display: none; }
-  .student-chat .chat-workspace.view-list { margin-top: 0 !important; height: calc(100svh - 234px) !important; }
+  .student-chat .chat-workspace.view-list { margin-top: 0 !important; height: calc(100svh - 246px) !important; }
 }
 @media (min-width: 768px) {
   .page-banner { --banner-gap: 20px; }
   .page-banner-row { gap: 24px; }
   .page-banner-text { align-self: flex-start; } /* level with the sidebar logo */
-  .page-banner-art { width: 200px; }
+  .page-banner-art { height: 112px; }
 }
 
 /* Alerts with nothing in them */
