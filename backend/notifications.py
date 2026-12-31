@@ -9,6 +9,10 @@ from email.message import EmailMessage
 import httpx
 
 
+SAME_ITEM_SCORE = 0.75  # of 1; on dataset/ this finds 2 of 3 photo pairs of one item, and under 1% of others
+SAME_ITEM_DAYS = 7
+
+
 class NotificationService:
     """
     Handles in-app, Email (Resend or Gmail SMTP), and Telegram match alerts,
@@ -151,6 +155,17 @@ class NotificationService:
                     lost_filename=lost_filename,
                     match_score=match_score,
                 )
+
+    def find_same_item(self, matcher, img_path: str, category: str, base_dir: str) -> dict | None:
+        """An item handed in during the last week that looks like the one in this photo."""
+        now = int(time.time())
+        found = matcher.hybrid_search(img_path=img_path, category=category, top_k=20, candidate_k=60, base_dir=base_dir)
+        alike = [
+            i for i in found
+            if i.get("raw_score", 0) >= SAME_ITEM_SCORE and now - (i.get("timestamp") or 0) <= SAME_ITEM_DAYS * 86400
+        ]
+        best = max(alike, key=lambda i: i["raw_score"], default=None)
+        return best and next((i for i in matcher.metadata if i["filename"] == best["filename"]), None)
 
     def check_found_against_lost_and_registry(self, found_item: dict, matcher, base_dir: str, threshold: float = 0.65) -> list:
         """

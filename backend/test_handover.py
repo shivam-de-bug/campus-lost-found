@@ -99,10 +99,11 @@ def test_second_claim_is_never_approved_automatically(main, client, monkeypatch)
     claim_id, res = reclaim(main, client, monkeypatch, name)
     assert (res["auto_approved"], res["contested"], res["photo_links"]) == (False, True, {})
     assert main.db.get_notifications(GUARD)
-    # approving it hands the item to the new person and restarts the two weeks
+    # approving it keeps the item for the new person, until they collect it
     r = client.post(f"/api/claims/{claim_id}/decide", json={"decision": "approved"}, headers=auth(main, ADMIN, "admin"))
     assert r.status_code == 200
-    assert main.db.get_item_by_filename(name)["claimed_by"] == OTHER
+    item = main.db.get_item_by_filename(name)
+    assert (item["status"], item["claimed_by"]) == ("ready", OTHER)
 
 
 def test_recipient_cannot_claim_the_same_item_again(main, client):
@@ -244,7 +245,7 @@ def confirm(client, main, claim_id, is_mine, email=OTHER):
 
 
 @pytest.mark.parametrize("confidence", [0.99, 0.6])
-def test_yes_to_the_photo_sends_the_owner_to_the_desk(main, client, monkeypatch, confidence):
+def test_yes_to_the_photo_keeps_the_item_for_its_owner(main, client, monkeypatch, confidence):
     name = add(main)
     claim_id, res = reclaim(main, client, monkeypatch, name, confidence=confidence)
     assert res["check_photo"] and list(res["photo_links"]) == [name]
@@ -256,8 +257,9 @@ def test_yes_to_the_photo_sends_the_owner_to_the_desk(main, client, monkeypatch,
     assert start(client, main, name).json()["confirmed"] is True
     assert confirm(client, main, claim_id, False) == 409
     claim = main.db.get_claim_verification(claim_id)
-    assert (claim["owner_confirmed"], claim["admin_decision"]) == (1, "auto_approved" if confidence > 0.9 else "pending")
-    assert main.db.get_item_by_filename(name)["status"] == "held"
+    assert (claim["owner_confirmed"], claim["admin_decision"]) == (1, "auto_approved")
+    item = main.db.get_item_by_filename(name)
+    assert (item["status"], item["claimed_by"], item["claimed_at"]) == ("ready", OTHER, None)
 
 
 def test_no_to_the_photo_closes_the_claim(main, client, monkeypatch):

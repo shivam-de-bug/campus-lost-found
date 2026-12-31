@@ -6,8 +6,9 @@ export const daysWaiting = (item, now) => Math.max(0, Math.floor((now - item.tim
 
 // Days until an unclaimed item is deleted, or null while that is still far away.
 export const daysUntilRemoval = (item, now) => {
-  if (!item.timestamp) return null;
-  const left = REMOVED_AFTER_DAYS - daysWaiting(item, now);
+  const since = item.held_since || item.timestamp; // it may have gone back to the desk later
+  if (!since) return null;
+  const left = REMOVED_AFTER_DAYS - Math.max(0, Math.floor((now - since) / DAY));
   return left <= WARN_DAYS ? left : null;
 };
 

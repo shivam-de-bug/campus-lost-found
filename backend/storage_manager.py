@@ -1,6 +1,7 @@
 import os
 import sqlite3
 import threading
+import time
 from huggingface_hub import CommitOperationDelete, HfApi, snapshot_download
 
 PERSIST_PATTERNS = [
@@ -88,14 +89,16 @@ class StorageManager:
             print(f"STORAGE_DEBUG: Could not delete files from dataset: {e}")
             return False
 
-    def upload_soon(self, local_dir):
-        """Like upload_data, but in the background, so the request does not wait for it.
+    def upload_soon(self, local_dir, wait=0):
+        """Like upload_data, but in the background, so the request does not wait for it. `wait`
+        seconds first gathers small changes that come one after another.
         Changes made while an upload runs are covered by a single next one."""
         if not self.repo_id or not self.token or self._upload_waiting.is_set():
             return
         self._upload_waiting.set()
 
         def run():
+            time.sleep(wait)
             with self._sync_lock:
                 self._upload_waiting.clear()
                 self.upload_data(local_dir)

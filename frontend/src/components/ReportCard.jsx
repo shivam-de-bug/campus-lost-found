@@ -7,6 +7,7 @@ import { CalendarIcon, PencilIcon, PinIcon, TrashIcon } from "./Icons";
 const STATUS = {
   claimed: { label: "Handed over", tone: "done" },
   resolved: { label: "Closed", tone: "done" },
+  ready: { label: "Being collected", tone: "done" },
   disputed: { label: "Disputed", tone: "alert" },
   lost: { label: "Lost", tone: "lost" },
 };
@@ -16,12 +17,13 @@ const HELD = { label: "Held at security", tone: "held" };
 const progress = (status) => {
   if (status === "lost") return { steps: ["Submitted", "Searching", "Closed"], done: 1 };
   if (status === "resolved") return { steps: ["Submitted", "Searching", "Closed"], done: 3 };
+  if (status === "ready") return { steps: ["Submitted", "Owner found", "Handed over"], done: 1 };
   if (status === "claimed") return { steps: ["Submitted", "At security", "Handed over"], done: 3 };
   return { steps: ["Submitted", status === "disputed" ? "In dispute" : "Waiting for owner", "Handed over"], done: 1 };
 };
 
 // One of the user's own reports, on phones and laptops alike.
-export default function ReportCard({ item, onOpen, onEdit, onRemove, onDispute }) {
+export default function ReportCard({ item, onOpen, onEdit, onRemove, onDispute, onStillMissing }) {
   const [photoFailed, setPhotoFailed] = useState(false);
   const photo = API.getPhotoUrl(item.filename);
   const status = STATUS[item.status] || HELD;
@@ -56,7 +58,15 @@ export default function ReportCard({ item, onOpen, onEdit, onRemove, onDispute }
         ))}
       </ol>
 
-      <div className="report-actions">
+      {item.status === "lost" && item.asked_at && (
+        <div className="report-ask">
+          <p>Still missing?</p>
+          <button type="button" className="soft-btn" onClick={() => onStillMissing(item, true)}>Yes</button>
+          <button type="button" className="line-btn" onClick={() => onStillMissing(item, false)}>I found it</button>
+        </div>
+      )}
+
+      {item.status !== "ready" && <div className="report-actions">
         {item.status === "claimed" ? (
           <button type="button" className="danger" onClick={() => onDispute(item.filename)}>
             <i className="fas fa-triangle-exclamation"></i>Dispute claim
@@ -67,7 +77,7 @@ export default function ReportCard({ item, onOpen, onEdit, onRemove, onDispute }
             <button type="button" className="danger" onClick={() => onRemove(item.filename)}><TrashIcon />Remove</button>
           </>
         )}
-      </div>
+      </div>}
     </article>
   );
 }

@@ -5,6 +5,7 @@ import Header from "../components/Header";
 import TelegramConnect from "../components/TelegramConnect";
 import PageBanner from "../components/PageBanner";
 import useAlerts from "../utils/useAlerts";
+import useInstall from "../utils/useInstall";
 
 export default function Profile() {
   const navigate = useNavigate();
@@ -12,6 +13,7 @@ export default function Profile() {
   const [stats, setStats] = useState({ reports: 0, qrTags: 0 });
   const [loading, setLoading] = useState(true);
   const [alerts, setAlerts, unreadAlerts] = useAlerts();
+  const [install, showAppleSteps] = useInstall();
 
   const dashboardPath =
     user.role === "admin" ? "/admin" : user.role === "guard" ? "/guard" : "/";
@@ -185,6 +187,21 @@ export default function Profile() {
               </span>
               <i className="fas fa-chevron-right" style={{ fontSize: "0.75rem", color: "#5f6b7a" }}></i>
             </button>
+
+            {install && (
+              <button type="button" onClick={install} className="btn-secondary btn-full" style={{ justifyContent: "space-between", minHeight: 46, padding: "0 14px" }}>
+                <span>
+                  <i className="fas fa-mobile-screen mr-2" style={{ color: "#047857" }}></i>Install the App
+                </span>
+                <i className="fas fa-chevron-right" style={{ fontSize: "0.75rem", color: "#5f6b7a" }}></i>
+              </button>
+            )}
+            {showAppleSteps && (
+              <p style={{ margin: 0, fontSize: "0.82rem", lineHeight: 1.5, color: "#475569" }}>
+                <i className="fas fa-mobile-screen mr-2" style={{ color: "#047857" }}></i>
+                To install the app, tap Share in Safari, then &quot;Add to Home Screen&quot;.
+              </p>
+            )}
 
             <button
               type="button"

@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import API from "../api/apiClient";
 import { itemName } from "../utils/claimStatus";
+import PickupCode from "./PickupCode";
+import ConfirmModal from "./ConfirmModal";
+import { closeSmoothly } from "../utils/motion";
 import { useToast } from "./ToastContext";
 import { ArrowRightIcon, BellIcon, CheckCircleIcon, LinkIcon, MessageIcon } from "./Icons";
 
@@ -23,11 +26,13 @@ const dayOf = (seconds) => {
 const timeOf = (seconds) => new Date(seconds * 1000).toLocaleString("en-US",
   dayOf(seconds) === "Today" ? { hour: "2-digit", minute: "2-digit" } : { month: "short", day: "numeric" });
 
-// The alerts themselves. canOpen says whether an alert's item can still be opened.
-export default function AlertsPanel({ notifications, setNotifications, items = [], canOpen, onOpenItem, onOpenChat, children }) {
+// The alerts themselves. canOpen says whether an alert's item can still be opened. onStillMissing
+// and onThank answer the alerts that ask something.
+export default function AlertsPanel({ notifications, setNotifications, items = [], canOpen, onOpenItem, onOpenChat, onStillMissing, onThank, children }) {
   const toast = useToast();
   const [filter, setFilter] = useState("all");
   const [tips, setTips] = useState([]);
+  const [clearing, setClearing] = useState(false); // asking whether to clear all
   const me = (API.getCurrentUser()?.email || "").trim().toLowerCase();
 
   const loadTips = () => API.getLostTips().then((d) => setTips(d.tips || [])).catch(() => {});
@@ -46,11 +51,23 @@ export default function AlertsPanel({ notifications, setNotifications, items = [
   };
 
   const dismiss = async (n) => {
+    setNotifications((prev) => prev.filter((other) => other.id !== n.id));
     try {
       await API.dismissNotification(n.id);
-      setNotifications((prev) => prev.filter((other) => other.id !== n.id));
     } catch (err) {
+      setNotifications((prev) => [...prev, n].sort((a, b) => b.created_at - a.created_at || b.id - a.id));
       toast.failed("Could not dismiss the alert", err, () => dismiss(n));
+    }
+  };
+
+  const clearAll = async () => {
+    setClearing(false);
+    try {
+      await API.clearNotifications(notifications.map((n) => n.id));
+      setNotifications([]);
+      toast.success("Alerts cleared");
+    } catch (err) {
+      toast.failed("Could not clear the alerts", err, clearAll);
     }
   };
 
@@ -106,13 +123,19 @@ export default function AlertsPanel({ notifications, setNotifications, items = [
           <section key={day} className="alert-group">
             <div className="section-line">
               <h3>{day}</h3>
-              {group[0] === visible[0] && unread.length > 0 && (
-                <button type="button" onClick={() => markRead(unread)}>Mark all read</button>
+              {group[0] === visible[0] && (
+                <div className="alert-bulk">
+                  {unread.length > 0 && <button type="button" onClick={() => markRead(unread)}>Mark all read</button>}
+                  <button type="button" onClick={() => setClearing(true)}>Clear all</button>
+                </div>
               )}
             </div>
             {group.map((n) => {
               const kind = kindOf(n);
               const CardIcon = CARD_ICONS[kind];
+              const item = items.find((i) => i.filename === (n.found_filename || n.lost_filename));
+              const pickup = ["Ready to collect", "Reminder: collect your item"].includes(n.title) && item?.pickup;
+              const asks = n.title === "Still missing?" && item?.asked_at && onStillMissing;
               return (
                 <article key={n.id} className="card alert-card" onClick={() => markRead([n])}>
                   <span className="icon-tile">
@@ -124,8 +147,17 @@ export default function AlertsPanel({ notifications, setNotifications, items = [
                       <strong>{n.title}</strong>
                       {n.created_at && <time>{timeOf(n.created_at)}</time>}
                     </div>
-                    <p>{n.message}</p>
+                    {pickup ? <><p>{n.title === "Ready to collect" ? `Your claim for ${itemName(items, n.found_filename)} was approved.` : `${itemName(items, n.found_filename)} is still waiting for you.`}</p><PickupCode pickup={pickup} onChat={onOpenChat} /></> : <p>{n.message}</p>}
                     <div className="alert-actions">
+                      {asks && (
+                        <>
+                          <button type="button" className="soft-btn" onClick={() => onStillMissing(item, true)}>Yes, still missing</button>
+                          <button type="button" className="line-btn" onClick={() => onStillMissing(item, false)}>I found it</button>
+                        </>
+                      )}
+                      {n.title === "Item collected" && item?.can_thank && onThank && (
+                        <button type="button" className="soft-btn" onClick={() => onThank(item)}>Thank the finder</button>
+                      )}
                       {n.found_filename && canOpen(n) && (
                         <button type="button" className="soft-btn" onClick={() => onOpenItem(n)}>
                           {kind === "matches" ? "View Match" : "View Item"} <ArrowRightIcon size={15} />
@@ -143,6 +175,11 @@ export default function AlertsPanel({ notifications, setNotifications, items = [
           </section>
         );
       })}
+
+      {clearing && (
+        <ConfirmModal title="Clear all alerts?" message="They are deleted from your list. Your items and reports stay as they are." confirmLabel="Clear all"
+          onCancel={() => closeSmoothly(".modal-overlay", () => setClearing(false))} onConfirm={clearAll} />
+      )}
     </>
   );
 }

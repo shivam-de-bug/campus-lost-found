@@ -9,6 +9,7 @@ import Header from "../components/Header";
 import SearchBar from "../components/SearchBar";
 import ReportForm from "../components/ReportForm";
 import ItemCard from "../components/ItemCard";
+import PickupCode from "../components/PickupCode";
 import ReportCard from "../components/ReportCard";
 import ReportStart from "../components/ReportStart";
 import EditReportModal from "../components/EditReportModal";
@@ -21,6 +22,7 @@ import ItemOverviewModal from "../components/ItemOverviewModal";
 import CampusChat from "../components/CampusChat";
 import CustomSelect from "../components/CustomSelect";
 import ConfirmModal from "../components/ConfirmModal";
+import ThankFinderModal from "../components/ThankFinderModal";
 import {
   HomeIcon,
   AiIcon,
@@ -39,6 +41,7 @@ import {
   BottleIcon,
   BoxIcon,
   CheckCircleIcon,
+  DownloadIcon,
   GridIcon,
   IdCardIcon,
   LaptopIcon,
@@ -47,6 +50,9 @@ import {
 } from "../components/Icons";
 import PageBanner from "../components/PageBanner";
 import { closeSmoothly } from "../utils/motion";
+import useInstall from "../utils/useInstall";
+import useReportFound from "../utils/useReportFound";
+import useStillMissing from "../utils/useStillMissing";
 
 // Shown in the phone's top bar once the page title has scrolled away
 const PAGE_TITLES = { lost: "AI Search", report: "Report", registry: "QR Registry", alerts: "Alerts", "my-reports": "My Reports", chat: "Chat & Support" };
@@ -159,6 +165,7 @@ export default function Home() {
             const notif = JSON.parse(evt.data);
             setNotifications((prev) => (prev.some((n) => n.id === notif.id) ? prev : [notif, ...prev]));
             if (notif?.title) toast.info(notif.title);
+            if (notif?.title === "Ready to collect") loadFoundItems(true); // brings the code
           } catch {}
         };
       } catch {}
@@ -235,6 +242,11 @@ export default function Home() {
     }
   };
 
+  const [sendFound, sameItemModal] = useReportFound(setLoading);
+  const answerStillMissing = useStillMissing(() => loadFoundItems(true));
+  const [thankFor, setThankFor] = useState(null); // the collected item whose finder is being thanked
+  const [install] = useInstall();
+
   // Returns whether it was sent, so the form keeps what was typed if not
   const handleReport = async (formData, reportFile, reportType) => {
     const form = new FormData();
@@ -253,7 +265,13 @@ export default function Home() {
     setLoading(true);
     try {
       if (reportType === "found") {
-        const res = await API.reportFound(form);
+        const res = await sendFound(form);
+        if (res.status === "cancelled") return false;
+        if (res.status === "same_item") {
+          toast.info("It is already on the list. If you have it, please hand it in at the Security Desk.");
+          setActiveTab("home");
+          return true;
+        }
         toast.success(
           res.proactive_alerts > 0
             ? "Item reported. We told someone who may have lost it."
@@ -337,7 +355,7 @@ export default function Home() {
     closed: myReportedItems.filter(isClosed),
   };
   const visibleMyReports = reportGroups[reportFilter];
-  const reportActions = { onOpen: setDetailItem, onEdit: setEditItem, onRemove: (f) => handleRemoveReport(f), onDispute: (f) => handleFlagDispute(f) };
+  const reportActions = { onOpen: setDetailItem, onEdit: setEditItem, onRemove: (f) => handleRemoveReport(f), onDispute: (f) => handleFlagDispute(f), onStillMissing: answerStillMissing };
 
   const [savedItems, setSavedItems] = useState(() => readSaved(currentEmail));
   const toggleSaved = (filename) => {
@@ -374,11 +392,19 @@ export default function Home() {
   // The buttons on a Browse or AI Search card; your own open reports say so instead
   const cardActions = (item) => {
     const own = isOwnReport(item);
+    if (item.pickup) return <PickupCode compact pickup={item.pickup} />;
     if (own && item.status !== "claimed") return <p className="item-own">You reported this</p>;
     if (item.status === "lost") return <button type="button" className="btn-primary" onClick={() => openFoundTip(item)}>I found this</button>;
+    if (item.status === "ready") return (
+      <>
+        <p className="item-own">Being collected</p>
+        <button type="button" className="btn-secondary" onClick={() => handleFlagDispute(item.filename)}>Raise dispute</button>
+      </>
+    );
     const handedOver = item.status === "claimed";
     return (
       <>
+        {item.can_thank && <button type="button" className="btn-primary" onClick={() => setThankFor(item)}>Thank finder</button>}
         {!own && !(handedOver && item.claimed_by_me) && (
           <button type="button" className="btn-primary" onClick={() => setVerifyItem(item)}>{handedOver ? "Claim again" : "Claim item"}</button>
         )}
@@ -387,7 +413,7 @@ export default function Home() {
     );
   };
 
-  const listRank = (item) => (isOwnReport(item) ? 2 : item.status === "claimed" ? 1 : 0);
+  const listRank = (item) => (item.pickup ? -1 : isOwnReport(item) ? 2 : ["claimed", "ready"].includes(item.status) ? 1 : 0);
 
   const visibleFoundItems = activeListSource
     .filter((item) => {
@@ -410,7 +436,7 @@ export default function Home() {
         : (a.timestamp || 0) - (b.timestamp || 0)
     )
     // Handed-over items go after open ones, and the signed-in user's own reports last;
-    // the sort order is kept within each group.
+    // the sort order is kept within each group. An item that waits for this user comes first.
     .sort((a, b) => listRank(a) - listRank(b));
 
   const browseFiltered = Boolean(feedFilter.trim()) || activeFilterCount > 0;
@@ -569,7 +595,9 @@ export default function Home() {
                     {notifications.slice(0, 3).map((n) => (
                       <div key={n.id} style={{ padding: 10, borderRadius: 10, background: n.is_read ? "#f8fafc" : "#f0fdfa", border: "1px solid var(--border)" }}>
                         <p style={{ margin: 0, fontSize: "0.78rem", fontWeight: 700 }}>{n.title}</p>
-                        <p style={{ margin: "2px 0 0", fontSize: "0.72rem", color: "var(--text-muted)" }} className="line-clamp-2">{n.message}</p>
+                        {n.title === "Ready to collect" && listedItem(n)?.pickup
+                          ? <div style={{ marginTop: 6 }}><PickupCode compact pickup={listedItem(n).pickup} /></div>
+                          : <p style={{ margin: "2px 0 0", fontSize: "0.72rem", color: "var(--text-muted)" }} className="line-clamp-2">{n.message}</p>}
                         {listedItem(n) && (
                           <button type="button" className="soft-btn" style={{ width: "100%", marginTop: 8 }} onClick={() => setDetailItem(listedItem(n))}>
                             View item <ArrowRightIcon size={15} />
@@ -698,6 +726,8 @@ export default function Home() {
               canOpen={(n) => Boolean(listedItem(n))}
               onOpenItem={(n) => setDetailItem(listedItem(n))}
               onOpenChat={() => setActiveTab("chat")}
+              onStillMissing={answerStillMissing}
+              onThank={setThankFor}
             >
               <div className="flex gap-2 justify-center flex-wrap">
                 <button type="button" className="btn-primary" onClick={() => { setReportMode("lost"); setActiveTab("report"); }}>
@@ -804,8 +834,8 @@ export default function Home() {
                 fontWeight: 700,
                 padding: "1px 6px",
                 borderRadius: 999,
-                background: activeTab === "alerts" ? "rgba(255,255,255,0.22)" : "#f0fdfa",
-                color: activeTab === "alerts" ? "#ffffff" : "#047857",
+                background: "#f0fdfa",
+                color: "#047857",
               }}>
                 {notifications.filter((n) => !n.is_read).length}
               </span>
@@ -849,6 +879,12 @@ export default function Home() {
                 <FileTextIcon />
                 <span>My Reports</span>
               </button>
+              {install && (
+                <button type="button" className="mobile-more-item" onClick={() => { setShowMoreMenu(false); install(); }}>
+                  <DownloadIcon />
+                  <span>Install app</span>
+                </button>
+              )}
             </div>
           </>
         )}
@@ -1059,6 +1095,8 @@ export default function Home() {
           onFoundThisClick={openFoundTip}
           onRemoveReport={(fname) => handleRemoveReport(fname)}
           onRaiseDispute={(it) => handleFlagDispute(it.filename)}
+          onChat={() => { setDetailItem(null); setActiveTab("chat"); }}
+          onThank={setThankFor}
         />
       )}
 
@@ -1187,9 +1225,15 @@ export default function Home() {
           item={verifyItem}
           onClose={() => closeSmoothly(".claim-overlay", () => setVerifyItem(null))}
           onSubmitted={() => loadFoundItems()}
+          onChat={() => { setVerifyItem(null); setActiveTab("chat"); }}
           onBrowse={() => { setVerifyItem(null); setActiveTab("home"); }}
           onReportLost={() => { setVerifyItem(null); setReportMode("lost"); setActiveTab("report"); }}
         />
+      )}
+
+      {sameItemModal}
+      {thankFor && (
+        <ThankFinderModal item={thankFor} onClose={() => closeSmoothly(".modal-overlay", () => setThankFor(null))} onSent={() => { setThankFor(null); loadFoundItems(true); }} />
       )}
 
       {confirmState && (

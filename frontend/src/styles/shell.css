@@ -108,6 +108,19 @@
 .item-open::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; } /* the whole card opens the details */
 .item-open:focus-visible { outline: none; }
 .item-card:has(.item-open:focus-visible) { outline: 2px solid #047857; outline-offset: 2px; }
+/* The code to collect an approved item, and the same boxes for the guard to type it in */
+.pickup { margin-top: 12px; padding: 14px; border-radius: 14px; background: #edf7f3; text-align: center; }
+.pickup p { margin: 0 !important; color: #475569; font-size: 0.8125rem; line-height: 1.5; }
+.pickup .pickup-place { color: #0f172a; font-weight: 600; }
+.pickup-place svg { margin-right: 4px; color: #047857; vertical-align: -3px; }
+.code-boxes { position: relative; display: flex; justify-content: center; gap: 8px; margin: 8px 0 10px; }
+.code-boxes > span { display: grid; place-items: center; width: 46px; height: 52px; border: 1px solid #a9d3c3; border-radius: 12px; background: #ffffff; color: #0f172a; font-size: 1.5rem; font-weight: 700; }
+.code-boxes.is-input input { position: absolute; inset: 0; width: 100%; height: 100% !important; opacity: 0; cursor: text; }
+.code-boxes input:focus ~ .is-next { border-color: #047857; box-shadow: 0 0 0 3px rgba(4, 120, 87, 0.16); }
+.code-boxes input[aria-invalid="true"] ~ span { border-color: #b42318; }
+.pickup-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 6px; width: 100%; min-height: 38px; margin: 0; padding: 6px 8px; border-radius: 10px; background: var(--mint); color: #085041; font-size: 0.8rem; line-height: 1.4; }
+.pickup-line strong { font-size: 1rem; letter-spacing: 0.08em; }
+.pickup-line span { flex: 1 0 100%; font-size: 0.72rem; text-align: center; overflow-wrap: anywhere; }
 .item-own { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 38px; margin: 0; border-radius: 10px; background: #eef1f4; color: #526070; font-size: 0.8rem; font-weight: 500; }
 .item-card > p { display: flex; gap: 4px; margin: 3px 0 0; }
 .item-card > p b { flex-shrink: 0; color: #334155; font-weight: 600; }
@@ -229,6 +242,7 @@
 /* Alerts */
 .alert-group .card + .card, .pill-row + .alert-card, .alert-card + .alert-card { margin-top: 12px; }
 .alert-group .section-line { margin-top: 14px; }
+.alert-bulk { display: flex; gap: 16px; }
 .alert-group .section-line h3 { color: #475569; font-size: 0.9rem; font-weight: 600; }
 .alert-card { display: flex; align-items: flex-start; gap: 14px; padding: 14px !important; color: #5f6b7a; font-size: 0.8125rem; line-height: 1.45; }
 .alert-card > div { flex: 1; min-width: 0; }
@@ -348,6 +362,8 @@
 
 /* Edit report */
 .edit-report { width: 100%; max-width: 460px; max-height: calc(100svh - 32px); padding: 18px; overflow-y: auto; border-radius: 20px; background: #ffffff; }
+.same-item img { width: 100%; height: min(34svh, 240px); border-radius: 14px; background: #f1f5f4; object-fit: contain; }
+.same-item strong { color: #0f172a; font-size: 0.95rem; overflow-wrap: anywhere; }
 .edit-report-top { display: flex; align-items: center; justify-content: space-between; }
 .edit-report p { margin: 0; color: #5f6b7a; font-size: 0.78rem; }
 .edit-report-buttons { display: flex; gap: 10px; }
@@ -467,6 +483,8 @@
 .report-steps li.current > span { background: var(--mint); color: #047857; font-weight: 600; }
 .report-steps li.current.alert::before { border-color: #b91c1c; }
 .report-steps li.current.alert > span { background: #fdecec; color: #b91c1c; }
+.report-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px 0 10px; padding: 8px 8px 8px 12px; border-radius: 12px; background: #edf7f3; }
+.report-ask p { flex: 1 1 auto; margin: 0; color: #0f172a; font-size: 0.8125rem; font-weight: 600; }
 .report-actions { display: flex; margin-top: 2px; border-top: 1px solid #e8eeec; }
 .report-actions button { position: relative; display: flex; flex: 1; align-items: center; justify-content: center; gap: 8px; min-height: 42px; border: none; border-radius: 10px; background: none; color: #475569; font: inherit; font-size: 0.8125rem; font-weight: 600; cursor: pointer; }
 .report-actions button + button::before { content: ""; position: absolute; left: 0; width: 1px; height: 18px; background: #d9e1df; }
@@ -495,6 +513,7 @@
 /* Claiming: the clear photo and "Is this your item?" */
 .photo-check { text-align: center; }
 .photo-check img { display: block; width: 100%; height: min(46svh, 360px); margin-bottom: 14px; border-radius: 14px; background: #f1f5f4; object-fit: contain; }
+.photo-check:has(.pickup) img { height: min(22svh, 200px); }
 .photo-check > svg { color: #047857; }
 .photo-check h4 { margin: 0 0 6px; color: #0f172a; font-size: 1.05rem; font-weight: 700; }
 .photo-check h4 svg { margin-right: 4px; color: #047857; vertical-align: -4px; }
@@ -520,6 +539,8 @@
 /* What is missing in a form (Form.jsx) */
 .report-buttons { align-items: center; }
 @media (min-width: 768px) { .report-buttons { padding-top: calc(0.75rem * 1.6 + 6px); } } /* level with the fields, below their labels */
+.report-buttons.own-row { grid-column: 1 / -1; padding-top: 0; }
+@media (min-width: 768px) { .report-buttons.own-row { justify-content: flex-end; } .report-buttons.own-row button { flex: 0 0 auto; min-width: 150px; } }
 .field-note { display: block; margin-top: 5px; color: #b42318; font-size: 0.75rem; font-weight: 500; line-height: 1.35; }
 label > .field-note { margin-top: 0; }
 .staff-form .field-note { margin-top: 5px; }

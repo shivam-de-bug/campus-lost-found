@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import API from "../api/apiClient";
 import { formatLocation } from "../utils/formatLocation";
+import KeptAt from "./KeptAt";
+import PickupCode from "./PickupCode";
 
 const formatDay = (seconds) =>
   new Date(seconds * 1000).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" });
@@ -24,6 +26,11 @@ export default function ItemOverviewModal({
   onAdminMarkClaimed,
   onAdminFlagDisputed,
   onAdminDelete,
+  onAdminPutBack,
+  keptPlaces = null,
+  onKeptAt,
+  onChat,
+  onThank,
 }) {
   const [activeImage, setActiveImage] = useState(0);
   const closeRef = useRef(null);
@@ -52,7 +59,7 @@ export default function ItemOverviewModal({
 
   const statusRaw = (item.status || "held").toLowerCase();
   const statusLabel =
-    { claimed: "Handed over", resolved: "Resolved", lost: "Lost", disputed: "Disputed" }[statusRaw] || "Held at security";
+    { claimed: "Handed over", resolved: "Resolved", lost: "Lost", disputed: "Disputed", ready: isAdminOrGuard || item.pickup ? "Ready to collect" : "Being collected" }[statusRaw] || "Held at security";
 
   const formattedDate = item.timestamp
     ? new Date(item.timestamp * 1000).toLocaleString(undefined, {
@@ -79,7 +86,7 @@ export default function ItemOverviewModal({
     item.status === "claimed" && item.erase_at && ["Removed on", formatDay(item.erase_at)],
     isAdminOrGuard && ["Reported by", item.reported_by || "anonymous"],
     isAdminOrGuard && ["Contact", item.contact || "Not provided"],
-    (isAdminOrGuard || isOwner) && item.claimed_by_name && ["Claimed by", `${item.claimed_by_name} (${item.claimed_by || "N/A"})`],
+    (isAdminOrGuard || isOwner) && item.claimed_by_name && [item.status === "ready" ? "Kept for" : "Claimed by", `${item.claimed_by_name} (${item.claimed_by || "N/A"})`],
     (isAdminOrGuard || isOwner) && item.hidden_detail && ["Private detail", item.hidden_detail],
   ].filter(Boolean);
 
@@ -105,7 +112,7 @@ export default function ItemOverviewModal({
                   onError={(e) => { e.target.style.display = "none"; }}
                 />
               </div>
-              {!canViewImages && (
+              {!canViewImages && !item.pickup && (
                 <p className="details-caption">The photo stays blurred. To claim this item, you answer questions about it.</p>
               )}
               {canViewImages && allImages.length > 1 && (
@@ -130,6 +137,11 @@ export default function ItemOverviewModal({
           <p className={`details-status ${statusRaw}`}>{statusLabel}</p>
           {title !== description && <p className="details-text">{description}</p>}
 
+          {item.pickup && <PickupCode pickup={item.pickup} onChat={onChat} />}
+          {isAdminOrGuard && keptPlaces && item.status !== "lost" && item.status !== "claimed" && (
+            <KeptAt key={item.kept_at || ""} value={item.kept_at} places={keptPlaces} onSave={(place) => onKeptAt(item, place)} />
+          )}
+
           <dl className="details-facts">
             {facts.map(([label, value]) => (
               <div key={label}>
@@ -144,6 +156,9 @@ export default function ItemOverviewModal({
         <div className="details-actions">
           {role === "student" && (
             <>
+              {item.can_thank && onThank && (
+                <button type="button" className="flat-btn primary" onClick={() => { onThank(item); onClose(); }}>Thank the finder</button>
+              )}
               {item.status === "lost" && !isOwner && onFoundThisClick && (
                 <button
                   type="button"
@@ -156,7 +171,7 @@ export default function ItemOverviewModal({
                   I found this
                 </button>
               )}
-              {item.status !== "lost" && !(item.status === "claimed" && item.claimed_by_me) && !isOwner && onClaimClick && (
+              {item.status !== "lost" && item.status !== "ready" && !(item.status === "claimed" && item.claimed_by_me) && !isOwner && onClaimClick && (
                 <button
                   type="button"
                   onClick={() => {
@@ -168,7 +183,7 @@ export default function ItemOverviewModal({
                   {item.status === "claimed" ? "Claim again" : "Claim this item"}
                 </button>
               )}
-              {isOwner && item.status !== "claimed" && onRemoveReport && (
+              {isOwner && item.status !== "claimed" && item.status !== "ready" && onRemoveReport && (
                 <button
                   type="button"
                   className="flat-btn danger"
@@ -177,7 +192,7 @@ export default function ItemOverviewModal({
                   Remove report
                 </button>
               )}
-              {item.status !== "disputed" && (item.status === "claimed" || item.status === "held" || !item.status) && onRaiseDispute && (
+              {!item.pickup && (["claimed", "held", "ready"].includes(item.status) || !item.status) && onRaiseDispute && (
                 <button
                   type="button"
                   className="flat-btn danger"
@@ -203,7 +218,7 @@ export default function ItemOverviewModal({
 
           {role === "guard" && (
             <>
-              {(item.status === "held" || item.status === "disputed" || !item.status) && onGuardHandover ? (
+              {(["held", "disputed", "ready"].includes(item.status) || !item.status) && onGuardHandover ? (
                 <button
                   type="button"
                   onClick={() => {
@@ -212,7 +227,7 @@ export default function ItemOverviewModal({
                   }}
                   className="flat-btn primary"
                 >
-                  {item.status === "disputed" ? "Resolve dispute" : "Hand over"}
+                  {{ disputed: "Resolve dispute", ready: "Give item" }[item.status] || "Hand over"}
                 </button>
               ) : (
                 <button
@@ -251,6 +266,9 @@ export default function ItemOverviewModal({
                 >
                   Flag dispute
                 </button>
+              )}
+              {onAdminPutBack && item.status === "ready" && (
+                <button type="button" className="flat-btn" onClick={() => { onAdminPutBack(item); onClose(); }}>Put back at the desk</button>
               )}
               {onAdminDelete && (
                 <button

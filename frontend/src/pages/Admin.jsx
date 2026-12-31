@@ -49,7 +49,9 @@ export default function Admin() {
   const [chatWith, setChatWith] = useState(null);
   const [reports, setReports] = useState(READY_REPORTS);
   const [detailItem, setDetailItem] = useState(null);
+  const [keptPlaces, setKeptPlaces] = useState(null); // places used before; null if the server can't save them yet
   const [deleting, setDeleting] = useState(null);
+  const [puttingBack, setPuttingBack] = useState(null);
 
   useEffect(() => { window.scrollTo(0, 0); }, [section]);
   useFreshClaims(setClaims);
@@ -62,7 +64,7 @@ export default function Admin() {
       if (!quietly) toast.failed("Could not load everything on this page", err, () => load());
     });
     await Promise.all([
-      part(API.getAllFound(), (d) => setItems(d.items || [])),
+      part(API.getAllFound(), (d) => { setItems(d.items || []); setKeptPlaces(d.kept_places || null); }),
       part(API.getItemArchive(), (d) => setErased(d.items || [])),
       part(API.getUsers(), (d) => setUsers(d.users || [])),
       part(API.getClaims(), (d) => setClaims(d.claims || [])),
@@ -115,6 +117,29 @@ export default function Admin() {
     } finally { setBusy(""); }
   };
 
+  const putBack = async (item) => {
+    setPuttingBack(null);
+    try {
+      await API.updateItemStatus(item.filename, "held");
+      toast.success("Back at the desk. We told the student.");
+      load(true);
+    } catch (err) {
+      toast.failed("Could not put the item back", err, () => putBack(item));
+    }
+  };
+
+  const saveKeptAt = async (item, keptAt) => {
+    try {
+      await API.setKeptAt(item.filename, keptAt);
+      setDetailItem((open) => open && { ...open, kept_at: keptAt });
+      load(true);
+      return true;
+    } catch (err) {
+      toast.failed("Could not save the place", err);
+      return false;
+    }
+  };
+
   const resetData = async () => {
     setBusy("Deleting all data…");
     try {
@@ -155,7 +180,7 @@ export default function Admin() {
           )}
           {section === "trends" && <Trends items={items} records={records} period={period} onPeriod={setPeriod} onOpen={setDetailItem} onExport={() => download({ ...READY_REPORTS[0], name: "Trends export" })} />}
           {section === "reports" && <Reports reports={reports} locations={locations} onCreate={createReport} onDownload={download} />}
-          {section === "alerts" && <StaffAlerts items={items} notifications={alerts} setNotifications={setAlerts} onOpenItem={setDetailItem} onOpenChat={() => go("chat")} />}
+          {section === "alerts" && <StaffAlerts items={items} notifications={alerts} setNotifications={setAlerts} onOpenItem={setDetailItem} onOpenChat={() => go("chat")} onChanged={() => load(true)} />}
           {section === "staff" && <><StaffPanel /><ResetData busy={Boolean(busy)} onReset={resetData} /></>}
         </main>}
         <Sidebar links={links} active={section} onGo={go} />
@@ -168,7 +193,11 @@ export default function Admin() {
         </div>
       )}
       {detailItem && (
-        <ItemOverviewModal item={detailItem} role="admin" onClose={() => closeSmoothly(".details-overlay", () => setDetailItem(null))} onAdminDelete={setDeleting} />
+        <ItemOverviewModal item={detailItem} role="admin" onClose={() => closeSmoothly(".details-overlay", () => setDetailItem(null))} onAdminDelete={setDeleting} onAdminPutBack={setPuttingBack} keptPlaces={keptPlaces} onKeptAt={saveKeptAt} />
+      )}
+      {puttingBack && (
+        <ConfirmModal title="Put it back at the desk?" message="The code stops working and others can claim the item again. We tell the student."
+          confirmLabel="Put back at the desk" onCancel={() => closeSmoothly(".modal-overlay", () => setPuttingBack(null))} onConfirm={() => putBack(puttingBack)} />
       )}
       {deleting && (
         <ConfirmModal danger title="Delete this item?" message={`"${deleting.description || deleting.category || "This item"}" is deleted for good, with its photos. This cannot be undone.`}

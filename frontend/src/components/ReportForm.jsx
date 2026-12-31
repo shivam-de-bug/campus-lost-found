@@ -2,8 +2,9 @@ import { useState, useEffect, useRef } from "react";
 import API from "../api/apiClient";
 import Form, { FieldNote } from "./Form";
 import PageBanner from "./PageBanner";
+import { PlacePicks } from "./KeptAt";
 
-export default function ReportForm({ onSubmit, loading, onCancel, initialType = "found", hideHeader = false }) {
+export default function ReportForm({ onSubmit, loading, onCancel, initialType = "found", hideHeader = false, keptPlaces = null }) {
   const currentUser = API.getCurrentUser();
   const defaultContact = currentUser?.role === "guard" ? "111111111" : (currentUser?.email || "");
   const defaultLocation = currentUser?.role === "guard" ? "Main Gate" : "";
@@ -16,6 +17,7 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
     category: "",
     hidden_detail: "",
     time_window: "",
+    kept_at: "",
   });
   const [reportFile, setReportFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
@@ -80,6 +82,7 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
       category: "",
       hidden_detail: "",
       time_window: "",
+      kept_at: "",
     });
     setReportFile(null);
     setPreviewUrl(null);
@@ -290,7 +293,26 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
                 <FieldNote name="contact">Enter your phone number or email</FieldNote>
               </div>
 
-              <div className="flex gap-2 report-buttons">
+              {keptPlaces && reportType === "found" && (
+                <div>
+                  <label htmlFor="kept-at" style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, color: "var(--text-primary)", marginBottom: 6 }}>
+                    Where is it kept?
+                  </label>
+                  <input
+                    id="kept-at"
+                    type="text"
+                    name="kept_at"
+                    value={formData.kept_at}
+                    onChange={handleChange}
+                    placeholder="E.g., Gate 1, shelf B"
+                    maxLength={80}
+                    style={{ height: 44 }}
+                  />
+                  <PlacePicks places={keptPlaces} value={formData.kept_at} onPick={(kept_at) => setFormData((prev) => ({ ...prev, kept_at }))} />
+                </div>
+              )}
+
+              <div className={`flex gap-2 report-buttons ${keptPlaces && reportType === "found" ? "own-row" : ""}`}>
                 <button type="submit" disabled={loading} className="btn-primary flex-1" style={{ height: 44, whiteSpace: "nowrap", padding: "0 16px" }}>
                   <i className={loading ? "fas fa-circle-notch fa-spin" : "fas fa-paper-plane"}></i>
                   <span>{loading ? "Submitting..." : "Submit Report"}</span>

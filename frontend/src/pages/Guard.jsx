@@ -5,6 +5,7 @@ import { useToast } from "../components/ToastContext";
 import Header from "../components/Header";
 import Sidebar from "../components/Sidebar";
 import StaffAlerts from "../components/StaffAlerts";
+import useReportFound from "../utils/useReportFound";
 import PageBanner from "../components/PageBanner";
 import ReportForm from "../components/ReportForm";
 import CampusChat from "../components/CampusChat";
@@ -34,6 +35,9 @@ export default function Guard() {
   const [activeTab, setActiveTab] = useState(asked?.tab || "desk");
   const [handOverItem, setHandOverItem] = useState(null); // its form covers the open tab
   const [claimsFor, setClaimsFor] = useState(null); // show only this item's claims
+  const [claimsTab, setClaimsTab] = useState("waiting");
+  const [deskView, setDeskView] = useState("held"); // held | ready
+  const [keptPlaces, setKeptPlaces] = useState(null); // places used before; null if the server can't save them yet
   const [detailItem, setDetailItem] = useState(null);
   const [deskFilters, setDeskFilters] = useState(NO_FILTERS);
 
@@ -67,6 +71,7 @@ export default function Guard() {
         API.getClaims(),
       ]);
       setItems(data.items || []);
+      setKeptPlaces(data.kept_places || null);
       setClaims(claimsData.claims || []);
     } catch (error) {
       console.error("Error loading items:", error);
@@ -84,7 +89,7 @@ export default function Guard() {
     setBusy(true);
     try {
       await API.decideClaim(claimId, decision);
-      toast.success(`Claim ${decision}`);
+      toast.success(decision === "approved" && keptPlaces ? "Approved. We sent the student a code to collect it." : `Claim ${decision}`);
       loadInventory();
     } catch (err) {
       toast.failed("Could not save the decision", err, () => handleDecideClaim(claimId, decision));
@@ -92,6 +97,8 @@ export default function Guard() {
       setBusy(false);
     }
   };
+
+  const [sendFound, sameItemModal] = useReportFound(setLoading);
 
   // Returns whether it was saved, so the form keeps what was typed if not
   const handleReportIntake = async (formData, reportFile, reportType = "found") => {
@@ -103,11 +110,18 @@ export default function Guard() {
       form.append("description", formData.description);
       form.append("category", formData.category);
       if (formData.hidden_detail) form.append("hidden_detail", formData.hidden_detail);
+      if (formData.kept_at) form.append("kept_at", formData.kept_at);
       if (formData.vlm_tags) form.append("vlm_tags", formData.vlm_tags);
       (formData.extraFiles || []).forEach((ef) => form.append("extra_files", ef));
       setLoading(true);
       try {
-        const res = await API.reportFound(form);
+        const res = await sendFound(form);
+        if (res.status === "cancelled") return false;
+        if (res.status === "same_item") {
+          toast.info("Not added, it is already on the list");
+          setActiveTab("desk");
+          return true;
+        }
         toast.success(
           res.proactive_alerts > 0
             ? "Item added. We told someone who may have lost it."
@@ -142,10 +156,10 @@ export default function Guard() {
     }
   };
 
-  const confirmHandOver = async (item, name, roll) => {
+  const confirmHandOver = async (item, { code = null, name = null, roll = null }) => {
     setBusy(true);
     try {
-      await API.updateItemStatus(item.filename, "claimed", roll, name);
+      await API.updateItemStatus(item.filename, "claimed", roll, name, code);
       toast.success("Item handed over");
       setHandOverItem(null);
       loadInventory();
@@ -154,7 +168,31 @@ export default function Guard() {
     } finally { setBusy(false); }
   };
 
-  const go = (tab) => { setActiveTab(tab); setHandOverItem(null); setClaimsFor(null); };
+  const putBack = async (item) => {
+    setBusy(true);
+    try {
+      await API.updateItemStatus(item.filename, "held");
+      toast.success("Back at the desk. We told the student.");
+      setHandOverItem(null);
+      loadInventory();
+    } catch (error) {
+      toast.failed("Could not put the item back", error, () => putBack(item));
+    } finally { setBusy(false); }
+  };
+
+  const saveKeptAt = async (item, keptAt) => {
+    try {
+      await API.setKeptAt(item.filename, keptAt);
+      setDetailItem((open) => open && { ...open, kept_at: keptAt });
+      loadInventory(true);
+      return true;
+    } catch (error) {
+      toast.failed("Could not save the place", error);
+      return false;
+    }
+  };
+
+  const go = (tab) => { setActiveTab(tab); setHandOverItem(null); setClaimsFor(null); setClaimsTab("waiting"); };
   useEffect(() => {
     // The page asked for is open now; a reload should start on the desk again
     if (asked) navigate("/guard", { replace: true, state: null });
@@ -164,7 +202,7 @@ export default function Guard() {
   const toDecide = claims.filter((c) => isPending(c) && isAnswered(c));
   const waiting = toDecide.length + items.filter((i) => i.status === "disputed").length;
   const showing = handOverItem ? "handover" : activeTab;
-  const titles = { desk: t("desk"), add: t("addItem"), claims: t("claims"), given: t("handedOver"), chat: t("chat"), alerts: t("alerts"), handover: t("handOver") };
+  const titles = { desk: t("desk"), add: t("addItem"), claims: t("claims"), given: t("handedOver"), chat: t("chat"), alerts: t("alerts"), handover: t(handOverItem?.status === "ready" ? "giveItem" : "handOver") };
 
   const links = [
     { id: "desk", label: titles.desk, Icon: BoxIcon },
@@ -181,11 +219,14 @@ export default function Guard() {
 
       <main className="page-content">
         {showing === "handover" && (
-          <HandOver key={handOverItem.filename} item={handOverItem} busy={busy} onBack={() => setHandOverItem(null)} onConfirm={confirmHandOver} />
+          <HandOver key={handOverItem.filename} item={handOverItem} busy={busy} onBack={() => setHandOverItem(null)} onConfirm={confirmHandOver}
+            onPutBack={putBack} onSeeAnswers={(item) => { go("claims"); setClaimsTab("decided"); setClaimsFor(item.filename); }} />
         )}
         {showing === "desk" && (
           <Desk
             items={items}
+            view={deskView}
+            onView={keptPlaces && setDeskView}
             waitingFor={(filename) => toDecide.filter((c) => c.item_filename === filename).length}
             loading={loading}
             filters={deskFilters}
@@ -201,7 +242,7 @@ export default function Guard() {
           <div className="add-item animate-slide-up">
             <PageBanner scene="guard-add" title={t("addItem")} line={t("addItemLine")} />
             <button type="button" className="back-link phone-only" onClick={() => go("desk")}><ArrowLeftIcon size={17} />{t("desk")}</button>
-            <ReportForm hideHeader onSubmit={handleReportIntake} loading={loading} onCancel={() => go("desk")} />
+            <ReportForm hideHeader keptPlaces={keptPlaces} onSubmit={handleReportIntake} loading={loading} onCancel={() => go("desk")} />
           </div>
         )}
         {showing === "claims" && (
@@ -210,6 +251,7 @@ export default function Guard() {
             claims={claims}
             busy={busy}
             only={claimsFor}
+            initialTab={claimsTab}
             onShowAll={() => setClaimsFor(null)}
             onDecide={handleDecideClaim}
             onResolve={setHandOverItem}
@@ -217,7 +259,8 @@ export default function Guard() {
           />
         )}
         {showing === "given" && <HandedOver items={items} locations={locations} onOpen={setDetailItem} />}
-        {showing === "alerts" && <StaffAlerts items={items} notifications={alerts} setNotifications={setAlerts} onOpenItem={setDetailItem} onOpenChat={() => go("chat")} />}
+        {showing === "alerts" && <StaffAlerts items={items} notifications={alerts} setNotifications={setAlerts} onOpenItem={setDetailItem} onOpenChat={() => go("chat")} onChanged={() => loadInventory(true)} />}
+        {sameItemModal}
         {showing === "chat" && <CampusChat portalRole="guard" />}
       </main>
 
@@ -229,6 +272,8 @@ export default function Guard() {
           onClose={() => closeSmoothly(".details-overlay", () => setDetailItem(null))}
           role="guard"
           onGuardHandover={setHandOverItem}
+          keptPlaces={keptPlaces}
+          onKeptAt={saveKeptAt}
         />
       )}
     </div>

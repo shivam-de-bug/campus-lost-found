@@ -67,6 +67,17 @@ class DatabaseManager:
                 "claimed_at": "INTEGER",
                 "telegram_chat_id": "TEXT",
                 "privacy_blurred": "INTEGER DEFAULT 0",
+                "kept_at": "TEXT",  # where staff keep it, e.g. "Gate 1, shelf B"
+                # Only while the status is "ready": the claim is approved, the item not yet given
+                "pickup_code": "TEXT",
+                "ready_at": "INTEGER",
+                "ready_claim_id": "INTEGER",
+                "held_since": "INTEGER",  # when it last went back to the desk
+                "reminded_at": "INTEGER",  # last reminder about it in its present state
+                "asked_at": "INTEGER",  # lost reports: "Still missing?" was asked and not answered yet
+                "still_missing_at": "INTEGER",  # ... and answered with yes
+                "closed_at": "INTEGER",
+                "thanked_at": "INTEGER",  # the owner has thanked the finder
             })
 
             # Text-only record of handed-over items, kept for the admin CSV after the item is erased
@@ -381,9 +392,9 @@ class DatabaseManager:
                     filename, location, contact, description, category, status,
                     timestamp, reported_by, claimed_by, claimed_by_name, handed_over_by,
                     vlm_tags, hidden_detail, extra_photos, time_window, claimed_at,
-                    telegram_chat_id, privacy_blurred
+                    telegram_chat_id, privacy_blurred, kept_at
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 item_dict["filename"], item_dict["location"], item_dict["contact"],
                 item_dict.get("description", ""), item_dict.get("category", ""),
@@ -392,22 +403,58 @@ class DatabaseManager:
                 item_dict.get("claimed_by_name"), item_dict.get("handed_over_by"),
                 vlm_tags, item_dict.get("hidden_detail"), extra_photos,
                 item_dict.get("time_window"), item_dict.get("claimed_at"),
-                item_dict.get("telegram_chat_id"), int(item_dict.get("privacy_blurred", 0))
+                item_dict.get("telegram_chat_id"), int(item_dict.get("privacy_blurred", 0)),
+                item_dict.get("kept_at")
             ))
             conn.commit()
 
     def update_item_status(self, filename, status, claimed_by, claimed_by_name, handed_over_by):
         with self.get_connection() as conn:
             cursor = conn.cursor()
-            claimed_at = int(time.time()) if status == "claimed" else None
+            now = int(time.time())
             cursor.execute("""
                 UPDATE items
                 SET status = ?, claimed_by = ?, claimed_by_name = ?, handed_over_by = ?,
-                    claimed_at = COALESCE(?, claimed_at)
+                    claimed_at = COALESCE(?, claimed_at), held_since = COALESCE(?, held_since),
+                    pickup_code = NULL, ready_at = NULL, ready_claim_id = NULL, reminded_at = NULL
                 WHERE filename = ?
-            """, (status, claimed_by, claimed_by_name, handed_over_by, claimed_at, filename))
+            """, (status, claimed_by, claimed_by_name, handed_over_by,
+                  now if status == "claimed" else None, now if status == "held" else None, filename))
             conn.commit()
             return cursor.rowcount > 0
+
+    def make_ready(self, filename, claim_id, email, name, code, only_held):
+        """Keeps the item for this person until staff give it to them. Returns False if it is lost,
+        already kept for someone, or (only_held) not simply at the desk any more."""
+        allowed = "COALESCE(status, 'held') IN ('held', '')" if only_held else "status NOT IN ('lost', 'resolved', 'ready')"
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(f"""
+                UPDATE items
+                SET status = 'ready', claimed_by = ?, claimed_by_name = ?, handed_over_by = NULL,
+                    pickup_code = ?, ready_at = ?, ready_claim_id = ?, reminded_at = NULL
+                WHERE filename = ? AND {allowed}
+            """, (email, name, code, int(time.time()), claim_id, filename))
+            conn.commit()
+            return cursor.rowcount > 0
+
+    def set_item_times(self, filename, **times):
+        """Sets reminded_at, asked_at, still_missing_at or thanked_at."""
+        if not times.keys() <= {"reminded_at", "asked_at", "still_missing_at", "thanked_at"}:
+            raise ValueError("Unknown column")
+        with self.get_connection() as conn:
+            conn.execute(f"UPDATE items SET {', '.join(f'{k} = ?' for k in times)} WHERE filename = ?", (*times.values(), filename))
+
+    def close_lost_report(self, filename, now):
+        with self.get_connection() as conn:
+            return conn.execute(
+                "UPDATE items SET status = 'resolved', asked_at = NULL, closed_at = ? WHERE filename = ? AND status = 'lost'", (now, filename)
+            ).rowcount > 0
+
+    def set_kept_at(self, filename, kept_at):
+        with self.get_connection() as conn:
+            conn.execute("UPDATE items SET kept_at = ? WHERE filename = ?", (kept_at, filename))
+            conn.commit()
 
     def update_item_details(self, filename, changes):
         """Saves the reporter's corrections."""
@@ -426,7 +473,7 @@ class DatabaseManager:
                   AND LOWER(COALESCE(NULLIF(category, ''), 'Others')) = LOWER(COALESCE(NULLIF(?, ''), 'Others'))
             """, (student_email, category)).fetchall()
             names = [row[0] for row in rows]
-            conn.executemany("UPDATE items SET status = 'resolved' WHERE filename = ?", [(n,) for n in names])
+            conn.executemany("UPDATE items SET status = 'resolved', asked_at = NULL, closed_at = ? WHERE filename = ?", [(int(time.time()), n) for n in names])
             conn.commit()
             return names
 
@@ -688,7 +735,7 @@ class DatabaseManager:
     def mark_notification_read(self, notif_id, user_email):
         with self.get_connection() as conn:
             cursor = conn.cursor()
-            cursor.execute("UPDATE notifications SET is_read = 1 WHERE id = ? AND user_email = ?", (notif_id, user_email))
+            cursor.execute("UPDATE notifications SET is_read = 1 WHERE id = ? AND LOWER(user_email) = LOWER(?)", (notif_id, user_email))
             conn.commit()
             return cursor.rowcount > 0
 
@@ -697,6 +744,15 @@ class DatabaseManager:
             return conn.execute(
                 "DELETE FROM notifications WHERE id = ? AND LOWER(user_email) = LOWER(?)", (notif_id, user_email)
             ).rowcount > 0
+
+    def delete_code_alerts(self, filename):
+        """Alerts with a pickup code, once that code no longer works."""
+        with self.get_connection() as conn:
+            conn.execute("DELETE FROM notifications WHERE found_filename = ? AND title IN ('Ready to collect', 'Reminder: collect your item')", (filename,))
+
+    def delete_all_notifications(self, user_email):
+        with self.get_connection() as conn:
+            conn.execute("DELETE FROM notifications WHERE LOWER(user_email) = LOWER(?) AND channel = 'in_app'", (user_email,))
 
     # --- Telegram State ---
     def get_telegram_user(self, chat_id):

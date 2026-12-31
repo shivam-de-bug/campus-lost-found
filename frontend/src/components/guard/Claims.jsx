@@ -32,7 +32,7 @@ export default function Claims({ items, claims, busy, only, initialTab = "waitin
   const open = chosen || shown[0]; // laptops always have a case open beside the list
 
   const verdict = (c) => <span style={{ color: aiVerdict(c).color }}>{t(isAnswered(c) ? VERDICT_KEYS[c.recommendation] : "notAnswered")}</span>;
-  const decision = (c) => (c.admin_decision === "rejected" ? t("rejected") : t("approved"));
+  const decision = (c) => t({ rejected: "rejected", not_collected: "notCollected" }[c.admin_decision] || "approved");
 
   return (
     <div className="animate-slide-up">

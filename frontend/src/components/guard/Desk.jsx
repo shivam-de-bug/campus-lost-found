@@ -3,31 +3,60 @@ import DeskRow, { DeskRowsLoading } from "./DeskRow";
 import ItemFilters from "./ItemFilters";
 import PageBanner from "../PageBanner";
 import { LanguageToggle, useLanguage } from "../LanguageContext";
-import { BoxIcon, PlusCircleIcon } from "../Icons";
+import { BoxIcon, ClipboardCheckIcon, PlusCircleIcon } from "../Icons";
 import { daysUntilRemoval, formatDay } from "../../utils/deskTime";
 import { formatLocation } from "../../utils/formatLocation";
 import { matchesFilters } from "../../utils/deskFilters";
 
-// Items at the security desk, with what is waiting for the guard on each.
-export default function Desk({ items, waitingFor, loading, filters, onFilters, locations, onAdd, onOpen, onHandOver, onReview }) {
+// Items at the security desk, with what is waiting for the guard on each, and those whose
+// approved owner is coming to collect them.
+export default function Desk({ items, view, onView, waitingFor, loading, filters, onFilters, locations, onAdd, onOpen, onHandOver, onReview }) {
   const { t, tx } = useLanguage();
   const [now] = useState(() => Date.now() / 1000);
   const held = items.filter((i) => (i.status || "held") === "held");
   const handedOver = items.filter((i) => i.status === "claimed").length;
-  const shown = held.filter((i) => matchesFilters(i, filters));
+  const ready = items.filter((i) => i.status === "ready").sort((a, b) => a.ready_at - b.ready_at);
+  const shown = (view === "ready" ? ready : held).filter((i) => matchesFilters(i, filters, [i.kept_at, i.claimed_by_name]));
+  const waited = (item) => {
+    const days = Math.floor((now - item.ready_at) / 86400);
+    return days < 1 ? t("approvedToday") : days === 1 ? t("waitingDay") : t("waitingDays").replace("{n}", days);
+  };
   const addButton = <button type="button" className="btn-primary desk-add" onClick={onAdd}><PlusCircleIcon size={19} />{t("addFoundItem")}</button>;
 
   return (
     <div className="animate-slide-up">
       <PageBanner scene="guard-desk" title={t("desk")} line={`${held.length} ${t("itemsHeld")}, ${handedOver} ${t("itemsHandedOver")}`} action={<><LanguageToggle />{addButton}</>} />
+      {onView && (
+        <div className="pill-row">
+          {[["held", t("atDesk"), held], ["ready", t("readyToCollect"), ready]].map(([id, label, list]) => (
+            <button key={id} type="button" className="pill" aria-pressed={view === id} onClick={() => onView(id)}>{label} ({list.length})</button>
+          ))}
+        </div>
+      )}
       <ItemFilters filters={filters} onChange={onFilters} locations={locations} placeholder={t("searchDesk")} />
       <div className="desk-add-phone">{addButton}</div>
 
       {loading && items.length === 0 ? <DeskRowsLoading /> : shown.length === 0 ? (
         <div className="alerts-empty">
-          <BoxIcon size={28} />
-          <p>{held.length ? t("nothingMatches") : t("emptyDesk")}</p>
+          {view === "ready" ? <ClipboardCheckIcon size={28} /> : <BoxIcon size={28} />}
+          <p>{(view === "ready" ? ready : held).length ? t("nothingMatches") : t(view === "ready" ? "noneReady" : "emptyDesk")}</p>
         </div>
+      ) : view === "ready" ? (
+        <ul className="card desk-list">
+          {shown.map((item) => (
+            <DeskRow
+              key={item.filename}
+              filename={item.filename}
+              title={tx(item.description) || item.category || "Unnamed item"}
+              onOpen={() => onOpen(item)}
+              side={<button type="button" className="btn-primary" onClick={() => onHandOver(item)}>{t("give")}</button>}
+            >
+              <p className="desk-given">{t("forPerson")} <strong>{item.claimed_by_name}</strong></p>
+              <p>{item.kept_at ? `${t("keptAt")} ${item.kept_at}` : t("placeNotSet")}</p>
+              <p className={`desk-note ${now - item.ready_at < 86400 * 3 ? "good" : "warn"}`}>{waited(item)}</p>
+            </DeskRow>
+          ))}
+        </ul>
       ) : (
         <ul className="card desk-list">
           {shown.map((item) => {
@@ -47,6 +76,7 @@ export default function Desk({ items, waitingFor, loading, filters, onFilters, l
                   {[formatLocation(item.location) || "Campus", item.timestamp && formatDay(item.timestamp), item.category || "Others"].filter(Boolean).join(" · ")}
                   {item.contact && <span className="desk-contact"> · {t("contact")}: {item.contact}</span>}
                 </p>
+                {item.kept_at && <p>{t("keptAt")} {item.kept_at}</p>}
                 {waiting > 0 && <p className="desk-note good">{waiting} {waiting === 1 ? t("claimWaiting") : t("claimsWaiting")}</p>}
                 {left !== null && <p className="desk-note warn">{left > 0 ? t(left === 1 ? "removedTomorrow" : "removedIn").replace("{n}", left) : t("removedSoon")}</p>}
               </DeskRow>

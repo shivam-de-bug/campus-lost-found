@@ -14,7 +14,8 @@ const CATEGORY_ICONS = {
   Others: "fa-cube",
 };
 
-const badgeFor = (status) => {
+const badgeFor = ({ status, pickup }) => {
+  if (status === "ready") return [pickup ? "Ready" : "Reserved", "done"];
   if (status === "claimed") return ["Handed over", "done"];
   if (status === "lost") return ["Lost", "lost"];
   return ["Found", "found"];
@@ -26,7 +27,7 @@ export default function ItemCard({ item, onOpen, saved, onToggleSaved, blurPrevi
   const [failedUrl, setFailedUrl] = useState(null);
   const imageUrl = photoUrl && photoUrl !== failedUrl ? photoUrl : null;
   const addBlur = blurPreview && !API.isBlurredCopy(imageUrl);
-  const [badge, tone] = badgeFor(item.status);
+  const [badge, tone] = badgeFor(item);
   const name = item.description || item.category || "Unnamed item";
 
   return (

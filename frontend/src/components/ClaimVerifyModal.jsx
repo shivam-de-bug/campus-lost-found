@@ -2,6 +2,7 @@ import { useState } from "react";
 import API from "../api/apiClient";
 import { useToast } from "./ToastContext";
 import Form, { FieldNote } from "./Form";
+import PickupCode from "./PickupCode";
 import { CheckCircleIcon, SearchIcon } from "./Icons";
 import { fadeInPhoto } from "../utils/motion";
 
@@ -9,15 +10,17 @@ const HANDOVER_POINT = "Gate 1 Security Desk";
 
 // Shows who passed the check the clear photo and asks if the item is theirs.
 // "Yes" says where to collect it, "No" where to look next.
-function PhotoCheck({ claimId, photo, name, confirmed, onClose, onBrowse, onReportLost }) {
+function PhotoCheck({ claimId, photo, name, confirmed, pickup: known, onChat, onAnswered, onClose, onBrowse, onReportLost }) {
   const toast = useToast();
   const [answer, setAnswer] = useState(confirmed ? "yes" : null);
   const [busy, setBusy] = useState(false);
+  const [pickup, setPickup] = useState(known); // null = a guard has to decide; undefined from an older server
 
   const reply = async (isMine) => {
     setBusy(true);
     try {
-      await API.confirmClaim(claimId, isMine);
+      setPickup((await API.confirmClaim(claimId, isMine)).pickup);
+      onAnswered?.();
       toast.clear();
       setAnswer(isMine ? "yes" : "no");
     } catch (err) {
@@ -43,7 +46,19 @@ function PhotoCheck({ claimId, photo, name, confirmed, onClose, onBrowse, onRepo
   return (
     <div key={answer || "ask"} className="photo-check">
       {photo && <img src={photo} alt={name} onLoad={fadeInPhoto} />}
-      {answer === "yes" ? (
+      {answer === "yes" && pickup ? (
+        <>
+          <h4><CheckCircleIcon size={20} /> Ready to collect</h4>
+          <PickupCode pickup={pickup} onChat={onChat} />
+          <div className="photo-check-buttons"><button type="button" className="btn-primary" onClick={onClose}>Got it</button></div>
+        </>
+      ) : answer === "yes" && pickup === null ? (
+        <>
+          <h4>A guard will check your claim</h4>
+          <p>Your answers match, but someone else has asked for this item too. Visit the {HANDOVER_POINT} with your student ID.</p>
+          <div className="photo-check-buttons"><button type="button" className="btn-primary" onClick={onClose}>Got it</button></div>
+        </>
+      ) : answer === "yes" ? (
         <>
           <h4><CheckCircleIcon size={20} /> Collect it from the {HANDOVER_POINT}</h4>
           <p>Bring your student ID. A guard will make a final check and hand it over.</p>
@@ -63,7 +78,7 @@ function PhotoCheck({ claimId, photo, name, confirmed, onClose, onBrowse, onRepo
   );
 }
 
-export default function ClaimVerifyModal({ item, onClose, onSubmitted, onBrowse, onReportLost }) {
+export default function ClaimVerifyModal({ item, onClose, onSubmitted, onChat, onBrowse, onReportLost }) {
   const toast = useToast();
   const [step, setStep] = useState("init"); // init -> questions -> photo | result | blocked
   const [blockedReason, setBlockedReason] = useState("");
@@ -159,7 +174,7 @@ export default function ClaimVerifyModal({ item, onClose, onSubmitted, onBrowse,
               </p>
               <ul style={{ margin: 0, paddingLeft: 18, fontSize: "0.82rem", color: "var(--text-muted)", lineHeight: 1.6 }}>
                 <li>Takes about 2 minutes.</li>
-                <li>A guard makes the final decision, so answer honestly.</li>
+                <li>The guard checks your college ID when you collect it, so answer honestly.</li>
               </ul>
               <button onClick={handleStart} disabled={loading} className="btn-primary btn-full">
                 {loading ? "Preparing your questions…" : "Start verification"}
@@ -234,7 +249,7 @@ export default function ClaimVerifyModal({ item, onClose, onSubmitted, onBrowse,
           )}
 
           {step === "photo" && (
-            <PhotoCheck claimId={claimId} photo={result.clearPhoto} name={item.description || "The item"} confirmed={result.confirmed} onClose={onClose} onBrowse={onBrowse} onReportLost={onReportLost} />
+            <PhotoCheck claimId={claimId} photo={result.clearPhoto} name={item.description || "The item"} confirmed={result.confirmed} pickup={result.pickup} onChat={onChat} onAnswered={onSubmitted} onClose={onClose} onBrowse={onBrowse} onReportLost={onReportLost} />
           )}
 
           {step === "result" && result && (

@@ -30,6 +30,7 @@ from notifications import NotificationService
 from telegram_bot import TelegramBotHandler
 from analytics import compute_analytics
 import claims
+import reminders
 import photos
 
 # No public API docs: they would list every endpoint to visitors who are not signed in
@@ -271,6 +272,11 @@ class StatusRequest(BaseModel):
     status: str
     claimed_by: Optional[str] = None
     claimed_by_name: Optional[str] = None
+    pickup_code: Optional[str] = None
+
+
+class KeptAtRequest(BaseModel):
+    kept_at: str = Field(default="", max_length=80)
 
 
 class EditReportRequest(BaseModel):
@@ -304,6 +310,14 @@ class ClaimConfirmRequest(BaseModel):
 
 class ClaimDecisionRequest(BaseModel):
     decision: str  # "approved" | "rejected"
+
+
+class StillMissingRequest(BaseModel):
+    still_missing: bool
+
+
+class ThanksRequest(BaseModel):
+    note: str = Field("", max_length=300)
 
 
 class QRNotifyRequest(BaseModel):
@@ -368,7 +382,8 @@ def erase_unclaimed_items(now: Optional[int] = None) -> list:
     erased = []
     for item in db.get_items():
         filename = item["filename"]
-        if (item.get("status") or "held") != "held" or now - (item.get("timestamp") or now) <= UNCLAIMED_AFTER_SECONDS:
+        waiting_since = item.get("held_since") or item.get("timestamp") or now
+        if (item.get("status") or "held") != "held" or now - waiting_since <= UNCLAIMED_AFTER_SECONDS:
             continue
         if db.has_live_claim(filename, now - ERASE_AFTER_SECONDS):
             continue
@@ -378,6 +393,8 @@ def erase_unclaimed_items(now: Optional[int] = None) -> list:
 
 
 def run_erase_job():
+    if reminders.run(db, matcher, notifier, int(time.time())):
+        storage.upload_soon(BASE_DIR)
     erased = set(erase_handed_over_items() + erase_unclaimed_items())
     if erased:
         print(f"Erased {len(erased)} old item(s), keeping their text records")
@@ -389,12 +406,13 @@ def run_erase_job():
 
 
 async def erase_loop():
+    await asyncio.sleep(60)  # after the start-up work
     while True:
-        await asyncio.sleep(ERASE_CHECK_SECONDS)
         try:
             await asyncio.to_thread(run_erase_job)
         except Exception as e:
             print(f"Erase job failed, will retry: {e}")
+        await asyncio.sleep(ERASE_CHECK_SECONDS)
 
 
 @app.on_event("startup")
@@ -414,23 +432,24 @@ async def startup_event():
     app.state.erase_task = asyncio.create_task(erase_loop())
     app.state.webhook_task = asyncio.create_task(tg_handler.keep_securing_webhook())
 
-    # Auto-cleanup of lost reports older than 30 days (found items follow the rules above)
+    # Reports closed 30 days ago are removed. Open lost reports stay; reminders.py asks about old ones
     now = int(time.time())
     items = db.get_items()
     valid_items = []
 
     for item in items:
-        is_old = (now - item.get("timestamp", now)) > UNCLAIMED_AFTER_SECONDS and item.get("status") in ("lost", "resolved")
+        closed_at = item.get("closed_at") or item.get("timestamp") or now
+        is_old = item.get("status") == "resolved" and now - closed_at > UNCLAIMED_AFTER_SECONDS
 
         if is_old:
-            print(f"Pruning expired item {item['filename']} (age > 30 days)")
+            print(f"Pruning expired item {item['filename']} (closed 30 days ago)")
             erase_photos(item)
             db.delete_item(item["filename"])
             pruned = True
         else:
             valid_items.append(item)
 
-    matcher.metadata = valid_items
+    matcher.metadata = [{k: v for k, v in i.items() if k != "pickup_code"} for i in valid_items]
 
     if len(matcher.metadata) != matcher.index.ntotal:
         print(f"Index mismatch detected! Metadata length: {len(matcher.metadata)}, Index length: {matcher.index.ntotal}")
@@ -834,26 +853,120 @@ def update_item_status(filename: str, req: StatusRequest, user: dict = Depends(g
         # Flagging a dispute must not lose who the item was handed to
         req.claimed_by = req.claimed_by or current.get("claimed_by")
         req.claimed_by_name = req.claimed_by_name or current.get("claimed_by_name")
+    if req.status == "claimed" and req.pickup_code is not None and (current or {}).get("status") != "ready":
+        raise HTTPException(status_code=409, detail="This item is no longer waiting to be collected. Please reload the page")
+    waiting = current if current and current.get("status") == "ready" else None
+    if waiting and req.status == "claimed":
+        # Given to the person it was kept for, who showed the code or else their ID card
+        if req.pickup_code is not None:
+            if req.pickup_code.strip() != waiting["pickup_code"]:
+                raise HTTPException(status_code=400, detail="That code does not match. Ask for it again, or check their ID card")
+            req.claimed_by_name = waiting["claimed_by_name"]
+        else:
+            seen = [(v or "").strip() for v in (req.claimed_by_name, req.claimed_by)]
+            if not all(seen):
+                raise HTTPException(status_code=400, detail="Enter the code, or the name and roll number from the ID card")
+            req.claimed_by_name = ", ".join(seen)
+        req.claimed_by = waiting["claimed_by"]
 
     updated = db.update_item_status(filename, req.status, req.claimed_by, req.claimed_by_name, user["email"])
     if not updated:
         raise HTTPException(status_code=404, detail="Item not found")
 
-    for item in matcher.metadata:
-        if item["filename"] == filename:
-            item["status"] = req.status
-            item["claimed_by"] = req.claimed_by
-            item["claimed_by_name"] = req.claimed_by_name
-            item["handed_over_by"] = user["email"]
-            if req.status == "claimed":
-                item["claimed_at"] = int(time.time())
-            break
+    claims.refresh(db, matcher, filename)
+    if waiting:
+        db.delete_code_alerts(filename)
 
     if req.status == "claimed" and req.claimed_by:
         _close_lost_reports(req.claimed_by, current)
+    if req.status == "claimed" and current and not current.get("claimed_at"):
+        _tell_finder_and_owner(filename)
+    if waiting and req.status == "held":
+        db.decide_claim(waiting["ready_claim_id"], "not_collected", user["email"])
+        notifier.notify_user(
+            user_email=waiting["claimed_by"],
+            title="No longer kept for you",
+            message=f"'{claims.item_name(waiting)}' was not collected, so others can claim it again. If it is yours, visit the Security Desk with your college ID.",
+            found_filename=filename,
+        )
 
     storage.upload_data(BASE_DIR)
     return {"status": "success", "message": f"Item {filename} updated successfully"}
+
+
+def _tell_finder_and_owner(filename: str):
+    """At the first handover of an item that a student had handed in."""
+    item = db.get_item_by_filename(filename)
+    finder = claims.finder_to_thank(db, item)
+    if not finder:
+        return
+    name = claims.item_name(item)
+    notifier.notify_user(
+        user_email=finder["email"],
+        title="Your find is back with its owner",
+        message=f"'{name}', which you reported, has been collected. Thank you for helping!",
+        found_filename=filename,
+    )
+    if db.get_user_by_email(item.get("claimed_by") or ""):
+        notifier.notify_user(
+            user_email=item["claimed_by"],
+            title="Item collected",
+            message=f"You have '{name}' back. A student found it. You can thank them on the item's card.",
+            found_filename=filename,
+        )
+
+
+@app.post("/api/items/{filename}/thanks")
+def thank_finder(filename: str, req: ThanksRequest, user: dict = Depends(get_current_user)):
+    """One note from the owner to the finder. Neither learns who the other is."""
+    item = db.get_item_by_filename(filename)
+    if not item or not claims.was_handed_to(item, user):
+        raise HTTPException(status_code=403, detail="Only the person who collected this item can thank its finder")
+    finder = claims.finder_to_thank(db, item)
+    if not finder:
+        raise HTTPException(status_code=409, detail="The finder has already been thanked, or there is no one to thank")
+    db.set_item_times(filename, thanked_at=int(time.time()))
+    claims.refresh(db, matcher, filename)
+    note = " ".join(req.note.split())
+    notifier.notify_user(
+        user_email=finder["email"],
+        title="A thank-you from the owner",
+        message=f"About '{claims.item_name(item)}': {note}" if note else f"The owner of '{claims.item_name(item)}' thanks you for handing it in.",
+        found_filename=filename,
+    )
+    storage.upload_soon(BASE_DIR)
+    return {"status": "success"}
+
+
+@app.post("/api/items/{filename}/still-missing")
+def answer_still_missing(filename: str, req: StillMissingRequest, user: dict = Depends(get_current_user)):
+    """The owner keeps their lost report open for another month, or closes it."""
+    item = db.get_item_by_filename(filename)
+    if not item or (item.get("reported_by") or "").strip().lower() != user["email"].strip().lower():
+        raise HTTPException(status_code=403, detail="Only the person who made this report can answer")
+    if item.get("status") != "lost":
+        raise HTTPException(status_code=409, detail="This report is already closed")
+    now = int(time.time())
+    if req.still_missing:
+        db.set_item_times(filename, still_missing_at=now, asked_at=None)
+    else:
+        db.close_lost_report(filename, now)
+    claims.refresh(db, matcher, filename)
+    storage.upload_soon(BASE_DIR)
+    return {"status": "success"}
+
+
+@app.put("/api/items/{filename}/kept-at")
+def set_kept_at(filename: str, req: KeptAtRequest, user: dict = Depends(get_current_user)):
+    if user["role"] not in ("guard", "admin"):
+        raise HTTPException(status_code=403, detail="Only guards and admins can change where an item is kept")
+    item = db.get_item_by_filename(filename)
+    if not item or item.get("status") in ("lost", "resolved"):
+        raise HTTPException(status_code=404, detail="Item not found")
+    db.set_kept_at(filename, " ".join(req.kept_at.split()) or None)
+    claims.refresh(db, matcher, filename)
+    storage.upload_data(BASE_DIR)
+    return {"status": "success"}
 
 
 @app.post("/api/items/{filename}/dispute")
@@ -873,10 +986,16 @@ def raise_item_dispute(filename: str, req: Optional[DisputeRequest] = None, user
         item.get("claimed_by_name"),
         item.get("handed_over_by"),
     )
-    for m_item in matcher.metadata:
-        if m_item["filename"] == filename:
-            m_item["status"] = "disputed"
-            break
+    claims.refresh(db, matcher, filename)
+
+    db.delete_code_alerts(filename)
+    if item.get("status") == "ready" and item.get("claimed_by") not in (None, user["email"]):
+        notifier.notify_user(
+            user_email=item["claimed_by"],
+            title="Collection on hold",
+            message=f"Someone else says '{claims.item_name(item)}' is theirs, so your code does not work for now. Talk to a guard at the Security Desk.",
+            found_filename=filename,
+        )
 
     reason_text = f" Reason: {req.reason.strip()}" if (req and req.reason and req.reason.strip()) else ""
     for u in db.get_users():
@@ -932,6 +1051,8 @@ def delete_item(filename: str, user: dict = Depends(get_current_user)):
     target_item = matcher.metadata[idx_to_remove]
     if user["role"] != "admin" and target_item.get("reported_by") != user["email"]:
         raise HTTPException(status_code=403, detail="Only administrators or the reporter can delete this item")
+    if user["role"] != "admin" and target_item.get("status") == "ready":
+        raise HTTPException(status_code=409, detail="The owner is about to collect this item, so the report cannot be removed")
 
     if not erase_photos(target_item):
         raise HTTPException(status_code=503, detail="The stored photos could not be deleted. Please try again.")
@@ -957,6 +1078,8 @@ def report_found(
     description: str = Form(""),
     category: str = Form(""),
     hidden_detail: str = Form(""),
+    kept_at: str = Form("", max_length=80),
+    ask_if_same: bool = Form(False),
     vlm_tags: str = Form(""),
     extra_files: List[UploadFile] = File(default=[]),
     user: dict = Depends(get_current_user),
@@ -1008,6 +1131,15 @@ def report_found(
         if not category.strip() and parsed_tags.get("suggested_category"):
             category = parsed_tags["suggested_category"]
 
+        if ask_if_same:
+            same = notifier.find_same_item(matcher, save_path, category, BASE_DIR)
+            if same:
+                # Nothing is saved: the person says first whether it is this one, and sends it again if not
+                for name in (safe_filename, *extra_names):
+                    for folder in (FOUND_DIR, FOUND_RAW_DIR):
+                        os.remove(os.path.join(folder, name))
+                return {"status": "same_item", "filename": same["filename"]}
+
         with matcher.lock:
             matcher.add_found_item(save_path, location, contact, description, category, extra_img_paths=extra_paths)
 
@@ -1019,6 +1151,7 @@ def report_found(
             item_meta["claimed_by_name"] = None
             item_meta["vlm_tags"] = json.dumps(parsed_tags)
             item_meta["hidden_detail"] = hidden_detail.strip()
+            item_meta["kept_at"] = (" ".join(kept_at.split()) or None) if user["role"] in ("guard", "admin") else None
             item_meta["extra_photos"] = json.dumps(extra_names)
             item_meta["privacy_blurred"] = 1 if blur_info.get("blurred") else 0
 
@@ -1170,15 +1303,24 @@ def item_for(item: dict, viewer: dict) -> dict:
     Other students never get the reporter's email or contact; the pages recognise a person's own
     reports by the email that is only left on those."""
     item = dict(item)
+    reported_by = item.get("reported_by")
     item["claimed_by_me"] = claims.was_handed_to(item, viewer)
+    item.pop("pickup_code", None)  # not even for staff: the owner has to show it
     is_reporter = (item.get("reported_by") or "").strip().lower() == (viewer.get("email") or "-").strip().lower()
     if viewer.get("role") not in ("guard", "admin") and not is_reporter:
         for key in ("claimed_by", "claimed_by_name", "handed_over_by", "reported_by", "contact"):
             item.pop(key, None)
         if item.get("status") != "lost":
             item.pop("vlm_tags", None)
+        for key in ("asked_at", "still_missing_at"):
+            item.pop(key, None)
     if viewer.get("role") not in ("guard", "admin"):
-        item.pop("hidden_detail", None)
+        for key in ("hidden_detail", "kept_at", "ready_claim_id"):
+            item.pop(key, None)
+        if item.get("status") == "ready" and item["claimed_by_me"]:
+            item["pickup"] = claims.pickup_for(db.get_item_by_filename(item["filename"]) or {}, viewer)
+        if item["claimed_by_me"] and claims.finder_to_thank(db, {**item, "reported_by": reported_by}):
+            item["can_thank"] = True
     return item
 
 
@@ -1206,17 +1348,25 @@ def all_found(viewer: dict = Depends(get_current_user)):
         copy_item["photo_links"] = photos.links_for(SECRET_KEY, item, viewer)
         safe_items.append(copy_item)
 
-    return JSONResponse({"items": safe_items, "total": len(safe_items)})
+    reply = {"items": safe_items, "total": len(safe_items)}
+    if is_privileged:  # the places used last, to pick from
+        places = {}
+        for item in sorted(raw_items, key=lambda i: i.get("timestamp") or 0, reverse=True):
+            if item.get("kept_at"):
+                places.setdefault(item["kept_at"].lower(), item["kept_at"])
+        reply["kept_places"] = list(places.values())[:4]
+    return JSONResponse(reply)
 
 
 # ======================================================================
 # Agentic Claim Verification Endpoints (Section 4.5)
 # ======================================================================
-def _photo_check(item: dict, confirmed: bool) -> dict:
+def _photo_check(item: dict, confirmed: bool, pickup: Optional[dict] = None) -> dict:
     """What the page needs to ask a student who passed whether the item is theirs."""
     return {
         "check_photo": True,
         "confirmed": confirmed,
+        "pickup": pickup,
         "photo_links": {name: photos.clean_path(SECRET_KEY, name) for name in photos.photo_names(item)[:1]},
     }
 
@@ -1226,6 +1376,9 @@ def start_claim_verification(req: ClaimStartRequest, user: dict = Depends(get_cu
     item = db.get_item_by_filename(req.item_filename)
     if not item:
         raise HTTPException(status_code=404, detail="Item not found")
+    pickup = claims.pickup_for(item, user)
+    if pickup:
+        return {"claim_id": item["ready_claim_id"], "questions": [], "item_filename": req.item_filename, **_photo_check(item, True, pickup)}
     done = claims.passed_claim(db, item, user["email"])
     if done:
         return {"claim_id": done["id"], "questions": [], "item_filename": req.item_filename, **_photo_check(item, bool(done["owner_confirmed"]))}
@@ -1289,15 +1442,21 @@ def confirm_claim(claim_id: int, req: ClaimConfirmRequest, background: Backgroun
         raise HTTPException(status_code=409, detail="This claim is now with a guard. Please visit the Security Desk")
     if not db.confirm_claim(claim_id, req.is_mine, user["email"]):
         raise HTTPException(status_code=409, detail="You already answered this, or a guard has decided the claim")
+    ready = None
     if req.is_mine:
+        ready = claims.keep_for(db, matcher, claim, only_held=True)
+        if ready:
+            db.decide_claim(claim_id, "auto_approved", "ai_agent")
         notifier.notify_user(
             user_email=user["email"],
-            title=claims.APPROVED_TITLE,
-            message=claims.approved_message(item),
+            title=claims.READY_TITLE if ready else "A guard will check your claim",
+            message=claims.ready_message(ready) if ready else (
+                f"Your answers for '{claims.item_name(item)}' match, but someone else has asked for it too. "
+                "Please visit the Security Desk with your college ID."),
             found_filename=claim["item_filename"],
         )
     background.add_task(storage.upload_data, BASE_DIR)
-    return {"is_mine": req.is_mine}
+    return {"is_mine": req.is_mine, "pickup": claims.pickup_for(ready, user) if ready else None}
 
 
 @app.get("/api/claims")
@@ -1325,32 +1484,27 @@ def decide_claim(claim_id: int, req: ClaimDecisionRequest, user: dict = Depends(
 
     decided_item = db.get_item_by_filename(claim["item_filename"])
     name = claims.item_name(decided_item)
-    db.decide_claim(claim_id, req.decision, user["email"])
 
     if req.decision == "approved":
-        db.update_item_status(
-            claim["item_filename"],
-            "claimed",
-            claim["claimant_email"],
-            claim["claimant_name"],
-            user["email"],
-        )
-        for item in matcher.metadata:
-            if item["filename"] == claim["item_filename"]:
-                item["status"] = "claimed"
-                item["claimed_by"] = claim["claimant_email"]
-                item["claimed_by_name"] = claim["claimant_name"]
-                item["handed_over_by"] = user["email"]
-                item["claimed_at"] = int(time.time())
-                break
-        _close_lost_reports(claim["claimant_email"], decided_item)
+        # The item is handed over later, when its owner shows the code at the desk
+        ready = claims.keep_for(db, matcher, claim)
+        if not ready:
+            raise HTTPException(status_code=409, detail=(
+                f"This item is waiting for {decided_item['claimed_by_name']} to collect it. Put it back at the desk first"
+                if (decided_item or {}).get("status") == "ready" else "This item is no longer listed"))
+        db.decide_claim(claim_id, "approved", user["email"])
         notifier.notify_user(
             user_email=claim["claimant_email"],
-            title="Claim Approved!",
-            message=f"Your ownership claim for '{name}' was approved. Please collect it from the Security Desk.",
+            title=claims.READY_TITLE,
+            message=claims.ready_message(ready),
             found_filename=claim["item_filename"],
         )
     else:
+        db.decide_claim(claim_id, "rejected", user["email"])
+        if decided_item and decided_item.get("status") == "ready" and decided_item.get("ready_claim_id") == claim_id:
+            db.update_item_status(claim["item_filename"], "held", None, None, None)
+            db.delete_code_alerts(claim["item_filename"])
+            claims.refresh(db, matcher, claim["item_filename"])
         notifier.notify_user(
             user_email=claim["claimant_email"],
             title="Claim Not Approved",
@@ -1497,6 +1651,11 @@ def get_registry_scans(qr_token: str, user: dict = Depends(get_current_user)):
 # ======================================================================
 # Notifications, Telegram Bot & Loss Analytics
 # ======================================================================
+# Read and cleared alerts must be saved too, or they come back as new when the server restarts.
+# People clear several in a row, so one save covers those of the next seconds.
+ALERT_SAVE_WAIT = 15
+
+
 @app.get("/api/notifications")
 def get_notifications(user: dict = Depends(get_current_user)):
     return {"notifications": db.get_notifications(user["email"])}
@@ -1538,7 +1697,8 @@ async def stream_notifications(request: Request, token: Optional[str] = None):
 
 @app.post("/api/notifications/{notif_id}/read")
 def mark_notification_read(notif_id: int, user: dict = Depends(get_current_user)):
-    db.mark_notification_read(notif_id, user["email"])
+    if db.mark_notification_read(notif_id, user["email"]):
+        storage.upload_soon(BASE_DIR, wait=ALERT_SAVE_WAIT)
     return {"status": "success"}
 
 
@@ -1546,6 +1706,14 @@ def mark_notification_read(notif_id: int, user: dict = Depends(get_current_user)
 def dismiss_notification(notif_id: int, user: dict = Depends(get_current_user)):
     if not db.delete_notification(notif_id, user["email"]):
         raise HTTPException(status_code=404, detail="Alert not found")
+    storage.upload_soon(BASE_DIR, wait=ALERT_SAVE_WAIT)
+    return {"status": "success"}
+
+
+@app.delete("/api/notifications")
+def clear_notifications(user: dict = Depends(get_current_user)):
+    db.delete_all_notifications(user["email"])
+    storage.upload_soon(BASE_DIR, wait=ALERT_SAVE_WAIT)
     return {"status": "success"}
 
 

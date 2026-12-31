@@ -161,7 +161,10 @@ def test_bot_answers_reach_staff_and_follow_the_website_approval_rule(main, clie
     connect(main, client)
     tap(main, f"verify:{add_item(main)}")
     say(main, "one")
-    assert reply in say(main, "two")
+    said = say(main, "two")
+    assert reply in said
+    item, = main.db.get_items()
+    assert (item["status"] == "ready") is (decision == "auto_approved") and (item["pickup_code"] or "Passed") in said + "Passed"
     claim, = client.get("/api/claims", headers=auth(main, "guard@iiitd.ac.in", "guard")).json()["claims"]
     assert (claim["answers_json"], claim["recommendation"], claim["admin_decision"]) == ('["one", "two"]', verdict, decision)
     assert len(main.db.get_notifications(ANA)) == (decision == "auto_approved")
@@ -220,3 +223,18 @@ def test_report_begun_before_the_update_can_be_finished(main, client):
     main.db.set_telegram_state(str(CHAT), {"mode": "lost", "step": "contact", "data": data})
     assert "Lost Report Logged" in say(main, "9999999999")
     assert (main.matcher.metadata[-1]["contact"], main.matcher.metadata[-1]["time_window"]) == (ANA, "Today")
+
+
+def test_a_repeat_is_asked_about_before_it_is_added(main, client, monkeypatch, tmp_path):
+    connect(main, client)
+    name = add_item(main)
+    same = main.db.get_item_by_filename(name)
+    monkeypatch.setattr(main.notifier, "find_same_item", lambda *_: same)
+    data = {"save_path": str(tmp_path / "2_b.jpg"), "description": "Card", "category": "ID Cards", "location": "Gym", "contact": ANA, "timestamp": 5}
+    for reply, total in (("val:same", 1), ("val:different", 2)):
+        main.db.set_telegram_state(str(CHAT), {"mode": "found", "step": "hidden_detail", "data": dict(data)})
+        assert "Is it this one?" in say(main, "a red sticker") and len(main.db.get_items()) == 1
+        assert "tap a button" in say(main, "hm")
+        tap(main, reply)
+        assert len(main.db.get_items()) == total
+    assert main.db.get_item_by_filename("2_b.jpg")["hidden_detail"] == "a red sticker"

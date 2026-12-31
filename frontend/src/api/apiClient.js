@@ -6,6 +6,10 @@
 // depending on who is asking. Without a link no photo is served.
 const photoLinks = new Map();
 
+// Alerts read or cleared on this page. A list that was already on its way must not bring them back.
+const readAlerts = new Set();
+const clearedAlerts = new Set();
+
 const rememberPhotoLinks = (records) => {
   (records || []).forEach((record) => {
     Object.entries(record?.photo_links || {}).forEach(([name, path]) => photoLinks.set(name, path));
@@ -200,7 +204,7 @@ const API = {
     return await response.json();
   },
 
-  async updateItemStatus(filename, status, claimedBy = null, claimedByName = null) {
+  async updateItemStatus(filename, status, claimedBy = null, claimedByName = null, pickupCode = null) {
     try {
       const response = await authFetch(`${this.baseURL}/api/items/${encodeURIComponent(filename)}/status`, {
         method: "POST",
@@ -210,7 +214,8 @@ const API = {
         body: JSON.stringify({
           status,
           claimed_by: claimedBy,
-          claimed_by_name: claimedByName
+          claimed_by_name: claimedByName,
+          ...(pickupCode === null ? {} : { pickup_code: pickupCode })
         })
       });
       
@@ -222,6 +227,15 @@ const API = {
       console.error("Error updating status:", error);
       throw error;
     }
+  },
+
+  async setKeptAt(filename, keptAt) {
+    const response = await authFetch(`${this.baseURL}/api/items/${encodeURIComponent(filename)}/kept-at`, {
+      method: "PUT",
+      headers: this.getHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ kept_at: keptAt }),
+    });
+    if (!response.ok) throw await problem(response, "Failed to save the place");
   },
 
   async deleteItem(filename) {
@@ -485,10 +499,17 @@ const API = {
       headers: this.getHeaders(),
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    return await response.json();
+    const data = await response.json();
+    return {
+      ...data,
+      notifications: (data.notifications || [])
+        .filter((n) => !clearedAlerts.has(n.id))
+        .map((n) => (readAlerts.has(n.id) ? { ...n, is_read: 1 } : n)),
+    };
   },
 
   async markNotificationRead(notifId) {
+    readAlerts.add(notifId);
     await authFetch(`${this.baseURL}/api/notifications/${notifId}/read`, {
       method: "POST",
       headers: this.getHeaders(),
@@ -496,11 +517,45 @@ const API = {
   },
 
   async dismissNotification(notifId) {
-    const response = await authFetch(`${this.baseURL}/api/notifications/${notifId}`, {
-      method: "DELETE",
-      headers: this.getHeaders(),
+    clearedAlerts.add(notifId);
+    try {
+      const response = await authFetch(`${this.baseURL}/api/notifications/${notifId}`, {
+        method: "DELETE",
+        headers: this.getHeaders(),
+      });
+      if (!response.ok && response.status !== 404) throw new Error(`HTTP ${response.status}`);
+    } catch (err) {
+      clearedAlerts.delete(notifId);
+      throw err;
+    }
+  },
+
+  async clearNotifications(ids) {
+    const response = await authFetch(`${this.baseURL}/api/notifications`, { method: "DELETE", headers: this.getHeaders() });
+    if (response.status === 404 || response.status === 405) { // a server that can't clear them at once yet
+      await Promise.all(ids.map((id) => this.dismissNotification(id)));
+      return;
+    }
+    if (!response.ok) throw await problem(response, "Please try again");
+    ids.forEach((id) => clearedAlerts.add(id));
+  },
+
+  async answerStillMissing(filename, stillMissing) {
+    const response = await authFetch(`${this.baseURL}/api/items/${encodeURIComponent(filename)}/still-missing`, {
+      method: "POST",
+      headers: this.getHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ still_missing: stillMissing }),
     });
-    if (!response.ok && response.status !== 404) throw new Error("Could not dismiss the alert");
+    if (!response.ok) throw await problem(response, "Please try again");
+  },
+
+  async thankFinder(filename, note) {
+    const response = await authFetch(`${this.baseURL}/api/items/${encodeURIComponent(filename)}/thanks`, {
+      method: "POST",
+      headers: this.getHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ note }),
+    });
+    if (!response.ok) throw await problem(response, "Please try again");
   },
 
   async getAnalytics() {

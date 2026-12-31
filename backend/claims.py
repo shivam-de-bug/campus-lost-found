@@ -1,5 +1,6 @@
 """Who may claim an item. Shared by the website and the Telegram bot, so both follow the same rules."""
 import json
+import secrets
 
 from vlm_service import asks_where_or_when
 
@@ -72,14 +73,20 @@ def block_reason(db, item: dict, user: dict) -> str | None:
         return "You cannot claim an item that you reported"
     if item.get("status") == "claimed" and was_handed_to(item, user):
         return "This item was already handed over to you"
+    if item.get("status") == "ready":
+        if was_handed_to(item, user):
+            return "This item is waiting for you. Show the code from your Alerts to a guard to collect it"
+        return ("Someone else has been approved to collect this item. If it is yours, raise a dispute "
+                "or talk to a guard at the Security Desk")
     if already_tried(db, item["filename"], user["email"]):
         return ALREADY_TRIED
     return None
 
 
 def is_contested(item: dict) -> bool:
-    """Once an item has been handed over, only a person can decide who it really belongs to."""
-    return item.get("status") == "claimed" or bool(item.get("claimed_at"))
+    """Once an item has been promised or handed to someone, only a person can decide who it
+    really belongs to."""
+    return item.get("status") in ("claimed", "ready") or bool(item.get("claimed_at"))
 
 
 def passed(item: dict, recommendation: str) -> bool:
@@ -121,12 +128,54 @@ def check_photo_message(item: dict) -> str:
             "photo and tell us if it is yours.")
 
 
-APPROVED_TITLE = "Claim Approved (Ready for Handover)"
+READY_TITLE = "Ready to collect"
 
 
-def approved_message(item: dict) -> str:
-    return (f"Your ownership claim for '{item_name(item)}' has been approved! "
-            "Please bring your student ID to the Security Desk for handover.")
+def pickup_place(item: dict | None) -> str:
+    """Where to go. The rest of "Gate 1, shelf B" is only for staff."""
+    return ((item or {}).get("kept_at") or "").split(",")[0].strip() or "Security Desk"
+
+
+def ready_message(item: dict) -> str:
+    return (f"Your claim for '{item_name(item)}' is approved. Collect it from {pickup_place(item)}. "
+            f"Show the guard this code: {item['pickup_code']}. Bring your college ID.")
+
+
+def pickup_for(item: dict, user: dict) -> dict | None:
+    """The code and place, only for the person the item is kept for."""
+    if item.get("status") != "ready" or not was_handed_to(item, user):
+        return None
+    return {"code": item["pickup_code"], "place": pickup_place(item)}
+
+
+def finder_to_thank(db, item: dict) -> dict | None:
+    """The student who handed the item in, unless its owner has thanked them already."""
+    if item.get("status") != "claimed" or item.get("thanked_at"):
+        return None
+    finder = db.get_user_by_email(item.get("reported_by") or "")
+    if not finder or finder.get("role") in ("guard", "admin") or was_handed_to(item, finder):
+        return None
+    return finder
+
+
+def refresh(db, matcher, filename: str) -> dict | None:
+    """Copies an item's saved state into the list that the pages are served from. The pickup code
+    stays in the database, so it cannot slip out with an item."""
+    item = db.get_item_by_filename(filename)
+    if item:
+        for known in matcher.metadata:
+            if known["filename"] == filename:
+                known.update({k: v for k, v in item.items() if k != "pickup_code"})
+    return item
+
+
+def keep_for(db, matcher, claim: dict, only_held: bool = False) -> dict | None:
+    """After an approval: the item waits for its owner, with a new code. Returns the item, or None
+    if it could not be kept for them."""
+    code = f"{secrets.randbelow(10000):04d}"
+    if not db.make_ready(claim["item_filename"], claim["id"], claim["claimant_email"], claim["claimant_name"], code, only_held):
+        return None
+    return refresh(db, matcher, claim["item_filename"])
 
 
 def alert_staff_of_reclaim(db, notifier, item: dict, user: dict):
@@ -134,7 +183,7 @@ def alert_staff_of_reclaim(db, notifier, item: dict, user: dict):
         if u.get("role") in ("guard", "admin"):
             notifier.notify_user(
                 user_email=u["email"],
-                title="New claim on a handed-over item",
+                title="New claim on an item someone else has",
                 message=f"{user.get('name') or user['email']} ({user['email']}) also claims '{item_name(item)}'. Please review the claim.",
                 found_filename=item["filename"],
             )

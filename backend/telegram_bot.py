@@ -72,6 +72,13 @@ SKIP_INLINE = {
     "inline_keyboard": [[{"text": "⏭ Skip this step", "callback_data": "val:skip"}]]
 }
 
+SAME_INLINE = {
+    "inline_keyboard": [[
+        {"text": "Yes, same item", "callback_data": "val:same"},
+        {"text": "No, different", "callback_data": "val:different"},
+    ]]
+}
+
 
 class TelegramBotHandler:
     """
@@ -544,9 +551,34 @@ class TelegramBotHandler:
                 inline_markup=SKIP_INLINE,
             )
 
-        if step == "hidden_detail":
-            hidden = "" if text.lower() == "skip" else text
+        if step == "same_item":
+            answer = text.strip().lower()
+            if answer in ("same", "yes"):
+                self.db.set_telegram_state(chat_id, {})
+                return self._reply(
+                    chat_id,
+                    "Thanks! It is already on the list, so I did not add it again. If you have the item, please hand it in at the Security Desk.",
+                    inline_markup=START_INLINE,
+                )
+            if answer not in ("different", "no"):
+                return self._reply(chat_id, "Is it the same item? Please tap a button:", inline_markup=SAME_INLINE)
+
+        if step in ("hidden_detail", "same_item"):
+            hidden = data["hidden"] if step == "same_item" else "" if text.lower() == "skip" else text
             save_path = data["save_path"]
+            same = step == "hidden_detail" and self.notifier.find_same_item(self.matcher, save_path, data["category"], self.base_dir)
+            if same:
+                data["hidden"] = hidden
+                state.update({"step": "same_item", "data": data})
+                self.db.set_telegram_state(chat_id, state)
+                when = time.strftime("%d %b", time.localtime(same.get("timestamp") or ts))
+                return self._reply(
+                    chat_id,
+                    "<b>Is it this one?</b> Someone already reported something similar:\n"
+                    f"• {html.escape(same.get('description') or same.get('category') or 'An item')}\n"
+                    f"• {html.escape(same.get('location') or 'Campus')}, {when}",
+                    inline_markup=SAME_INLINE,
+                )
             blur_info = self.privacy.blur_sensitive_regions(save_path, category=data["category"])
             if blur_info.get("blurred"):
                 data["privacy_blurred"] = 1
@@ -773,11 +805,14 @@ class TelegramBotHandler:
         if not saved:
             return self._reply(chat_id, "Your answers could not be saved. Please start the claim again.", inline_markup=START_INLINE)
         approved = claims.settle(self.db, self.notifier, state["claim_id"], item, user, eval_res)
-        if approved:  # on the website only: the reply below already says it here
-            self.db.add_notification(user["email"], "in_app", claims.APPROVED_TITLE, claims.approved_message(item), item["filename"])
+        ready = claims.keep_for(self.db, self.matcher, self.db.get_claim_verification(state["claim_id"]), only_held=True) if approved else None
+        if ready:  # on the website only: the reply below already says it here
+            self.db.add_notification(user["email"], "in_app", claims.READY_TITLE, claims.ready_message(ready), item["filename"])
         self._unsaved.set()
-        if approved:
-            result = "<b>AI check: Passed</b>\nYour claim is approved. Bring your student ID to the Security Desk to collect the item."
+        if ready:
+            result = f"<b>AI check: Passed</b>\n{html.escape(claims.ready_message(ready), quote=False)}"
+        elif approved:  # someone else was approved, or a dispute was raised, a moment ago
+            result = "<b>AI check: Passed</b>\nA guard has to check who the item belongs to. Please visit the Security Desk with your student ID."
         elif eval_res["recommendation"] == "reject":
             result = "<b>AI check: Not confirmed</b>\nPlease visit the Security Desk with your student ID. A guard will check it with you in person."
         else:

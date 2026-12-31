@@ -11,7 +11,7 @@ import { formatLocation } from "../../utils/formatLocation";
 
 const STATUSES = [
   { value: "all", label: "All statuses" }, { value: "held", label: "At the desk" }, { value: "lost", label: "Lost" },
-  { value: "claimed", label: "Handed over" }, { value: "disputed", label: "Disputed" },
+  { value: "ready", label: "Ready to collect" }, { value: "claimed", label: "Handed over" }, { value: "disputed", label: "Disputed" },
 ];
 
 export default function Items({ items, loading, tab, onTab, onOpen, onDelete }) {
@@ -19,17 +19,19 @@ export default function Items({ items, loading, tab, onTab, onOpen, onDelete }) 
   const [filters, setFilters] = useState(NO_FILTERS);
   const [status, setStatus] = useState("all");
   const statusOf = (i) => i.status || "held";
+  const waited = (i) => Math.max(0, Math.floor((now - i.ready_at) / 86400));
   const daysLeft = (i) => (statusOf(i) === "held" ? daysUntilRemoval(i, now) : null);
   const tabs = {
     all: ["All", () => true],
     found: ["Found", (i) => !["lost", "claimed"].includes(statusOf(i))],
+    ...(items.some((i) => i.status === "ready") || tab === "ready" ? { ready: ["Ready to collect", (i) => statusOf(i) === "ready"] } : {}),
     lost: ["Lost", (i) => statusOf(i) === "lost"],
     claimed: ["Returned", (i) => statusOf(i) === "claimed"],
     leaving: ["Expiring", (i) => daysLeft(i) !== null],
   };
   const locations = Array.from(new Set(items.map((i) => (i.location || "").trim()).filter(Boolean)));
   const shown = items
-    .filter((i) => tabs[tab][1](i) && (status === "all" || statusOf(i) === status) && matchesFilters(i, filters, [i.reported_by]))
+    .filter((i) => tabs[tab][1](i) && (status === "all" || statusOf(i) === status) && matchesFilters(i, filters, [i.reported_by, i.kept_at, i.claimed_by_name]))
     .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
   const clear = () => { setFilters(NO_FILTERS); setStatus("all"); onTab("all"); };
 
@@ -67,6 +69,8 @@ export default function Items({ items, loading, tab, onTab, onOpen, onDelete }) 
               >
                 <p>{[formatLocation(item.location) || "Campus", item.category || "Others", item.timestamp && formatDayTime(item.timestamp)].filter(Boolean).join(" · ")}</p>
                 <p>Reported by {item.reported_by || "anonymous"}</p>
+                {item.kept_at && item.status !== "claimed" && <p>Kept at {item.kept_at}</p>}
+                {item.status === "ready" && <p className={`desk-note ${waited(item) < 3 ? "good" : "warn"}`}>For {item.claimed_by_name} · {waited(item) === 0 ? "Approved today" : `Waiting ${waited(item)} ${waited(item) === 1 ? "day" : "days"}`}</p>}
                 {left !== null && <p className="desk-note warn">{left > 0 ? `Removed in ${left} ${left === 1 ? "day" : "days"}` : "Due to be removed"}</p>}
               </DeskRow>
             );
