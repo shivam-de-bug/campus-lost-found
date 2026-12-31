@@ -614,7 +614,7 @@ export default function CampusChat({ portalRole = "" }) {
                     )}
 
                     <div
-                      className="chat-bubble"
+                      className={`chat-bubble ${m.sending ? "is-sending" : isMine ? "" : "is-theirs"}`}
                       style={{
                         position: "relative",
                         alignSelf: isMine ? "flex-end" : "flex-start",

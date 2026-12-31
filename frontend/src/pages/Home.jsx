@@ -45,6 +45,7 @@ import {
   WatchIcon,
 } from "../components/Icons";
 import PageBanner from "../components/PageBanner";
+import { closeSmoothly } from "../utils/motion";
 
 // Shown in the phone's top bar once the page title has scrolled away
 const PAGE_TITLES = { lost: "AI Search", report: "Report", registry: "QR Registry", alerts: "Alerts", "my-reports": "My Reports", chat: "Chat & Support" };
@@ -400,6 +401,9 @@ export default function Home() {
   const recentOnly = !browseFiltered && !showAllItems;
   const shownItems = recentOnly ? visibleFoundItems.slice(0, RECENT_COUNT) : visibleFoundItems;
   const clearFilters = () => { setFeedFilter(""); setFeedCategory("All"); setLocationFilter(""); setListMode("all"); setSortOrder("newest"); };
+
+  const closeFilters = () => closeSmoothly(".mobile-filter-sheet-backdrop", () => setShowFilterSheet(false));
+  const closeMore = () => closeSmoothly(".mobile-more-popover", () => setShowMoreMenu(false));
 
   const listedItem = (n) => foundItems.find((i) => i.filename === n.found_filename);
 
@@ -807,7 +811,7 @@ export default function Home() {
           {/* Mobile "More" button */}
           <button
             type="button"
-            onClick={() => setShowMoreMenu((prev) => !prev)}
+            onClick={() => (showMoreMenu ? closeMore() : setShowMoreMenu(true))}
             aria-label="More options"
             className={`nav-item nav-mobile-only ${showMoreMenu || ["registry", "alerts", "my-reports"].includes(activeTab) ? "active" : ""}`}
             style={{ position: "relative" }}
@@ -823,7 +827,7 @@ export default function Home() {
         {/* Mobile "More" Popover Menu */}
         {showMoreMenu && (
           <>
-            <div className="mobile-more-backdrop" onClick={() => setShowMoreMenu(false)} />
+            <div className="mobile-more-backdrop" onClick={closeMore} />
             <div className="mobile-more-popover" role="menu">
               <button
                 type="button"
@@ -929,7 +933,7 @@ export default function Home() {
 
       {/* Mobile Filter Sheet */}
       {showFilterSheet && (
-        <div className="mobile-filter-sheet-backdrop" onClick={() => setShowFilterSheet(false)}>
+        <div className="mobile-filter-sheet-backdrop" onClick={closeFilters}>
           <div className="mobile-filter-sheet" onClick={(e) => e.stopPropagation()}>
             <div style={{ width: 38, height: 4, borderRadius: 999, background: "#cbd5e1", margin: "0 auto 14px" }} />
             <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
@@ -954,7 +958,7 @@ export default function Home() {
                 <button
                   type="button"
                   className="modal-close"
-                  onClick={() => setShowFilterSheet(false)}
+                  onClick={closeFilters}
                   aria-label="Close filters"
                 >
                   <i className="fas fa-times"></i>
@@ -1042,7 +1046,7 @@ export default function Home() {
 
               <button
                 type="button"
-                onClick={() => setShowFilterSheet(false)}
+                onClick={closeFilters}
                 className="btn-primary btn-full"
                 style={{ marginTop: 8, padding: "11px 16px", background: "#047857" }}
               >
@@ -1057,7 +1061,7 @@ export default function Home() {
       {detailItem && (
         <ItemOverviewModal
           item={detailItem}
-          onClose={() => setDetailItem(null)}
+          onClose={() => closeSmoothly(".details-overlay", () => setDetailItem(null))}
           role="student"
           currentUserEmail={currentUser.email}
           onClaimClick={(it) => setVerifyItem(it)}
@@ -1184,7 +1188,7 @@ export default function Home() {
       {editItem && (
         <EditReportModal
           item={editItem}
-          onClose={() => setEditItem(null)}
+          onClose={() => closeSmoothly(".modal-overlay", () => setEditItem(null))}
           onSaved={() => { setEditItem(null); loadFoundItems(); }}
         />
       )}
@@ -1192,7 +1196,7 @@ export default function Home() {
       {verifyItem && (
         <ClaimVerifyModal
           item={verifyItem}
-          onClose={() => setVerifyItem(null)}
+          onClose={() => closeSmoothly(".modal-overlay", () => setVerifyItem(null))}
           onSubmitted={loadFoundItems}
         />
       )}
@@ -1203,7 +1207,7 @@ export default function Home() {
           message={confirmState.message}
           confirmLabel={confirmState.confirmLabel}
           danger={confirmState.danger}
-          onCancel={() => setConfirmState(null)}
+          onCancel={() => closeSmoothly(".modal-overlay", () => setConfirmState(null))}
           onConfirm={() => {
             const run = confirmState.onConfirm;
             setConfirmState(null);

@@ -13,6 +13,7 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import "./App.css";
 import "./styles/shell.css";
 import "./styles/details.css";
+import "./styles/motion.css";
 
 function App() {
   return (

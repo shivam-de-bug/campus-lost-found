@@ -1,0 +1,103 @@
+/* Motion on the student pages (those with a .page-banner).
+   Entrances use "backwards" so no transform is left behind once they end:
+   a leftover transform would break fixed and sticky elements inside. */
+:root { --ease-out: cubic-bezier(0.22, 1, 0.36, 1); }
+
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+@keyframes appear { from { opacity: 0; } }
+@keyframes title-in { from { opacity: 0; transform: translateX(-12px); } }
+@keyframes art-in { from { opacity: 0; transform: translateX(20px) scale(0.96); } }
+@keyframes bar-in { from { transform: scaleY(0); } }
+@keyframes pane-in { from { opacity: 0; transform: translateX(28px); } }
+@keyframes pane-back { from { opacity: 0; transform: translateX(-20px); } }
+@keyframes bubble-in { from { opacity: 0; transform: translateY(10px) scale(0.94); } }
+@keyframes pop { 40% { transform: scale(1.3); } }
+@keyframes menu-in { from { opacity: 0; transform: translateY(8px) scale(0.94); } }
+@keyframes sheet-in { from { transform: translateY(100%); } }
+
+/* Opening a page: the header settles, then the content rises piece by piece */
+.page:has(.page-banner) .animate-slide-up { animation: none !important; }
+.page-banner .page-title, .page-banner-text > p { animation: title-in 380ms var(--ease-out) backwards; }
+.page-banner-text > p { animation-delay: 50ms; }
+.page-banner .page-title::before { transform-origin: top; animation: bar-in 420ms 80ms var(--ease-out) backwards; }
+.page-banner-art { animation: art-in 520ms var(--ease-out) backwards; }
+.campus-art { animation: appear 700ms 150ms ease-out backwards; }
+
+.page:has(.page-banner) .animate-slide-up > :not(.page-banner, .workspace-with-rail, .item-grid, .report-grid, .alert-group, .chat-workspace),
+.workspace-with-rail > div > :not(.item-grid),
+.page-standalone:has(.page-banner) main > :not(.page-banner, .alert-group),
+.alert-group > *,
+.page:has(.page-banner) :is(.item-grid, .report-grid) > * { animation: rise 420ms var(--ease-out) backwards; }
+
+/* One after another; cards further down come without waiting */
+:is(.item-grid, .report-grid, .choice-grid, .mobile-hide-rail, .alert-group) > :nth-child(2) { animation-delay: 40ms !important; }
+:is(.item-grid, .report-grid, .choice-grid, .mobile-hide-rail, .alert-group) > :nth-child(3) { animation-delay: 80ms !important; }
+:is(.item-grid, .report-grid, .choice-grid, .mobile-hide-rail, .alert-group) > :nth-child(4) { animation-delay: 120ms !important; }
+.item-grid > :nth-child(5) { animation-delay: 160ms; }
+.item-grid > :nth-child(6) { animation-delay: 200ms; }
+.item-grid > :nth-child(7) { animation-delay: 240ms; }
+.item-grid > :nth-child(8) { animation-delay: 280ms; }
+
+/* Changing a choice glides instead of switching */
+.category-tiles button, .pill, .filter-chip, .idea-row button, .soft-btn, .line-btn, .share-btn, .chat-starters button, .chat-send, .chat-add, .chat-icon-btn, .chat-back-btn, .chat-thread, .item-save {
+  transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease, box-shadow 200ms ease, opacity 200ms ease, transform 160ms var(--ease-out);
+}
+.chat-thread strong, .chat-thread .chat-avatar, .chat-thread-text span { transition: color 200ms ease, background-color 200ms ease; }
+.search-field, .chat-field { transition: border-color 180ms ease, box-shadow 180ms ease; }
+.round-arrow, .soft-btn svg, .section-line button svg, .registry-item summary > svg { transition: transform 200ms var(--ease-out); }
+.choice-card:hover .round-arrow, .soft-btn:hover svg:last-child, .section-line button:hover svg { transform: translateX(3px); }
+
+/* Pressing gives a little */
+.category-tiles button:active, .pill:active, .filter-chip:active, .idea-row button:active, .soft-btn:active, .line-btn:active, .share-btn:active, .chat-starters button:active, .chat-send:active, .chat-add:active, .chat-icon-btn:active, .chat-back-btn:active, .item-save:active { transform: scale(0.94); }
+.item-card:has(.item-open:active), .choice-card:active, .link-row:active, .chat-thread:active { transform: scale(0.98); }
+.item-save[aria-pressed="true"] svg { animation: pop 320ms var(--ease-out); }
+
+/* Rows that open in place slide open where the browser can animate to "auto" */
+@supports (interpolate-size: allow-keywords) {
+  .registry-item, .search-more { interpolate-size: allow-keywords; }
+  .registry-item::details-content, .search-more::details-content { height: 0; overflow: clip; opacity: 0; transition: height 260ms var(--ease-out), opacity 200ms ease, content-visibility 260ms allow-discrete; }
+  .registry-item[open]::details-content, .search-more[open]::details-content { height: auto; opacity: 1; }
+  .search-more[open]::details-content { overflow: visible; } /* its lists open over the page */
+}
+
+/* Chat */
+.student-chat .chat-workspace { animation: appear 320ms ease-out backwards; }
+.chat-welcome, .chat-scene { animation: appear 320ms ease-out backwards; }
+.chat-emojis, .chat-info { animation: menu-in 180ms var(--ease-out) backwards; }
+.chat-bubble.is-sending { transform-origin: right bottom; animation: bubble-in 260ms var(--ease-out) backwards; }
+.chat-messages-area > :nth-last-child(2) .chat-bubble.is-theirs { transform-origin: left bottom; animation: bubble-in 260ms var(--ease-out) backwards; }
+
+/* Pop-ups open and close */
+.mobile-filter-sheet-backdrop, .mobile-more-backdrop { animation: appear 200ms ease-out backwards; }
+.modal-overlay, .details-overlay, .mobile-filter-sheet-backdrop, .mobile-more-popover { transition: opacity 160ms ease; }
+.modal-overlay > *, .details-panel, .mobile-filter-sheet { transition: transform 160ms ease-in; }
+.modal-overlay > .edit-report { animation: menu-in 240ms var(--ease-out) backwards; }
+.is-closing { opacity: 0; pointer-events: none; }
+.modal-overlay.is-closing > * { transform: scale(0.97); }
+.details-overlay.is-closing > * { transform: translateX(32px); }
+
+@media (max-width: 767px) {
+  /* Opening a chat slides it in from the right; going back brings the list from the left */
+  .student-chat.view-chat .chat-workspace, .student-chat.view-list .chat-workspace { animation: none; }
+  .student-chat.view-chat .chat-window-pane { animation: pane-in 280ms var(--ease-out) backwards; }
+  .student-chat.view-list .chat-list-pane { animation: pane-back 280ms var(--ease-out) backwards; }
+  .page:has(.student-chat) { overflow-x: clip; }
+  .mobile-more-popover { transform-origin: right bottom; animation: menu-in 200ms var(--ease-out) backwards; }
+  .mobile-filter-sheet { animation: sheet-in 320ms var(--ease-out) backwards; }
+  .mobile-filter-sheet-backdrop.is-closing > * { transform: translateY(60%); }
+}
+
+/* With animations turned off on the device, things only fade; nothing moves */
+@media (prefers-reduced-motion: reduce) {
+  @keyframes rise { from { opacity: 0; } }
+  @keyframes title-in { from { opacity: 0; } }
+  @keyframes art-in { from { opacity: 0; } }
+  @keyframes bar-in { from { opacity: 0; } }
+  @keyframes pane-in { from { opacity: 0; } }
+  @keyframes pane-back { from { opacity: 0; } }
+  @keyframes bubble-in { from { opacity: 0; } }
+  @keyframes menu-in { from { opacity: 0; } }
+  @keyframes sheet-in { from { opacity: 0; } }
+  @keyframes pop { from { opacity: 0.4; } }
+  .page:has(.page-banner) :is(button, article, .chat-thread):active, .is-closing > * { transform: none !important; }
+}

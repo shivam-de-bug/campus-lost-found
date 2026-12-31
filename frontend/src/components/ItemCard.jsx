@@ -1,6 +1,7 @@
 import { useState } from "react";
 import API from "../api/apiClient";
 import { formatLocation } from "../utils/formatLocation";
+import { fadeInPhoto } from "../utils/motion";
 import { BookmarkIcon } from "./Icons";
 
 const CATEGORY_ICONS = {
@@ -32,7 +33,7 @@ export default function ItemCard({ item, onOpen, saved, onToggleSaved, blurPrevi
     <article className="card item-card">
       <div className="item-photo">
         {imageUrl
-          ? <img src={imageUrl} alt="" className={addBlur ? "is-blurred" : undefined} onError={() => setFailedUrl(imageUrl)} />
+          ? <img src={imageUrl} alt="" className={addBlur ? "is-blurred" : undefined} onLoad={fadeInPhoto} onError={() => setFailedUrl(imageUrl)} />
           : <i className={`fas ${CATEGORY_ICONS[item.category] || "fa-cube"}`}></i>}
         {blurPreview && imageUrl && (
           <span className="item-protected" title="Protected preview: the photo stays blurred"><i className="fas fa-eye-slash"></i></span>

@@ -1,3 +1,4 @@
+import { fadeInPhoto } from "../utils/motion";
 import { useState } from "react";
 import API from "../api/apiClient";
 import { formatLocation } from "../utils/formatLocation";
@@ -32,7 +33,7 @@ export default function ReportCard({ item, onOpen, onEdit, onRemove, onDispute }
       <button type="button" className="report-main" onClick={() => onOpen(item)}>
         <span className="report-photo">
           {photo && !photoFailed
-            ? <img src={photo} alt="" onError={() => setPhotoFailed(true)} />
+            ? <img src={photo} alt="" onLoad={fadeInPhoto} onError={() => setPhotoFailed(true)} />
             : <i className="fas fa-box-open"></i>}
         </span>
         <span className="report-info">
