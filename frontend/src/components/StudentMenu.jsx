@@ -2,8 +2,9 @@ import { useNavigate } from "react-router-dom";
 import API from "../api/apiClient";
 import useInstall from "../utils/useInstall";
 import { closeSmoothly } from "../utils/motion";
+import CollapseButton from "./CollapseButton";
 import {
-  AiIcon, BellIcon, ChatIcon, CollapseLeftIcon, DownloadIcon, ExpandRightIcon, FileTextIcon, HomeIcon, MoreHorizontalIcon, PlusCircleIcon, QrIcon,
+  AiIcon, BellIcon, ChatIcon, DownloadIcon, FileTextIcon, HomeIcon, MoreHorizontalIcon, PlusCircleIcon, QrIcon,
 } from "./Icons";
 
 // The student menu: at the side on laptops, at the bottom on phones, where `showMore` opens the rest.
@@ -25,18 +26,7 @@ export default function StudentMenu({ active, onGo, unread, collapsed, onCollaps
             <span style={{ fontSize: "0.66rem", color: "var(--text-muted)", display: "block" }}>IIITD Lost &amp; Found</span>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onCollapse}
-          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          style={{
-            width: 36, height: 36, borderRadius: 10, border: "1px solid var(--border)",
-            background: "#f8fafc", color: "var(--text-secondary)", cursor: "pointer",
-            display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0
-          }}
-        >
-          {collapsed ? <ExpandRightIcon /> : <CollapseLeftIcon />}
-        </button>
+        <CollapseButton collapsed={collapsed} onClick={onCollapse} />
       </div>
 
       <div className="sidebar-nav-links">

@@ -2,13 +2,14 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import API from "../api/apiClient";
 import { useLanguage } from "./LanguageContext";
+import CollapseButton from "./CollapseButton";
 import { MoreHorizontalIcon } from "./Icons";
 import { closeSmoothly } from "../utils/motion";
 
 // The staff menu: at the side on laptops, at the bottom on phones.
 // `links` is [{ id, label, Icon, count, inMore, inHeader }]. Phones keep those with `inMore` behind
 // the More button, and leave out those with `inHeader`, which have a button at the top.
-export default function Sidebar({ links, active, onGo }) {
+export default function Sidebar({ links, active, onGo, collapsed, onCollapse }) {
   const navigate = useNavigate();
   const { t } = useLanguage();
   const user = API.getCurrentUser() || {};
@@ -20,18 +21,21 @@ export default function Sidebar({ links, active, onGo }) {
   const signOut = () => { API.logout(); navigate("/login"); };
 
   return (
-    <nav className="bottom-nav">
-      <div className="sidebar-brand" style={{ alignItems: "center", gap: 10 }}>
-        <img src="/logo.png" alt="404 Found" style={{ width: 32, height: 32, borderRadius: 8, objectFit: "contain", flexShrink: 0 }} />
-        <div>
-          <h1 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.02rem", fontWeight: 800, margin: 0, color: "#0f172a" }}>404 Found</h1>
-          <span style={{ fontSize: "0.66rem", color: "var(--text-muted)", display: "block" }}>IIITD Lost &amp; Found</span>
+    <nav className={`bottom-nav ${collapsed ? "collapsed" : ""}`}>
+      <div className="sidebar-brand" style={{ alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+        <div className="flex items-center gap-2">
+          <img src="/logo.png" alt="404 Found" style={{ width: 32, height: 32, borderRadius: 8, objectFit: "contain", flexShrink: 0 }} />
+          <div className="sidebar-brand-text">
+            <h1 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.02rem", fontWeight: 800, margin: 0, color: "#0f172a" }}>404 Found</h1>
+            <span style={{ fontSize: "0.66rem", color: "var(--text-muted)", display: "block" }}>IIITD Lost &amp; Found</span>
+          </div>
         </div>
+        <CollapseButton collapsed={collapsed} onClick={onCollapse} label={t(collapsed ? "expandMenu" : "collapseMenu")} />
       </div>
 
       <div className="sidebar-nav-links">
         {links.map(({ id, label, Icon, count = 0, inMore, inHeader }) => (
-          <button key={id} type="button" onClick={() => go(id)} className={`nav-item ${inMore || inHeader ? "nav-desktop-only" : ""} ${active === id ? "active" : ""}`}>
+          <button key={id} type="button" onClick={() => go(id)} data-tooltip={label} className={`nav-item ${inMore || inHeader ? "nav-desktop-only" : ""} ${active === id ? "active" : ""}`}>
             <Icon />
             <span>{label}</span>
             {count > 0 && <span className="nav-count">{count}</span>}

@@ -35,6 +35,7 @@ export default function Admin() {
   const { state: asked } = useLocation();
   const [section, setSection] = useState(asked?.tab || "dashboard");
   const [alerts, setAlerts, unreadAlerts] = useAlerts();
+  const [collapsed, setCollapsed] = useState(false); // the laptop side menu
   const [items, setItems] = useState([]);
   const [erased, setErased] = useState([]); // only their text is left
   const [users, setUsers] = useState([]);
@@ -152,7 +153,7 @@ export default function Admin() {
   const links = adminLinks(waiting, unreadAlerts);
 
   return (
-    <div className="page staff-page admin-page animate-fade-in">
+    <div className={`page staff-page admin-page animate-fade-in ${collapsed ? "sidebar-collapsed" : ""}`}>
       <Header title={links.find((l) => l.id === section).label} alerts={alerts} setAlerts={setAlerts} onOpenAlerts={() => go("alerts")} alertsOpen={section === "alerts"} />
       {/* Only the chat follows the language switch, which is inside it */}
       <EnglishOnly>
@@ -170,7 +171,7 @@ export default function Admin() {
           {section === "alerts" && <StaffAlerts items={items} notifications={alerts} setNotifications={setAlerts} onOpenItem={setDetailItem} onOpenChat={() => go("chat")} onChanged={() => load(true)} />}
           {section === "staff" && <><StaffPanel /><ResetData onReset={resetData} /></>}
         </main>}
-        <Sidebar links={links} active={section} onGo={go} />
+        <Sidebar links={links} active={section} onGo={go} collapsed={collapsed} onCollapse={() => setCollapsed((c) => !c)} />
       </EnglishOnly>
       {section === "chat" && <main className="page-content"><CampusChat portalRole="admin" openWith={chatWith} /></main>}
 

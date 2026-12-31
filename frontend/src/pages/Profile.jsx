@@ -107,11 +107,12 @@ export default function Profile() {
   ].filter((a) => a.at).sort((a, b) => b.at - a.at).slice(0, ACTIVITY_SHOWN).map((a) => ({ ...a, side: dayOf(a.at) }));
 
   const waiting = countWaiting(claims, items);
+  const collapse = { collapsed, onCollapse: () => setCollapsed((c) => !c) };
   const menu = isStudent
-    ? <StudentMenu active="" onGo={openTab} unread={unreadAlerts} collapsed={collapsed} onCollapse={() => setCollapsed((c) => !c)} />
+    ? <StudentMenu active="" onGo={openTab} unread={unreadAlerts} {...collapse} />
     : user.role === "admin"
-      ? <EnglishOnly><Sidebar links={adminLinks(waiting, unreadAlerts)} active="" onGo={openTab} /></EnglishOnly>
-      : <Sidebar links={guardLinks(t, waiting, unreadAlerts)} active="" onGo={openTab} />;
+      ? <EnglishOnly><Sidebar links={adminLinks(waiting, unreadAlerts)} active="" onGo={openTab} {...collapse} /></EnglishOnly>
+      : <Sidebar links={guardLinks(t, waiting, unreadAlerts)} active="" onGo={openTab} {...collapse} />;
 
   return (
     <div className={`page page-standalone animate-fade-in ${collapsed ? "sidebar-collapsed" : ""}`}>

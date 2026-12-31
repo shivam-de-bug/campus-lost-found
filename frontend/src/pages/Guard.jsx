@@ -29,6 +29,7 @@ export default function Guard() {
   const navigate = useNavigate();
   const { state: asked } = useLocation();
   const [alerts, setAlerts, unreadAlerts] = useAlerts();
+  const [collapsed, setCollapsed] = useState(false); // the laptop side menu
   const [items, setItems] = useState([]);
   const [claims, setClaims] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -208,7 +209,7 @@ export default function Guard() {
   const links = guardLinks(t, countWaiting(claims, items), unreadAlerts);
 
   return (
-    <div className={`page staff-page guard-page animate-fade-in ${handOverItem ? "is-handover" : ""}`}>
+    <div className={`page staff-page guard-page animate-fade-in ${handOverItem ? "is-handover" : ""} ${collapsed ? "sidebar-collapsed" : ""}`}>
       <Header title={titles[showing]} alerts={alerts} setAlerts={setAlerts} onOpenAlerts={() => go("alerts")} alertsOpen={showing === "alerts"} />
 
       <main className="page-content">
@@ -257,7 +258,7 @@ export default function Guard() {
         {showing === "chat" && <CampusChat portalRole="guard" />}
       </main>
 
-      <Sidebar links={links} active={activeTab} onGo={go} />
+      <Sidebar links={links} active={activeTab} onGo={go} collapsed={collapsed} onCollapse={() => setCollapsed((c) => !c)} />
 
       {detailItem && (
         <ItemOverviewModal
