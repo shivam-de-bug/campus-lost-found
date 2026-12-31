@@ -70,7 +70,13 @@ The server will start at `http://localhost:7860`
 ```
 API_URL=http://localhost:7860
 HUGGINGFACE_TOKEN=your_token_here
+TELEGRAM_BOT_TOKEN=from_BotFather
+TELEGRAM_BOT_USERNAME=your_bot_name
+TELEGRAM_RELAY_URL=https://your-website/api/telegram
 ```
+
+`TELEGRAM_RELAY_URL` is only for hosts that cannot connect to Telegram, such as Hugging Face. The
+website then passes the requests on, and needs `TELEGRAM_BOT_TOKEN` in its own Vercel settings.
 
 ## 📦 Deployment
 

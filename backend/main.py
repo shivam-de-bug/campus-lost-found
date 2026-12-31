@@ -1,4 +1,4 @@
-from fastapi import FastAPI, UploadFile, File, Form, Depends, HTTPException, Request
+from fastapi import BackgroundTasks, FastAPI, UploadFile, File, Form, Depends, HTTPException, Request
 from typing import Optional, List
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, RedirectResponse, StreamingResponse
@@ -190,7 +190,13 @@ def signed_in_user(token: str) -> dict | None:
 # Uploaded files: only through the signed links that signed-in API responses contain
 # ======================================================================
 def _serve_photo(directory: str, folder: str, filename: str, expires, sig):
-    original = photos.is_valid(SECRET_KEY, folder, filename, expires, sig)
+    if folder == "found_items" and photos.is_valid(SECRET_KEY, f"unedited/{folder}", filename, expires, sig):
+        # Older items may have no separate upload; staff then get the usual copy
+        raw = photos.safe_file(FOUND_RAW_DIR, filename) or photos.safe_file(directory, filename)
+        if not raw:
+            raise HTTPException(status_code=404, detail="Photo not found")
+        return FileResponse(raw, headers={"Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff"})
+    original = photos.is_valid(SECRET_KEY, folder, filename, expires, sig) or photos.is_valid(SECRET_KEY, f"unedited/{folder}", filename, expires, sig)
     if not original and not photos.is_valid(SECRET_KEY, f"blurred/{folder}", filename, expires, sig):
         raise HTTPException(status_code=401, detail="Sign in to see this photo")
     path = photos.safe_file(directory, filename)
@@ -819,8 +825,8 @@ def raise_item_dispute(filename: str, req: Optional[DisputeRequest] = None, user
         if u.get("role") in ("guard", "admin"):
             notifier.notify_user(
                 user_email=u["email"],
-                title=f"Dispute Raised: {item.get('description') or filename}",
-                message=f"{user.get('name', user['email'])} ({user['email']}) raised a dispute on '{item.get('description') or filename}'.{reason_text}",
+                title=f"Dispute Raised: {claims.item_name(item)}",
+                message=f"{user.get('name', user['email'])} ({user['email']}) raised a dispute on '{claims.item_name(item)}'.{reason_text}",
                 found_filename=filename,
             )
 
@@ -1119,6 +1125,9 @@ def start_claim_verification(req: ClaimStartRequest, user: dict = Depends(get_cu
     blocked = claims.block_reason(db, item, user)
     if blocked:
         raise HTTPException(status_code=403, detail=blocked)
+    opened = claims.unanswered(db, req.item_filename, user["email"])
+    if opened:
+        return {"claim_id": opened["id"], "questions": json.loads(opened["questions_json"]), "item_filename": req.item_filename}
     questions = vlm.generate_verification_questions(item)
     claim_id = db.create_claim_verification({
         "item_filename": req.item_filename,
@@ -1130,7 +1139,7 @@ def start_claim_verification(req: ClaimStartRequest, user: dict = Depends(get_cu
 
 
 @app.post("/api/claims/{claim_id}/submit")
-def submit_claim_answers(claim_id: int, req: ClaimSubmitRequest, user: dict = Depends(get_current_user)):
+def submit_claim_answers(claim_id: int, req: ClaimSubmitRequest, background: BackgroundTasks, user: dict = Depends(get_current_user)):
     claim = db.get_claim_verification(claim_id)
     if not claim:
         raise HTTPException(status_code=404, detail="Claim session not found")
@@ -1154,6 +1163,7 @@ def submit_claim_answers(claim_id: int, req: ClaimSubmitRequest, user: dict = De
         eval_res["confidence"],
         eval_res["reasoning"],
     )
+    background.add_task(storage.upload_data, BASE_DIR)  # after replying; a restart must not lose the answers
 
     contested = claims.is_contested(item)
     if contested and eval_res["recommendation"] != "reject":
@@ -1166,7 +1176,7 @@ def submit_claim_answers(claim_id: int, req: ClaimSubmitRequest, user: dict = De
         notifier.notify_user(
             user_email=claim["claimant_email"],
             title="Claim Approved (Ready for Handover)",
-            message=f"Your ownership claim for '{claim['item_filename']}' has been approved! Please bring your student ID to the Security Desk for handover.",
+            message=f"Your ownership claim for '{claims.item_name(item)}' has been approved! Please bring your student ID to the Security Desk for handover.",
             found_filename=claim["item_filename"],
         )
 
@@ -1196,6 +1206,7 @@ def decide_claim(claim_id: int, req: ClaimDecisionRequest, user: dict = Depends(
     if not claim:
         raise HTTPException(status_code=404, detail="Claim not found")
 
+    name = claims.item_name(db.get_item_by_filename(claim["item_filename"]))
     db.decide_claim(claim_id, req.decision, user["email"])
 
     if req.decision == "approved":
@@ -1217,14 +1228,14 @@ def decide_claim(claim_id: int, req: ClaimDecisionRequest, user: dict = Depends(
         notifier.notify_user(
             user_email=claim["claimant_email"],
             title="Claim Approved!",
-            message=f"Your ownership claim for '{claim['item_filename']}' was approved by Admin. Please collect it from the Security Desk.",
+            message=f"Your ownership claim for '{name}' was approved by Admin. Please collect it from the Security Desk.",
             found_filename=claim["item_filename"],
         )
     else:
         notifier.notify_user(
             user_email=claim["claimant_email"],
             title="Claim Not Approved",
-            message=f"Your ownership claim for '{claim['item_filename']}' could not be verified by Admin.",
+            message=f"Your ownership claim for '{name}' could not be verified by Admin.",
             found_filename=claim["item_filename"],
         )
 
@@ -1569,14 +1580,14 @@ def create_lost_tip(
             notifier.notify_user(
                 user_email=owner_email,
                 title="Lost Item Dropped at Security Desk!",
-                message=f"Someone found '{item.get('description') or lost_filename}' and left it at the Security Desk. Note: {clean_note[:160]}",
+                message=f"Someone found '{claims.item_name(item)}' and left it at the Security Desk. Note: {clean_note[:160]}",
                 found_filename=lost_filename,
             )
         else:
             notifier.notify_user(
                 user_email=owner_email,
                 title="Someone Found Your Lost Item!",
-                message=f"A finder wants to connect about '{item.get('description') or lost_filename}': \"{clean_note[:160]}\". Open Alerts to accept or dismiss.",
+                message=f"A finder wants to connect about '{claims.item_name(item)}': \"{clean_note[:160]}\". Open Alerts to accept or dismiss.",
                 found_filename=lost_filename,
             )
 

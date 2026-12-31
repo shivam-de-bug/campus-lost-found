@@ -25,6 +25,7 @@ NOT_CONNECTED = (
     "2. Open <b>Profile</b> and tap <b>Connect Telegram</b>.\n"
     "3. Tap the link there, or send me <code>/link YOUR-CODE</code>."
 )
+PHOTO_FAILED = "I couldn't get that photo from Telegram. Please use the website for this one, or try again later."
 NO_KEYBOARD = {"remove_keyboard": True}
 
 MAIN_KEYBOARD = {
@@ -92,6 +93,8 @@ class TelegramBotHandler:
         self.token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
         # Sent by Telegram with every webhook call, so nobody else can pose as Telegram
         self.webhook_secret = hashlib.sha256(f"webhook:{self.token}".encode()).hexdigest() if self.token else ""
+        # Where to send requests if this host cannot reach Telegram: frontend/api/telegram.js
+        self.relay_url = os.environ.get("TELEGRAM_RELAY_URL", "").strip()
         self._updates = OrderedDict()  # update_id -> the task that handles it
         self._sent_separately = set()
         self._workers = ThreadPoolExecutor(8, thread_name_prefix="tg")
@@ -121,8 +124,14 @@ class TelegramBotHandler:
         for n in range(tries):
             client = clients[n % 2]
             try:
-                url = f"https://api.telegram.org/{path}"
-                resp = client.get(url) if payload is None else client.post(url, json=payload)
+                if self.relay_url:
+                    resp = self._ask_relay(client, path, payload)
+                    if "x-telegram-relay" not in resp.headers:
+                        self.last_error = f"{what}: no relay found at TELEGRAM_RELAY_URL (it answered {resp.status_code})"
+                        break
+                else:
+                    url = f"https://api.telegram.org/{path}"
+                    resp = client.get(url) if payload is None else client.post(url, json=payload)
             except (httpx.ConnectError, httpx.ConnectTimeout) as e:
                 self.last_error = f"{what}: {type(e).__name__}"
             except httpx.HTTPError as e:
@@ -138,6 +147,13 @@ class TelegramBotHandler:
                 time.sleep(min(n, 2))
         print(f"TELEGRAM: {self.last_error}")
         return None
+
+    def _ask_relay(self, client, path: str, payload: dict = None):
+        """The same request through our website. The token is not sent, only a key made from it."""
+        api, files = f"bot{self.token}/", f"file/bot{self.token}/"
+        body = {"file": path[len(files):]} if path.startswith(files) else {"method": path[len(api):], "payload": payload}
+        key = hashlib.sha256(f"relay:{self.token}".encode()).hexdigest()
+        return client.post(self.relay_url, json=body, headers={"X-Relay-Key": key})
 
     def _tg_api(self, method: str, payload: dict, tries: int = 4) -> bool:
         if not self.token:
@@ -262,6 +278,8 @@ class TelegramBotHandler:
             os.makedirs(os.path.dirname(dest_path), exist_ok=True)
             resp = self._request(f"bot{self.token}/getFile", {"file_id": file_id})
             if resp is None or resp.status_code != 200:
+                if resp is not None:
+                    print(f"TELEGRAM: getFile: {resp.status_code} {resp.text[:150]}")
                 return False
             image = self._request(f"file/bot{self.token}/{resp.json()['result']['file_path']}")
             if image is None or image.status_code != 200:
@@ -422,13 +440,17 @@ class TelegramBotHandler:
             blocked = claims.block_reason(self.db, item, user)
             if blocked:
                 return self._reply(chat_id, f"{html.escape(blocked)}.".replace("..", "."), inline_markup=START_INLINE)
-            questions = self.vlm.generate_verification_questions(item)
-            claim_id = self.db.create_claim_verification({
-                "item_filename": fn,
-                "claimant_email": linked_email,
-                "claimant_name": user.get("name") or linked_email,
-                "questions": questions,
-            })
+            opened = claims.unanswered(self.db, fn, linked_email)
+            if opened:
+                claim_id, questions = opened["id"], json.loads(opened["questions_json"])
+            else:
+                questions = self.vlm.generate_verification_questions(item)
+                claim_id = self.db.create_claim_verification({
+                    "item_filename": fn,
+                    "claimant_email": linked_email,
+                    "claimant_name": user.get("name") or linked_email,
+                    "questions": questions,
+                })
             self.db.set_telegram_state(chat_id, {
                 "mode": "verifying",
                 "claim_id": claim_id,
@@ -477,7 +499,7 @@ class TelegramBotHandler:
             if not self._download_telegram_file(photo_id, raw_path):
                 return self._reply(
                     chat_id,
-                    "Could not download photo from Telegram right now (network timeout). Please try sending the photo again or use the website.",
+                    PHOTO_FAILED,
                 )
             shutil.copy2(raw_path, save_path)
             blur_info = self.privacy.blur_sensitive_regions(save_path)
@@ -578,13 +600,15 @@ class TelegramBotHandler:
         ts = int(time.time())
 
         if step == "photo":
-            save_path = None
+            save_path, note = None, ""
             if photo_id:
                 fn = f"tg_lost_{ts}_{uuid.uuid4().hex[:6]}.jpg"
                 candidate_path = os.path.join(self.base_dir, "lost_items", fn)
                 if self._download_telegram_file(photo_id, candidate_path):
                     self.privacy.blur_sensitive_regions(candidate_path)
                     save_path = candidate_path
+                else:
+                    note = "I couldn't get that photo from Telegram, so this report will have no photo.\n\n"
             elif text.lower() != "skip" and text:
                 data["save_path"] = None
                 data["description"] = text
@@ -595,7 +619,7 @@ class TelegramBotHandler:
             data["save_path"] = save_path
             state.update({"step": "description", "data": data})
             self.db.set_telegram_state(chat_id, state)
-            return self._reply(chat_id, "<b>Step 2/6:</b> Describe what you lost (color, brand, distinct marks):")
+            return self._reply(chat_id, note + "<b>Step 2/6:</b> Describe what you lost (color, brand, distinct marks):")
 
         if step == "description":
             data["description"] = text or "Lost item"
@@ -652,7 +676,7 @@ class TelegramBotHandler:
             markup = START_INLINE
             if immediate:
                 best = immediate[0]
-                reply += f"\n<b>Immediate Match Found ({int(best['similarity']*100)}%):</b>\n{html.escape(best.get('description') or best['filename'])} at {html.escape(best.get('location') or 'Campus')}"
+                reply += f"\n<b>Immediate Match Found ({int(best['similarity']*100)}%):</b>\n{html.escape(claims.item_name(best))} at {html.escape(best.get('location') or 'Campus')}"
                 markup = {"inline_keyboard": [[{"text": "🛡 Claim & Verify Match", "callback_data": f"verify:{best['filename']}"}]]}
             else:
                 reply += "\nWe'll alert you here as soon as a matching item is found."
@@ -673,6 +697,8 @@ class TelegramBotHandler:
                 if self._download_telegram_file(photo_id, candidate):
                     self.privacy.blur_sensitive_regions(candidate)
                     img_path = candidate
+                elif not text:
+                    return self._reply(chat_id, "I couldn't get that photo from Telegram. Please <b>describe</b> the item in words instead.")
             if not img_path and not text:
                 return self._reply(chat_id, "Please send a <b>text description</b> or a <b>photo</b> to search.")
             data["img_path"] = img_path
@@ -726,7 +752,7 @@ class TelegramBotHandler:
             verify_buttons = []
             for r in results:
                 pct = int(round(r["similarity"] * 100))
-                title = r.get("description") or r["filename"]
+                title = claims.item_name(r)
                 lines.append(f"{r['rank']}. <b>{html.escape(title)}</b> ({pct}% {r['confidence']})\n   Location: {html.escape(r.get('location') or 'Campus')}")
                 verify_buttons.append([{"text": f"🛡 Claim #{r['rank']}: {title[:20]}", "callback_data": f"verify:{r['filename']}"}])
 

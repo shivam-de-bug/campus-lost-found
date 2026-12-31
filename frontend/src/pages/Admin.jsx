@@ -7,6 +7,8 @@ import { useToast } from "../components/ToastContext";
 import Sidebar from "../components/Sidebar";
 import CampusChat from "../components/CampusChat";
 import StaffPanel from "../components/StaffPanel";
+import ClaimAnswers from "../components/ClaimAnswers";
+import { aiVerdict, isAnswered, itemName } from "../utils/claimStatus";
 import ItemOverviewModal from "../components/ItemOverviewModal";
 import ConfirmModal from "../components/ConfirmModal";
 import {
@@ -174,7 +176,7 @@ export default function Admin() {
         "",
         c.claimant_name || "",
         c.claimant_email || "",
-        c.recommendation === "accept" ? "PASSED" : "FAILED",
+        aiVerdict(c).label.replace("AI: ", ""),
         String(c.admin_decision || "pending").toUpperCase(),
         c.reasoning || "",
         c.created_at ? new Date(c.created_at * 1000).toLocaleString() : "",
@@ -758,7 +760,6 @@ export default function Admin() {
                                 />
                                 <div style={{ minWidth: 0 }}>
                                   <div style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: "0.86rem" }} className="line-clamp-1">{item.description || "Unidentified"}</div>
-                                  <div style={{ fontSize: "0.7rem", color: "var(--text-muted)" }} className="truncate">{item.filename}</div>
                                 </div>
                               </div>
                             </td>
@@ -805,13 +806,6 @@ export default function Admin() {
                   <div className="space-y-4">
                     {claims.map((c) => {
                       const isExpanded = expandedClaimId === c.id;
-                      const qaList = (() => {
-                        try {
-                          const qs = JSON.parse(c.questions_json || "[]");
-                          const ans = JSON.parse(c.answers_json || "[]");
-                          return qs.map((q, idx) => ({ q, a: ans[idx] || "Pending" }));
-                        } catch { return []; }
-                      })();
                       return (
                         <div key={c.id} style={{ borderRadius: "var(--radius-xl)", border: "1px solid var(--border)", background: "var(--bg-surface)", overflow: "hidden" }}>
                           <div
@@ -823,11 +817,11 @@ export default function Admin() {
                               <div className="truncate" style={{ fontWeight: 700, fontSize: "0.86rem" }}>
                                 {c.claimant_name} <span style={{ fontWeight: 400, color: "var(--text-muted)" }}>({c.claimant_email})</span>
                               </div>
-                              <div className="truncate" style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>{c.item_filename}</div>
+                              <div className="truncate" style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>Claiming: {itemName(items, c.item_filename)}</div>
                             </div>
                             <div className="flex items-center gap-2 flex-wrap">
-                              <span className={`badge ${c.recommendation === "accept" ? "badge-success" : "badge-danger"}`}>
-                                {c.recommendation === "accept" ? "AI: PASSED" : "AI: FAILED"}
+                              <span className={`badge ${aiVerdict(c).badge}`}>
+                                {aiVerdict(c).label}
                               </span>
                               <span className={`badge ${c.admin_decision === "approved" || c.admin_decision === "auto_approved" ? "badge-success" : c.admin_decision === "rejected" ? "badge-danger" : "badge-info"}`}>
                                 Guard: {String(c.admin_decision || "pending").toUpperCase()}
@@ -840,13 +834,7 @@ export default function Admin() {
                           {isExpanded && (
                             <div style={{ padding: "12px 14px", borderTop: "1px solid var(--border)", background: "#ffffff" }} className="space-y-2">
                               {c.reasoning && <p style={{ fontSize: "0.8rem", color: "var(--text-secondary)", margin: 0 }}>{c.reasoning}</p>}
-                              {qaList.length > 0 && (
-                                <div className="space-y-1" style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
-                                  {qaList.map((pair, i) => (
-                                    <div key={i}><strong>Q{i + 1}:</strong> {pair.q} — <em>{pair.a}</em></div>
-                                  ))}
-                                </div>
-                              )}
+                              <ClaimAnswers claim={c} />
                             </div>
                           )}
                         </div>
@@ -873,8 +861,8 @@ export default function Admin() {
 
               <div className="grid grid-4">
                 {[
-                  { label: "Open Cases", value: disputedItems.length + claims.filter(c => c.admin_decision === "pending").length, icon: "fa-folder-open", color: "var(--primary-subtle)", iconColor: "#0f766e", meta: "Awaiting action" },
-                  { label: "Under Review", value: claims.filter(c => c.admin_decision === "pending").length, icon: "fa-hourglass-half", color: "var(--warning-subtle)", iconColor: "var(--warning)", meta: "AI claim checks" },
+                  { label: "Open Cases", value: disputedItems.length + claims.filter(c => c.admin_decision === "pending" && isAnswered(c)).length, icon: "fa-folder-open", color: "var(--primary-subtle)", iconColor: "#0f766e", meta: "Awaiting action" },
+                  { label: "Under Review", value: claims.filter(c => c.admin_decision === "pending" && isAnswered(c)).length, icon: "fa-hourglass-half", color: "var(--warning-subtle)", iconColor: "var(--warning)", meta: "AI claim checks" },
                   { label: "Resolved", value: claims.filter(c => c.admin_decision !== "pending").length + stats.claimed, icon: "fa-circle-check", color: "var(--success-subtle)", iconColor: "var(--success)", meta: "Verified & closed" },
                   { label: "Flagged Disputes", value: disputedItems.length, icon: "fa-triangle-exclamation", color: "var(--danger-subtle)", iconColor: "var(--danger)", meta: "Requires admin decision" },
                 ].map((s, i) => (
@@ -968,8 +956,8 @@ export default function Admin() {
                                 onError={(e) => { e.target.src = "/placeholder.svg"; }} />
                               <div style={{ minWidth: 0 }}>
                                 <div style={{ fontWeight: 700, fontSize: "0.86rem" }} className="truncate">{c.claimant_name} ({c.claimant_email})</div>
-                                <div style={{ fontSize: "0.72rem", color: c.recommendation === "accept" ? "#059669" : "#dc2626", fontWeight: 600 }} className="truncate">
-                                  {c.recommendation === "accept" ? "AI: PASSED" : "AI: FAILED"}
+                                <div style={{ fontSize: "0.72rem", color: aiVerdict(c).color, fontWeight: 600 }} className="truncate">
+                                  {aiVerdict(c).label}
                                 </div>
                               </div>
                             </div>
@@ -1008,13 +996,6 @@ export default function Admin() {
                   ) : (
                     (() => {
                       const c = inspectorCase.data;
-                      const qaList = (() => {
-                        try {
-                          const qs = JSON.parse(c.questions_json || "[]");
-                          const ans = JSON.parse(c.answers_json || "[]");
-                          return qs.map((q, idx) => ({ q, a: ans[idx] || "Pending" }));
-                        } catch { return []; }
-                      })();
                       return (
                         <div className="space-y-3">
                           <div className="flex items-center gap-3">
@@ -1026,13 +1007,7 @@ export default function Admin() {
                             </div>
                           </div>
                           {c.reasoning && <p style={{ fontSize: "0.8rem", color: "var(--text-secondary)", margin: 0 }}>{c.reasoning}</p>}
-                          {qaList.length > 0 && (
-                            <div className="space-y-1" style={{ fontSize: "0.76rem", color: "var(--text-muted)", background: "var(--bg-surface)", padding: 10, borderRadius: 10 }}>
-                              {qaList.map((pair, i) => (
-                                <div key={i}><strong>Q{i + 1}:</strong> {pair.q} — <em>{pair.a}</em></div>
-                              ))}
-                            </div>
-                          )}
+                          <ClaimAnswers claim={c} />
                           <div style={{ padding: "10px 12px", borderRadius: 10, background: "#f8fafc", border: "1px solid #e2e8f0", fontSize: "0.78rem", color: "var(--text-secondary)" }}>
                             Guard Decision: <strong>{String(c.admin_decision || "pending").toUpperCase()}</strong>
                           </div>

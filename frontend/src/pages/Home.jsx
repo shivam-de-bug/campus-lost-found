@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
+import { itemName } from "../utils/claimStatus";
 import API from "../api/apiClient";
 import { formatLocation } from "../utils/formatLocation";
 import { useToast } from "../components/ToastContext";
@@ -812,7 +813,7 @@ export default function Home() {
                                 {tip.note}
                               </p>
                               <div style={{ fontSize: "0.7rem", color: "#5f6b7a" }}>
-                                Item Ref: {tip.lost_filename}
+                                Your report: {itemName(foundItems, tip.lost_filename)}
                               </div>
                             </div>
                             {tip.proof_filename && (

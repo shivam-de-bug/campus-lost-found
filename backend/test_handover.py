@@ -180,3 +180,13 @@ def test_erased_photos_are_removed_from_the_dataset_too(main):
     main.storage.repo_id, main.storage.token, main.storage.api = "r", "t", Api()
     assert main.storage.delete_files(["found_items/a.jpg", "lost_items/a.jpg"])
     assert calls == [["found_items/a.jpg"]]
+
+
+def test_messages_name_the_item_not_its_file(main, client):
+    name = "100_card.jpg"
+    add(main, name)
+    claim = main.db.create_claim_verification({"item_filename": name, "claimant_email": OTHER, "claimant_name": "O", "questions": ["q"]})
+    guard = auth(main, "guard@iiitd.ac.in", "guard")
+    assert client.post(f"/api/claims/{claim}/decide", json={"decision": "rejected"}, headers=guard).status_code == 200
+    message = main.db.get_notifications(OTHER)[0]["message"]
+    assert name not in message and main.db.get_item_by_filename(name)["description"] in message

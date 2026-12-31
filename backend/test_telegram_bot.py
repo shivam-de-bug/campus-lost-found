@@ -154,5 +154,10 @@ def test_website_claim_answers_cannot_be_retried(main, client, monkeypatch):
     monkeypatch.setattr(main.vlm, "evaluate_claim", lambda *_: {"recommendation": "reject", "confidence": 0.9, "reasoning": ""})
     name, who = add_item(main), auth(main, ANA)
     ids = [client.post("/api/claims/start", json={"item_filename": name}, headers=who).json()["claim_id"] for _ in range(2)]
-    codes = [client.post(f"/api/claims/{i}/submit", json={"answers": ["a"]}, headers=who).status_code for i in (ids[0], ids[0], ids[1])]
-    assert codes == [200, 403, 403]
+    assert ids[0] == ids[1]  # opening it again continues the same claim
+    saved = []
+    monkeypatch.setattr(main.storage, "upload_data", saved.append)
+    codes = [client.post(f"/api/claims/{ids[0]}/submit", json={"answers": ["a"]}, headers=who).status_code for _ in range(2)]
+    assert codes == [200, 403] and saved == [main.BASE_DIR]
+    claim, = client.get("/api/claims", headers=auth(main, "guard@iiitd.ac.in", "guard")).json()["claims"]
+    assert (claim["answers_json"], claim["recommendation"]) == ('["a"]', "reject")

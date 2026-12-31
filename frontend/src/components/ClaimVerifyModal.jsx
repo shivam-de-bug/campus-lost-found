@@ -93,7 +93,7 @@ export default function ClaimVerifyModal({ item, onClose, onSubmitted }) {
           {step === "init" && (
             <div className="space-y-4">
               <p style={{ fontSize: "0.9rem", color: "var(--text-secondary)", margin: 0 }}>
-                To claim <strong>{item.description || item.filename}</strong>, answer 3–5 short questions about it. Use what only the owner would know.
+                To claim <strong>{item.description || "this item"}</strong>, answer 3–5 short questions about it. Use what only the owner would know.
               </p>
               <ul style={{ margin: 0, paddingLeft: 18, fontSize: "0.82rem", color: "var(--text-muted)", lineHeight: 1.6 }}>
                 <li>Takes about 2 minutes.</li>

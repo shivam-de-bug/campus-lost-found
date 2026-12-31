@@ -10,6 +10,11 @@ def _same(a, b) -> bool:
     return bool(a) and (a or "").strip().lower() == (b or "").strip().lower()
 
 
+def item_name(item: dict | None) -> str:
+    """For messages to people, who never see file names."""
+    return (item or {}).get("description") or (item or {}).get("category") or "an item"
+
+
 def was_handed_to(item: dict, user: dict) -> bool:
     """claimed_by holds an email or a roll number, depending on how staff closed the item."""
     roll = user.get("roll_number")
@@ -21,6 +26,15 @@ def already_tried(db, filename: str, email: str) -> bool:
         _same(c.get("claimant_email"), email) and c.get("recommendation") != "pending"
         for c in db.get_claim_verifications(item_filename=filename)
     )
+
+
+def unanswered(db, filename: str, email: str) -> dict | None:
+    """A claim this user opened but never answered. They get the same questions again, so opening
+    a claim many times neither fills the staff list nor lets anyone shop for easier questions."""
+    return next((
+        c for c in db.get_claim_verifications(item_filename=filename)
+        if _same(c.get("claimant_email"), email) and c.get("recommendation") == "pending" and c.get("admin_decision") == "pending"
+    ), None)
 
 
 def block_reason(db, item: dict, user: dict) -> str | None:
@@ -47,6 +61,6 @@ def alert_staff_of_reclaim(db, notifier, item: dict, user: dict):
             notifier.notify_user(
                 user_email=u["email"],
                 title="New claim on a handed-over item",
-                message=f"{user.get('name') or user['email']} ({user['email']}) also claims '{item.get('description') or item['filename']}'. Please review the claim.",
+                message=f"{user.get('name') or user['email']} ({user['email']}) also claims '{item_name(item)}'. Please review the claim.",
                 found_filename=item["filename"],
             )

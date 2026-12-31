@@ -91,3 +91,10 @@
 @media (max-width: 767px) {
   .staff-form label.staff-form-role, .staff-form button { flex: 1 1 120px; }
 }
+
+/* Ownership questions and answers, shown to staff */
+.claim-answers { font-size: 0.8125rem; line-height: 1.5; color: #475569; }
+.claim-answers p { margin: 0 0 8px; color: #334155; }
+.claim-answers ol { margin: 0; padding-left: 20px; list-style: decimal; }
+.claim-answers li + li { margin-top: 8px; }
+.claim-answers strong { display: block; font-weight: 600; color: #0f172a; overflow-wrap: anywhere; }

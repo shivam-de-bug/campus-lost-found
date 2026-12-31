@@ -161,7 +161,7 @@ class NotificationService:
                 msg = (
                     f"A newly found item near '{found_item.get('location')}' "
                     f"({found_item.get('description') or found_item.get('category')}) "
-                    f"looks like a potential match for your lost report '{item.get('description') or item.get('filename')}'."
+                    f"looks like a potential match for your lost report '{item.get('description') or item.get('category') or 'an item'}'."
                 )
                 self.notify_user(
                     user_email=owner_email,

@@ -27,6 +27,8 @@ def main(tmp_path_factory):
     for folder, names in ((app_main.FOUND_DIR, (FOUND, EXTRA)), (app_main.LOST_DIR, (LOST, TIP, QUERY))):
         for name in names:
             img.save(os.path.join(folder, name), quality=95, exif=exif)
+    # As uploaded; the copy in FOUND_DIR has private details blurred. EXTRA has no such file.
+    Image.new("L", (80, 60), 200).save(os.path.join(app_main.FOUND_RAW_DIR, FOUND))
     with open(os.path.join(app_main.FOUND_DIR, "broken.jpg"), "wb") as f:
         f.write(b"not an image")
 
@@ -74,10 +76,17 @@ def test_other_students_get_only_a_blurred_found_photo(main, client):
     assert is_original(main, client.get(got[LOST]), LOST, main.LOST_DIR)
 
 
-@pytest.mark.parametrize("email,role", [("g@iiitd.ac.in", "guard"), ("a@iiitd.ac.in", "admin"), ("Finder@iiitd.ac.in", "student")])
-def test_guard_admin_and_reporter_get_the_original(main, client, email, role):
-    got = links(client, auth(main, email, role))
+@pytest.mark.parametrize("role", ["guard", "admin"])
+def test_staff_get_the_photo_as_uploaded(main, client, role):
+    got = links(client, auth(main, f"{role}@iiitd.ac.in", role))
     assert set(got) == {FOUND, EXTRA, LOST}
+    assert is_original(main, client.get(got[FOUND]), folder=main.FOUND_RAW_DIR)
+    assert is_original(main, client.get(got[EXTRA]), EXTRA)  # no separate upload: the usual copy
+    assert is_original(main, client.get(got[LOST]), LOST, main.LOST_DIR)
+
+
+def test_reporter_gets_the_copy_with_private_details_blurred(main, client):
+    got = links(client, auth(main, "Finder@iiitd.ac.in"))
     assert is_original(main, client.get(got[FOUND]))
     assert is_original(main, client.get(got[LOST]), LOST, main.LOST_DIR)
 
@@ -115,6 +124,7 @@ def test_search_results_follow_the_same_rule(main, client):
 
     assert_blurred(client.get(search("other@iiitd.ac.in")[FOUND]))
     assert is_original(main, client.get(search("finder@iiitd.ac.in")[FOUND]))
+    assert is_original(main, client.get(search("g@iiitd.ac.in", "guard")[FOUND]), folder=main.FOUND_RAW_DIR)
 
 
 def test_tip_proof_is_only_linked_for_the_people_involved(main, client, monkeypatch):
