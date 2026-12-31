@@ -53,9 +53,7 @@
 .page-banner-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding-top: var(--banner-gap); }
 .page-banner-text { display: flex; align-items: center; gap: 8px; align-self: center; min-width: 0; }
 .page-banner .page-title { color: #04342c; }
-.page-banner-art { display: block; flex-shrink: 0; width: auto; height: 88px; fill: #ffffff; stroke: #0f766e; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
-.page-banner-art .tint { fill: #a9dfcd; }
-.page-banner-art .line { fill: none; }
+.page-banner-art { display: block; flex-shrink: 0; width: auto; height: 88px; }
 
 @media (max-width: 767px) {
   .page-banner { margin-bottom: 12px; padding-bottom: 18px; }
