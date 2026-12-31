@@ -98,3 +98,4 @@
 .claim-answers ol { margin: 0; padding-left: 20px; list-style: decimal; }
 .claim-answers li + li { margin-top: 8px; }
 .claim-answers strong { display: block; font-weight: 600; color: #0f172a; overflow-wrap: anywhere; }
+.claim-answers .claim-expected { display: block; color: #0f766e; overflow-wrap: anywhere; }

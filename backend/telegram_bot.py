@@ -787,6 +787,7 @@ class TelegramBotHandler:
             eval_res["recommendation"],
             eval_res["confidence"],
             eval_res["reasoning"],
+            eval_res.get("expected_answers"),
         )
         self._unsaved.set()
         if claims.is_contested(item) and eval_res["recommendation"] != "reject":

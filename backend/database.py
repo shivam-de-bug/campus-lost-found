@@ -153,6 +153,8 @@ class DatabaseManager:
                 )
             """)
 
+            self._ensure_columns(cursor, "claim_verifications", {"expected_answers_json": "TEXT"})
+
             # Proactive notifications & audit log
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS notifications (
@@ -573,14 +575,14 @@ class DatabaseManager:
             conn.commit()
             return cursor.lastrowid
 
-    def update_claim_evaluation(self, claim_id, answers, recommendation, confidence, reasoning):
+    def update_claim_evaluation(self, claim_id, answers, recommendation, confidence, reasoning, expected_answers=None):
         with self.get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute("""
                 UPDATE claim_verifications
-                SET answers_json = ?, recommendation = ?, confidence = ?, reasoning = ?, updated_at = ?
+                SET answers_json = ?, recommendation = ?, confidence = ?, reasoning = ?, expected_answers_json = ?, updated_at = ?
                 WHERE id = ?
-            """, (json.dumps(answers), recommendation, confidence, reasoning, int(time.time()), claim_id))
+            """, (json.dumps(answers), recommendation, confidence, reasoning, json.dumps(expected_answers or []), int(time.time()), claim_id))
             conn.commit()
             return cursor.rowcount > 0
 

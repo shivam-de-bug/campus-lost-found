@@ -1162,6 +1162,7 @@ def submit_claim_answers(claim_id: int, req: ClaimSubmitRequest, background: Bac
         eval_res["recommendation"],
         eval_res["confidence"],
         eval_res["reasoning"],
+        eval_res.get("expected_answers"),
     )
     background.add_task(storage.upload_data, BASE_DIR)  # after replying; a restart must not lose the answers
 
@@ -1183,7 +1184,7 @@ def submit_claim_answers(claim_id: int, req: ClaimSubmitRequest, background: Bac
     # An approved claimant may check the photo against their item.
     names = photos.photo_names(item)[:1] if auto_approved else []
     photo_links = {name: photos.signed_path(SECRET_KEY, name) for name in names}
-    return {"claim_id": claim_id, "auto_approved": auto_approved, "contested": contested, "photo_links": photo_links, **eval_res}
+    return {"claim_id": claim_id, "auto_approved": auto_approved, "contested": contested, "photo_links": photo_links, **claims.without_answers(eval_res)}
 
 
 @app.get("/api/claims")
@@ -1191,7 +1192,7 @@ def list_claims(user: dict = Depends(get_current_user)):
     if user["role"] in ["admin", "guard"]:
         records = db.get_claim_verifications()
     else:
-        records = db.get_claim_verifications(claimant_email=user["email"])
+        records = [claims.without_answers(c) for c in db.get_claim_verifications(claimant_email=user["email"])]
     return {"claims": records}
 
 

@@ -348,10 +348,19 @@ class VLMService:
             "Is there any other identifying detail only the true owner would know?",
         ]
 
+    @staticmethod
+    def _one_per_question(expected, questions: list[str]) -> list:
+        """The AI's expected answers as text or None. Dropped if they do not line up with the
+        questions, because an answer under the wrong question would mislead staff."""
+        if not isinstance(expected, list) or len(expected) != len(questions):
+            return []
+        return [str(e).strip() or None if e is not None else None for e in expected]
+
     def evaluate_claim(self, item: dict, questions: list[str], answers: list[str]) -> dict:
         """
         Evaluates claimant answers against hidden_detail, VLM tags, and item metadata.
-        Returns {recommendation: 'accept'|'reject'|'needs_more_review', confidence: float, reasoning: str}.
+        Returns {recommendation: 'accept'|'reject'|'needs_more_review', confidence: float, reasoning: str},
+        plus expected_answers (one per question, None if unknown) when the AI did the check. Staff only.
         """
         qa_pairs = [{"q": q, "a": a} for q, a in zip(questions, answers)]
         if self.api_key:
@@ -363,7 +372,10 @@ class VLMService:
                 f"Claimant Q&A: {json.dumps(qa_pairs)}\n\n"
                 "Compare the claimant's answers carefully against the attached photo (including any printed name, ID/roll number, or unique markings), hidden detail, VLM tags, and found location. "
                 "Be strict against generic answers that only repeat the public listing.\n"
-                'Return ONLY a JSON object: {"recommendation": "accept" | "reject" | "needs_more_review", '
+                "First work out the correct answer to each question yourself, only from the photo and the details above, never from the claimant's answers. "
+                "Use null where those do not tell you.\n"
+                'Return ONLY a JSON object: {"expected_answers": [<short correct answer or null, one per question, in order>], '
+                '"recommendation": "accept" | "reject" | "needs_more_review", '
                 '"confidence": <float 0.0-1.0>, "reasoning": "<2-3 sentence explanation for the admin>"}.'
             )
             parts = [{"text": prompt}]
@@ -383,6 +395,7 @@ class VLMService:
                     "recommendation": parsed["recommendation"],
                     "confidence": round(float(parsed.get("confidence", 0.5)), 2),
                     "reasoning": str(parsed.get("reasoning", "")),
+                    "expected_answers": self._one_per_question(parsed.get("expected_answers"), questions),
                 }
 
         # Deterministic fallback evaluator

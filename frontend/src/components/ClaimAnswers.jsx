@@ -7,6 +7,7 @@ export default function ClaimAnswers({ claim, translate = same }) {
   const pairs = claimAnswers(claim);
   if (pairs.length === 0) return null;
   const answered = isAnswered(claim);
+  const hasExpected = answered && pairs.some((pair) => pair.expected);
   return (
     <div className="claim-answers">
       {!answered && (
@@ -17,6 +18,11 @@ export default function ClaimAnswers({ claim, translate = same }) {
           <li key={i}>
             {translate(pair.q)}
             {answered && <strong>{pair.a ? translate(pair.a) : "No answer"}</strong>}
+            {hasExpected && (
+              <span className="claim-expected">
+                {pair.expected ? <>AI expected: {translate(pair.expected)}</> : "AI couldn't tell the right answer"}
+              </span>
+            )}
           </li>
         ))}
       </ol>

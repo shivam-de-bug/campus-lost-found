@@ -49,11 +49,6 @@ export default function ItemOverviewModal({
   const statusLabel =
     { claimed: "Handed over", resolved: "Resolved", lost: "Lost", disputed: "Disputed" }[statusRaw] || "Held at security";
 
-  const shortRef = (item.filename || item.id || "ITEM")
-    .replace(/\.[^.]+$/, "")
-    .slice(0, 16)
-    .toUpperCase();
-
   const formattedDate = item.timestamp
     ? new Date(item.timestamp * 1000).toLocaleString(undefined, {
         day: "2-digit",
@@ -84,7 +79,6 @@ export default function ItemOverviewModal({
     isAdminOrGuard && ["Contact", item.contact || "Not provided"],
     (isAdminOrGuard || isOwner) && item.claimed_by_name && ["Claimed by", `${item.claimed_by_name} (${item.claimed_by || "N/A"})`],
     (isAdminOrGuard || isOwner) && item.hidden_detail && ["Private detail", item.hidden_detail],
-    (isAdminOrGuard || isOwner) && ["Reference", shortRef],
   ].filter(Boolean);
 
   return createPortal(

@@ -16,12 +16,13 @@ export const itemName = (items, filename) => {
   return item ? item.description || item.category || "Unnamed item" : "Item no longer listed";
 };
 
-// [{ q, a }], where a is null when there is no answer to show.
+// [{ q, a, expected }], each null when there is nothing to show. "expected" is what the AI looked for.
 export const claimAnswers = (claim) => {
   try {
     const questions = JSON.parse(claim.questions_json || "[]");
     const answers = JSON.parse(claim.answers_json || "[]") || [];
-    return questions.map((q, i) => ({ q, a: answers[i] || null }));
+    const expected = JSON.parse(claim.expected_answers_json || "[]") || [];
+    return questions.map((q, i) => ({ q, a: answers[i] || null, expected: expected[i] || null }));
   } catch {
     return [];
   }

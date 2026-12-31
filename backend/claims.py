@@ -15,6 +15,11 @@ def item_name(item: dict | None) -> str:
     return (item or {}).get("description") or (item or {}).get("category") or "an item"
 
 
+def without_answers(claim: dict) -> dict:
+    """For the claimant: without the AI's notes, which give away the right answers."""
+    return {k: v for k, v in claim.items() if k not in ("reasoning", "expected_answers", "expected_answers_json")}
+
+
 def was_handed_to(item: dict, user: dict) -> bool:
     """claimed_by holds an email or a roll number, depending on how staff closed the item."""
     roll = user.get("roll_number")
