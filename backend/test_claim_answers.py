@@ -2,6 +2,7 @@
 Run: python -m pytest test_claim_answers.py"""
 import json
 import sqlite3
+import sys
 
 import pytest
 from fastapi.testclient import TestClient
@@ -19,6 +20,7 @@ def main(tmp_path, monkeypatch):
                      "status": "held", "timestamp": 1, "reported_by": "finder@iiitd.ac.in"})
     monkeypatch.setattr(app.vlm, "api_key", "test")
     app.reply = dict(AI)
+    app.vlm_asks = sys.modules[type(app.vlm).__module__].asks_where_or_when
     monkeypatch.setattr(app.vlm, "_call_gemini", lambda *_a, **_k: json.dumps(app.reply))
     return app
 
@@ -59,6 +61,56 @@ def test_nobody_fails_because_the_ai_is_unavailable(main, monkeypatch, hidden):
 def test_an_odd_confidence_does_not_lose_the_answers(main, confidence):
     main.reply["confidence"] = confidence
     assert main.vlm.evaluate_claim({"filename": ""}, QUESTIONS, ["x", "y"])["confidence"] == 0.5
+
+
+@pytest.mark.parametrize("question, public", [
+    ("Where and when did you misplace or lose this book on campus?", True),
+    ("Where and approximately what time did you lose this item?", True),
+    ("Which building did you leave it in?", True),
+    ("On what date did you last see it?", True),
+    ("Where is the scratch on the case?", False),
+    ("What date is printed on the cover?", False),
+    ("Is there a sticker on the left side?", False),
+])
+def test_questions_about_where_and_when_are_recognised(main, question, public):
+    assert main.vlm_asks(question) is public
+
+
+def test_nobody_is_asked_what_the_card_shows(main, monkeypatch):
+    item = main.db.get_item_by_filename("1_card.jpg")
+    asked = ["Where did you lose it?", "What name is printed?", "Any stickers?", "What colour is the strap?"]
+    monkeypatch.setattr(main.vlm, "_call_gemini", lambda *_a, **_k: json.dumps(asked))
+    assert main.vlm.generate_verification_questions(item) == asked[1:]
+    monkeypatch.setattr(main.vlm, "_call_gemini", lambda *_a, **_k: None)
+    backup = main.vlm.generate_verification_questions({"filename": "other.jpg"})
+    assert len(backup) == 4 and not any(map(main.vlm_asks, backup))
+
+
+def test_claim_opened_with_old_questions_gets_new_ones(main, monkeypatch):
+    monkeypatch.setattr(main.vlm, "generate_verification_questions", lambda _i: ["What name is printed?"])
+    client, who, old = TestClient(main.app), auth(main, "c@iiitd.ac.in"), claim(main)
+    for _ in range(2):
+        started = client.post("/api/claims/start", json={"item_filename": "1_card.jpg"}, headers=who).json()
+        assert (started["claim_id"], started["questions"]) == (old, ["What name is printed?"])
+    saved, = main.db.get_claim_verifications()
+    assert json.loads(saved["questions_json"]) == ["What name is printed?"]
+
+
+def test_answers_are_not_sent_to_students(main, monkeypatch):
+    found = {"filename": "1_card.jpg", "status": "held", "reported_by": "finder@iiitd.ac.in", "description": "Id card",
+             "hidden_detail": "SECRET-DETAIL", "vlm_tags": '{"unique_marks": "SECRET-MARK"}'}
+    main.matcher.metadata = [found]
+    monkeypatch.setattr(main.matcher, "hybrid_search", lambda **_k: [dict(found)], raising=False)
+    client = TestClient(main.app)
+
+    def seen(who):
+        search = client.post("/search-lost", data={"text_query": "card", "use_rerank": "false"}, headers=who)
+        assert len(search.json()["matches"]) == 1
+        return client.get("/all-found", headers=who).text + search.text
+    assert "SECRET" not in seen(auth(main, "c@iiitd.ac.in"))
+    assert "SECRET-DETAIL" not in seen(auth(main, "finder@iiitd.ac.in"))
+    staff = seen(auth(main, "guard@iiitd.ac.in", "guard"))
+    assert "SECRET-DETAIL" in staff and "SECRET-MARK" in staff
 
 
 def test_existing_database_gets_the_new_column(main):

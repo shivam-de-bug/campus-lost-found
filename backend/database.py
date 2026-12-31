@@ -606,6 +606,11 @@ class DatabaseManager:
             conn.commit()
             return cursor.rowcount > 0
 
+    def set_claim_questions(self, claim_id, questions):
+        with self.get_connection() as conn:
+            conn.execute("UPDATE claim_verifications SET questions_json = ?, updated_at = ? WHERE id = ?",
+                         (json.dumps(questions), int(time.time()), claim_id))
+
     def decide_claim(self, claim_id, decision, admin_email):
         with self.get_connection() as conn:
             cursor = conn.cursor()

@@ -1077,7 +1077,7 @@ def search_lost(
             )
 
         matches = [
-            {**hide_handover_details(c, user_payload), "photo_links": photos.links_for(SECRET_KEY, c, user_payload)}
+            {**item_for(c, user_payload), "photo_links": photos.links_for(SECRET_KEY, c, user_payload)}
             for c in candidates[:5]
         ]
         return {"matches": matches, "reranked": reranked}
@@ -1088,14 +1088,20 @@ def search_lost(
         return JSONResponse(status_code=500, content={"error": str(e)})
 
 
-def hide_handover_details(item: dict, viewer: dict) -> dict:
-    """Everyone may see that an item was handed over, but only staff and its reporter see to whom."""
+def item_for(item: dict, viewer: dict) -> dict:
+    """The item without what this person may not see. Everyone may see that it was handed over, but
+    only staff and its reporter see to whom. The private detail and the AI's notes about a found
+    item (brand, marks) are the answers to the ownership questions, so claimants never get them."""
     item = dict(item)
     item["claimed_by_me"] = claims.was_handed_to(item, viewer)
     is_reporter = (item.get("reported_by") or "").strip().lower() == (viewer.get("email") or "-").strip().lower()
     if viewer.get("role") not in ("guard", "admin") and not is_reporter:
         for key in ("claimed_by", "claimed_by_name", "handed_over_by"):
             item.pop(key, None)
+        if item.get("status") != "lost":
+            item.pop("vlm_tags", None)
+    if viewer.get("role") not in ("guard", "admin"):
+        item.pop("hidden_detail", None)
     return item
 
 
@@ -1114,16 +1120,12 @@ def all_found(viewer: dict = Depends(get_current_user)):
     else:
         filtered = [i for i in raw_items if i.get("status", "held") != "resolved"]
 
-    # Never expose private hidden_detail to non-privileged users
     safe_items = []
     for item in filtered:
-        copy_item = hide_handover_details(item, viewer)
+        copy_item = item_for(item, viewer)
         if item.get("status") == "claimed" and item.get("claimed_at"):
             copy_item["erase_at"] = item["claimed_at"] + ERASE_AFTER_SECONDS
-        has_hidden = bool(copy_item.get("hidden_detail"))
-        if not is_privileged:
-            copy_item.pop("hidden_detail", None)
-        copy_item["has_hidden_detail"] = has_hidden
+        copy_item["has_hidden_detail"] = bool(item.get("hidden_detail"))
         copy_item["photo_links"] = photos.links_for(SECRET_KEY, item, viewer)
         safe_items.append(copy_item)
 
@@ -1141,16 +1143,7 @@ def start_claim_verification(req: ClaimStartRequest, user: dict = Depends(get_cu
     blocked = claims.block_reason(db, item, user)
     if blocked:
         raise HTTPException(status_code=403, detail=blocked)
-    opened = claims.unanswered(db, req.item_filename, user["email"])
-    if opened:
-        return {"claim_id": opened["id"], "questions": json.loads(opened["questions_json"]), "item_filename": req.item_filename}
-    questions = vlm.generate_verification_questions(item)
-    claim_id = db.create_claim_verification({
-        "item_filename": req.item_filename,
-        "claimant_email": user["email"],
-        "claimant_name": user["name"],
-        "questions": questions,
-    })
+    claim_id, questions = claims.open_claim(db, vlm, item, user)
     return {"claim_id": claim_id, "questions": questions, "item_filename": req.item_filename}
 
 

@@ -1,9 +1,23 @@
 import os
+import re
 import json
 import time
 import base64
 import hashlib
 import httpx
+
+
+# "Where did you lose it?" but not "Where is the scratch?" or "What date is printed on it?"
+_WHERE_OR_WHEN = re.compile(
+    r"\b(where|when|(what|which)\s+(\w+\s+)?(time|date|day|place|location|building|area|room))\b"
+    r".*\b(lose|lost|misplaced?|leave|left\s+(it|the|this|your)|forget|forgot|drop|dropped|last\s+(see|saw|seen|have|had|use|used))\b",
+    re.IGNORECASE | re.DOTALL,
+)
+
+
+def asks_where_or_when(question) -> bool:
+    """The card shows where and when an item was found, so asking that proves nothing."""
+    return bool(_WHERE_OR_WHEN.search(str(question)))
 
 
 class VLMService:
@@ -298,9 +312,10 @@ class VLMService:
     # 3. Agentic Claim Verification
     # ------------------------------------------------------------------
     def generate_verification_questions(self, item: dict) -> list[str]:
-        """Generates 4 ownership verification questions without leaking hidden_detail."""
+        """Generates 4 ownership questions without leaking hidden_detail, and never about what the
+        item's card already shows: its description, category, place and date."""
         fn = item.get("filename", "")
-        cache_key = f"verify_q:{self._hash_str(fn + '|' + str(item.get('hidden_detail', '')))}"
+        cache_key = f"verify_q2:{self._hash_str(fn + '|' + str(item.get('hidden_detail', '')))}"
         if self.db:
             cached = self.db.get_vlm_cache(cache_key)
             if isinstance(cached, list) and len(cached) >= 3:
@@ -311,12 +326,13 @@ class VLMService:
                 "You are an ownership verification agent for a campus lost-and-found system.\n"
                 f"Item description: {item.get('description', 'N/A')}\n"
                 f"Category: {item.get('category', 'N/A')}\n"
-                f"Found location: {item.get('location', 'N/A')}\n"
                 f"VLM tags (including unique_marks like stickers/keychains/scratches): {item.get('vlm_tags', 'N/A')}\n"
                 f"Private hidden detail (DO NOT reveal or hint at this in the questions!): {item.get('hidden_detail', 'None recorded')}\n\n"
                 "Inspect the attached photo carefully for any stickers, decals, keychains, engravings, wear, markings, or printed details (such as name, ID/roll number, department, or card/document text if it is an ID card or document). "
                 "Generate 4 short, specific questions to test whether a claimant is the true owner "
-                "(specifically probing printed text/ID details if visible, unique marks/stickers/attachments visible in the photo, or hidden detail without revealing them, plus loss location/time and brand/model details). "
+                "(specifically probing printed text/ID details if visible, unique marks/stickers/attachments visible in the photo, or hidden detail without revealing them, plus brand/model details). "
+                "Everyone can already see the item's description, category, and where and when it was found. "
+                "NEVER ask where or when the item was lost, left or last seen, or anything the description or category answers. "
                 "Return ONLY a JSON array of 4 question strings."
             )
             parts = [{"text": prompt}]
@@ -333,8 +349,8 @@ class VLMService:
             parsed = self._parse_json(raw)
             if isinstance(parsed, dict) and isinstance(parsed.get("questions"), list):
                 parsed = parsed["questions"]
-            if isinstance(parsed, list) and len(parsed) >= 3:
-                questions = [str(q) for q in parsed[:5]]
+            questions = [str(q) for q in parsed if not asks_where_or_when(q)][:5] if isinstance(parsed, list) else []
+            if len(questions) >= 3:
                 if self.db:
                     self.db.set_vlm_cache(cache_key, "verify_questions", questions)
                 return questions
@@ -342,8 +358,8 @@ class VLMService:
         # Fallback deterministic questions
         cat = item.get("category") or "item"
         return [
-            f"Where and approximately what time did you lose this {cat}?",
-            "Describe any unique marks, scratches, stickers, wallpaper, or personal contents inside/on the item.",
+            f"Describe any unique marks, scratches, stickers or wear on this {cat}.",
+            "What was inside it, attached to it or shown on it, such as contents, a keychain or a wallpaper?",
             "What is the exact brand, model, or colour shade of the item?",
             "Is there any other identifying detail only the true owner would know?",
         ]
@@ -370,13 +386,14 @@ class VLMService:
                 f"found_location='{item.get('location')}', vlm_tags={item.get('vlm_tags')}.\n"
                 f"PRIVATE HIDDEN DETAIL recorded at intake: '{item.get('hidden_detail', 'None')}'\n"
                 f"Claimant Q&A: {json.dumps(qa_pairs)}\n\n"
-                "Compare the claimant's answers carefully against the attached photo (including any printed name, ID/roll number, or unique markings), hidden detail, VLM tags, and found location. "
+                "Compare the claimant's answers carefully against the attached photo (including any printed name, ID/roll number, or unique markings), hidden detail and VLM tags. "
                 "Be strict against generic answers that only repeat the public listing.\n"
                 "First work out the correct answer to each question yourself, only from the photo and the details above, never from the claimant's answers. "
                 "Use null where those do not tell you.\n"
                 "A question whose correct answer is null must not count against the claimant. "
+                "Where and when the item was found is public, so an answer about where or when it was lost must count neither for nor against the claimant. "
                 "Accept different wording, spelling mistakes, short answers and approximate places, dates and colours when the meaning matches. "
-                "Recommend accept only if at least one answer matches a detail that is not in the public listing (description, category, location). "
+                "Recommend accept only if at least one answer matches a detail that is not in the public listing (description, category, location, date). "
                 "Recommend reject only if answers contradict what you can see or know. Otherwise recommend needs_more_review.\n"
                 'Return ONLY a JSON object: {"expected_answers": [<short correct answer or null, one per question, in order>], '
                 '"recommendation": "accept" | "reject" | "needs_more_review", '

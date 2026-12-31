@@ -1,4 +1,7 @@
 """Who may claim an item. Shared by the website and the Telegram bot, so both follow the same rules."""
+import json
+
+from vlm_service import asks_where_or_when
 
 ALREADY_TRIED = (
     "You have already attempted the AI interview for this item. Please claim it by meeting an "
@@ -40,6 +43,25 @@ def unanswered(db, filename: str, email: str) -> dict | None:
         c for c in db.get_claim_verifications(item_filename=filename)
         if _same(c.get("claimant_email"), email) and c.get("recommendation") == "pending" and c.get("admin_decision") == "pending"
     ), None)
+
+
+def open_claim(db, vlm, item: dict, user: dict) -> tuple[int, list[str]]:
+    """The claim to answer and its questions. Continues one that this user opened earlier, with new
+    questions if the old ones asked where or when, which the item's card shows."""
+    opened = unanswered(db, item["filename"], user["email"])
+    if opened:
+        questions = json.loads(opened["questions_json"])
+        if any(asks_where_or_when(q) for q in questions):
+            questions = vlm.generate_verification_questions(item)
+            db.set_claim_questions(opened["id"], questions)
+        return opened["id"], questions
+    questions = vlm.generate_verification_questions(item)
+    return db.create_claim_verification({
+        "item_filename": item["filename"],
+        "claimant_email": user["email"],
+        "claimant_name": user.get("name") or user["email"],
+        "questions": questions,
+    }), questions
 
 
 def block_reason(db, item: dict, user: dict) -> str | None:

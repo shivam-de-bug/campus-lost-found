@@ -440,17 +440,7 @@ class TelegramBotHandler:
             blocked = claims.block_reason(self.db, item, user)
             if blocked:
                 return self._reply(chat_id, f"{html.escape(blocked)}.".replace("..", "."), inline_markup=START_INLINE)
-            opened = claims.unanswered(self.db, fn, linked_email)
-            if opened:
-                claim_id, questions = opened["id"], json.loads(opened["questions_json"])
-            else:
-                questions = self.vlm.generate_verification_questions(item)
-                claim_id = self.db.create_claim_verification({
-                    "item_filename": fn,
-                    "claimant_email": linked_email,
-                    "claimant_name": user.get("name") or linked_email,
-                    "questions": questions,
-                })
+            claim_id, questions = claims.open_claim(self.db, self.vlm, item, user)
             self.db.set_telegram_state(chat_id, {
                 "mode": "verifying",
                 "claim_id": claim_id,
