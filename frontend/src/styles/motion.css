@@ -1,4 +1,4 @@
-/* Motion on the student pages (those with a .page-banner).
+/* Motion on every page with a .page-banner: students, guards and admins.
    Entrances use "backwards" so no transform is left behind once they end:
    a leftover transform would break fixed and sticky elements inside. */
 :root { --ease-out: cubic-bezier(0.22, 1, 0.36, 1); }
@@ -8,6 +8,8 @@
 @keyframes title-in { from { opacity: 0; transform: translateX(-12px); } }
 @keyframes art-in { from { opacity: 0; transform: translateX(20px) scale(0.96); } }
 @keyframes bar-in { from { transform: scaleY(0); } }
+@keyframes grow-x { from { transform: scaleX(0); } }
+@keyframes slide-in { from { opacity: 0; transform: translateX(16px); } }
 @keyframes pane-in { from { opacity: 0; transform: translateX(28px); } }
 @keyframes pane-back { from { opacity: 0; transform: translateX(-20px); } }
 @keyframes bubble-in { from { opacity: 0; transform: translateY(10px) scale(0.94); } }
@@ -37,6 +39,29 @@
 .item-grid > :nth-child(6) { animation-delay: 200ms; }
 .item-grid > :nth-child(7) { animation-delay: 240ms; }
 .item-grid > :nth-child(8) { animation-delay: 280ms; }
+
+/* Guards and admins: lists arrive row by row, charts grow, and an opened case slides in */
+.staff-page :is(.desk-list, .case-list ul, .panels, .tasks ul, .numbers, .cases, .handover, .staff-list section) > * { animation: rise 420ms var(--ease-out) backwards; }
+.staff-page :is(.desk-list, .case-list ul, .panels, .tasks ul, .numbers, .handover, .chart ul, .bar-list) > * { --turn: 0ms; animation-delay: var(--turn); }
+.staff-page :is(.desk-list, .case-list ul, .panels, .tasks ul, .numbers, .handover, .chart ul, .bar-list) > :nth-child(2) { --turn: 45ms; }
+.staff-page :is(.desk-list, .case-list ul, .panels, .tasks ul, .numbers, .chart ul, .bar-list) > :nth-child(3) { --turn: 90ms; }
+.staff-page :is(.desk-list, .case-list ul, .panels, .tasks ul, .numbers, .chart ul, .bar-list) > :nth-child(4) { --turn: 135ms; }
+.staff-page :is(.desk-list, .case-list ul, .numbers, .chart ul, .bar-list) > :nth-child(5) { --turn: 180ms; }
+.staff-page :is(.desk-list, .case-list ul, .numbers, .chart ul, .bar-list) > :nth-child(6) { --turn: 225ms; }
+.staff-page .chart li > span { transform-origin: bottom; animation: bar-in 520ms calc(160ms + var(--turn)) var(--ease-out) backwards; }
+.staff-page .bar-list i { transform-origin: left; animation: grow-x 560ms calc(160ms + var(--turn)) var(--ease-out) backwards; }
+.staff-page .cases > .case-open { animation: slide-in 320ms var(--ease-out) backwards; }
+.staff-page .alerts-empty { animation: appear 320ms ease-out backwards; }
+.staff-page .custom-select-menu { animation: menu-in 180ms var(--ease-out) backwards; }
+.staff-page :is(.desk-row, .case-card, .nav-item, .panel-head > button, .btn-primary, .row-delete) { transition: background-color 200ms ease, color 200ms ease, box-shadow 200ms ease, opacity 200ms ease, transform 160ms var(--ease-out); }
+.staff-page :is(.case-card, .row-delete, .btn-primary):active { transform: scale(0.97); }
+.campus-chat:not(.student-chat) .chat-workspace { animation: appear 320ms ease-out backwards; }
+
+/* Claiming: each step of the window comes in after the other */
+.claim-overlay { animation: appear 200ms ease-out backwards; transition: opacity 160ms ease; }
+.claim-overlay > * { animation: menu-in 260ms var(--ease-out) backwards; transition: transform 160ms ease-in; }
+.claim-overlay.is-closing > * { transform: scale(0.97); }
+.photo-check { animation: rise 360ms var(--ease-out) backwards; }
 
 /* Changing a choice glides instead of switching */
 .category-tiles button, .pill, .filter-chip, .idea-row button, .soft-btn, .line-btn, .share-btn, .chat-starters button, .chat-send, .chat-add, .chat-icon-btn, .chat-back-btn, .chat-thread, .item-save {
@@ -81,7 +106,10 @@
   .student-chat.view-chat .chat-workspace, .student-chat.view-list .chat-workspace { animation: none; }
   .student-chat.view-chat .chat-window-pane { animation: pane-in 280ms var(--ease-out) backwards; }
   .student-chat.view-list .chat-list-pane { animation: pane-back 280ms var(--ease-out) backwards; }
-  .page:has(.student-chat) { overflow-x: clip; }
+  .campus-chat:not(.student-chat) .view-chat .chat-window-pane { animation: pane-in 280ms var(--ease-out) backwards; }
+  .campus-chat:not(.student-chat) .view-list .chat-list-pane { animation: pane-back 280ms var(--ease-out) backwards; }
+  .has-chosen .case-open { animation: pane-in 280ms var(--ease-out) backwards !important; }
+  .page:has(.campus-chat, .cases) { overflow-x: clip; }
   .mobile-more-popover { transform-origin: right bottom; animation: menu-in 200ms var(--ease-out) backwards; }
   .mobile-filter-sheet { animation: sheet-in 320ms var(--ease-out) backwards; }
   .mobile-filter-sheet-backdrop.is-closing > * { transform: translateY(60%); }
@@ -93,6 +121,8 @@
   @keyframes title-in { from { opacity: 0; } }
   @keyframes art-in { from { opacity: 0; } }
   @keyframes bar-in { from { opacity: 0; } }
+  @keyframes grow-x { from { opacity: 0; } }
+  @keyframes slide-in { from { opacity: 0; } }
   @keyframes pane-in { from { opacity: 0; } }
   @keyframes pane-back { from { opacity: 0; } }
   @keyframes bubble-in { from { opacity: 0; } }

@@ -156,7 +156,10 @@ class DatabaseManager:
                 )
             """)
 
-            self._ensure_columns(cursor, "claim_verifications", {"expected_answers_json": "TEXT"})
+            self._ensure_columns(cursor, "claim_verifications", {
+                "expected_answers_json": "TEXT",
+                "owner_confirmed": "INTEGER",  # after seeing the photo: 1 it is theirs, 0 it is not
+            })
 
             # Proactive notifications & audit log
             cursor.execute("""
@@ -628,6 +631,20 @@ class DatabaseManager:
                 SET admin_decision = ?, decided_by = ?, updated_at = ?
                 WHERE id = ?
             """, (decision, admin_email, int(time.time()), claim_id))
+            conn.commit()
+            return cursor.rowcount > 0
+
+    def confirm_claim(self, claim_id, is_mine, claimant_email):
+        """Saves whether the claimant recognised the item in its photo. "No" also closes the claim.
+        Returns False if that was answered already or staff have decided in the meantime."""
+        close = "" if is_mine else ", admin_decision = 'rejected', decided_by = ?"
+        now = int(time.time())
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(f"""
+                UPDATE claim_verifications SET owner_confirmed = ?, updated_at = ?{close}
+                WHERE id = ? AND owner_confirmed IS NULL AND admin_decision IN ('pending', 'auto_approved')
+            """, (int(is_mine), now, *(() if is_mine else (claimant_email,)), claim_id))
             conn.commit()
             return cursor.rowcount > 0
 

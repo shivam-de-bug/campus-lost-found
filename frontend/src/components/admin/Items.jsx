@@ -1,0 +1,78 @@
+import { useState } from "react";
+import CustomSelect from "../CustomSelect";
+import DeskRow, { DeskRowsLoading } from "../guard/DeskRow";
+import ItemFilters from "../guard/ItemFilters";
+import ItemStatus from "./ItemStatus";
+import PageBanner from "../PageBanner";
+import { BoxIcon, TrashIcon } from "../Icons";
+import { matchesFilters, NO_FILTERS } from "../../utils/deskFilters";
+import { daysUntilRemoval, formatDayTime } from "../../utils/deskTime";
+import { formatLocation } from "../../utils/formatLocation";
+
+const STATUSES = [
+  { value: "all", label: "All statuses" }, { value: "held", label: "At the desk" }, { value: "lost", label: "Lost" },
+  { value: "claimed", label: "Handed over" }, { value: "disputed", label: "Disputed" },
+];
+
+export default function Items({ items, loading, tab, onTab, onOpen, onDelete }) {
+  const [now] = useState(() => Date.now() / 1000);
+  const [filters, setFilters] = useState(NO_FILTERS);
+  const [status, setStatus] = useState("all");
+  const statusOf = (i) => i.status || "held";
+  const daysLeft = (i) => (statusOf(i) === "held" ? daysUntilRemoval(i, now) : null);
+  const tabs = {
+    all: ["All", () => true],
+    found: ["Found", (i) => !["lost", "claimed"].includes(statusOf(i))],
+    lost: ["Lost", (i) => statusOf(i) === "lost"],
+    claimed: ["Handed over", (i) => statusOf(i) === "claimed"],
+    leaving: ["Removed soon", (i) => daysLeft(i) !== null],
+  };
+  const locations = Array.from(new Set(items.map((i) => (i.location || "").trim()).filter(Boolean)));
+  const shown = items
+    .filter((i) => tabs[tab][1](i) && (status === "all" || statusOf(i) === status) && matchesFilters(i, filters, [i.reported_by]))
+    .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+  const clear = () => { setFilters(NO_FILTERS); setStatus("all"); onTab("all"); };
+
+  return (
+    <div className="animate-slide-up">
+      <PageBanner scene="admin-items" title="Items" />
+      <div className="pill-row">
+        {Object.entries(tabs).map(([id, [label, test]]) => (
+          <button key={id} type="button" className="pill" aria-pressed={tab === id} onClick={() => onTab(id)}>{label} ({items.filter(test).length})</button>
+        ))}
+      </div>
+      <ItemFilters filters={filters} onChange={setFilters} locations={locations} placeholder="Search item, place or reporter" activeCount={status === "all" ? 0 : 1}>
+        <CustomSelect value={status} onChange={setStatus} options={STATUSES} />
+      </ItemFilters>
+      {loading && items.length === 0 ? <DeskRowsLoading /> : shown.length === 0 ? (
+        <div className="alerts-empty">
+          <BoxIcon size={28} />
+          <p>{items.length ? "Nothing matches your search" : "No items yet"}</p>
+          {items.length > 0 && <button type="button" className="line-btn" onClick={clear}>Clear filters</button>}
+        </div>
+      ) : (
+        <ul className="card desk-list">
+          {shown.map((item) => {
+            const left = daysLeft(item);
+            return (
+              <DeskRow
+                key={item.filename}
+                filename={item.filename}
+                title={item.description || item.category || "Unnamed item"}
+                onOpen={() => onOpen(item)}
+                side={<>
+                  <ItemStatus status={item.status} />
+                  <button type="button" className="row-delete" aria-label={`Delete ${item.description || "item"}`} onClick={() => onDelete(item)}><TrashIcon size={18} /></button>
+                </>}
+              >
+                <p>{[formatLocation(item.location) || "Campus", item.category || "Others", item.timestamp && formatDayTime(item.timestamp)].filter(Boolean).join(" · ")}</p>
+                <p>Reported by {item.reported_by || "anonymous"}</p>
+                {left !== null && <p className="desk-note warn">{left > 0 ? `Removed in ${left} ${left === 1 ? "day" : "days"}` : "Due to be removed"}</p>}
+              </DeskRow>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}

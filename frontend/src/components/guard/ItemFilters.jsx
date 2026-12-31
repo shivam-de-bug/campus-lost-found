@@ -2,9 +2,8 @@ import { useState } from "react";
 import CustomSelect from "../CustomSelect";
 import { useLanguage } from "../LanguageContext";
 import { SearchIcon, SlidersIcon } from "../Icons";
+import { CATEGORIES } from "../../utils/deskFilters";
 import { formatLocation } from "../../utils/formatLocation";
-
-const CATEGORIES = ["Electronics", "Bottles", "ID Cards", "Bags", "Books", "Accessories", "Others"];
 
 // Search with category and place. On phones the two lists open with the filter button.
 // `filters` is { query, category, location }; children are extra lists.

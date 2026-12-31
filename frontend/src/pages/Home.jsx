@@ -1196,8 +1196,10 @@ export default function Home() {
       {verifyItem && (
         <ClaimVerifyModal
           item={verifyItem}
-          onClose={() => closeSmoothly(".modal-overlay", () => setVerifyItem(null))}
+          onClose={() => closeSmoothly(".claim-overlay", () => setVerifyItem(null))}
           onSubmitted={loadFoundItems}
+          onBrowse={() => { setVerifyItem(null); setActiveTab("home"); }}
+          onReportLost={() => { setVerifyItem(null); setReportMode("lost"); setActiveTab("report"); }}
         />
       )}
 

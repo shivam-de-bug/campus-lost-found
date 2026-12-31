@@ -32,7 +32,8 @@ const newDraft = (threadId, body, user, role) => ({
   sender_email: user.email, sender_name: user.name, sender_role: user.role || role,
 });
 
-export default function CampusChat({ portalRole = "" }) {
+// `openWith` is { email, name } of someone to write to straight away (staff only).
+export default function CampusChat({ portalRole = "", openWith = null }) {
   const toast = useToast();
   const { lang, t, tx, translateBatch } = useLanguage();
   const currentUser = API.getCurrentUser() || { email: "anonymous" };
@@ -105,7 +106,11 @@ export default function CampusChat({ portalRole = "" }) {
       const d = await API.getChatThreads();
       const threads = d.threads || [];
       rememberThreads(threads);
-      setChatThreads(threads);
+      // An open chat without messages is not on the server yet, but it still needs its name
+      setChatThreads((prev) => [
+        ...prev.filter((t) => t.thread_id === activeThreadRef.current && !threads.some((s) => s.thread_id === t.thread_id)),
+        ...threads,
+      ]);
       setThreadsReady(true);
       // Fetch the chats most likely to be opened, so that opening one needs no waiting
       threads.slice(0, PRELOAD_CHATS).forEach((thread) => {
@@ -153,6 +158,10 @@ export default function CampusChat({ portalRole = "" }) {
     setUserSearch("");
     selectThread(tid);
   };
+
+  useEffect(() => {
+    if (openWith) startChatWithUser(openWith);
+  }, []);
 
   useEffect(() => {
     if (!activeThread) return;

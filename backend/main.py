@@ -203,6 +203,12 @@ def _serve_photo(directory: str, folder: str, filename: str, expires, sig):
         if not raw:
             raise HTTPException(status_code=404, detail="Photo not found")
         return FileResponse(raw, headers={"Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff"})
+    if folder == "found_items" and photos.is_valid(SECRET_KEY, f"clean/{folder}", filename, expires, sig):
+        raw = photos.safe_file(FOUND_RAW_DIR, filename) or photos.safe_file(directory, filename)
+        clean = photos.clean_copy(raw) if raw else None
+        if clean is None:
+            raise HTTPException(status_code=404, detail="Photo not found")
+        return Response(clean, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
     original = photos.is_valid(SECRET_KEY, folder, filename, expires, sig) or photos.is_valid(SECRET_KEY, f"unedited/{folder}", filename, expires, sig)
     if not original and not photos.is_valid(SECRET_KEY, f"blurred/{folder}", filename, expires, sig):
         raise HTTPException(status_code=401, detail="Sign in to see this photo")
@@ -290,6 +296,10 @@ class ClaimStartRequest(BaseModel):
 
 class ClaimSubmitRequest(BaseModel):
     answers: List[str]
+
+
+class ClaimConfirmRequest(BaseModel):
+    is_mine: bool
 
 
 class ClaimDecisionRequest(BaseModel):
@@ -1178,11 +1188,23 @@ def all_found(viewer: dict = Depends(get_current_user)):
 # ======================================================================
 # Agentic Claim Verification Endpoints (Section 4.5)
 # ======================================================================
+def _photo_check(item: dict, confirmed: bool) -> dict:
+    """What the page needs to ask a student who passed whether the item is theirs."""
+    return {
+        "check_photo": True,
+        "confirmed": confirmed,
+        "photo_links": {name: photos.clean_path(SECRET_KEY, name) for name in photos.photo_names(item)[:1]},
+    }
+
+
 @app.post("/api/claims/start")
 def start_claim_verification(req: ClaimStartRequest, user: dict = Depends(get_current_user)):
     item = db.get_item_by_filename(req.item_filename)
     if not item:
         raise HTTPException(status_code=404, detail="Item not found")
+    done = claims.passed_claim(db, item, user["email"])
+    if done:
+        return {"claim_id": done["id"], "questions": [], "item_filename": req.item_filename, **_photo_check(item, bool(done["owner_confirmed"]))}
     blocked = claims.block_reason(db, item, user)
     if blocked:
         raise HTTPException(status_code=403, detail=blocked)
@@ -1220,18 +1242,38 @@ def submit_claim_answers(claim_id: int, req: ClaimSubmitRequest, background: Bac
 
     contested = claims.is_contested(item)
     auto_approved = claims.settle(db, notifier, claim_id, item, user, eval_res)
-    if auto_approved:
+    check = {"check_photo": False, "photo_links": {}}
+    if claims.passed(item, eval_res["recommendation"]):
+        check = _photo_check(item, False)
         notifier.notify_user(
             user_email=claim["claimant_email"],
+            title=claims.CHECK_PHOTO_TITLE,
+            message=claims.check_photo_message(item),
+            found_filename=claim["item_filename"],
+        )
+    return {"claim_id": claim_id, "auto_approved": auto_approved, "contested": contested, **check, **claims.without_answers(eval_res)}
+
+
+@app.post("/api/claims/{claim_id}/confirm")
+def confirm_claim(claim_id: int, req: ClaimConfirmRequest, background: BackgroundTasks, user: dict = Depends(get_current_user)):
+    """The claimant has seen the photo and says whether the item is theirs."""
+    claim = db.get_claim_verification(claim_id)
+    if not claim or claim["claimant_email"] != user["email"]:
+        raise HTTPException(status_code=404, detail="Claim not found")
+    item = db.get_item_by_filename(claim["item_filename"])
+    if not item or not claims.passed(item, claim["recommendation"]):
+        raise HTTPException(status_code=409, detail="This claim is now with a guard. Please visit the Security Desk")
+    if not db.confirm_claim(claim_id, req.is_mine, user["email"]):
+        raise HTTPException(status_code=409, detail="You already answered this, or a guard has decided the claim")
+    if req.is_mine:
+        notifier.notify_user(
+            user_email=user["email"],
             title=claims.APPROVED_TITLE,
             message=claims.approved_message(item),
             found_filename=claim["item_filename"],
         )
-
-    # An approved claimant may check the photo against their item.
-    names = photos.photo_names(item)[:1] if auto_approved else []
-    photo_links = {name: photos.signed_path(SECRET_KEY, name) for name in names}
-    return {"claim_id": claim_id, "auto_approved": auto_approved, "contested": contested, "photo_links": photo_links, **claims.without_answers(eval_res)}
+    background.add_task(storage.upload_data, BASE_DIR)
+    return {"is_mine": req.is_mine}
 
 
 @app.get("/api/claims")

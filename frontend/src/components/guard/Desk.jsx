@@ -1,5 +1,5 @@
 import { useState } from "react";
-import DeskRow from "./DeskRow";
+import DeskRow, { DeskRowsLoading } from "./DeskRow";
 import ItemFilters from "./ItemFilters";
 import PageBanner from "../PageBanner";
 import { LanguageToggle, useLanguage } from "../LanguageContext";
@@ -23,11 +23,7 @@ export default function Desk({ items, waitingFor, loading, filters, onFilters, l
       <ItemFilters filters={filters} onChange={onFilters} locations={locations} placeholder={t("searchDesk")} />
       <div className="desk-add-phone">{addButton}</div>
 
-      {loading && items.length === 0 ? (
-        <div className="card desk-list" aria-hidden="true">
-          {[1, 2, 3, 4, 5].map((i) => <div key={i} className="desk-row"><span className="skeleton desk-photo"></span><div className="desk-row-text"><span className="skeleton skeleton-text"></span><span className="skeleton skeleton-text-sm"></span></div></div>)}
-        </div>
-      ) : shown.length === 0 ? (
+      {loading && items.length === 0 ? <DeskRowsLoading /> : shown.length === 0 ? (
         <div className="alerts-empty">
           <BoxIcon size={28} />
           <p>{held.length ? t("nothingMatches") : t("emptyDesk")}</p>

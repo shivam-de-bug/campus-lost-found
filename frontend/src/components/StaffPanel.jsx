@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import PageBanner from "./PageBanner";
 import API from "../api/apiClient";
+import { closeSmoothly } from "../utils/motion";
 import ConfirmModal from "./ConfirmModal";
 import { useToast } from "./ToastContext";
 
@@ -133,7 +134,7 @@ export default function StaffPanel() {
           message={`${removing.email} will be signed out and lose ${ROLE_LABEL[removing.role].toLowerCase()} access right away. Items they reported stay.`}
           confirmLabel="Remove"
           danger
-          onCancel={() => setRemoving(null)}
+          onCancel={() => closeSmoothly(".modal-overlay", () => setRemoving(null))}
           onConfirm={() => remove(removing)}
         />
       )}

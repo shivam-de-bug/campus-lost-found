@@ -15,13 +15,10 @@ export default function WaitingLongest({ items, onOpen }) {
     .sort((a, b) => a.timestamp - b.timestamp);
 
   return (
-    <div className="card">
-      <div className="card-body" style={{ padding: "var(--space-6)" }}>
-        <div className="section-header mb-5">
-          <i className="fas fa-hourglass-half text-primary"></i><h3 style={{ fontSize: "1rem" }}>Waiting longest at the desk</h3>
-        </div>
+    <section className="card panel">
+      <div className="panel-head"><h3>Waiting longest at the desk</h3></div>
         {waiting.length === 0 ? (
-          <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", margin: 0 }}>No unclaimed items at the desk.</p>
+          <p className="panel-empty">No unclaimed items at the desk.</p>
         ) : (
           <ul className="waiting-list">
             {waiting.slice(0, SHOWN).map((item) => {
@@ -45,7 +42,6 @@ export default function WaitingLongest({ items, onOpen }) {
             })}
           </ul>
         )}
-      </div>
-    </div>
+    </section>
   );
 }

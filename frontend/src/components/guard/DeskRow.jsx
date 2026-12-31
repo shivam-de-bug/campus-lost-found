@@ -14,3 +14,11 @@ export default function DeskRow({ filename, title, onOpen, children, side, ...re
     </li>
   );
 }
+
+export function DeskRowsLoading() {
+  return (
+    <div className="card desk-list" aria-hidden="true">
+      {[1, 2, 3, 4, 5].map((i) => <div key={i} className="desk-row"><span className="skeleton desk-photo"></span><div className="desk-row-text"><span className="skeleton skeleton-text"></span><span className="skeleton skeleton-text-sm"></span></div></div>)}
+    </div>
+  );
+}

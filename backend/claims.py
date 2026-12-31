@@ -82,6 +82,20 @@ def is_contested(item: dict) -> bool:
     return item.get("status") == "claimed" or bool(item.get("claimed_at"))
 
 
+def passed(item: dict, recommendation: str) -> bool:
+    """The AI believes the claimant, so they may see the clear photo and say if the item is theirs."""
+    return recommendation == "accept" and not is_contested(item)
+
+
+def passed_claim(db, item: dict, email: str) -> dict | None:
+    """This user's claim that passed and is still open, to continue where they left off."""
+    return next((
+        c for c in db.get_claim_verifications(item_filename=item["filename"])
+        if _same(c.get("claimant_email"), email) and passed(item, c.get("recommendation"))
+        and c.get("owner_confirmed") != 0 and c.get("admin_decision") in ("pending", "auto_approved")
+    ), None)
+
+
 def is_sure(eval_res: dict) -> bool:
     return eval_res["recommendation"] == "accept" and float(eval_res["confidence"]) >= 0.90
 
@@ -97,6 +111,14 @@ def settle(db, notifier, claim_id: int, item: dict, user: dict, eval_res: dict) 
         return False
     db.decide_claim(claim_id, "auto_approved", "ai_agent_90_gate")
     return True
+
+
+CHECK_PHOTO_TITLE = "Is this your item?"
+
+
+def check_photo_message(item: dict) -> str:
+    return (f"Your answers for '{item_name(item)}' match. Open the item and tap Claim to see its "
+            "photo and tell us if it is yours.")
 
 
 APPROVED_TITLE = "Claim Approved (Ready for Handover)"

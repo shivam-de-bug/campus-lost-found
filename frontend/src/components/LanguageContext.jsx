@@ -68,6 +68,8 @@ const DICTIONARY = {
     itemDetails: "Item details",
     claimedBy: "Claimed by",
     disputeHelp: "More than one person says this is theirs, or a handover was questioned. Check who the owner is, then hand it over.",
+    photoIsTheirs: "Saw the photo and said it is theirs",
+    photoNotTheirs: "Saw the photo and said it is not theirs",
     approveClaim: "Approve claim",
     rejectClaim: "Reject",
     resolveDispute: "Resolve dispute",
@@ -143,6 +145,8 @@ const DICTIONARY = {
     itemDetails: "Item ki details",
     claimedBy: "Claim kiya:",
     disputeHelp: "Ek se zyada log ise apna bata rahe hain, ya handover par sawaal hai. Pehle sahi owner check karein, phir item dein.",
+    photoIsTheirs: "Photo dekhkar kaha ki item unka hai",
+    photoNotTheirs: "Photo dekhkar kaha ki item unka nahi hai",
     approveClaim: "Claim approve karein",
     rejectClaim: "Reject karein",
     resolveDispute: "Dispute resolve karein",
@@ -234,6 +238,13 @@ export function LanguageProvider({ children }) {
       {children}
     </LanguageContext.Provider>
   );
+}
+
+// Keeps a page in English even when Hinglish is chosen
+export function EnglishOnly({ children }) {
+  const language = useContext(LanguageContext);
+  const english = { ...language, lang: "en", t: (key) => DICTIONARY.en[key] || key, tx: (text) => text };
+  return <LanguageContext.Provider value={english}>{children}</LanguageContext.Provider>;
 }
 
 export function useLanguage() {

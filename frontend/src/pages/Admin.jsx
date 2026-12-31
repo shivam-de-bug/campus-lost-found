@@ -1,1417 +1,170 @@
 import { useState, useEffect, useMemo } from "react";
-import { createPortal } from "react-dom";
-import { Link, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import API from "../api/apiClient";
-import { formatLocation } from "../utils/formatLocation";
 import { useToast } from "../components/ToastContext";
+import { EnglishOnly } from "../components/LanguageContext";
+import Header from "../components/Header";
 import Sidebar from "../components/Sidebar";
-import CustomSelect from "../components/CustomSelect";
-import PageBanner from "../components/PageBanner";
 import CampusChat from "../components/CampusChat";
+import StaffAlerts from "../components/StaffAlerts";
 import StaffPanel from "../components/StaffPanel";
-import WaitingLongest from "../components/WaitingLongest";
-import ClaimAnswers from "../components/ClaimAnswers";
-import { aiVerdict, isAnswered, itemName } from "../utils/claimStatus";
-import useFreshClaims from "../utils/useFreshClaims";
 import ItemOverviewModal from "../components/ItemOverviewModal";
 import ConfirmModal from "../components/ConfirmModal";
-import {
-  BoxIcon,
-  UsersIcon,
-  GavelIcon,
-  CheckCircleIcon,
-  TrendingUpIcon,
-  ClockIcon,
-  BoltIcon,
-  FileTextIcon,
-  DownloadIcon,
-  TrashIcon,
-  UndoIcon,
-  ShieldCheckIcon,
-} from "../components/Icons";
+import Claims from "../components/guard/Claims";
+import Dashboard from "../components/admin/Dashboard";
+import Items from "../components/admin/Items";
+import Trends from "../components/admin/Trends";
+import Reports from "../components/admin/Reports";
+import ResetData from "../components/admin/ResetData";
+import { BellIcon, BoxIcon, ChatIcon, DashboardIcon, FileTextIcon, ShieldCheckIcon, TrendingUpIcon, UsersIcon } from "../components/Icons";
+import { isAnswered, isPending } from "../utils/claimStatus";
+import { downloadCsv, reportRows } from "../utils/csvReports";
+import { closeSmoothly } from "../utils/motion";
+import useFreshClaims from "../utils/useFreshClaims";
+import useStaffAlerts from "../utils/useStaffAlerts";
+
+const EVERYTHING = { category: "All", location: "All", days: "all" };
+const READY_REPORTS = [
+  { id: 1, name: "Campus inventory", type: "inventory", ...EVERYTHING },
+  { id: 2, name: "Items handed over", type: "recovery", ...EVERYTHING },
+  { id: 3, name: "Claims and disputes", type: "claims", ...EVERYTHING },
+];
 
 export default function Admin() {
-  const navigate = useNavigate();
   const toast = useToast();
-  const [activeSection, setActiveSection] = useState("dashboard");
+  const navigate = useNavigate();
+  const { state: asked } = useLocation();
+  const [section, setSection] = useState(asked?.tab || "dashboard");
+  const [alerts, setAlerts, unreadAlerts] = useStaffAlerts();
   const [items, setItems] = useState([]);
+  const [erased, setErased] = useState([]); // only their text is left
   const [users, setUsers] = useState([]);
   const [claims, setClaims] = useState([]);
-  const [analyticsData, setAnalyticsData] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [stats, setStats] = useState({ total: 0, held: 0, claimed: 0, disputed: 0, activeUsers: 0, matchRate: 92 });
-
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [dateRangeDays, setDateRangeDays] = useState("30");
-  const [inventoryTab, setInventoryTab] = useState("all");
-  const [categoryFilter, setCategoryFilter] = useState("All");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedDispute, setSelectedDispute] = useState(null);
-  const [archivedItems, setArchivedItems] = useState([]);
-  const [disputeTab, setDisputeTab] = useState("all");
-  const [inspectorCase, setInspectorCase] = useState(null);
+  const [qrTags, setQrTags] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState("");
+  const [period, setPeriod] = useState("30");
+  const [itemsTab, setItemsTab] = useState("all");
+  const [claimsTab, setClaimsTab] = useState("waiting");
+  const [chatWith, setChatWith] = useState(null);
+  const [reports, setReports] = useState(READY_REPORTS);
   const [detailItem, setDetailItem] = useState(null);
-  const [expandedClaimId, setExpandedClaimId] = useState(null);
-  const [resolutionClaimant, setResolutionClaimant] = useState("");
-  const [resolutionRoll, setResolutionRoll] = useState("");
-  const [actionLoading, setActionLoading] = useState(false);
-  const [confirmState, setConfirmState] = useState(null);
-  const [resetPhrase, setResetPhrase] = useState("");
+  const [deleting, setDeleting] = useState(null);
 
-  const [reportType, setReportType] = useState("Inventory Report");
-  const [reportCat, setReportCat] = useState("All");
-  const [reportLoc, setReportLoc] = useState("All");
-  const [generatedReports, setGeneratedReports] = useState([
-    { id: 1, name: "Campus Inventory Summary", type: "Inventory", range: "Last 30 Days", by: "Admin", status: "Ready" },
-    { id: 2, name: "Recovery & Handover Log", type: "Recovery", range: "Last 30 Days", by: "Security Desk", status: "Ready" },
-    { id: 3, name: "Disputes & Claims Audit", type: "Disputes", range: "Last 30 Days", by: "Admin", status: "Ready" },
-  ]);
+  useEffect(() => { window.scrollTo(0, 0); }, [section]);
+  useFreshClaims(setClaims);
 
-  const categoryBreakdown = useMemo(() => {
-    const counts = {};
-    items.forEach((it) => {
-      const cat = (it.category || "Others").trim();
-      counts[cat] = (counts[cat] || 0) + 1;
-    });
-    const colors = ["#047857", "#14b8a6", "#0d9488", "#2dd4bf", "#5f6b7a", "#94a3b8"];
-    const total = items.length || 1;
-    let offset = 0;
-    return Object.entries(counts)
-      .sort((a, b) => b[1] - a[1])
-      .map(([label, count], idx) => {
-        const pct = Math.round((count / total) * 100);
-        const seg = { label, count, pct, color: colors[idx % colors.length], dash: `${pct} 100`, offset: -offset };
-        offset += pct;
-        return seg;
-      });
-  }, [items]);
-
-  // Trend series follows the dashboard date-range selector.
-  // Up to 14 days: one point per day. Longer ranges: one point per week.
-  const trendSeries = useMemo(() => {
-    const today = new Date();
-    const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-    const dayAt = (offset) => new Date(todayStart.getFullYear(), todayStart.getMonth(), todayStart.getDate() + offset);
-
-    let days = Number(dateRangeDays) || 30;
-    if (dateRangeDays === "all") {
-      const earliest = items.reduce((min, it) => (it.timestamp && it.timestamp < min ? it.timestamp : min), Infinity);
-      days = Number.isFinite(earliest)
-        ? Math.min(365, Math.max(7, Math.ceil((todayStart.getTime() / 1000 - earliest) / 86400) + 1))
-        : 7;
-    }
-
-    const bucket = days <= 14 ? 1 : 7;
-    const points = Math.ceil(days / bucket);
-    const series = [];
-    for (let i = 0; i < points; i++) {
-      const startOffset = -(days - 1) + i * bucket;
-      const startSec = dayAt(startOffset).getTime() / 1000;
-      const endSec = dayAt(startOffset + bucket).getTime() / 1000;
-      const label = dayAt(startOffset).toLocaleDateString([], { month: "short", day: "numeric" });
-      const inBucket = (it) => (it.timestamp || 0) >= startSec && (it.timestamp || 0) < endSec;
-      const reported = items.filter(inBucket).length;
-      const recovered = items.filter((it) => it.status === "claimed" && inBucket(it)).length;
-      series.push({ label, reported, recovered });
-    }
-    return series;
-  }, [items, dateRangeDays]);
-
-  const exportCsv = (filename, rows) => {
-    const csv = rows.map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const handleDownloadSystemReport = (title) => {
-    const kind = (title || "").toLowerCase();
-    // Erased items live on only as text records, and only these reports use them.
-    const known = new Set(items.map((i) => i.filename));
-    const erasedItems = archivedItems.filter((i) => !known.has(i.filename)).map((i) => ({ ...i, status: i.status === "unclaimed" ? "unclaimed (removed)" : "claimed" }));
-    const baseFiltered = [...items, ...erasedItems].filter((i) =>
-      (reportCat === "All" || (i.category || "Others") === reportCat) &&
-      (reportLoc === "All" || (i.location || "").toLowerCase() === reportLoc.toLowerCase())
-    );
-
-    let rows = [];
-    let count = 0;
-
-    if (kind.includes("recovery") || kind.includes("handover")) {
-      const handedOver = baseFiltered.filter((i) => i.status === "claimed" || i.status === "resolved");
-      count = handedOver.length;
-      rows = [
-        ["Filename", "Description", "Category", "Location", "Status", "Claimed By", "Claimant Name", "Handed Over By", "Handed Over At", "Logged Date"],
-        ...handedOver.map((i) => [
-          i.filename,
-          i.description || "",
-          i.category || "Others",
-          i.location || "",
-          i.status || "claimed",
-          i.claimed_by || "",
-          i.claimed_by_name || "",
-          i.handed_over_by || "",
-          i.claimed_at ? new Date(i.claimed_at * 1000).toLocaleString() : "",
-          i.timestamp ? new Date(i.timestamp * 1000).toLocaleString() : "",
-        ]),
-      ];
-    } else if (kind.includes("dispute") || kind.includes("claim")) {
-      const disputedRows = baseFiltered
-        .filter((i) => i.status === "disputed")
-        .map((i) => [
-          "Dispute Raised",
-          i.filename,
-          i.description || "",
-          i.claimed_by_name || "",
-          i.reported_by || "",
-          "N/A",
-          "DISPUTED",
-          `${i.category || "Others"} · ${i.location || ""}`,
-          i.timestamp ? new Date(i.timestamp * 1000).toLocaleString() : "",
-        ]);
-
-      const claimRows = claims.map((c) => [
-        "Claim History",
-        c.item_filename || "",
-        "",
-        c.claimant_name || "",
-        c.claimant_email || "",
-        aiVerdict(c).label.replace("AI: ", ""),
-        String(c.admin_decision || "pending").toUpperCase(),
-        c.reasoning || "",
-        c.created_at ? new Date(c.created_at * 1000).toLocaleString() : "",
-      ]);
-
-      count = disputedRows.length + claimRows.length;
-      rows = [
-        ["Record Type", "Item Filename", "Description", "Person Name", "Email", "AI Verdict", "Status / Admin Decision", "Details / Location", "Date"],
-        ...disputedRows,
-        ...claimRows,
-      ];
-    } else if (kind.includes("lost")) {
-      const lostOnly = baseFiltered.filter((i) => i.status === "lost");
-      count = lostOnly.length;
-      rows = [
-        ["Filename", "Description", "Category", "Location", "Status", "Reported By", "Contact", "Date"],
-        ...lostOnly.map((i) => [
-          i.filename,
-          i.description || "",
-          i.category || "Others",
-          i.location || "",
-          i.status || "lost",
-          i.reported_by || "anonymous",
-          i.contact || "",
-          i.timestamp ? new Date(i.timestamp * 1000).toLocaleString() : "",
-        ]),
-      ];
-    } else {
-      count = baseFiltered.length;
-      rows = [
-        ["Filename", "Description", "Category", "Location", "Status", "Reported By", "Contact", "Date"],
-        ...baseFiltered.map((i) => [
-          i.filename,
-          i.description || "",
-          i.category || "Others",
-          i.location || "",
-          i.status || "held",
-          i.reported_by || "anonymous",
-          i.contact || "",
-          i.timestamp ? new Date(i.timestamp * 1000).toLocaleString() : "",
-        ]),
-      ];
-    }
-
-    exportCsv(`${title.toLowerCase().replace(/[^a-z0-9]+/g, "_")}.csv`, rows);
-    toast.success(`Downloaded ${title} (${count} records)`);
-  };
-
-  const hotspots = useMemo(() => {
-    const locCounts = {};
-    items.forEach(item => {
-      if (item.location) {
-        const loc = item.location.trim().toLowerCase();
-        locCounts[loc] = (locCounts[loc] || 0) + 1;
-      }
-    });
-    return Object.entries(locCounts)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 5)
-      .map(([loc, count]) => ({
-        location: loc.charAt(0).toUpperCase() + loc.slice(1),
-        count,
-        percentage: items.length > 0 ? Math.round((count / items.length) * 100) : 0
-      }));
-  }, [items]);
-
-  const handleResetSiteData = async () => {
-    setActionLoading(true);
-    try {
-      await API.resetSiteData();
-      toast.success("All site data cleared! Fresh start ready.");
-      setResetPhrase("");
-      loadDashboardData();
-    } catch (err) {
-      toast.error(err.message);
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  useEffect(() => { loadDashboardData(); }, []);
-
-  useFreshClaims((fresh) => {
-    setClaims(fresh);
-    // The open case is a copy, so it needs the new answers too
-    setInspectorCase((open) =>
-      open?.kind === "claim" ? { ...open, data: fresh.find((c) => c.id === open.data.id) || open.data } : open);
-  });
-
-  const loadDashboardData = async () => {
+  const load = async () => {
     setLoading(true);
-    try {
-      const itemsData = await API.getAllFound();
-      const allItems = itemsData.items || [];
-      setItems(allItems);
-      let usersList = [];
-      try {
-        const usersData = await API.getUsers();
-        usersList = usersData.users || [];
-        setUsers(usersList);
-      } catch (err) { console.error("Could not load users:", err); }
-      try {
-        const claimsRes = await API.getClaims();
-        setClaims(claimsRes.claims || []);
-      } catch (err) { console.error("Could not load claims:", err); }
-      try {
-        const archiveRes = await API.getItemArchive();
-        setArchivedItems(archiveRes.items || []);
-      } catch (err) { console.error("Could not load the archive of erased items:", err); }
-      try {
-        const analyticsRes = await API.getAnalytics();
-        setAnalyticsData(analyticsRes);
-      } catch (err) { console.error("Could not load analytics:", err); }
-      setStats({
-        total: allItems.length,
-        held: allItems.filter(i => i.status === "held" || !i.status).length,
-        claimed: allItems.filter(i => i.status === "claimed").length,
-        disputed: allItems.filter(i => i.status === "disputed").length,
-        activeUsers: usersList.length,
-        matchRate: 92,
-      });
-    } catch (error) { console.error("Error loading admin dashboard:", error); }
-    finally { setLoading(false); }
+    const part = (request, use) => request.then(use).catch((err) => console.error("Could not load part of the admin page:", err));
+    await Promise.all([
+      part(API.getAllFound(), (d) => setItems(d.items || [])),
+      part(API.getItemArchive(), (d) => setErased(d.items || [])),
+      part(API.getUsers(), (d) => setUsers(d.users || [])),
+      part(API.getClaims(), (d) => setClaims(d.claims || [])),
+      part(API.getAnalytics(), (d) => setQrTags(d.summary?.registered_belongings ?? 0)),
+    ]);
+    setLoading(false);
   };
 
-  const handleUpdateStatus = async (filename, newStatus, claimant = null, roll = null) => {
-    setActionLoading(true);
-    try {
-      await API.updateItemStatus(filename, newStatus, roll, claimant);
-      toast.success(`Item status updated to ${newStatus.toUpperCase()}`);
-      loadDashboardData();
-    } catch (error) { toast.error("Error updating status: " + error.message); }
-    finally { setActionLoading(false); }
+  useEffect(() => { load(); }, []);
+
+  // Every item ever reported, including those erased since
+  const records = useMemo(() => {
+    const known = new Set(items.map((i) => i.filename));
+    return [...items, ...erased.filter((i) => !known.has(i.filename)).map((i) => ({ ...i, status: i.status === "unclaimed" ? "unclaimed (removed)" : "claimed" }))];
+  }, [items, erased]);
+  const locations = useMemo(() => Array.from(new Set(items.map((i) => (i.location || "").trim()).filter(Boolean))), [items]);
+  const waiting = claims.filter((c) => isPending(c) && isAnswered(c)).length + items.filter((i) => i.status === "disputed").length;
+
+  const go = (id) => { setSection(id); setItemsTab("all"); setClaimsTab("waiting"); setChatWith(null); };
+
+  useEffect(() => {
+    // The page asked for is open now; a reload should start on the dashboard again
+    if (asked) navigate("/admin", { replace: true, state: null });
+  }, [asked, navigate]);
+
+  const download = (report) => {
+    const rows = reportRows(report.type, report, records, claims);
+    downloadCsv(report.name, rows);
+    toast.success(`Downloaded ${report.name} (${rows.length - 1} records)`);
+  };
+  const createReport = (report) => {
+    const made = { ...report, id: Date.now() };
+    setReports((all) => [made, ...all]);
+    download(made);
   };
 
-  const handleDeleteItem = (filename) => {
-    setConfirmState({
-      title: "Delete this item?",
-      message: "This permanently deletes the item and rebuilds the AI index. It cannot be undone.",
-      confirmLabel: "Delete Item",
-      danger: true,
-      onConfirm: () => performDeleteItem(filename),
-    });
-  };
-
-  const performDeleteItem = async (filename) => {
-    setActionLoading(true);
+  const deleteItem = async ({ filename }) => {
+    setDeleting(null);
+    setBusy("Deleting the item…");
     try {
       await API.deleteItem(filename);
-      toast.success("Item deleted and AI index rebuilt!");
-      loadDashboardData();
-    } catch (error) { toast.error("Error deleting item: " + error.message); }
-    finally { setActionLoading(false); }
+      toast.success("Item deleted");
+      load();
+    } catch (err) {
+      toast.error("Error deleting item: " + err.message);
+    } finally { setBusy(""); }
   };
 
-  const handleResolveDispute = async (e) => {
-    e.preventDefault();
-    if (!selectedDispute) return;
-    setActionLoading(true);
+  const resetData = async () => {
+    setBusy("Deleting all data…");
     try {
-      await API.updateItemStatus(selectedDispute.filename, "claimed", resolutionRoll || "DISPUTE_RESOLVED", resolutionClaimant || "Dispute Resolver");
-      toast.success("Dispute resolved and item marked as Claimed!");
-      setSelectedDispute(null);
-      setResolutionClaimant("");
-      setResolutionRoll("");
-      loadDashboardData();
-    } catch (error) { toast.error("Error resolving dispute: " + error.message); }
-    finally { setActionLoading(false); }
+      await API.resetSiteData();
+      toast.success("All data deleted");
+      load();
+      return true;
+    } catch (err) {
+      toast.error(err.message);
+      return false;
+    } finally { setBusy(""); }
   };
 
-  const handleDecideClaim = async (claimId, decision) => {
-    setActionLoading(true);
-    try {
-      await API.decideClaim(claimId, decision);
-      toast.success(`Claim ${decision.toUpperCase()}!`);
-      loadDashboardData();
-    } catch (error) {
-      toast.error("Error recording claim decision: " + error.message);
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const handleLogout = () => { API.logout(); navigate("/login"); };
-
-  const foundCount = items.filter(i => i.status !== "lost").length;
-  const lostCount = items.filter(i => i.status === "lost").length;
-  const uniqueLocations = useMemo(() => Array.from(new Set(items.map(i => (i.location || "").trim()).filter(Boolean))), [items]);
-
-  const filteredItems = items.filter(item => {
-    const tabOk =
-      inventoryTab === "all" ||
-      (inventoryTab === "found" && item.status !== "lost" && item.status !== "claimed") ||
-      (inventoryTab === "lost" && item.status === "lost") ||
-      (inventoryTab === "claimed" && item.status === "claimed");
-    const catOk = categoryFilter === "All" || (item.category || "Others").toLowerCase() === categoryFilter.toLowerCase();
-    const matchesStatus = statusFilter === "all" || (item.status || "held") === statusFilter;
-    const matchesSearch =
-      (item.description || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (item.location || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
-      (item.category || "").toLowerCase().includes(searchQuery.toLowerCase());
-    return tabOk && catOk && matchesStatus && matchesSearch;
-  });
-
-  const disputedItems = items.filter(item => item.status === "disputed");
-
-  // The open case. Shown beside the list on laptops and under the tapped case on phones.
-  const caseDetails = !inspectorCase ? null : inspectorCase.kind === "dispute" ? (
-      <div className="space-y-4">
-        <div className="flex items-center gap-3">
-          <img src={API.getImageUrl(inspectorCase.data.filename)} alt="" style={{ width: 64, height: 64, borderRadius: 12, objectFit: "cover", border: "1px solid var(--border)" }}
-            onError={(e) => { e.target.src = "/placeholder.svg"; }} />
-          <div>
-            <span className="badge badge-danger mb-1">Disputed</span>
-            <h4 style={{ margin: 0, fontSize: "0.95rem" }}>{inspectorCase.data.description || "Item"}</h4>
-            <p style={{ margin: "2px 0 0", fontSize: "0.75rem", color: "var(--text-muted)" }}>{formatLocation(inspectorCase.data.location)}</p>
-          </div>
-        </div>
-        <div style={{ padding: "10px 12px", borderRadius: 10, background: "#fef2f2", border: "1px solid #fecaca", fontSize: "0.78rem", color: "#991b1b" }}>
-          Dispute resolution and handover are handled by the Security Guard Desk.
-        </div>
-      </div>
-    ) : (
-      (() => {
-        const c = inspectorCase.data;
-        return (
-          <div className="space-y-3">
-            <div className="flex items-center gap-3">
-              <img src={API.getImageUrl(c.item_filename)} alt="" style={{ width: 58, height: 58, borderRadius: 10, objectFit: "cover", border: "1px solid var(--border)" }}
-                onError={(e) => { e.target.src = "/placeholder.svg"; }} />
-              <div>
-                <div style={{ fontWeight: 700, fontSize: "0.92rem" }}>{c.claimant_name}</div>
-                <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{c.claimant_email}</div>
-              </div>
-            </div>
-            {c.reasoning && <p style={{ fontSize: "0.8rem", color: "var(--text-secondary)", margin: 0 }}>{c.reasoning}</p>}
-            <ClaimAnswers claim={c} />
-            <div style={{ padding: "10px 12px", borderRadius: 10, background: "#f8fafc", border: "1px solid #e2e8f0", fontSize: "0.78rem", color: "var(--text-secondary)" }}>
-              Guard Decision: <strong>{String(c.admin_decision || "pending").toUpperCase()}</strong>
-            </div>
-          </div>
-        );
-      })()
-  );
-  const toggleCase = (kind, data, isOpen) => setInspectorCase(isOpen ? null : { kind, data });
+  const links = [
+    { id: "dashboard", label: "Dashboard", Icon: DashboardIcon },
+    { id: "items", label: "Items", Icon: BoxIcon },
+    { id: "claims", label: "Claims", Icon: ShieldCheckIcon, count: waiting },
+    { id: "trends", label: "Trends", Icon: TrendingUpIcon, inMore: true },
+    { id: "reports", label: "Reports", Icon: FileTextIcon, inMore: true },
+    { id: "chat", label: "Chat", Icon: ChatIcon },
+    { id: "staff", label: "Staff", Icon: UsersIcon, inMore: true },
+    { id: "alerts", label: "Alerts", Icon: BellIcon, count: unreadAlerts, inMore: true },
+  ];
 
   return (
-    <div className="page animate-fade-in">
-      <Sidebar activeSection={activeSection} onSectionChange={setActiveSection} />
-
-      <main style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }} className="page-content">
-        {/* Header */}
-        <header className="app-header admin-header">
-          <div className="app-header-inner">
-            <div>
-              <h1 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.2rem", margin: 0, display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
-                <span style={{
-                  background: "linear-gradient(135deg, var(--primary), #047857)",
-                  color: "white",
-                  width: 32,
-                  height: 32,
-                  borderRadius: "var(--radius-md)",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  fontSize: "0.8rem",
-                }}>
-                  <i className="fas fa-shield-halved"></i>
-                </span>
-                Control Panel
-              </h1>
-              <p style={{ color: "var(--text-muted)", fontSize: "0.7rem", marginTop: 2 }}>Admin Management Dashboard</p>
-            </div>
-            <button onClick={handleLogout} className="btn-danger" style={{ fontSize: "0.8rem", padding: "8px 16px" }}>
-              <i className="fas fa-sign-out-alt"></i>Sign Out
-            </button>
-          </div>
-        </header>
-
-        {/* Loading Overlay */}
-        {actionLoading && (
-          <div className="modal-overlay" style={{ zIndex: 100 }}>
-            <div className="card" style={{ padding: "var(--space-6)", display: "flex", alignItems: "center", gap: "var(--space-3)" }}>
-              <i className="fas fa-circle-notch fa-spin text-2xl text-violet"></i>
-              <span style={{ fontWeight: 700 }}>Rebuilding AI Index & Updating...</span>
-            </div>
-          </div>
-        )}
-
-        {/* Content */}
-        <div className="admin-content">
-
-          {/* === DASHBOARD === */}
-          {activeSection === "dashboard" && (
-            <div className="space-y-6 animate-slide-up">
-              <PageBanner scene="admin-dashboard" title="Dashboard" action={
-                <CustomSelect value={dateRangeDays} onChange={setDateRangeDays} options={[
-                  { value: "7", label: "Last 7 days" }, { value: "30", label: "Last 30 days" }, { value: "90", label: "Last 90 days" }, { value: "all", label: "All time" },
-                ]} />
-              } />
-
-              {/* 4 KPI Cards */}
-              <div className="grid grid-4 staff-stats">
-                {[
-                  { label: "Total Items", value: stats.total, Icon: BoxIcon, color: "var(--primary-subtle)", iconColor: "#047857", meta: `${stats.held} active held` },
-                  { label: "Active Users", value: stats.activeUsers, Icon: UsersIcon, color: "var(--info-subtle)", iconColor: "#047857", meta: "Registered members" },
-                  { label: "Open Disputes", value: stats.disputed, Icon: GavelIcon, color: "var(--danger-subtle)", iconColor: "var(--danger)", meta: "Requires review" },
-                  { label: "Recovery Rate", value: `${stats.total > 0 ? Math.round((stats.claimed / stats.total) * 100) : 0}%`, Icon: CheckCircleIcon, color: "var(--success-subtle)", iconColor: "var(--success)", meta: `${stats.claimed} handed over` },
-                ].map((s, i) => {
-                  const StatIcon = s.Icon;
-                  return (
-                    <div key={i} className="stat-card">
-                      <div className="flex justify-between items-start">
-                        <div>
-                          <p className="stat-label">{s.label}</p>
-                          <p className="stat-value">{s.value}</p>
-                        </div>
-                        <div className="stat-icon" style={{ background: s.color, color: s.iconColor }}>
-                          <StatIcon size={20} />
-                        </div>
-                      </div>
-                      <p className="stat-meta"><span style={{ color: s.iconColor, fontWeight: 700 }}>{s.meta}</span></p>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Chart + Recent Activity Split */}
-              <div className="grid gap-5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))" }}>
-                <div className="card" style={{ padding: "var(--space-5)", gridColumn: "span 1" }}>
-                  <div className="flex justify-between items-center flex-wrap gap-2 mb-4">
-                    <h3 style={{ margin: 0, fontSize: "1rem", fontWeight: 700 }}>
-                      <i className="fas fa-chart-line mr-2" style={{ color: "#047857" }}></i>
-                      Items Reported vs Recovered
-                    </h3>
-                    <div className="flex items-center gap-3" style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>
-                      <span><span style={{ display: "inline-block", width: 8, height: 8, borderRadius: "50%", background: "#047857", marginRight: 5 }} />Reported</span>
-                      <span><span style={{ display: "inline-block", width: 8, height: 8, borderRadius: "50%", background: "#2dd4bf", marginRight: 5 }} />Recovered</span>
-                    </div>
-                  </div>
-                  {(() => {
-                    const maxVal = Math.max(4, ...trendSeries.map((d) => Math.max(d.reported, d.recovered)));
-                    const w = 520;
-                    const h = 175;
-                    const padX = 28;
-                    const padY = 18;
-                    const stepX = (w - padX * 2) / Math.max(1, trendSeries.length - 1);
-                    const ptsRep = trendSeries.map((d, i) => `${padX + i * stepX},${h - padY - (d.reported / maxVal) * (h - padY * 2)}`).join(" ");
-                    const ptsRec = trendSeries.map((d, i) => `${padX + i * stepX},${h - padY - (d.recovered / maxVal) * (h - padY * 2)}`).join(" ");
-                    const areaRep = `${padX},${h - padY} ${ptsRep} ${padX + (trendSeries.length - 1) * stepX},${h - padY}`;
-                    return (
-                      <svg viewBox={`0 0 ${w} ${h + 22}`} style={{ width: "100%", height: "auto", display: "block" }}>
-                        <defs>
-                          <linearGradient id="dashAreaTeal" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#047857" stopOpacity="0.22" />
-                            <stop offset="100%" stopColor="#047857" stopOpacity="0.01" />
-                          </linearGradient>
-                        </defs>
-                        {[0, 0.5, 1].map((t, idx) => {
-                          const y = h - padY - t * (h - padY * 2);
-                          return (
-                            <g key={idx}>
-                              <line x1={padX} y1={y} x2={w - padX} y2={y} stroke="#e2e8f0" strokeDasharray="3 3" />
-                              <text x={4} y={y + 4} fontSize="10" fill="#5f6b7a">{Math.round(t * maxVal)}</text>
-                            </g>
-                          );
-                        })}
-                        <polygon points={areaRep} fill="url(#dashAreaTeal)" />
-                        <polyline fill="none" stroke="#047857" strokeWidth="2.4" points={ptsRep} />
-                        <polyline fill="none" stroke="#2dd4bf" strokeWidth="2.2" points={ptsRec} />
-                        {trendSeries.map((d, i) => {
-                          const cx = padX + i * stepX;
-                          const cyRep = h - padY - (d.reported / maxVal) * (h - padY * 2);
-                          const cyRec = h - padY - (d.recovered / maxVal) * (h - padY * 2);
-                          return (
-                            <g key={i}>
-                              <circle cx={cx} cy={cyRep} r="3.5" fill="#ffffff" stroke="#047857" strokeWidth="2" />
-                              <circle cx={cx} cy={cyRec} r="3.2" fill="#ffffff" stroke="#2dd4bf" strokeWidth="2" />
-                              <text x={cx} y={h + 8} textAnchor="middle" fontSize="10" fill="#5f6b7a">{d.label}</text>
-                            </g>
-                          );
-                        })}
-                      </svg>
-                    );
-                  })()}
-                </div>
-
-                <div className="card" style={{ padding: "var(--space-5)" }}>
-                  <div className="flex justify-between items-center mb-4">
-                    <h3 style={{ margin: 0, fontSize: "1rem", fontWeight: 700 }}>
-                      <i className="fas fa-clock mr-2" style={{ color: "#047857" }}></i>Recent Activity
-                    </h3>
-                    <button onClick={() => setActiveSection("items")} style={{ background: "none", border: "none", color: "#047857", fontSize: "0.78rem", fontWeight: 600, cursor: "pointer" }}>
-                      View All →
-                    </button>
-                  </div>
-                  {items.length === 0 ? (
-                    <p style={{ color: "var(--text-muted)", textAlign: "center", padding: "24px 0", fontSize: "0.85rem" }}>No recent activity available</p>
-                  ) : (
-                    <div className="space-y-3">
-                      {items.slice(-4).reverse().map((item, idx) => (
-                        <div
-                          key={idx}
-                          onClick={() => setDetailItem(item)}
-                          className="flex items-center justify-between gap-3"
-                          style={{ padding: "10px 12px", borderRadius: 12, background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", cursor: "pointer" }}
-                        >
-                          <div className="flex items-center gap-3" style={{ minWidth: 0 }}>
-                            <img
-                              src={API.getImageUrl(item.filename)}
-                              alt=""
-                              style={{ width: 38, height: 38, borderRadius: 9, objectFit: "cover", border: "1px solid var(--border)", flexShrink: 0 }}
-                              onError={(e) => { e.target.src = "/placeholder.svg"; }}
-                            />
-                            <div style={{ minWidth: 0 }}>
-                              <p style={{ margin: 0, fontWeight: 700, fontSize: "0.84rem" }} className="truncate">{item.description || "Reported Item"}</p>
-                              <p style={{ margin: "2px 0 0", fontSize: "0.72rem", color: "var(--text-muted)" }} className="truncate">
-                                {formatLocation(item.location)} · {item.status === "claimed" ? "Recovered" : item.status === "lost" ? "Lost" : "Held"}
-                              </p>
-                            </div>
-                          </div>
-                          <span style={{ fontSize: "0.7rem", color: "var(--text-muted)", whiteSpace: "nowrap" }}>
-                            {item.timestamp ? new Date(item.timestamp * 1000).toLocaleDateString() : "Recent"}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Quick Actions */}
-              <div className="card" style={{ padding: "var(--space-5)" }}>
-                <h3 style={{ margin: "0 0 12px", fontSize: "0.95rem", fontWeight: 700 }}>
-                  <i className="fas fa-bolt mr-2" style={{ color: "#047857" }}></i>Quick Actions
-                </h3>
-                <div className="grid gap-3 staff-actions" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
-                  {[
-                    { title: "Manage Inventory", icon: "fa-boxes-stacked", target: "items" },
-                    { title: "Verify Claims", icon: "fa-shield-halved", target: "disputes" },
-                    { title: "View Trends", icon: "fa-chart-line", target: "analytics" },
-                    { title: "Generate Report", icon: "fa-file-invoice", target: "reports" },
-                  ].map((qa, idx) => (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => setActiveSection(qa.target)}
-                      className="flex items-center justify-between gap-3"
-                      style={{
-                        padding: 14, borderRadius: 14, border: "1px solid var(--border)",
-                        background: "#ffffff", textAlign: "left", cursor: "pointer"
-                      }}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div style={{ width: 38, height: 38, borderRadius: 10, background: "#f0fdfa", color: "#047857", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                          <i className={`fas ${qa.icon}`}></i>
-                        </div>
-                        <span style={{ fontWeight: 700, fontSize: "0.86rem", color: "var(--text-primary)" }}>{qa.title}</span>
-                      </div>
-                      <i className="fas fa-arrow-right" style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}></i>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Danger Zone: full site reset, gated behind typing RESET */}
-              <div className="card" style={{ padding: "var(--space-5)", borderColor: "#fecaca" }}>
-                <h3 style={{ margin: "0 0 4px", fontSize: "1rem", fontWeight: 700, color: "var(--danger)" }}>
-                  <i className="fas fa-triangle-exclamation mr-2"></i>Danger Zone
-                </h3>
-                <p style={{ margin: "0 0 12px", fontSize: "0.8rem", color: "var(--text-muted)" }}>
-                  Clears all items, claims, disputes, chats, notifications, QR registry data and the text records of erased items. User accounts are kept. This cannot be undone.
-                </p>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <input
-                    type="text"
-                    placeholder='Type RESET to confirm'
-                    value={resetPhrase}
-                    onChange={(e) => setResetPhrase(e.target.value)}
-                    aria-label="Type RESET to confirm"
-                    style={{ flex: "1 1 220px", minWidth: 0 }}
-                  />
-                  <button
-                    type="button"
-                    onClick={handleResetSiteData}
-                    disabled={resetPhrase !== "RESET" || actionLoading}
-                    className="btn-danger"
-                    style={{ padding: "8px 14px", fontSize: "0.8rem" }}
-                  >
-                    <i className="fas fa-rotate-left mr-1"></i> Reset All Data
-                  </button>
-                </div>
-              </div>
-            </div>
+    <div className="page staff-page admin-page animate-fade-in">
+      <Header title={links.find((l) => l.id === section).label} />
+      {/* Only the chat follows the language switch, which is inside it */}
+      <EnglishOnly>
+        {section !== "chat" && <main className="page-content">
+          {section === "dashboard" && (
+            <Dashboard items={items} records={records} claims={claims} users={users.length} qrTags={qrTags} loading={loading} period={period} onPeriod={setPeriod}
+              onClaims={(tab) => { go("claims"); setClaimsTab(tab); }} onItems={(tab) => { go("items"); setItemsTab(tab); }} onOpen={setDetailItem} />
           )}
-
-          {/* === ITEMS === */}
-          {activeSection === "items" && (
-            <div className="space-y-6 animate-slide-up">
-              <PageBanner scene="admin-items" title="Items" />
-
-              <div className="grid grid-4 staff-stats">
-                {[
-                  { label: "Total Items", value: stats.total, icon: "fa-box", color: "var(--primary-subtle)", iconColor: "#047857", meta: "All logged records" },
-                  { label: "Found Items", value: foundCount, icon: "fa-inbox", color: "var(--success-subtle)", iconColor: "var(--success)", meta: `${stats.total > 0 ? Math.round((foundCount / stats.total) * 100) : 0}% of total` },
-                  { label: "Lost Reports", value: lostCount, icon: "fa-search", color: "var(--info-subtle)", iconColor: "#047857", meta: `${stats.total > 0 ? Math.round((lostCount / stats.total) * 100) : 0}% of total` },
-                  { label: "Resolved", value: stats.claimed, icon: "fa-circle-check", color: "var(--success-subtle)", iconColor: "var(--success)", meta: `${stats.total > 0 ? Math.round((stats.claimed / stats.total) * 100) : 0}% recovery rate` },
-                ].map((s, i) => (
-                  <div key={i} className="stat-card">
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <p className="stat-label">{s.label}</p>
-                        <p className="stat-value">{s.value}</p>
-                      </div>
-                      <div className="stat-icon" style={{ background: s.color, color: s.iconColor }}>
-                        <i className={`fas ${s.icon}`}></i>
-                      </div>
-                    </div>
-                    <p className="stat-meta"><span style={{ color: s.iconColor, fontWeight: 700 }}>{s.meta}</span></p>
-                  </div>
-                ))}
-              </div>
-
-              <div className="card">
-                <div className="card-body" style={{ padding: "var(--space-6)" }}>
-                  <div className="flex justify-between items-center flex-wrap gap-3 mb-4">
-                    <div className="flex flex-wrap gap-2 staff-pills">
-                      {[
-                        { id: "all", label: `All Items (${items.length})` },
-                        { id: "found", label: `Found (${stats.held})` },
-                        { id: "lost", label: `Lost (${lostCount})` },
-                        { id: "claimed", label: `Resolved (${stats.claimed})` },
-                      ].map((t) => (
-                        <button
-                          key={t.id}
-                          type="button"
-                          onClick={() => setInventoryTab(t.id)}
-                          className={inventoryTab === t.id ? "btn-primary" : "btn-secondary"}
-                          style={{ padding: "6px 14px", fontSize: "0.78rem", borderRadius: 999 }}
-                        >
-                          {t.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap gap-3 mb-5 staff-filters">
-                    <div className="input-icon-wrapper" style={{ flex: "1 1 220px" }}>
-                      <span className="input-icon"><i className="fas fa-search"></i></span>
-                      <input type="text" placeholder="Search by item name, description, or location..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} style={{ paddingLeft: "2.5rem" }} />
-                    </div>
-                    <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} style={{ width: 150 }}>
-                      <option value="All">All Categories</option>
-                      {["Electronics", "Bottles", "ID Cards", "Bags", "Books", "Accessories", "Others"].map((c) => (
-                        <option key={c} value={c}>{c}</option>
-                      ))}
-                    </select>
-                    <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={{ width: 140 }}>
-                      <option value="all">All Statuses</option>
-                      <option value="held">Held</option>
-                      <option value="lost">Lost</option>
-                      <option value="claimed">Claimed</option>
-                      <option value="disputed">Disputed</option>
-                    </select>
-                  </div>
-
-                {filteredItems.length === 0 ? (
-                  <div className="empty-state">
-                    <div className="empty-state-icon"><i className="fas fa-box-open"></i></div>
-                    <p style={{ margin: "0 0 12px" }}>No items match the selected filters.</p>
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      style={{ padding: "7px 14px", fontSize: "0.8rem" }}
-                      onClick={() => { setSearchQuery(""); setCategoryFilter("All"); setStatusFilter("all"); setInventoryTab("all"); }}
-                    >
-                      Clear filters
-                    </button>
-                  </div>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="data-table staff-table">
-                      <thead>
-                        <tr>
-                          <th>Item</th>
-                          <th>Category</th>
-                          <th>Location</th>
-                          <th>Reporter</th>
-                          <th>Reported On</th>
-                          <th>Status</th>
-                          <th style={{ textAlign: "center" }}>Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {filteredItems.map((item, idx) => (
-                          <tr key={idx} onClick={() => setDetailItem(item)} style={{ cursor: "pointer" }}>
-                            <td className="cell-main">
-                              <div className="flex items-center gap-3">
-                                <img
-                                  src={API.getImageUrl(item.filename)}
-                                  alt=""
-                                  style={{ width: 42, height: 42, borderRadius: 9, objectFit: "cover", border: "1px solid var(--border)", flexShrink: 0 }}
-                                  onError={(e) => { e.target.src = "/placeholder.svg"; }}
-                                />
-                                <div style={{ minWidth: 0 }}>
-                                  <div style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: "0.86rem" }} className="line-clamp-1">{item.description || "Unidentified"}</div>
-                                  <div className="cell-sub">
-                                    {formatLocation(item.location)} · {item.timestamp ? new Date(item.timestamp * 1000).toLocaleDateString() : "Recent"}
-                                  </div>
-                                </div>
-                              </div>
-                            </td>
-                            <td><span className="badge badge-info">{item.category || "Others"}</span></td>
-                            <td style={{ fontSize: "0.82rem", color: "var(--text-secondary)" }}>
-                              <i className="fas fa-location-dot mr-1" style={{ color: "var(--text-muted)" }}></i>{formatLocation(item.location)}
-                            </td>
-                            <td><span className="font-mono text-xs">{item.reported_by || "anonymous"}</span></td>
-                            <td style={{ fontSize: "0.78rem", color: "var(--text-muted)", whiteSpace: "nowrap" }}>
-                              {item.timestamp ? new Date(item.timestamp * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "Recent"}
-                            </td>
-                            <td className="cell-side">
-                              <span className={`badge ${item.status === "claimed" ? "badge-success" : item.status === "disputed" ? "badge-danger" : item.status === "lost" ? "badge-warning" : "badge-primary"}`}>
-                                {item.status || "held"}
-                              </span>
-                            </td>
-                            <td className="cell-side" onClick={(e) => e.stopPropagation()}>
-                              <div className="flex gap-2 justify-center">
-                                <button onClick={() => setDetailItem(item)} className="btn-icon cell-extra" data-tooltip="View Details" aria-label="View Details">
-                                  <i className="fas fa-eye" style={{ fontSize: "0.8rem" }}></i>
-                                </button>
-                                <button onClick={() => handleDeleteItem(item.filename)} className="btn-icon" style={{ color: "var(--danger)", background: "var(--danger-subtle)", borderColor: "rgba(239,68,68,0.18)" }} data-tooltip="Delete Item" aria-label="Delete Item">
-                                  <TrashIcon />
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-
-              {/* AI Agent Claim Verifications (Monitoring Only — Guard Finalizes) */}
-              <div className="card-body" style={{ padding: "var(--space-6)", borderTop: "1px solid var(--border)" }}>
-                <div className="section-header mb-4">
-                  <i className="fas fa-robot"></i>
-                  <h3>AI Agent Claim Verifications (Monitoring)</h3>
-                </div>
-                {claims.length === 0 ? (
-                  <p style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>No ownership verification claims submitted yet.</p>
-                ) : (
-                  <div className="space-y-4">
-                    {claims.map((c) => {
-                      const isExpanded = expandedClaimId === c.id;
-                      return (
-                        <div key={c.id} style={{ borderRadius: "var(--radius-xl)", border: "1px solid var(--border)", background: "var(--bg-surface)", overflow: "hidden" }}>
-                          <div
-                            onClick={() => setExpandedClaimId(isExpanded ? null : c.id)}
-                            className="flex justify-between items-center gap-3 flex-wrap"
-                            style={{ padding: "12px 14px", cursor: "pointer" }}
-                          >
-                            <div style={{ minWidth: 0, flex: "1 1 240px" }}>
-                              <div className="truncate" style={{ fontWeight: 700, fontSize: "0.86rem" }}>
-                                {c.claimant_name} <span style={{ fontWeight: 400, color: "var(--text-muted)" }}>({c.claimant_email})</span>
-                              </div>
-                              <div className="truncate" style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>Claiming: {itemName(items, c.item_filename)}</div>
-                            </div>
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <span className={`badge ${aiVerdict(c).badge}`}>
-                                {aiVerdict(c).label}
-                              </span>
-                              <span className={`badge ${c.admin_decision === "approved" || c.admin_decision === "auto_approved" ? "badge-success" : c.admin_decision === "rejected" ? "badge-danger" : "badge-info"}`}>
-                                Guard: {String(c.admin_decision || "pending").toUpperCase()}
-                              </span>
-                              <span style={{ color: "var(--text-muted)", fontSize: "0.8rem", padding: "0 4px" }}>
-                                <i className={`fas ${isExpanded ? "fa-chevron-up" : "fa-chevron-down"}`}></i>
-                              </span>
-                            </div>
-                          </div>
-                          {isExpanded && (
-                            <div style={{ padding: "12px 14px", borderTop: "1px solid var(--border)", background: "#ffffff" }} className="space-y-2">
-                              {c.reasoning && <p style={{ fontSize: "0.8rem", color: "var(--text-secondary)", margin: 0 }}>{c.reasoning}</p>}
-                              <ClaimAnswers claim={c} />
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            </div>
-            </div>
+          {section === "items" && <Items items={items} loading={loading} tab={itemsTab} onTab={setItemsTab} onOpen={setDetailItem} onDelete={setDeleting} />}
+          {section === "claims" && (
+            <Claims viewOnly items={items} claims={claims} initialTab={claimsTab} onOpenItem={setDetailItem} onMessage={(person) => { go("chat"); setChatWith(person); }} />
           )}
+          {section === "trends" && <Trends items={items} records={records} period={period} onPeriod={setPeriod} onOpen={setDetailItem} onExport={() => download({ ...READY_REPORTS[0], name: "Trends export" })} />}
+          {section === "reports" && <Reports reports={reports} locations={locations} onCreate={createReport} onDownload={download} />}
+          {section === "alerts" && <StaffAlerts items={items} notifications={alerts} setNotifications={setAlerts} onOpenItem={setDetailItem} onOpenChat={() => go("chat")} />}
+          {section === "staff" && <><StaffPanel /><ResetData busy={Boolean(busy)} onReset={resetData} /></>}
+        </main>}
+        <Sidebar links={links} active={section} onGo={go} />
+      </EnglishOnly>
+      {section === "chat" && <main className="page-content"><CampusChat portalRole="admin" openWith={chatWith} /></main>}
 
-          {/* === DISPUTES === */}
-          {activeSection === "disputes" && (
-            <div className="space-y-6 animate-slide-up">
-              <PageBanner scene="admin-disputes" title="Disputes" />
-
-              <div className="grid grid-4 staff-stats">
-                {[
-                  { label: "Open Cases", value: disputedItems.length + claims.filter(c => c.admin_decision === "pending" && isAnswered(c)).length, icon: "fa-folder-open", color: "var(--primary-subtle)", iconColor: "#047857", meta: "Awaiting action" },
-                  { label: "Under Review", value: claims.filter(c => c.admin_decision === "pending" && isAnswered(c)).length, icon: "fa-hourglass-half", color: "var(--warning-subtle)", iconColor: "var(--warning)", meta: "AI claim checks" },
-                  { label: "Resolved", value: claims.filter(c => c.admin_decision !== "pending").length + stats.claimed, icon: "fa-circle-check", color: "var(--success-subtle)", iconColor: "var(--success)", meta: "Verified & closed" },
-                  { label: "Flagged Disputes", value: disputedItems.length, icon: "fa-triangle-exclamation", color: "var(--danger-subtle)", iconColor: "var(--danger)", meta: "Requires admin decision" },
-                ].map((s, i) => (
-                  <div key={i} className="stat-card">
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <p className="stat-label">{s.label}</p>
-                        <p className="stat-value">{s.value}</p>
-                      </div>
-                      <div className="stat-icon" style={{ background: s.color, color: s.iconColor }}>
-                        <i className={`fas ${s.icon}`}></i>
-                      </div>
-                    </div>
-                    <p className="stat-meta"><span style={{ color: s.iconColor, fontWeight: 700 }}>{s.meta}</span></p>
-                  </div>
-                ))}
-              </div>
-
-              <div className="grid gap-5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 310px), 1fr))", alignItems: "start" }}>
-                {/* Left: Cases List */}
-                <div className="card" style={{ padding: "var(--space-5)" }}>
-                  <div className="flex flex-wrap gap-2 mb-4 staff-pills">
-                    {[
-                      { id: "all", label: `All Cases (${disputedItems.length + claims.length})` },
-                      { id: "disputed", label: `Disputed (${disputedItems.length})` },
-                      { id: "claims", label: `AI Claims (${claims.length})` },
-                    ].map((t) => (
-                      <button
-                        key={t.id}
-                        type="button"
-                        onClick={() => setDisputeTab(t.id)}
-                        className={disputeTab === t.id ? "btn-primary" : "btn-secondary"}
-                        style={{ padding: "6px 12px", fontSize: "0.76rem", borderRadius: 999 }}
-                      >
-                        {t.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  {disputedItems.length === 0 && claims.length === 0 ? (
-                    <div className="empty-state" style={{ padding: "28px 12px" }}>
-                      <div style={{ width: 52, height: 52, borderRadius: "50%", background: "var(--success-subtle)", color: "var(--success)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.25rem", margin: "0 auto 10px" }}>
-                        <i className="fas fa-circle-check"></i>
-                      </div>
-                      <h4 style={{ margin: "0 0 4px" }}>No Active Disputes</h4>
-                      <p style={{ margin: 0, fontSize: "0.82rem", color: "var(--text-muted)" }}>All campus claims are verified. No disputes pending.</p>
-                    </div>
-                  ) : (
-                    <div className="space-y-3">
-                      {(disputeTab === "all" || disputeTab === "disputed") && disputedItems.map((item, idx) => (
-                        <div
-                          key={`disp-${idx}`}
-                          onClick={() => toggleCase("dispute", item, inspectorCase?.data?.filename === item.filename)}
-                          style={{
-                            padding: 12,
-                            borderRadius: 12,
-                            border: inspectorCase?.data?.filename === item.filename ? "1.5px solid #047857" : "1px solid var(--border)",
-                            background: inspectorCase?.data?.filename === item.filename ? "#f0fdfa" : "var(--bg-surface)",
-                            cursor: "pointer",
-                          }}
-                        >
-                          <div className="flex items-center justify-between gap-3">
-                            <div className="flex items-center gap-3" style={{ minWidth: 0 }}>
-                              <img src={API.getImageUrl(item.filename)} alt="" style={{ width: 44, height: 44, borderRadius: 9, objectFit: "cover", border: "1px solid var(--border)" }}
-                                onError={(e) => { e.target.src = "/placeholder.svg"; }} />
-                              <div style={{ minWidth: 0 }}>
-                                <div style={{ fontWeight: 700, fontSize: "0.86rem" }} className="truncate">{item.description || "Disputed Item"}</div>
-                                <div style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>{formatLocation(item.location)} · {item.reported_by || "anonymous"}</div>
-                              </div>
-                            </div>
-                            <span className="badge badge-danger">Disputed</span>
-                          </div>
-                          {inspectorCase?.data?.filename === item.filename && (
-                            <div className="mobile-only-block case-inline" onClick={(e) => e.stopPropagation()}>{caseDetails}</div>
-                          )}
-                        </div>
-                      ))}
-
-                      {(disputeTab === "all" || disputeTab === "claims") && claims.map((c) => (
-                        <div
-                          key={`claim-${c.id}`}
-                          onClick={() => toggleCase("claim", c, inspectorCase?.kind === "claim" && inspectorCase.data.id === c.id)}
-                          style={{
-                            padding: 12,
-                            borderRadius: 12,
-                            border: inspectorCase?.kind === "claim" && inspectorCase?.data?.id === c.id ? "1.5px solid #047857" : "1px solid var(--border)",
-                            background: inspectorCase?.kind === "claim" && inspectorCase?.data?.id === c.id ? "#f0fdfa" : "var(--bg-surface)",
-                            cursor: "pointer",
-                          }}
-                        >
-                          <div className="flex items-center justify-between gap-3">
-                            <div className="flex items-center gap-3" style={{ minWidth: 0 }}>
-                              <img src={API.getImageUrl(c.item_filename)} alt="" style={{ width: 44, height: 44, borderRadius: 9, objectFit: "cover", border: "1px solid var(--border)" }}
-                                onError={(e) => { e.target.src = "/placeholder.svg"; }} />
-                              <div style={{ minWidth: 0 }}>
-                                <div style={{ fontWeight: 700, fontSize: "0.86rem" }} className="truncate">{c.claimant_name} ({c.claimant_email})</div>
-                                <div style={{ fontSize: "0.72rem", color: aiVerdict(c).color, fontWeight: 600 }} className="truncate">
-                                  {aiVerdict(c).label}
-                                </div>
-                              </div>
-                            </div>
-                            <span className={`badge ${c.admin_decision === "approved" ? "badge-success" : c.admin_decision === "rejected" ? "badge-danger" : "badge-warning"}`}>
-                              {String(c.admin_decision || "pending").toUpperCase()}
-                            </span>
-                          </div>
-                          {inspectorCase?.kind === "claim" && inspectorCase.data.id === c.id && (
-                            <div className="mobile-only-block case-inline" onClick={(e) => e.stopPropagation()}>{caseDetails}</div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* Right: Dispute / Claim Details Inspector */}
-                <div className="card desktop-only-block" style={{ padding: "var(--space-5)" }}>
-                  <h3 style={{ margin: "0 0 12px", fontSize: "1rem", fontWeight: 700 }}>Dispute &amp; Claim Details</h3>
-                  {caseDetails || (
-                    <p style={{ color: "var(--text-muted)", fontSize: "0.84rem", margin: 0 }}>
-                      Select a disputed item or AI verification claim on the left to inspect evidence and take action.
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* === ANALYTICS === */}
-          {activeSection === "analytics" && (
-            <div className="space-y-6 animate-slide-up">
-              <PageBanner scene="admin-trends" title="Trends" action={
-                <button
-                  type="button"
-                  onClick={() => handleDownloadSystemReport("Trends_Analytics_Export")}
-                  className="btn-secondary"
-                  style={{ padding: "8px 16px", fontSize: "0.8rem" }}
-                >
-                  <i className="fas fa-download mr-2"></i>Export CSV
-                </button>
-              } />
-
-              <div className="grid grid-4 staff-stats">
-                {[
-                  { label: "Total Reports", value: stats.total, icon: "fa-box", color: "var(--primary-subtle)", iconColor: "#047857" },
-                  { label: "Items Recovered", value: stats.claimed, icon: "fa-circle-check", color: "var(--success-subtle)", iconColor: "var(--success)" },
-                  { label: "QR Registry Items", value: analyticsData?.summary?.registered_belongings ?? 0, icon: "fa-qrcode", color: "var(--info-subtle)", iconColor: "#047857" },
-                  { label: "Active Users", value: stats.activeUsers, icon: "fa-users", color: "var(--warning-subtle)", iconColor: "var(--warning)" },
-                ].map((s, i) => (
-                  <div key={i} className="stat-card">
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <p className="stat-label">{s.label}</p>
-                        <p className="stat-value">{s.value}</p>
-                      </div>
-                      <div className="stat-icon" style={{ background: s.color, color: s.iconColor }}>
-                        <i className={`fas ${s.icon}`}></i>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="grid gap-5 staff-split" style={{ gridTemplateColumns: "minmax(0, 1.6fr) minmax(0, 1fr)", alignItems: "start" }}>
-                {/* Area Trend Chart */}
-                <div className="card" style={{ padding: "var(--space-6)" }}>
-                  <div className="flex justify-between items-center flex-wrap gap-2 mb-4">
-                    <h3 style={{ margin: 0, fontSize: "1rem", fontWeight: 700 }}>
-                      <i className="fas fa-chart-line mr-2" style={{ color: "#047857" }}></i>
-                      Reports &amp; Recoveries Over Time
-                    </h3>
-                    <div className="flex items-center gap-3" style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>
-                      <span><span style={{ display: "inline-block", width: 8, height: 8, borderRadius: "50%", background: "#047857", marginRight: 5 }} />Reports</span>
-                      <span><span style={{ display: "inline-block", width: 8, height: 8, borderRadius: "50%", background: "#2dd4bf", marginRight: 5 }} />Recovered</span>
-                    </div>
-                  </div>
-                  {(() => {
-                    const maxVal = Math.max(4, ...trendSeries.map((d) => Math.max(d.reported, d.recovered)));
-                    const w = 520;
-                    const h = 180;
-                    const padX = 28;
-                    const padY = 18;
-                    const stepX = (w - padX * 2) / Math.max(1, trendSeries.length - 1);
-                    const ptsRep = trendSeries.map((d, i) => `${padX + i * stepX},${h - padY - (d.reported / maxVal) * (h - padY * 2)}`).join(" ");
-                    const ptsRec = trendSeries.map((d, i) => `${padX + i * stepX},${h - padY - (d.recovered / maxVal) * (h - padY * 2)}`).join(" ");
-                    const areaRep = `${padX},${h - padY} ${ptsRep} ${padX + (trendSeries.length - 1) * stepX},${h - padY}`;
-                    return (
-                      <svg viewBox={`0 0 ${w} ${h + 22}`} style={{ width: "100%", height: "auto", display: "block" }}>
-                        <defs>
-                          <linearGradient id="trendsAreaTeal" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#047857" stopOpacity="0.22" />
-                            <stop offset="100%" stopColor="#047857" stopOpacity="0.01" />
-                          </linearGradient>
-                        </defs>
-                        {[0, 0.5, 1].map((t, idx) => {
-                          const y = h - padY - t * (h - padY * 2);
-                          return (
-                            <g key={idx}>
-                              <line x1={padX} y1={y} x2={w - padX} y2={y} stroke="#e2e8f0" strokeDasharray="3 3" />
-                              <text x={4} y={y + 4} fontSize="10" fill="#5f6b7a">{Math.round(t * maxVal)}</text>
-                            </g>
-                          );
-                        })}
-                        <polygon points={areaRep} fill="url(#trendsAreaTeal)" />
-                        <polyline fill="none" stroke="#047857" strokeWidth="2.4" points={ptsRep} />
-                        <polyline fill="none" stroke="#2dd4bf" strokeWidth="2.2" points={ptsRec} />
-                        {trendSeries.map((d, i) => {
-                          const cx = padX + i * stepX;
-                          const cyRep = h - padY - (d.reported / maxVal) * (h - padY * 2);
-                          const cyRec = h - padY - (d.recovered / maxVal) * (h - padY * 2);
-                          return (
-                            <g key={i}>
-                              <circle cx={cx} cy={cyRep} r="3.5" fill="#ffffff" stroke="#047857" strokeWidth="2" />
-                              <circle cx={cx} cy={cyRec} r="3.2" fill="#ffffff" stroke="#2dd4bf" strokeWidth="2" />
-                              <text x={cx} y={h + 8} textAnchor="middle" fontSize="10" fill="#5f6b7a">{d.label}</text>
-                            </g>
-                          );
-                        })}
-                      </svg>
-                    );
-                  })()}
-                </div>
-
-                {/* Dynamic Donut Chart */}
-                <div className="card">
-                  <div className="card-body" style={{ padding: "var(--space-6)" }}>
-                    <div className="section-header mb-5">
-                      <i className="fas fa-chart-pie"></i><h3 style={{ fontSize: "1rem" }}>Category Breakdown</h3>
-                    </div>
-                    <div className="flex items-center justify-around gap-6" style={{ flexWrap: "wrap" }}>
-                      <div className="relative" style={{ width: 160, height: 160 }}>
-                        <svg viewBox="0 0 36 36" style={{ width: "100%", height: "100%", transform: "rotate(-90deg)" }}>
-                          <circle cx="18" cy="18" r="15.915" fill="none" stroke="var(--bg-elevated)" strokeWidth="3.4" />
-                          {categoryBreakdown.map((seg, idx) => (
-                            <circle
-                              key={idx}
-                              cx="18"
-                              cy="18"
-                              r="15.915"
-                              fill="none"
-                              stroke={seg.color}
-                              strokeWidth="3.4"
-                              strokeDasharray={seg.dash}
-                              strokeDashoffset={seg.offset}
-                            />
-                          ))}
-                        </svg>
-                        <div className="absolute" style={{ top: "50%", left: "50%", transform: "translate(-50%, -50%)", textAlign: "center" }}>
-                          <span style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.5rem", fontWeight: 800, color: "var(--text-primary)" }}>{items.length}</span>
-                          <span className="stat-label" style={{ display: "block" }}>Reports</span>
-                        </div>
-                      </div>
-                      <div className="space-y-2">
-                        {categoryBreakdown.length === 0 ? (
-                          <p style={{ color: "var(--text-muted)", fontSize: "0.82rem" }}>No category data yet.</p>
-                        ) : categoryBreakdown.map((l, i) => (
-                          <div key={i} className="flex items-center justify-between gap-4" style={{ minWidth: 160 }}>
-                            <div className="flex items-center gap-2">
-                              <span style={{ width: 10, height: 10, borderRadius: 3, background: l.color, display: "block" }}></span>
-                              <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--text-primary)" }}>{l.label}</span>
-                            </div>
-                            <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{l.count} ({l.pct}%)</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-2" style={{ alignItems: "start" }}>
-                {/* Location Insights */}
-                <div className="card">
-                  <div className="card-body" style={{ padding: "var(--space-6)" }}>
-                    <div className="section-header mb-5">
-                      <i className="fas fa-map-marked-alt text-primary"></i><h3 style={{ fontSize: "1rem" }}>Location Insights</h3>
-                    </div>
-                    {hotspots.length === 0 ? (
-                      <p style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>No location data available.</p>
-                    ) : (
-                      <div className="space-y-4">
-                        {hotspots.map((h, idx) => (
-                          <div key={idx}>
-                            <div className="flex justify-between items-center mb-1">
-                              <span style={{ fontSize: "0.85rem", fontWeight: 700, color: "var(--text-primary)" }}>{formatLocation(h.location)}</span>
-                              <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{h.count} ({h.percentage}%)</span>
-                            </div>
-                            <div style={{ width: "100%", height: 8, background: "var(--bg-elevated)", borderRadius: "var(--radius-full)", overflow: "hidden" }}>
-                              <div style={{
-                                width: `${h.percentage}%`,
-                                height: "100%",
-                                background: "linear-gradient(90deg, #047857, #2dd4bf)",
-                                borderRadius: "var(--radius-full)"
-                              }}></div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-              <WaitingLongest items={items} onOpen={setDetailItem} />
-              </div>
-            </div>
-          )}
-
-          {/* === REPORTS === */}
-          {activeSection === "reports" && (
-            <div className="space-y-6 animate-slide-up">
-              <PageBanner scene="admin-reports" title="Reports" />
-
-              <div className="grid grid-4 staff-stats">
-                {[
-                  { label: "Total Items", value: stats.total, icon: "fa-box", color: "var(--primary-subtle)", iconColor: "#047857" },
-                  { label: "Recovered Items", value: stats.claimed, icon: "fa-circle-check", color: "var(--success-subtle)", iconColor: "var(--success)" },
-                  { label: "Lost Reports", value: lostCount, icon: "fa-flag", color: "var(--info-subtle)", iconColor: "#047857" },
-                  { label: "Active Users", value: stats.activeUsers, icon: "fa-users", color: "var(--warning-subtle)", iconColor: "var(--warning)" },
-                ].map((s, i) => (
-                  <div key={i} className="stat-card">
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <p className="stat-label">{s.label}</p>
-                        <p className="stat-value">{s.value}</p>
-                      </div>
-                      <div className="stat-icon" style={{ background: s.color, color: s.iconColor }}>
-                        <i className={`fas ${s.icon}`}></i>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="card" style={{ padding: "var(--space-5)" }}>
-                <h3 style={{ margin: "0 0 4px", fontSize: "1rem", fontWeight: 700 }}>Generate Report</h3>
-                <p style={{ margin: "0 0 14px", fontSize: "0.8rem", color: "var(--text-muted)" }}>
-                  Create a custom CSV report by selecting the type and filters.
-                </p>
-                <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", alignItems: "end" }}>
-                  <div>
-                    <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, marginBottom: 6 }}>Report Type *</label>
-                    <select value={reportType} onChange={(e) => setReportType(e.target.value)} style={{ height: 44 }}>
-                      <option>Inventory Report</option>
-                      <option>Recovery Summary</option>
-                      <option>Disputes &amp; Claims</option>
-                      <option>Lost Reports Log</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, marginBottom: 6 }}>Category</label>
-                    <select value={reportCat} onChange={(e) => setReportCat(e.target.value)} style={{ height: 44 }}>
-                      <option value="All">All Categories</option>
-                      {["Electronics", "Bottles", "ID Cards", "Bags", "Books", "Accessories", "Others"].map((c) => (
-                        <option key={c} value={c}>{c}</option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, marginBottom: 6 }}>Location</label>
-                    <select value={reportLoc} onChange={(e) => setReportLoc(e.target.value)} style={{ height: 44 }}>
-                      <option value="All">All Locations</option>
-                      {uniqueLocations.map((loc) => <option key={loc} value={loc}>{loc}</option>)}
-                    </select>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const newRep = {
-                        id: Date.now(),
-                        name: `${reportType} (${reportCat})`,
-                        type: reportType.split(" ")[0],
-                        range: "Current Snapshot",
-                        by: "Admin",
-                        status: "Ready",
-                      };
-                      setGeneratedReports((prev) => [newRep, ...prev]);
-                      handleDownloadSystemReport(newRep.name);
-                    }}
-                    className="btn-primary"
-                    style={{ height: 44, background: "#047857", whiteSpace: "nowrap" }}
-                  >
-                    <i className="fas fa-play mr-2"></i>Generate Report
-                  </button>
-                </div>
-              </div>
-
-              <div className="grid gap-5 staff-split" style={{ gridTemplateColumns: "minmax(0, 1.8fr) minmax(0, 1fr)", alignItems: "start" }}>
-                <div className="card" style={{ padding: "var(--space-5)" }}>
-                  <h3 style={{ margin: "0 0 14px", fontSize: "1rem", fontWeight: 700 }}>
-                    Generated Reports ({generatedReports.length})
-                  </h3>
-                  <div className="space-y-2">
-                    {generatedReports.map((rep) => (
-                      <div key={rep.id} className="flex items-center justify-between gap-3 flex-wrap" style={{ padding: "12px 14px", borderRadius: 12, border: "1px solid var(--border)", background: "var(--bg-surface)" }}>
-                        <div className="flex items-center gap-3">
-                          <i className="far fa-file-lines" style={{ color: "#047857", fontSize: "1.1rem" }}></i>
-                          <div>
-                            <div style={{ fontWeight: 700, fontSize: "0.86rem" }}>{rep.name}</div>
-                            <div style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>{rep.type} · {rep.range} · {rep.by}</div>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className="badge badge-success">{rep.status}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleDownloadSystemReport(rep.name)}
-                            className="btn-secondary"
-                            style={{ padding: "6px 12px", fontSize: "0.75rem" }}
-                          >
-                            <i className="fas fa-download mr-1"></i>CSV
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="card" style={{ padding: "var(--space-5)" }}>
-                  <h3 style={{ margin: "0 0 14px", fontSize: "1rem", fontWeight: 700 }}>
-                    <i className="fas fa-download mr-2" style={{ color: "#047857" }}></i>Recent Exports
-                  </h3>
-                  <div className="space-y-3">
-                    {generatedReports.slice(0, 4).map((rep) => (
-                      <div key={`exp-${rep.id}`} className="flex items-center justify-between gap-2" style={{ padding: "8px 10px", borderRadius: 10, background: "var(--bg-surface)" }}>
-                        <div style={{ minWidth: 0 }}>
-                          <div className="truncate" style={{ fontWeight: 700, fontSize: "0.82rem" }}>{rep.name}.csv</div>
-                          <div style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>{rep.range}</div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleDownloadSystemReport(rep.name)}
-                          className="btn-secondary"
-                          style={{ padding: "4px 10px", fontSize: "0.72rem", flexShrink: 0 }}
-                        >
-                          CSV
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* === CHAT === */}
-          {activeSection === "chat" && <CampusChat portalRole="admin" />}
-
-          {/* === STAFF === */}
-          {activeSection === "staff" && <StaffPanel />}
-        </div>
-      </main>
-
-      {/* Resolve Dispute Modal */}
-      {selectedDispute && (
-        <div className="modal-overlay">
-          <div className="modal-card">
-            <div className="modal-header">
-              <div>
-                <h3>Resolve Dispute Claim</h3>
-                <p>Provide claim details to sign off dispute</p>
-              </div>
-              <button className="modal-close" onClick={() => setSelectedDispute(null)}>
-                <i className="fas fa-times"></i>
-              </button>
-            </div>
-            <div className="modal-body">
-              <form onSubmit={handleResolveDispute} className="space-y-4">
-                <div className="flex gap-4" style={{ padding: "var(--space-3)", background: "var(--bg-surface)", borderRadius: "var(--radius-xl)", border: "1px solid var(--border-subtle)" }}>
-                  <div style={{ width: 56, height: 56, borderRadius: "var(--radius-md)", background: "var(--bg-elevated)", border: "1px solid var(--border)", overflow: "hidden", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
-                    <img src={API.getImageUrl(selectedDispute.filename)} alt="" style={{ width: "100%", height: "100%", objectFit: "contain", padding: 2 }}
-                      onError={(e) => { e.target.src = "/placeholder.svg"; }} />
-                  </div>
-                  <div>
-                    <span className="badge badge-primary mb-1">{selectedDispute.category}</span>
-                    <p style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: "0.9rem" }} className="line-clamp-1">{selectedDispute.description}</p>
-                    <p style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}>Reporter: {selectedDispute.reported_by}</p>
-                  </div>
-                </div>
-
-                <div>
-                  <label style={{ display: "block", fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-muted)", marginBottom: 6 }}>
-                    Resolution: Claimant Name
-                  </label>
-                  <input type="text" placeholder="Claimant Student Name" value={resolutionClaimant} onChange={(e) => setResolutionClaimant(e.target.value)} required />
-                </div>
-
-                <div>
-                  <label style={{ display: "block", fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "var(--text-muted)", marginBottom: 6 }}>
-                    Resolution: Claimant Roll Number
-                  </label>
-                  <input type="text" placeholder="E.g., 2023504" value={resolutionRoll} onChange={(e) => setResolutionRoll(e.target.value)} required />
-                </div>
-
-                <button type="submit" disabled={actionLoading} className="btn-success btn-full btn-lg" style={{ marginTop: "var(--space-4)" }}>
-                  {actionLoading ? (
-                    <><i className="fas fa-circle-notch fa-spin"></i><span>Resolving...</span></>
-                  ) : (
-                    <><i className="fas fa-check-circle"></i><span>Approve Release & Claim</span></>
-                  )}
-                </button>
-              </form>
-            </div>
-          </div>
+      {busy && (
+        <div className="modal-overlay" style={{ zIndex: 100 }}>
+          <p className="card busy-note" role="status"><i className="fas fa-circle-notch fa-spin"></i>{busy}</p>
         </div>
       )}
-      {/* Full Item Details Modal */}
       {detailItem && (
-        <ItemOverviewModal
-          item={detailItem}
-          onClose={() => setDetailItem(null)}
-          role="admin"
-          onAdminDelete={(it) => handleDeleteItem(it.filename)}
-        />
+        <ItemOverviewModal item={detailItem} role="admin" onClose={() => closeSmoothly(".details-overlay", () => setDetailItem(null))} onAdminDelete={setDeleting} />
       )}
-
-      {confirmState && (
-        <ConfirmModal
-          title={confirmState.title}
-          message={confirmState.message}
-          confirmLabel={confirmState.confirmLabel}
-          danger={confirmState.danger}
-          onCancel={() => setConfirmState(null)}
-          onConfirm={() => {
-            const run = confirmState.onConfirm;
-            setConfirmState(null);
-            run();
-          }}
-        />
+      {deleting && (
+        <ConfirmModal danger title="Delete this item?" message={`"${deleting.description || deleting.category || "This item"}" is deleted for good, with its photos. This cannot be undone.`}
+          confirmLabel="Delete item" onCancel={() => closeSmoothly(".modal-overlay", () => setDeleting(null))} onConfirm={() => deleteItem(deleting)} />
       )}
     </div>
   );

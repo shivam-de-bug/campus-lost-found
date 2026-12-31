@@ -20,6 +20,7 @@ LINK_HOURS = 12
 # so the detail is gone from the file rather than merely hidden.
 BLUR_DETAIL = 20
 PREVIEW_SIZE = 320
+CLEAN_SIZE = 1600
 
 
 def _signature(secret: str, folder: str, filename: str, expires: int) -> str:
@@ -58,6 +59,13 @@ def unedited_path(secret: str, filename: str) -> str:
     need them to see whose item it is, and the reporter took the photo. Signed under its own name, like the blurred copy."""
     folder = folder_for(filename)
     return signed_url(secret, f"unedited/{folder}", filename, f"/{folder}/{quote(filename)}")
+
+
+def clean_path(secret: str, filename: str) -> str:
+    """The clear photo for a student who passed the ownership check, without the camera and
+    location details that the finder's phone may have stored in it."""
+    folder = folder_for(filename)
+    return signed_url(secret, f"clean/{folder}", filename, f"/{folder}/{quote(filename)}")
 
 
 def is_valid(secret: str, folder: str, filename: str, expires, sig) -> bool:
@@ -118,6 +126,20 @@ def blurred_copy(path: str) -> bytes | None:
         return _blur(path, os.path.getmtime(path))
     except Exception as e:
         print(f"PHOTO: could not blur {os.path.basename(path)}: {e}")
+        return None
+
+
+def clean_copy(path: str) -> bytes | None:
+    """JPEG bytes of the photo with nothing hidden and no metadata, or None if it cannot be read."""
+    try:
+        with Image.open(path) as src:
+            img = ImageOps.exif_transpose(src).convert("RGB")
+        img.thumbnail((CLEAN_SIZE, CLEAN_SIZE))
+        buf = io.BytesIO()
+        img.save(buf, "JPEG", quality=88)
+        return buf.getvalue()
+    except Exception as e:
+        print(f"PHOTO: could not copy {os.path.basename(path)}: {e}")
         return None
 
 

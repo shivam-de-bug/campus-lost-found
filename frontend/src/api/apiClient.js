@@ -340,7 +340,7 @@ const API = {
       const err = await response.json();
       throw new Error(err.detail || "Failed to start verification");
     }
-    return await response.json();
+    return this.withClearPhoto(await response.json());
   },
 
   async submitClaim(claimId, answers) {
@@ -353,9 +353,27 @@ const API = {
       const err = await response.json();
       throw new Error(err.detail || "Failed to submit claim answers");
     }
-    const data = await response.json();
-    rememberPhotoLinks([data]);
-    return data;
+    return this.withClearPhoto(await response.json());
+  },
+
+  // The clear photo for someone who passed the check. Kept apart from the remembered links,
+  // which the next refresh of the list replaces with blurred ones.
+  withClearPhoto(data) {
+    const [path] = Object.values(data.photo_links || {});
+    return { ...data, clearPhoto: path ? `${this.baseURL}${path}` : null };
+  },
+
+  async confirmClaim(claimId, isMine) {
+    const response = await authFetch(`${this.baseURL}/api/claims/${claimId}/confirm`, {
+      method: "POST",
+      headers: this.getHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ is_mine: isMine }),
+    });
+    if (!response.ok) {
+      const err = await response.json();
+      throw new Error(err.detail || "Failed to save your answer");
+    }
+    return await response.json();
   },
 
   async getClaims() {

@@ -1,12 +1,69 @@
 import { useState } from "react";
 import API from "../api/apiClient";
 import { useToast } from "./ToastContext";
+import { CheckCircleIcon, SearchIcon } from "./Icons";
+import { fadeInPhoto } from "../utils/motion";
 
 const HANDOVER_POINT = "Gate 1 Security Desk";
 
-export default function ClaimVerifyModal({ item, onClose, onSubmitted }) {
+// Shows who passed the check the clear photo and asks if the item is theirs.
+// "Yes" says where to collect it, "No" where to look next.
+function PhotoCheck({ claimId, photo, name, confirmed, onClose, onBrowse, onReportLost }) {
   const toast = useToast();
-  const [step, setStep] = useState("init"); // init -> questions -> result | blocked
+  const [answer, setAnswer] = useState(confirmed ? "yes" : null);
+  const [busy, setBusy] = useState(false);
+
+  const reply = async (isMine) => {
+    setBusy(true);
+    try {
+      await API.confirmClaim(claimId, isMine);
+      setAnswer(isMine ? "yes" : "no");
+    } catch (err) {
+      toast.error(err.message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (answer === "no") {
+    return (
+      <div key="no" className="photo-check">
+        <SearchIcon size={34} />
+        <h4>Not your item, thanks for checking</h4>
+        <p>Yours may be another item in the list. If you can&apos;t find it, it may not be on the site yet. Report it as lost and we&apos;ll alert you when something similar turns up.</p>
+        <div className="photo-check-buttons">
+          <button type="button" className="btn-primary" onClick={onBrowse}>See other items</button>
+          <button type="button" className="line-btn" onClick={onReportLost}>Report it as lost</button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div key={answer || "ask"} className="photo-check">
+      {photo && <img src={photo} alt={name} onLoad={fadeInPhoto} />}
+      {answer === "yes" ? (
+        <>
+          <h4><CheckCircleIcon size={20} /> Collect it from the {HANDOVER_POINT}</h4>
+          <p>Bring your student ID. A guard will make a final check and hand it over.</p>
+          <div className="photo-check-buttons"><button type="button" className="btn-primary" onClick={onClose}>Got it</button></div>
+        </>
+      ) : (
+        <>
+          <h4>Is this your item?</h4>
+          <p>Your answers match. Look at the photo closely before you answer.</p>
+          <div className="photo-check-buttons">
+            <button type="button" className="btn-primary" disabled={busy} onClick={() => reply(true)}>Yes, it&apos;s mine</button>
+            <button type="button" className="line-btn" disabled={busy} onClick={() => reply(false)}>No, it&apos;s not</button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+export default function ClaimVerifyModal({ item, onClose, onSubmitted, onBrowse, onReportLost }) {
+  const toast = useToast();
+  const [step, setStep] = useState("init"); // init -> questions -> photo | result | blocked
   const [blockedReason, setBlockedReason] = useState("");
   const [claimId, setClaimId] = useState(null);
   const [questions, setQuestions] = useState([]);
@@ -24,6 +81,11 @@ export default function ClaimVerifyModal({ item, onClose, onSubmitted }) {
     try {
       const data = await API.startClaim(item.filename);
       setClaimId(data.claim_id);
+      if (data.check_photo) { // passed earlier
+        setResult(data);
+        setStep("photo");
+        return;
+      }
       setQuestions(data.questions || []);
       setAnswers((data.questions || []).map(() => ""));
       setStep("questions");
@@ -49,8 +111,8 @@ export default function ClaimVerifyModal({ item, onClose, onSubmitted }) {
     try {
       const res = await API.submitClaim(claimId, answers);
       setResult(res);
-      setStep("result");
-      toast.success("Your answers were submitted.");
+      setStep(res.check_photo ? "photo" : "result");
+      if (!res.check_photo) toast.success("Your answers were submitted.");
       if (onSubmitted) onSubmitted();
     } catch (err) {
       if (isBlockedError(err.message)) {
@@ -71,6 +133,7 @@ export default function ClaimVerifyModal({ item, onClose, onSubmitted }) {
   return (
     <div
       role="dialog"
+      className="claim-overlay"
       aria-modal="true"
       aria-labelledby="claim-verify-title"
       style={{
@@ -169,6 +232,10 @@ export default function ClaimVerifyModal({ item, onClose, onSubmitted }) {
             </div>
           )}
 
+          {step === "photo" && (
+            <PhotoCheck claimId={claimId} photo={result.clearPhoto} name={item.description || "The item"} confirmed={result.confirmed} onClose={onClose} onBrowse={onBrowse} onReportLost={onReportLost} />
+          )}
+
           {step === "result" && result && (
             <div className="space-y-4">
               <div style={{
@@ -185,19 +252,6 @@ export default function ClaimVerifyModal({ item, onClose, onSubmitted }) {
                     : "Your claim is with a guard"}
                 </p>
               </div>
-
-              {result.auto_approved && item.filename && (
-                <div style={{ padding: 12, borderRadius: 12, border: "1px solid var(--border)", background: "#f8fafc" }}>
-                  <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "#0f172a", marginBottom: 8 }}>
-                    Check the photo matches your item:
-                  </div>
-                  <img
-                    src={API.getImageUrl(item.filename)}
-                    alt={item.description || "Item to verify"}
-                    style={{ width: "100%", maxHeight: 220, objectFit: "contain", borderRadius: 10, background: "#ffffff", border: "1px solid #e2e8f0" }}
-                  />
-                </div>
-              )}
 
               <div style={{ padding: 12, borderRadius: 12, background: "#f8fafc", border: "1px solid var(--border)", fontSize: "0.85rem", color: "var(--text-secondary)", lineHeight: 1.5 }}>
                 <strong style={{ color: "#0f172a" }}>Next step: </strong>

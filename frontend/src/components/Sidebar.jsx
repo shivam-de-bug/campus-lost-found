@@ -1,101 +1,72 @@
-import { Link, useNavigate } from "react-router-dom";
+import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import API from "../api/apiClient";
-import {
-  DashboardIcon,
-  BoxIcon,
-  GavelIcon,
-  TrendingUpIcon,
-  FileTextIcon,
-  ChatIcon,
-  UsersIcon,
-} from "./Icons";
+import { useLanguage } from "./LanguageContext";
+import { MoreHorizontalIcon } from "./Icons";
+import { closeSmoothly } from "../utils/motion";
 
-export default function Sidebar({ activeSection, onSectionChange }) {
+// The staff menu: at the side on laptops, at the bottom on phones.
+// `links` is [{ id, label, Icon, count, inMore }]. Phones keep those with `inMore` behind the More button.
+export default function Sidebar({ links, active, onGo }) {
   const navigate = useNavigate();
-  const user = API.getCurrentUser() || { name: "Admin", email: "admin@iiitd.ac.in", role: "admin" };
+  const { t } = useLanguage();
+  const user = API.getCurrentUser() || {};
+  const [showMore, setShowMore] = useState(false);
+  const more = links.filter((l) => l.inMore);
 
-  const sections = [
-    { id: "dashboard", Icon: DashboardIcon, title: "Dashboard" },
-    { id: "items", Icon: BoxIcon, title: "Items" },
-    { id: "disputes", Icon: GavelIcon, title: "Disputes" },
-    { id: "analytics", Icon: TrendingUpIcon, title: "Trends" },
-    { id: "reports", Icon: FileTextIcon, title: "Reports" },
-    { id: "chat", Icon: ChatIcon, title: "Chat" },
-    { id: "staff", Icon: UsersIcon, title: "Staff" },
-  ];
-
-  const handleLogout = () => {
-    API.logout();
-    navigate("/login");
-  };
+  const closeMore = () => closeSmoothly(".mobile-more-popover", () => setShowMore(false));
+  const go = (id) => { setShowMore(false); onGo(id); };
+  const signOut = () => { API.logout(); navigate("/login"); };
 
   return (
     <nav className="bottom-nav">
-      {/* Brand Logo - Desktop Only */}
       <div className="sidebar-brand" style={{ alignItems: "center", gap: 10 }}>
         <img src="/logo.png" alt="404 Found" style={{ width: 32, height: 32, borderRadius: 8, objectFit: "contain", flexShrink: 0 }} />
         <div>
-          <h1 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.02rem", fontWeight: 800, margin: 0, color: "#0f172a" }}>
-            404 Found
-          </h1>
+          <h1 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.02rem", fontWeight: 800, margin: 0, color: "#0f172a" }}>404 Found</h1>
           <span style={{ fontSize: "0.66rem", color: "var(--text-muted)", display: "block" }}>IIITD Lost &amp; Found</span>
         </div>
       </div>
 
-      {/* Navigation Links */}
       <div className="sidebar-nav-links">
-
-        {/* Admin Sections */}
-        {sections.map((section) => {
-          const IconComp = section.Icon;
-          return (
-            <button
-              key={section.id}
-              onClick={() => onSectionChange(section.id)}
-              className={`nav-item ${activeSection === section.id ? "active" : ""}`}
-            >
-              <IconComp />
-              <span>{section.title}</span>
-            </button>
-          );
-        })}
+        {links.map(({ id, label, Icon, count = 0, inMore }) => (
+          <button key={id} type="button" onClick={() => go(id)} className={`nav-item ${inMore ? "nav-desktop-only" : ""} ${active === id ? "active" : ""}`}>
+            <Icon />
+            <span>{label}</span>
+            {count > 0 && <span className="nav-count">{count}</span>}
+          </button>
+        ))}
+        {more.length > 0 && (
+          <button type="button" aria-label="More options" aria-expanded={showMore} onClick={() => (showMore ? closeMore() : setShowMore(true))}
+            className={`nav-item nav-mobile-only ${showMore || more.some((l) => l.id === active) ? "active" : ""}`}>
+            <MoreHorizontalIcon />
+            <span>More</span>
+            {more.some((l) => l.count > 0) && <span className="mobile-more-dot" aria-label="Unread alerts" />}
+          </button>
+        )}
       </div>
 
-      {/* User Profile & Logout - Desktop Only */}
-      <div className="sidebar-user">
-        <div className="flex items-center gap-3" style={{ padding: "4px 0" }}>
-          <div style={{
-            width: 32,
-            height: 32,
-            borderRadius: "var(--radius-md)",
-            background: "linear-gradient(135deg, var(--primary), #047857)",
-            color: "white",
-            fontWeight: 700,
-            fontSize: "0.85rem",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            flexShrink: 0,
-          }}>
-            {user.name.charAt(0).toUpperCase()}
+      {showMore && (
+        <>
+          <div className="mobile-more-backdrop" onClick={closeMore} />
+          <div className="mobile-more-popover" role="menu">
+            {more.map(({ id, label, Icon, count }) => (
+              <button key={id} type="button" role="menuitem" onClick={() => go(id)} className={`mobile-more-item ${active === id ? "active" : ""}`}>
+                <Icon /><span>{label}</span>
+                {count > 0 && <span className="mobile-more-badge">{count}</span>}
+              </button>
+            ))}
+            <button type="button" role="menuitem" onClick={signOut} className="mobile-more-item is-sign-out"><span>{t("signOut")}</span></button>
           </div>
-          <div style={{ minWidth: 0 }}>
-            <span style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: "0.8rem", display: "block", lineHeight: 1.2 }} className="truncate">
-              {user.name}
-            </span>
-            <span style={{ fontSize: "0.68rem", color: "var(--text-muted)", fontWeight: 700, textTransform: "capitalize", display: "block", marginTop: 2 }}>
-              {user.role}
-            </span>
-          </div>
-        </div>
-        <button
-          onClick={handleLogout}
-          className="btn-danger btn-full"
-          style={{ padding: "8px", fontSize: "0.75rem", marginTop: "var(--space-2)" }}
-        >
-          <i className="fas fa-sign-out-alt"></i>
-          <span>Sign Out</span>
+        </>
+      )}
+
+      <div className="sidebar-user staff-user">
+        <button type="button" onClick={() => navigate("/profile")}>
+          <span className="chat-avatar">{(user.name || "S").charAt(0).toUpperCase()}</span>
+          <span><strong>{user.name || t("securityStaff")}</strong><span>{t("viewProfile")}</span></span>
         </button>
+        <button type="button" className="line-btn is-danger" onClick={signOut}>{t("signOut")}</button>
       </div>
     </nav>
   );

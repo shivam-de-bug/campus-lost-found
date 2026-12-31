@@ -233,3 +233,49 @@ def test_messages_name_the_item_not_its_file(main, client):
     assert client.post(f"/api/claims/{claim}/decide", json={"decision": "rejected"}, headers=guard).status_code == 200
     message = main.db.get_notifications(OTHER)[0]["message"]
     assert name not in message and main.db.get_item_by_filename(name)["description"] in message
+
+
+def start(client, main, name, email=OTHER):
+    return client.post("/api/claims/start", json={"item_filename": name}, headers=auth(main, email))
+
+
+def confirm(client, main, claim_id, is_mine, email=OTHER):
+    return client.post(f"/api/claims/{claim_id}/confirm", json={"is_mine": is_mine}, headers=auth(main, email)).status_code
+
+
+@pytest.mark.parametrize("confidence", [0.99, 0.6])
+def test_yes_to_the_photo_sends_the_owner_to_the_desk(main, client, monkeypatch, confidence):
+    name = add(main)
+    claim_id, res = reclaim(main, client, monkeypatch, name, confidence=confidence)
+    assert res["check_photo"] and list(res["photo_links"]) == [name]
+    # Closed the window: claiming again goes on with the photo instead of refusing
+    again = start(client, main, name).json()
+    assert (again["claim_id"], again["check_photo"], again["confirmed"]) == (claim_id, True, False)
+    assert confirm(client, main, claim_id, True) == 200
+    assert "Security Desk" in main.db.get_notifications(OTHER)[0]["message"]
+    assert start(client, main, name).json()["confirmed"] is True
+    assert confirm(client, main, claim_id, False) == 409
+    claim = main.db.get_claim_verification(claim_id)
+    assert (claim["owner_confirmed"], claim["admin_decision"]) == (1, "auto_approved" if confidence > 0.9 else "pending")
+    assert main.db.get_item_by_filename(name)["status"] == "held"
+
+
+def test_no_to_the_photo_closes_the_claim(main, client, monkeypatch):
+    name = add(main)
+    claim_id, _ = reclaim(main, client, monkeypatch, name)
+    assert confirm(client, main, claim_id, False) == 200
+    claim = main.db.get_claim_verification(claim_id)
+    assert (claim["owner_confirmed"], claim["admin_decision"], claim["decided_by"]) == (0, "rejected", OTHER)
+    assert start(client, main, name).status_code == 403
+    assert confirm(client, main, claim_id, True) == 409
+
+
+def test_only_a_claimant_who_passed_can_confirm(main, client, monkeypatch):
+    name = add(main)
+    claim_id, res = reclaim(main, client, monkeypatch, name, recommendation="needs_more_review")
+    assert not res["check_photo"] and confirm(client, main, claim_id, True) == 409
+    passed, _ = reclaim(main, client, monkeypatch, add(main, "101_bag.jpg"))
+    assert confirm(client, main, passed, True, OWNER) == 404
+    hand_over(main, client, "101_bag.jpg")
+    assert confirm(client, main, passed, True) == 409
+    assert start(client, main, "101_bag.jpg").status_code == 403

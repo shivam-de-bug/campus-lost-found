@@ -4,7 +4,7 @@ import ClaimAnswers from "../ClaimAnswers";
 import ImageLightbox from "../ImageLightbox";
 import PageBanner from "../PageBanner";
 import { LanguageToggle, useLanguage } from "../LanguageContext";
-import { ArrowLeftIcon, GavelIcon, ShieldCheckIcon } from "../Icons";
+import { ArrowLeftIcon, GavelIcon, MessageIcon, ShieldCheckIcon } from "../Icons";
 import { aiVerdict, isAnswered, isPending, itemName } from "../../utils/claimStatus";
 import { formatLocation } from "../../utils/formatLocation";
 
@@ -12,9 +12,10 @@ const VERDICT_KEYS = { accept: "aiPassed", reject: "aiFailed", needs_more_review
 const photoFailed = (e) => { e.target.onerror = null; e.target.src = "/placeholder.svg"; };
 
 // Ownership claims and disputed items: the list, with the open case beside it (its own screen on phones).
-export default function Claims({ items, claims, busy, only, onShowAll, onDecide, onResolve, onOpenItem }) {
+// Admins only look (viewOnly) and can write to the student. Guards decide.
+export default function Claims({ items, claims, busy, only, initialTab = "waiting", viewOnly = false, onMessage, onShowAll, onDecide, onResolve, onOpenItem }) {
   const { t, tx } = useLanguage();
-  const [tab, setTab] = useState("waiting");
+  const [tab, setTab] = useState(initialTab);
   const [openId, setOpenId] = useState(null);
   const [lightbox, setLightbox] = useState(null);
   const itemOf = (filename) => items.find((i) => i.filename === filename);
@@ -35,12 +36,14 @@ export default function Claims({ items, claims, busy, only, onShowAll, onDecide,
 
   return (
     <div className="animate-slide-up">
-      <PageBanner scene="guard-claims" title={t("claims")} line={t("claimsLine")} action={<LanguageToggle />} />
+      {viewOnly
+        ? <PageBanner scene="admin-claims" title="Claims" />
+        : <PageBanner scene="guard-claims" title={t("claims")} line={t("claimsLine")} action={<LanguageToggle />} />}
       <div className={`cases ${chosen ? "has-chosen" : ""}`}>
         <div className="case-list">
           <div className="pill-row">
             {Object.keys(groups).map((id) => (
-              <button key={id} type="button" className="pill" aria-pressed={tab === id && !only} onClick={() => { setTab(id); setOpenId(null); onShowAll(); }}>
+              <button key={id} type="button" className="pill" aria-pressed={tab === id && !only} onClick={() => { setTab(id); setOpenId(null); onShowAll?.(); }}>
                 {t(`tab_${id}`)} ({groups[id].length})
               </button>
             ))}
@@ -88,8 +91,10 @@ export default function Claims({ items, claims, busy, only, onShowAll, onDecide,
               <>
                 <p className="case-who">{t("claimedBy")} <strong>{open.claim.claimant_name}</strong><br />{open.claim.claimant_email}</p>
                 <p className="case-verdict">{verdict(open.claim)}{!isPending(open.claim) && <> · {t("guardDecision")}: <strong>{decision(open.claim)}</strong></>}</p>
+                {open.claim.owner_confirmed != null && <p className="case-photo">{t(open.claim.owner_confirmed ? "photoIsTheirs" : "photoNotTheirs")}</p>}
                 <ClaimAnswers claim={open.claim} translate={tx} />
-                {isPending(open.claim) && (
+                {viewOnly && open.claim.reasoning && <p className="case-who"><strong>AI's reason:</strong> {open.claim.reasoning}</p>}
+                {isPending(open.claim) && !viewOnly && (
                   <div className="case-buttons">
                     <button type="button" className="btn-primary" disabled={busy} onClick={() => onDecide(open.claim.id, "approved")}>{t("approveClaim")}</button>
                     <button type="button" className="line-btn is-danger" disabled={busy} onClick={() => onDecide(open.claim.id, "rejected")}>{t("rejectClaim")}</button>
@@ -98,10 +103,22 @@ export default function Claims({ items, claims, busy, only, onShowAll, onDecide,
               </>
             ) : (
               <>
-                <p className="case-who">{t("disputeHelp")}</p>
+                <p className="case-who">{viewOnly ? "The ownership of this item is in question. A guard checks who the owner is and hands it over." : t("disputeHelp")}</p>
                 {open.item.claimed_by_name && <p className="case-who">{t("givenTo")} <strong>{open.item.claimed_by_name}</strong> ({open.item.claimed_by || "N/A"})</p>}
-                <div className="case-buttons"><button type="button" className="btn-primary" onClick={() => onResolve(open.item)}><GavelIcon size={18} />{t("resolveDispute")}</button></div>
+                {viewOnly
+                  ? <p className="case-who">Reported by {open.item.reported_by || "anonymous"}</p>
+                  : <div className="case-buttons"><button type="button" className="btn-primary" onClick={() => onResolve(open.item)}><GavelIcon size={18} />{t("resolveDispute")}</button></div>}
               </>
+            )}
+            {viewOnly && (
+              <div className="case-buttons is-view">
+                {open.claim && isPending(open.claim) && <p>A guard approves or rejects this claim at the desk.</p>}
+                {(open.claim?.claimant_email || open.item?.reported_by || "").includes("@") && (
+                  <button type="button" className="soft-btn" onClick={() => onMessage(open.claim ? { email: open.claim.claimant_email, name: open.claim.claimant_name } : { email: open.item.reported_by })}>
+                    <MessageIcon size={17} />Message {open.claim ? open.claim.claimant_name : "the reporter"}
+                  </button>
+                )}
+              </div>
             )}
           </section>
         )}

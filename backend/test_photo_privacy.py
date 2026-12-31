@@ -127,11 +127,22 @@ def test_tip_proof_is_only_linked_for_the_people_involved(main, client, monkeypa
     assert is_original(main, client.get(path), TIP, main.LOST_DIR)
 
 
-@pytest.mark.parametrize("confidence,allowed", [(0.95, True), (0.5, False)])
-def test_claimant_sees_the_photo_only_once_approved(main, client, monkeypatch, confidence, allowed):
+@pytest.mark.parametrize("verdict,allowed", [("accept", True), ("needs_more_review", False), ("reject", False)])
+def test_claimant_sees_the_photo_only_once_the_ai_passes_them(main, client, monkeypatch, verdict, allowed):
     monkeypatch.setattr(main.db, "get_claim_verification", lambda _id: {"claimant_email": "c@iiitd.ac.in", "item_filename": FOUND, "questions_json": "[]"})
     monkeypatch.setattr(main.db, "get_item_by_filename", lambda _f: main.matcher.metadata[0])
-    monkeypatch.setattr(main.vlm, "evaluate_claim", lambda *_: {"recommendation": "accept", "confidence": confidence, "reasoning": ""})
+    monkeypatch.setattr(main.vlm, "evaluate_claim", lambda *_: {"recommendation": verdict, "confidence": 0.8, "reasoning": ""})
     r = client.post("/api/claims/1/submit", json={"answers": []}, headers=auth(main, "c@iiitd.ac.in"))
     assert r.status_code == 200, r.text
     assert set(r.json()["photo_links"]) == ({FOUND} if allowed else set())
+    if allowed:
+        photo = client.get(r.json()["photo_links"][FOUND])
+        with Image.open(io.BytesIO(photo.content)) as img:
+            assert img.size == (80, 60), "should be the photo as uploaded, not the copy with details hidden"
+
+
+def test_clear_photo_carries_no_metadata(main, client):
+    photo = client.get(main.photos.clean_path(main.SECRET_KEY, EXTRA))
+    with Image.open(io.BytesIO(photo.content)) as img:
+        assert img.size == (800, 600) and not img.getexif()
+    assert b"secret-metadata" not in photo.content

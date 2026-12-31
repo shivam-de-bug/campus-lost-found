@@ -21,7 +21,7 @@ const PICTURES = { // file name, width, line under the title
   "guard-chat": ["guard-chat", 626],
   "admin-dashboard": ["admin-dashboard", 738, "Lost and found activity across campus"],
   "admin-items": ["admin-items", 596, "Every lost and found item, in one place"],
-  "admin-disputes": ["admin-disputes", 704, "Claims and disputed items"],
+  "admin-claims": ["admin-disputes", 704, "Claims and disputed items"],
   "admin-trends": ["admin-trends", 529, "What gets lost, where, and how much comes back"],
   "admin-reports": ["admin-reports", 529, "Create and download reports"],
   "admin-chat": ["admin-chat", 559, "Messages with students and guards"],
@@ -30,7 +30,7 @@ const PICTURES = { // file name, width, line under the title
 
 // Guard pages give their own line, in the chosen language. Buttons (action) go on the right, before the picture.
 export default function PageBanner({ scene, title, line: ownLine, action, beside, children, as: Heading = "h2" }) {
-  const [file, width, line = ownLine] = PICTURES[scene];
+  const [file, width, usualLine] = PICTURES[scene];
   return (
     <div className="page-banner">
       <div className="page-banner-row">
@@ -39,7 +39,7 @@ export default function PageBanner({ scene, title, line: ownLine, action, beside
             <Heading className="page-title">{title}</Heading>
             {beside}
           </div>
-          <p>{line}</p>
+          <p>{ownLine || usualLine}</p>
         </div>
         {action && <div className="page-banner-action">{action}</div>}
         <img className="page-banner-art" src={`/banners/${file}.webp`} alt="" width={width} height={340} />
