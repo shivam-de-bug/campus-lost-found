@@ -1,4 +1,5 @@
 import { hideProgress, withProgress } from "../utils/progress";
+import { forgetDrafts } from "../utils/reportDraft";
 
 // API Client for 404 Found Backend
 // Configure the backend URL - adjust based on your deployment
@@ -23,7 +24,7 @@ const authFetch = async (url, options) => {
   const response = await fetch(url, options);
   if (response.status === 401 && window.location.pathname !== "/login") {
     hideProgress();
-    API.logout();
+    API.logout({ keepDrafts: true }); // for after signing in again
     rememberReturnPath();
     window.location.assign("/login");
   }
@@ -107,8 +108,9 @@ const API = {
   },
 
 
-  logout() {
+  logout({ keepDrafts = false } = {}) {
     photoLinks.clear();
+    if (!keepDrafts) forgetDrafts();
     localStorage.removeItem("token");
     localStorage.removeItem("user");
   },
@@ -628,6 +630,7 @@ const API = {
   async deleteChatMessage(msgId) {
     const response = await authFetch(`${this.baseURL}/api/chat/messages/${msgId}`, {
       method: "DELETE",
+      keepalive: true, // also when the page is being closed
       headers: this.getHeaders(),
     });
     if (!response.ok) throw await problem(response, "Failed to delete message");

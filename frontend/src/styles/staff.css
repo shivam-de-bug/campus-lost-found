@@ -6,7 +6,7 @@
 .nav-count { min-width: 20px; margin-left: auto; padding: 1px 6px; border-radius: 999px; background: #dff2ea; color: #04684b; font-size: 0.72rem; font-weight: 700; text-align: center; }
 
 /* Add item: fits a laptop screen without scrolling */
-.add-item label > .upload-zone[style*="min-height"] { min-height: 150px !important; padding-block: 14px !important; }
+.add-item .photo-zone { min-height: 150px; padding-block: 12px; }
 .add-item .tab-switcher { margin-bottom: 10px !important; }
 .staff-page .page-content:has(.add-item, .cases) { padding-bottom: 14px !important; }
 .add-item .card-body { padding-block: 16px !important; }
@@ -180,7 +180,7 @@
 @media (min-width: 768px) and (max-height: 700px) {
   .add-item .page-banner { margin-bottom: 10px; }
   .add-item .page-banner-art { height: 88px; }
-  .add-item label > .upload-zone[style*="min-height"] { min-height: 124px !important; padding-block: 6px !important; }
+  .add-item .photo-zone { min-height: 124px; padding-block: 6px; }
 }
 
 /* Admin: panels, numbers and charts */

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import PageBanner from "./PageBanner";
+import PhotoWays from "./PhotoWays";
 import {
   BackpackIcon, BottleIcon, HeadphonesIcon, IdCardIcon, ImageIcon, LaptopIcon, SearchIcon, SparklesIcon, WatchIcon,
 } from "./Icons";
@@ -20,7 +21,6 @@ export default function SearchBar({ onSearch, loading, children }) {
   const [category, setCategory] = useState("");
 
   const pickPhoto = (file) => {
-    if (!file) return; // the picker was closed without choosing: keep the current photo
     if (preview) URL.revokeObjectURL(preview);
     setPhoto(file);
     setPreview(URL.createObjectURL(file));
@@ -46,12 +46,12 @@ export default function SearchBar({ onSearch, loading, children }) {
       <div className="search-split">
       <form onSubmit={submit} className="card ai-search">
         <div className="photo-field">
-          <label className="photo-pick">
-            <input type="file" accept="image/*" onChange={(e) => { pickPhoto(e.target.files?.[0]); e.target.value = ""; }} />
+          <div className="photo-pick">
             {preview ? <img src={preview} alt="The photo to search with" /> : <ImageIcon size={26} />}
-            <strong>{preview ? "Change photo" : "Choose a photo"}</strong>
+            {!preview && <strong>Search with a photo</strong>}
             <span>Faces and ID numbers are blurred automatically</span>
-          </label>
+            <PhotoWays onPick={pickPhoto} />
+          </div>
           {preview && <button type="button" aria-label="Remove photo" onClick={removePhoto}><i className="fas fa-times"></i></button>}
         </div>
 

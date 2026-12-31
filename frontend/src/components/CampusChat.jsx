@@ -1,10 +1,11 @@
 import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import API from "../api/apiClient";
-import { useToast } from "./ToastContext";
+import { UNDO_MS, useToast } from "./ToastContext";
 import { useLanguage, LanguageToggle } from "./LanguageContext";
 import PageBanner from "./PageBanner";
 import ItemRows from "./ItemRows";
 import useWide from "../utils/useWide";
+import shrinkPhoto from "../utils/shrinkPhoto";
 import {
   ArrowLeftIcon, ChevronRightIcon, ImageIcon, InfoIcon, LockIcon, PencilIcon, PhoneIcon, QuestionIcon, SearchIcon, SmileIcon, TrashIcon,
 } from "./Icons";
@@ -27,6 +28,7 @@ const loadedFor = (account) => {
 };
 const rememberThreads = (threads) => { loaded.threads = threads; };
 const PRELOAD_CHATS = 6;
+const QUICK_REPLIES = ["replyDesk", "replyId", "replyNotYet", "replyWhich"]; // for guards, in LanguageContext
 const COMMON_QUESTIONS = ["Where do I collect my item?", "Has my item been found?", "My claim was not approved"];
 
 const newDraft = (threadId, body, user, role) => ({
@@ -69,6 +71,8 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
   const [attachedPreview, setAttachedPreview] = useState("");
   const [editingMsg, setEditingMsg] = useState(null);
   const [openMenuId, setOpenMenuId] = useState(null);
+  const [deleting, setDeleting] = useState([]); // hidden, can still be undone
+  const waitingDeletes = useRef(new Map()); // message id -> timer
   const [lightboxUrl, setLightboxUrl] = useState("");
   const seenStorageKey = `chat_seen_${effectiveRole}_${currentUser.email}`;
   const [seenCounts, setSeenCounts] = useState(() => {
@@ -273,12 +277,15 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
     setMobileChatView("list");
   };
 
-  const handleFilePick = (e) => {
-    const f = e.target.files?.[0];
-    if (!f) return;
+  const handleFilePick = async (e) => {
+    const picked = e.target.files?.[0];
+    e.target.value = "";
+    if (!picked) return;
+    const threadId = activeThreadRef.current;
+    const f = await shrinkPhoto(picked);
+    if (activeThreadRef.current !== threadId) return; // another chat was opened meanwhile
     setAttachedFile(f);
     setAttachedPreview(URL.createObjectURL(f));
-    e.target.value = "";
   };
 
   const clearAttachment = () => {
@@ -294,25 +301,51 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
     clearAttachment();
   };
 
-  const handleDelete = async (msgId) => {
+  // The message is hidden at once, and deleted on the server when the time for "Undo" is over
+  const handleDelete = (msgId) => {
+    const threadId = activeThread;
     setOpenMenuId(null);
-    syncVersionRef.current += 1;
-    setChatMessages((prev) =>
-      prev.map((m) => (m.id === msgId ? { ...m, is_deleted: 1, body: "", image_filename: null } : m))
-    );
-    try {
-      await API.deleteChatMessage(msgId);
-      const d = await API.getChatMessages(activeThread);
-      showMessages(activeThread, d.messages || []);
-      loadThreads();
-    } catch (err) {
-      toast.failed("Could not delete the message", err);
+    if (editingMsg?.id === msgId) { setEditingMsg(null); setChatInput(""); }
+    const showAgain = () => setDeleting((ids) => ids.filter((id) => id !== msgId));
+    const send = async () => {
+      waitingDeletes.current.delete(msgId);
       try {
-        const d = await API.getChatMessages(activeThread);
-        showMessages(activeThread, d.messages || []);
-      } catch {}
-    }
+        await API.deleteChatMessage(msgId);
+        syncVersionRef.current += 1; // drop answers that were on their way
+        const d = await API.getChatMessages(threadId);
+        showMessages(threadId, d.messages || []);
+        loadThreads();
+      } catch (err) {
+        toast.failed("Could not delete the message", err);
+      }
+      showAgain(); // by now the server's own list says it is deleted
+    };
+    const timer = setTimeout(send, UNDO_MS + 200);
+    waitingDeletes.current.set(msgId, timer);
+    setDeleting((ids) => [...ids, msgId]);
+    toast.undoable("Message deleted", () => {
+      if (!waitingDeletes.current.delete(msgId)) return; // sent already
+      clearTimeout(timer);
+      showAgain();
+    });
   };
+
+  // Leaving the chat or closing the page does not cancel a deletion
+  useEffect(() => {
+    const waiting = waitingDeletes.current;
+    const sendNow = () => {
+      waiting.forEach((timer, msgId) => {
+        clearTimeout(timer);
+        API.deleteChatMessage(msgId).catch(() => {});
+      });
+      waiting.clear();
+    };
+    window.addEventListener("pagehide", sendNow);
+    return () => {
+      window.removeEventListener("pagehide", sendNow);
+      sendNow();
+    };
+  }, []);
 
   const handleSendChat = async (e) => {
     e.preventDefault();
@@ -386,7 +419,10 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
   // In a chat between two sides the header already says who writes
   const namesOnMessages = /^lost_tip_|_desk$/.test(activeThread || "");
   const studentEmail = isStaff && !namesOnMessages ? (activeThread || "").replace(/^(guard|admin|support)_/, "") : "";
-  const shownMessages = [...chatMessages, ...outgoing.filter((m) => m.threadId === activeThread)];
+  const shownMessages = [...chatMessages, ...outgoing.filter((m) => m.threadId === activeThread)]
+    .map((m) => (deleting.includes(m.id) ? { ...m, is_deleted: 1, body: "", image_filename: null } : m));
+  // While a student waits for an answer and nothing is being written
+  const offerReplies = effectiveRole === "guard" && studentEmail && !editingMsg && !attachedFile && !chatInput && shownMessages.at(-1)?.sender_role === "student";
   const emptyChat = EMPTY_CHATS.find((c) => (activeThread || "").startsWith(c.prefix));
   const deskPhone = isStaff ? "" : DESK_PHONES[(activeThread || "").match(/^(guard_|admin_)/)?.[0]];
   const shownThreads = chatThreads.filter((t) =>
@@ -880,6 +916,12 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
               {EMOJIS.map((emoji) => (
                 <button key={emoji} type="button" onClick={() => { setChatInput((text) => text + emoji); inputRef.current?.focus(); }}>{emoji}</button>
               ))}
+            </div>
+          )}
+
+          {offerReplies && (
+            <div className="chat-quick" role="group" aria-label={t("quickReplies")}>
+              {QUICK_REPLIES.map((key) => <button key={key} type="button" className="soft-btn" onClick={() => sendText(activeThread, t(key))}>{t(key)}</button>)}
             </div>
           )}
 

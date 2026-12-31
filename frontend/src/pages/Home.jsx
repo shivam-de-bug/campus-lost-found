@@ -10,10 +10,12 @@ import SearchBar from "../components/SearchBar";
 import ReportForm from "../components/ReportForm";
 import ItemCard from "../components/ItemCard";
 import PickupCode from "../components/PickupCode";
+import MyClaims from "../components/MyClaims";
 import ReportCard from "../components/ReportCard";
 import ReportStart from "../components/ReportStart";
 import ItemRows from "../components/ItemRows";
 import { reportStatus } from "../utils/reportStatus";
+import { myClaimRows } from "../utils/claimStatus";
 import EditReportModal from "../components/EditReportModal";
 import AlertsPanel from "../components/AlertsPanel";
 import CampusArt from "../components/CampusArt";
@@ -63,6 +65,7 @@ const LIST_MODES = [
   { value: "lost", label: "Lost" },
   { value: "saved", label: "Saved" },
 ];
+const WEAK_MATCH = 0.3; // unrelated items score about 20% once the AI has looked at them, the right ones over 30%
 const RECENT_COUNT = 8; // how many items Browse shows before "View All"
 
 const isClosed = (item) => item.status === "claimed" || item.status === "resolved";
@@ -77,6 +80,7 @@ export default function Home() {
   const [searchResults, setSearchResults] = useState([]);
   const [loading, setLoading] = useState(false);
   const [verifyItem, setVerifyItem] = useState(null);
+  const [resumeClaim, setResumeClaim] = useState(false); // started before, opened from My Claims
   const [foundTipTarget, setFoundTipTarget] = useState(null);
   const [tipHandoffType, setTipHandoffType] = useState("guard_desk");
   const [tipNote, setTipNote] = useState("");
@@ -96,6 +100,9 @@ export default function Home() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [showFilterSheet, setShowFilterSheet] = useState(false);
   const [reportFilter, setReportFilter] = useState("all");
+  const [showClaims, setShowClaims] = useState(false); // on My Reports
+  const [myClaims, setMyClaims] = useState(null);
+  const [claimsFailed, setClaimsFailed] = useState(false);
   const [mobileBarsHidden, setMobileBarsHidden] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [confirmState, setConfirmState] = useState(null);
@@ -161,6 +168,7 @@ export default function Home() {
             setNotifications((prev) => (prev.some((n) => n.id === notif.id) ? prev : [notif, ...prev]));
             if (notif?.title) toast.info(notif.title);
             if (notif?.title === "Ready to collect") loadFoundItems(true); // brings the code
+            loadClaims();
           } catch {}
         };
       } catch {}
@@ -179,6 +187,7 @@ export default function Home() {
     }
     // Again on these pages: others report and collect items meanwhile
     if (!opened.current || ["home", "alerts", "my-reports"].includes(activeTab)) loadFoundItems(opened.current);
+    if (activeTab === "my-reports") loadClaims();
     opened.current = true;
   }, [activeTab]);
 
@@ -208,6 +217,15 @@ export default function Home() {
     }
   };
 
+  const loadClaims = async () => {
+    setClaimsFailed(false);
+    try {
+      setMyClaims((await API.getClaims()).claims || []);
+    } catch {
+      setClaimsFailed(true);
+    }
+  };
+
   // Quietly: without the loading placeholders or a message, for a list that is already on the screen
   const loadFoundItems = async (quietly = false) => {
     if (!quietly) setLoading(true);
@@ -233,7 +251,7 @@ export default function Home() {
     setHasSearched(false);
     try {
       const results = await API.searchLost(searchPayload);
-      setSearchResults(results.matches || []);
+      setSearchResults((results.matches || []).filter((m) => m.similarity >= WEAK_MATCH));
       setHasSearched(true);
     } catch (error) {
       toast.failed("Could not search", error);
@@ -285,6 +303,7 @@ export default function Home() {
           toast.success("Report sent. We'll alert you when something similar turns up.");
         }
       }
+      setShowClaims(false);
       setActiveTab("my-reports");
       loadFoundItems();
       loadNotifications();
@@ -354,6 +373,7 @@ export default function Home() {
     found: myReportedItems.filter((i) => i.status !== "lost" && !isClosed(i)),
     closed: myReportedItems.filter(isClosed),
   };
+  const claimRows = myClaims && !(loading && foundItems.length === 0) ? myClaimRows(myClaims, foundItems) : null;
   const visibleMyReports = reportGroups[reportFilter];
   const openReport = visibleMyReports.find((i) => i.filename === chosenReport) || visibleMyReports[0];
   const reportActions = { onOpen: setDetailItem, onEdit: setEditItem, onRemove: (f) => handleRemoveReport(f), onDispute: (f) => handleFlagDispute(f), onStillMissing: answerStillMissing };
@@ -718,16 +738,16 @@ export default function Home() {
             {hasSearched && !loading && (
               <div className="card" style={{ marginTop: 16, padding: "var(--space-4)", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
                 <div>
-                  <p style={{ margin: 0, fontWeight: 700, fontSize: "0.9rem" }}>{searchResults.length ? "Didn't find your item yet?" : "No matches found"}</p>
+                  <p style={{ margin: 0, fontWeight: 700, fontSize: "0.9rem" }}>{searchResults.length ? "Didn't find your item yet?" : "Nothing similar yet"}</p>
                   <p style={{ margin: "2px 0 0", fontSize: "0.78rem", color: "var(--text-muted)" }}>
-                    Save a Lost Report so we automatically alert you via Email, Telegram, or In-App when a match is found.
+                    Report it as lost and we&apos;ll alert you when something similar turns up.
                   </p>
                 </div>
                 <button
                   onClick={() => { setReportMode("lost"); setActiveTab("report"); }}
                   className="btn-primary"
                 >
-                  <i className="fas fa-flag mr-1"></i> Save as Lost Report
+                  <i className="fas fa-flag mr-1"></i> Report it as lost
                 </button>
               </div>
             )}
@@ -749,7 +769,7 @@ export default function Home() {
             reports={myReportedItems.slice(0, laptop ? 4 : 3)}
             beside={laptop && handedInLately}
             onChoose={setReportMode}
-            onViewAll={() => { setReportFilter("all"); setActiveTab("my-reports"); }}
+            onViewAll={() => { setShowClaims(false); setReportFilter("all"); setActiveTab("my-reports"); }}
             {...reportActions}
           />
         ))}
@@ -778,8 +798,23 @@ export default function Home() {
         {/* === MY REPORTS TAB === */}
         {activeTab === "my-reports" && (
           <div className="animate-slide-up">
-            <PageBanner scene="reports" title="My Reports" />
+            <PageBanner scene="reports" title={showClaims ? "My Claims" : "My Reports"} line={showClaims ? "See where each of your claims stands" : undefined} />
+            <div className="tab-switcher reports-switch">
+              <button type="button" className={showClaims ? "" : "active"} aria-pressed={!showClaims} onClick={() => setShowClaims(false)}>Reports</button>
+              <button type="button" className={showClaims ? "active" : ""} aria-pressed={showClaims} onClick={() => setShowClaims(true)}>Claims{claimRows?.length > 0 && ` (${claimRows.length})`}</button>
+            </div>
 
+            {showClaims ? (
+              <MyClaims
+                rows={claimRows}
+                failed={claimsFailed}
+                items={foundItems}
+                onOpen={setDetailItem}
+                onContinue={(item) => { setResumeClaim(true); setVerifyItem(item); }}
+                onBrowse={() => setActiveTab("home")}
+                onRetry={loadClaims}
+              />
+            ) : <>
             <div className="pill-row">
               {[["all", "All"], ["lost", "Lost", SearchIcon], ["found", "Found", BoxIcon], ["closed", "Closed", CheckCircleIcon]].map(([id, label, Icon]) => (
                 <button key={id} type="button" className="pill" aria-pressed={reportFilter === id} onClick={() => setReportFilter(id)}>
@@ -812,6 +847,7 @@ export default function Home() {
               </div>
             )}
             {myReportedItems.length === 0 && handedInLately(5)}
+            </>}
           </div>
         )}
 
@@ -1075,11 +1111,12 @@ export default function Home() {
       {verifyItem && (
         <ClaimVerifyModal
           item={verifyItem}
-          onClose={() => closeSmoothly(".claim-overlay", () => setVerifyItem(null))}
-          onSubmitted={() => loadFoundItems()}
-          onChat={() => { setVerifyItem(null); setActiveTab("chat"); }}
-          onBrowse={() => { setVerifyItem(null); setActiveTab("home"); }}
-          onReportLost={() => { setVerifyItem(null); setReportMode("lost"); setActiveTab("report"); }}
+          resume={resumeClaim}
+          onClose={() => closeSmoothly(".claim-overlay", () => { setVerifyItem(null); setResumeClaim(false); })}
+          onSubmitted={() => { loadFoundItems(); loadClaims(); }}
+          onChat={() => { setVerifyItem(null); setResumeClaim(false); setActiveTab("chat"); }}
+          onBrowse={() => { setVerifyItem(null); setResumeClaim(false); setActiveTab("home"); }}
+          onReportLost={() => { setVerifyItem(null); setResumeClaim(false); setReportMode("lost"); setActiveTab("report"); }}
         />
       )}
 

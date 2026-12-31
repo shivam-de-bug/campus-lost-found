@@ -11,7 +11,7 @@ const GOES_TO_A_PAGE = ".nav-item, .mobile-more-item, .app-header a, .app-header
 
 export default function Toast() {
   const { toast, close } = useToast();
-  const { id, type, message, retry, leaving } = toast || {};
+  const { id, type, message, retry, undo, leaving } = toast || {};
 
   // A message belongs to the page it appeared on, so it goes when another page is opened
   useEffect(() => {
@@ -34,6 +34,7 @@ export default function Toast() {
           <i className={`fas ${ICONS[type]}`} aria-hidden="true"></i>
           <span>{message}</span>
           {retry && <button type="button" className="toast-retry" onClick={() => { close(id); retry(); }}>Try again</button>}
+          {undo && <button type="button" className="toast-undo" onClick={() => { close(id); undo(); }}>Undo</button>}
           {type === "error" && <button type="button" className="toast-close" aria-label="Close message" onClick={() => close(id)}><i className="fas fa-times"></i></button>}
         </div>
       )}

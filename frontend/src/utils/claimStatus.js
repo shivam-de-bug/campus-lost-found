@@ -31,3 +31,38 @@ export const claimAnswers = (claim) => {
     return [];
   }
 };
+
+// A student's own claim: { label, tone, next, action }. "action" goes on with an unfinished one.
+const myClaimState = (claim, item) => {
+  const desk = "visit the Security Desk with your college ID";
+  if (item?.pickup) return { label: "Ready to collect", tone: "done" };
+  if (item?.status === "claimed" && item.claimed_by_me) return { label: "Collected", tone: "done", next: "You have this item back." };
+  if (claim.owner_confirmed === 0) return { label: "Not yours", tone: "lost", next: "You said the item in the photo isn't yours." };
+  if (claim.admin_decision === "rejected") return { label: "Not approved", tone: "alert", next: `If it is yours, ${desk}.` };
+  if (claim.admin_decision === "not_collected") return { label: "Not collected", tone: "alert", next: `It is no longer kept for you. If it is yours, ${desk}.` };
+  if (!item) return { label: "Closed", tone: "lost", next: "This item is not on the site any more." };
+  const free = (item.status || "held") === "held";
+  if (!isAnswered(claim)) {
+    return free
+      ? { label: "Not finished", tone: "", next: "Answer the questions to send your claim.", action: "Answer questions" }
+      : { label: "Not finished", tone: "", next: `Someone else has claimed this item. If it is yours, ${desk}.` };
+  }
+  if (claim.recommendation === "accept" && claim.owner_confirmed == null && free) {
+    return { label: "Check the photo", tone: "", next: "Your answers match. See the photo and tell us if it is yours.", action: "See the photo" };
+  }
+  if (claim.recommendation === "reject") return { label: "With a guard", tone: "", next: `Your answers didn't match. If it is yours, ${desk}.` };
+  return { label: "With a guard", tone: "", next: "A guard is checking your claim. You get an alert when it is decided." };
+};
+
+// The latest claim for each item, a sent one before an unfinished one: [{ claim, item, state }]
+export const myClaimRows = (claims, items) => {
+  const latest = new Map();
+  claims.forEach((claim) => { // newest first
+    const known = latest.get(claim.item_filename);
+    if (!known || (!isAnswered(known) && isAnswered(claim))) latest.set(claim.item_filename, claim);
+  });
+  return [...latest.values()].map((claim) => {
+    const item = items.find((i) => i.filename === claim.item_filename);
+    return { claim, item, state: myClaimState(claim, item) };
+  }).sort((a, b) => Boolean(b.item?.pickup || b.state.action) - Boolean(a.item?.pickup || a.state.action));
+};

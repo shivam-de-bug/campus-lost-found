@@ -612,7 +612,7 @@ export default function RegistryPanel() {
                   {cameraError}
                 </p>
               )}
-              {"BarcodeDetector" in window && <PhotoWays camera={false} gallery="Scan a picture from gallery" onPick={scanPicture} />}
+              {"BarcodeDetector" in window && <PhotoWays fullSize camera={false} gallery="Scan a picture from gallery" onPick={scanPicture} />}
               <form
                 onSubmit={(e) => {
                   e.preventDefault();

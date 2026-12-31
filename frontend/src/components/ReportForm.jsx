@@ -3,6 +3,10 @@ import API from "../api/apiClient";
 import Form, { FieldNote, SubmitButton } from "./Form";
 import PageBanner from "./PageBanner";
 import { PlacePicks } from "./KeptAt";
+import PhotoWays from "./PhotoWays";
+import { readDraft, writeDraft } from "../utils/reportDraft";
+
+const MAX_EXTRA = 2;
 
 export default function ReportForm({ onSubmit, loading, onCancel, initialType = "found", hideHeader = false, keptPlaces = null }) {
   const currentUser = API.getCurrentUser();
@@ -10,7 +14,7 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
   const defaultLocation = currentUser?.role === "guard" ? "Main Gate" : "";
 
   const [reportType, setReportType] = useState(initialType);
-  const [formData, setFormData] = useState({
+  const blank = {
     description: "",
     location: defaultLocation,
     contact: defaultContact,
@@ -18,11 +22,14 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
     hidden_detail: "",
     time_window: "",
     kept_at: "",
-  });
+  };
+  const email = currentUser?.email || "";
+  const [draft] = useState(() => readDraft(email, initialType));
+  const [showKept, setShowKept] = useState(Boolean(draft));
+  const [formData, setFormData] = useState({ ...blank, ...draft });
   const [reportFile, setReportFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
-  const [extraFiles, setExtraFiles] = useState([]);
-  const [extraPreviews, setExtraPreviews] = useState([]);
+  const [extraPhotos, setExtraPhotos] = useState([]); // { file, url }
   const [vlmTags, setVlmTags] = useState(null);
   const [tagging, setTagging] = useState(false);
   const latestFile = useRef(null);
@@ -33,7 +40,27 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
     setReportType(initialType);
   }, [initialType]);
 
-  const categoryChosen = useRef(false); // the AI's guess must not replace the person's own choice
+  // Keeps what was typed, in case the page is closed or reloaded before the report is sent
+  useEffect(() => {
+    const typed = Object.keys(blank).some((k) => formData[k] !== blank[k]);
+    writeDraft(email, reportType, typed ? formData : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only what was typed matters
+  }, [formData, reportType]);
+
+  const forgetDraft = () => ["lost", "found"].forEach((type) => writeDraft(email, type, null));
+
+  const startOver = () => {
+    forgetDraft();
+    setFormData(blank);
+    setShowKept(false);
+  };
+
+  const cancel = () => {
+    forgetDraft();
+    onCancel();
+  };
+
+  const categoryChosen = useRef(Boolean(draft?.category)); // the AI's guess must not replace the person's own choice
   const categories = ["Electronics", "Bottles", "ID Cards", "Bags", "Books", "Accessories", "Others"];
 
   const handleChange = (e) => {
@@ -42,9 +69,9 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleFileChange = async (e) => {
-    const file = e.target.files?.[0] || null;
+  const choosePhoto = async (file) => {
     latestFile.current = file;
+    setShowKept(false);
     setReportFile(file);
     setPreviewUrl(file ? URL.createObjectURL(file) : null);
     setVlmTags(null);
@@ -62,32 +89,27 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
       } catch (err) {
         console.warn("Auto-tag skipped:", err);
       } finally {
-        setTagging(false);
+        if (latestFile.current === file) setTagging(false);
       }
+    } else {
+      setTagging(false);
     }
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     const sent = await onSubmit(
-      { ...formData, vlm_tags: vlmTags ? JSON.stringify(vlmTags) : "", extraFiles },
+      { ...formData, vlm_tags: vlmTags ? JSON.stringify(vlmTags) : "", extraFiles: extraPhotos.map((x) => x.file) },
       reportFile,
       reportType
     );
     if (!sent) return;
-    setFormData({
-      description: "",
-      location: defaultLocation,
-      contact: defaultContact,
-      category: "",
-      hidden_detail: "",
-      time_window: "",
-      kept_at: "",
-    });
+    forgetDraft();
+    setShowKept(false);
+    setFormData(blank);
     setReportFile(null);
     setPreviewUrl(null);
-    setExtraFiles([]);
-    setExtraPreviews([]);
+    setExtraPhotos([]);
     setVlmTags(null);
   };
 
@@ -120,6 +142,12 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
 
       <div className="card" style={{ borderRadius: "var(--radius-xl)" }}>
         <div className="card-body mobile-compact-card-body" style={{ padding: "var(--space-6)" }}>
+          {showKept && (
+            <div className="kept-note" role="status">
+              <span>We kept what you typed last time.</span>
+              <button type="button" className="line-btn" onClick={startOver}>Start over</button>
+            </div>
+          )}
           <Form onSubmit={handleSubmit} className="space-y-5">
             {/* 2-Column Top Grid: Photo Upload Left + Description/Hidden Detail Right */}
             <div className="grid gap-5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))" }}>
@@ -127,40 +155,23 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
                 <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 700, color: "var(--text-primary)", marginBottom: 8 }}>
                   Item Photos {reportType === "found" ? "*" : "(Optional)"}
                 </label>
-                <label style={{ display: "block", cursor: "pointer" }}>
-                  <div className="upload-zone" style={{ padding: "var(--space-6) var(--space-4)", minHeight: 190, display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", borderRadius: "var(--radius-lg)" }}>
-                    <input type="file" name="photo" accept="image/*" onChange={handleFileChange} required={reportType === "found"} style={{ display: "none" }} />
-                    {tagging ? (
-                      <>
-                        <div className="upload-zone-icon" style={{ marginBottom: 8 }}>
-                          <i className="fas fa-wand-magic-sparkles fa-spin"></i>
-                        </div>
-                        <p style={{ color: "var(--primary)", fontSize: "0.82rem", fontWeight: 700 }}>Applying privacy blur &amp; AI auto-tagging...</p>
-                      </>
-                    ) : reportFile && previewUrl ? (
-                      <div className="flex flex-col items-center gap-2">
-                        <img
-                          src={previewUrl}
-                          alt="Uploaded preview"
-                          style={{ width: 120, height: 120, objectFit: "cover", borderRadius: 12, border: "1px solid var(--border)", boxShadow: "0 2px 8px rgba(15,23,42,0.08)" }}
-                        />
-                        <p style={{ color: "var(--primary)", fontSize: "0.78rem", fontWeight: 700, margin: 0 }}>{reportFile.name}</p>
-                        <span className="btn-secondary pick-btn">Change File</span>
-                      </div>
-                    ) : (
-                      <>
-                        <div className="upload-zone-icon" style={{ marginBottom: 8 }}>
-                          <i className="fas fa-image"></i>
-                        </div>
-                        <p style={{ color: "var(--text-primary)", fontSize: "0.85rem", fontWeight: 700, margin: 0 }}>Upload photo(s) of the item</p>
-                        <p style={{ fontSize: "0.7rem", color: "var(--text-muted)", margin: "4px 0 10px", textAlign: "center" }}>
-                          Faces &amp; ID numbers are automatically blurred
-                        </p>
-                        <span className="btn-secondary pick-btn">Choose Files</span>
-                      </>
-                    )}
-                  </div>
-                </label>
+                <div className="upload-zone photo-zone">
+                  {/* Not a real field: tells the form whether a photo was chosen */}
+                  <input type="text" name="photo" className="photo-given" tabIndex={-1} aria-hidden="true" required={reportType === "found"} value={reportFile ? "yes" : ""} onChange={() => {}} />
+                  {previewUrl ? (
+                    <div className="photo-zone-chosen">
+                      <img src={previewUrl} alt="The photo you chose" />
+                      <button type="button" aria-label="Remove photo" onClick={() => choosePhoto(null)}><i className="fas fa-times"></i></button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="upload-zone-icon"><i className="fas fa-image"></i></div>
+                      <p><strong>Add a photo of the item</strong></p>
+                    </>
+                  )}
+                  <p>{tagging ? "The AI is looking at your photo..." : "Faces & ID numbers are automatically blurred"}</p>
+                  <PhotoWays onPick={choosePhoto} />
+                </div>
                 <FieldNote name="photo">Add a photo of the item</FieldNote>
 
                 {reportType === "found" && (
@@ -168,30 +179,19 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
                     <label style={{ display: "block", fontSize: "0.72rem", color: "var(--text-muted)", marginBottom: 4 }}>
                       Extra Angles (Optional, up to 2):
                     </label>
-                    <label style={{ display: "block", cursor: "pointer" }}>
-                      <div className="upload-zone" style={{ padding: "8px 12px", borderRadius: 10, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          multiple
-                          onChange={(e) => {
-                            const files = Array.from(e.target.files || []).slice(0, 2);
-                            setExtraFiles(files);
-                            setExtraPreviews(files.map((f) => URL.createObjectURL(f)));
-                          }}
-                          style={{ display: "none" }}
-                        />
-                        <div className="flex items-center gap-2" style={{ minWidth: 0 }}>
-                          {extraPreviews.map((url, idx) => (
-                            <img key={idx} src={url} alt="" style={{ width: 28, height: 28, borderRadius: 6, objectFit: "cover", border: "1px solid var(--border)" }} />
-                          ))}
-                          <span style={{ fontSize: "0.76rem", color: extraFiles.length ? "#047857" : "var(--text-secondary)", fontWeight: 600 }}>
-                            {extraFiles.length ? `${extraFiles.length} extra photo(s) selected` : "Add extra angle photos"}
-                          </span>
-                        </div>
-                        <span className="btn-secondary pick-btn">Choose Files</span>
-                      </div>
-                    </label>
+                    <div className="extra-photos">
+                      {extraPhotos.map(({ url }) => (
+                        <button key={url} type="button" aria-label="Remove this extra photo" onClick={() => setExtraPhotos((all) => all.filter((x) => x.url !== url))}>
+                          <img src={url} alt="" /><i className="fas fa-times"></i>
+                        </button>
+                      ))}
+                      {extraPhotos.length < MAX_EXTRA && (
+                        <PhotoWays multiple onPick={(file) => {
+                          const photo = { file, url: URL.createObjectURL(file) };
+                          setExtraPhotos((all) => [...all, photo].slice(0, MAX_EXTRA));
+                        }} />
+                      )}
+                    </div>
                   </div>
                 )}
 
@@ -329,7 +329,9 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
                     style={{ width: "auto", marginTop: 2 }}
                   />
                   <span>
-                    I consent to storing this report for campus lost-and-found recovery (30-day retention). Faces and visible ID numbers are blurred automatically.
+                    {reportType === "found"
+                      ? "I agree to storing this report. It leaves the site after 30 days if nobody claims the item, or two weeks after its owner gets it. The admins keep a text record. Faces and visible ID numbers are blurred automatically."
+                      : "I agree to storing this report until I close it, or don't answer when asked if the item is still missing. It is deleted about 30 days after that. Faces and visible ID numbers are blurred automatically."}
                   </span>
                 </label>
                 <FieldNote name="consent">Tick this box to submit your report</FieldNote>
@@ -340,7 +342,7 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
                   <span>{loading ? "Submitting..." : "Submit Report"}</span>
                 </SubmitButton>
                 {onCancel && (
-                  <button type="button" onClick={onCancel} className="btn-secondary" style={{ height: 44, whiteSpace: "nowrap", padding: "0 14px" }}>
+                  <button type="button" onClick={cancel} className="btn-secondary" style={{ height: 44, whiteSpace: "nowrap", padding: "0 14px" }}>
                     Cancel
                   </button>
                 )}

@@ -1,11 +1,13 @@
 import { CameraIcon, ImageIcon } from "./Icons";
+import shrinkPhoto from "../utils/shrinkPhoto";
 
 // Two ways to give a picture. A laptop opens the same file window for both, so it only shows one.
-export default function PhotoWays({ onPick, camera = true, gallery }) {
-  const pick = (e) => {
-    const file = e.target.files?.[0];
+// `onPick` gets one photo at a time. `fullSize` keeps every detail, for reading a QR code.
+export default function PhotoWays({ onPick, camera = true, gallery, multiple = false, fullSize = false }) {
+  const pick = async (e) => {
+    const files = [...e.target.files];
     e.target.value = ""; // the same picture can be chosen again
-    if (file) onPick(file);
+    (await Promise.all(files.map((file) => (fullSize ? file : shrinkPhoto(file))))).forEach((file) => onPick(file));
   };
   return (
     <div className="photo-ways">
@@ -16,7 +18,7 @@ export default function PhotoWays({ onPick, camera = true, gallery }) {
         </label>
       )}
       <label>
-        <input type="file" accept="image/*" onChange={pick} />
+        <input type="file" accept="image/*" multiple={multiple} onChange={pick} />
         <ImageIcon size={20} />{gallery || <><span className="touch-only">Gallery</span><span className="mouse-only">Choose a photo</span></>}
       </label>
     </div>

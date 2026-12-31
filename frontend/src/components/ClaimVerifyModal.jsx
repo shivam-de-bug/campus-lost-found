@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import API from "../api/apiClient";
 import { useToast } from "./ToastContext";
 import Form, { FieldNote, SubmitButton } from "./Form";
@@ -78,7 +78,8 @@ function PhotoCheck({ claimId, photo, name, confirmed, pickup: known, onChat, on
   );
 }
 
-export default function ClaimVerifyModal({ item, onClose, onSubmitted, onChat, onBrowse, onReportLost }) {
+// `resume` goes on with a claim that was started before, without the introduction.
+export default function ClaimVerifyModal({ item, resume = false, onClose, onSubmitted, onChat, onBrowse, onReportLost }) {
   const toast = useToast();
   const [step, setStep] = useState("init"); // init -> questions -> photo | result | blocked
   const [blockedReason, setBlockedReason] = useState("");
@@ -118,6 +119,13 @@ export default function ClaimVerifyModal({ item, onClose, onSubmitted, onChat, o
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (!resume) return;
+    const timer = setTimeout(handleStart, 0);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when it opens
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -167,7 +175,9 @@ export default function ClaimVerifyModal({ item, onClose, onSubmitted, onChat, o
             </button>
           </div>
 
-          {step === "init" && (
+          {step === "init" && (resume ? (
+            <button type="button" onClick={handleStart} disabled={loading} className="btn-primary btn-full">{loading ? "Opening your claim…" : "Continue your claim"}</button>
+          ) : (
             <div className="space-y-4">
               <p style={{ fontSize: "0.9rem", color: "var(--text-secondary)", margin: 0 }}>
                 To claim <strong>{item.description || "this item"}</strong>, answer 3–5 short questions about it. Use what only the owner would know.
@@ -180,7 +190,7 @@ export default function ClaimVerifyModal({ item, onClose, onSubmitted, onChat, o
                 {loading ? "Preparing your questions…" : "Start verification"}
               </button>
             </div>
-          )}
+          ))}
 
           {step === "questions" && (
             <Form onSubmit={handleSubmit} className="space-y-4">
