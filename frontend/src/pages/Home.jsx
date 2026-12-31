@@ -371,10 +371,11 @@ export default function Home() {
     setTipFile(null);
   };
 
-  // The buttons on a Browse or AI Search card; your own reports have none to claim
+  // The buttons on a Browse or AI Search card; your own open reports say so instead
   const cardActions = (item) => {
     const own = isOwnReport(item);
-    if (item.status === "lost") return !own && <button type="button" className="btn-primary" onClick={() => openFoundTip(item)}>I found this</button>;
+    if (own && item.status !== "claimed") return <p className="item-own">You reported this</p>;
+    if (item.status === "lost") return <button type="button" className="btn-primary" onClick={() => openFoundTip(item)}>I found this</button>;
     const handedOver = item.status === "claimed";
     return (
       <>

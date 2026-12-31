@@ -108,6 +108,7 @@
 .item-open::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; } /* the whole card opens the details */
 .item-open:focus-visible { outline: none; }
 .item-card:has(.item-open:focus-visible) { outline: 2px solid #047857; outline-offset: 2px; }
+.item-own { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 38px; margin: 0; border-radius: 10px; background: #eef1f4; color: #526070; font-size: 0.8rem; font-weight: 500; }
 .item-card > p { display: flex; gap: 4px; margin: 3px 0 0; }
 .item-card > p b { flex-shrink: 0; color: #334155; font-weight: 600; }
 .item-card > p span { min-width: 0; overflow-wrap: anywhere; }
