@@ -527,6 +527,7 @@
 .waiting-item strong::first-letter { text-transform: uppercase; }
 .waiting-time { flex-shrink: 0; text-align: right; }
 .waiting-time strong, .waiting-time span { display: block; }
+@media (max-width: 767px) { .waiting-time { max-width: 104px; } } /* leaves room for the item name */
 .waiting-list .waiting-time span { color: #b91c1c; }
 
 /* My Reports: one compact card for phones and laptops */

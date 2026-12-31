@@ -83,7 +83,7 @@ export default function ItemOverviewModal({
     ["Category", item.category || "Others"],
     item.time_window && ["Time window", item.time_window],
     item.status === "claimed" && item.claimed_at && ["Handed over on", formatDay(item.claimed_at)],
-    item.status === "claimed" && item.erase_at && ["Removed on", formatDay(item.erase_at)],
+    item.status === "claimed" && item.erase_at && ["Will be removed on", formatDay(item.erase_at)],
     isAdminOrGuard && ["Reported by", item.reported_by || "anonymous"],
     isAdminOrGuard && ["Contact", item.contact || "Not provided"],
     (isAdminOrGuard || isOwner) && item.claimed_by_name && [item.status === "ready" ? "Kept for" : "Claimed by", `${item.claimed_by_name} (${item.claimed_by || "N/A"})`],

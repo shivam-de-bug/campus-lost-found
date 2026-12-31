@@ -71,7 +71,7 @@ export default function Items({ items, loading, tab, onTab, onOpen, onDelete }) 
                 <p>Reported by {item.reported_by || "anonymous"}</p>
                 {item.kept_at && item.status !== "claimed" && <p>Kept at {item.kept_at}</p>}
                 {item.status === "ready" && <p className={`desk-note ${waited(item) < 3 ? "good" : "warn"}`}>For {item.claimed_by_name} · {waited(item) === 0 ? "Approved today" : `Waiting ${waited(item)} ${waited(item) === 1 ? "day" : "days"}`}</p>}
-                {left !== null && <p className="desk-note warn">{left > 0 ? `Removed in ${left} ${left === 1 ? "day" : "days"}` : "Due to be removed"}</p>}
+                {left !== null && <p className="desk-note warn">{left > 0 ? `Will be removed in ${left} ${left === 1 ? "day" : "days"}` : "Due to be removed"}</p>}
               </DeskRow>
             );
           })}

@@ -34,7 +34,7 @@ export default function WaitingLongest({ items, onOpen }) {
                     </span>
                     <span className="waiting-time">
                       <strong>{waited === 0 ? "Today" : days(waited)}</strong>
-                      {left !== null && <span>{left > 0 ? `Removed in ${days(left)}` : "Due to be removed"}</span>}
+                      {left !== null && <span>{left > 0 ? `Will be removed in ${days(left)}` : "Due to be removed"}</span>}
                     </span>
                   </button>
                 </li>
