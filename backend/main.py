@@ -1091,12 +1091,14 @@ def search_lost(
 def item_for(item: dict, viewer: dict) -> dict:
     """The item without what this person may not see. Everyone may see that it was handed over, but
     only staff and its reporter see to whom. The private detail and the AI's notes about a found
-    item (brand, marks) are the answers to the ownership questions, so claimants never get them."""
+    item (brand, marks) are the answers to the ownership questions, so claimants never get them.
+    Other students never get the reporter's email or contact; the pages recognise a person's own
+    reports by the email that is only left on those."""
     item = dict(item)
     item["claimed_by_me"] = claims.was_handed_to(item, viewer)
     is_reporter = (item.get("reported_by") or "").strip().lower() == (viewer.get("email") or "-").strip().lower()
     if viewer.get("role") not in ("guard", "admin") and not is_reporter:
-        for key in ("claimed_by", "claimed_by_name", "handed_over_by"):
+        for key in ("claimed_by", "claimed_by_name", "handed_over_by", "reported_by", "contact"):
             item.pop(key, None)
         if item.get("status") != "lost":
             item.pop("vlm_tags", None)
@@ -1604,6 +1606,9 @@ def create_lost_tip(
 def list_lost_tips(user: dict = Depends(get_current_user)):
     tips = db.get_lost_tips_for_user(user["email"])
     for tip in tips:
+        for key in ("owner_email", "finder_email"):  # the other person's; they can talk in the chat
+            if tip.get(key) != user["email"]:
+                tip.pop(key, None)
         proof = tip.get("proof_filename")
         tip["photo_links"] = {proof: photos.signed_path(SECRET_KEY, proof)} if proof else {}
     return {"tips": tips}

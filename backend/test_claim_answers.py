@@ -113,6 +113,33 @@ def test_answers_are_not_sent_to_students(main, monkeypatch):
     assert "SECRET-DETAIL" in staff and "SECRET-MARK" in staff
 
 
+@pytest.mark.parametrize("status", ["held", "claimed", "disputed", "lost"])
+def test_reporters_details_reach_only_staff_and_the_reporter(main, monkeypatch, status):
+    item = {"filename": "1_card.jpg", "status": status, "reported_by": "finder@iiitd.ac.in", "contact": "98765", "description": "Id card"}
+    main.matcher.metadata = [item]
+    monkeypatch.setattr(main.matcher, "hybrid_search", lambda **_k: [dict(item)], raising=False)
+    client = TestClient(main.app)
+
+    def seen(email, role="student"):
+        who = auth(main, email, role)
+        search = client.post("/search-lost", data={"text_query": "card", "use_rerank": "false"}, headers=who)
+        items = client.get("/all-found", headers=who).json()["items"] + search.json()["matches"]
+        assert len(items) == 2
+        return [(i.get("reported_by"), i.get("contact")) for i in items]
+    assert seen("c@iiitd.ac.in") == [(None, None)] * 2
+    for person in (("finder@iiitd.ac.in",), ("guard@iiitd.ac.in", "guard"), ("admin@iiitd.ac.in", "admin")):
+        assert seen(*person) == [("finder@iiitd.ac.in", "98765")] * 2
+
+
+def test_a_tip_does_not_reveal_the_other_persons_email(main):
+    main.db.create_lost_tip({"lost_filename": "lost_1.jpg", "finder_email": "f@iiitd.ac.in", "finder_name": "F", "owner_email": "o@iiitd.ac.in",
+                             "handoff_type": "direct_connect", "note": "Found it", "proof_filename": None, "status": "pending"})
+    client = TestClient(main.app)
+    for mine, other in (("f@iiitd.ac.in", "o@iiitd.ac.in"), ("o@iiitd.ac.in", "f@iiitd.ac.in")):
+        tips = client.get("/api/lost-tips", headers=auth(main, mine))
+        assert len(tips.json()["tips"]) == 1 and mine in tips.text and other not in tips.text
+
+
 def test_existing_database_gets_the_new_column(main):
     with sqlite3.connect(main.db.db_path) as conn:
         conn.execute("ALTER TABLE claim_verifications DROP COLUMN expected_answers_json")
