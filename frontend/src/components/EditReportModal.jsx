@@ -2,6 +2,7 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import API from "../api/apiClient";
 import { useToast } from "./ToastContext";
+import Form, { FieldNote } from "./Form";
 
 const CATEGORIES = ["Electronics", "Bottles", "ID Cards", "Bags", "Books", "Accessories", "Others"];
 
@@ -31,14 +32,14 @@ export default function EditReportModal({ item, onClose, onSaved }) {
       toast.success("Report updated");
       onSaved();
     } catch (err) {
-      toast.error(err.message);
+      toast.failed("Could not save the changes", err);
       setSaving(false);
     }
   };
 
   return createPortal(
     <div className="modal-overlay" onClick={onClose}>
-      <form
+      <Form
         className="edit-report"
         role="dialog"
         aria-modal="true"
@@ -51,22 +52,23 @@ export default function EditReportModal({ item, onClose, onSaved }) {
           <h3>Edit report</h3>
           <button type="button" className="details-close" onClick={onClose} aria-label="Close"><i className="fas fa-times"></i></button>
         </div>
-        <label>Description<textarea {...field("description")} rows={3} maxLength={1000} required autoFocus /></label>
-        <label>{lost ? "Where you lost it" : "Where you found it"}<input type="text" {...field("location")} maxLength={200} required /></label>
+        <label>Description<textarea {...field("description")} rows={3} maxLength={1000} required autoFocus /><FieldNote name="description">Describe the item</FieldNote></label>
+        <label>{lost ? "Where you lost it" : "Where you found it"}<input type="text" {...field("location")} maxLength={200} required /><FieldNote name="location">Enter the place</FieldNote></label>
         <label>Category
           <select {...field("category")} required>
             <option value="">Select category</option>
             {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
           </select>
+          <FieldNote name="category">Choose a category</FieldNote>
         </label>
         {lost && <label>When you lost it (optional)<input type="text" {...field("time_window")} maxLength={200} placeholder="E.g., Today 10:00 AM - 12:30 PM" /></label>}
-        <label>Contact<input type="text" {...field("contact")} maxLength={200} required /></label>
+        <label>Contact<input type="text" {...field("contact")} maxLength={200} required /><FieldNote name="contact">Enter your phone number or email</FieldNote></label>
         <p>To change the photo, remove this report and make a new one.</p>
         <div className="edit-report-buttons">
           <button type="button" className="btn-secondary" onClick={onClose}>Cancel</button>
           <button type="submit" className="btn-primary" disabled={saving}>{saving ? "Saving..." : "Save changes"}</button>
         </div>
-      </form>
+      </Form>
     </div>,
     document.body
   );

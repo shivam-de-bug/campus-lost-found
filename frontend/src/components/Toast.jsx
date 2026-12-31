@@ -1,30 +1,42 @@
+import { useEffect } from "react";
 import { useToast } from "./ToastContext";
 
-const ICON_MAP = {
+const ICONS = {
   success: "fa-circle-check",
-  error: "fa-circle-xmark",
+  error: "fa-circle-exclamation",
   warning: "fa-circle-exclamation",
-  info: "fa-circle-info",
+  info: "fa-bell",
 };
+const GOES_TO_A_PAGE = ".nav-item, .mobile-more-item, .app-header a, .app-header button";
 
 export default function Toast() {
-  const { toasts, removeToast } = useToast();
+  const { toast, close } = useToast();
+  const { id, type, message, retry, leaving } = toast || {};
 
-  if (toasts.length === 0) return null;
+  // A message belongs to the page it appeared on, so it goes when another page is opened
+  useEffect(() => {
+    if (!id || type === "error") return;
+    const leave = () => close(id);
+    const onClick = (e) => { if (e.target.closest?.(GOES_TO_A_PAGE)) leave(); };
+    document.addEventListener("click", onClick, true);
+    window.addEventListener("popstate", leave);
+    return () => {
+      document.removeEventListener("click", onClick, true);
+      window.removeEventListener("popstate", leave);
+    };
+  }, [id, type, close]);
 
+  // The outer part is always there, so that screen readers read out what appears in it
   return (
-    <div className="toast-container">
-      {toasts.map((toast) => (
-        <div key={toast.id} className={`toast toast-${toast.type}`}>
-          <span className="toast-icon">
-            <i className={`fas ${ICON_MAP[toast.type] || ICON_MAP.info}`}></i>
-          </span>
-          <span className="toast-message">{toast.message}</span>
-          <button className="toast-close" onClick={() => removeToast(toast.id)} aria-label="Dismiss message">
-            <i className="fas fa-times"></i>
-          </button>
+    <div className="toast-spot" role="status">
+      {toast && (
+        <div key={id} className={`toast is-${type} ${leaving ? "is-leaving" : ""}`}>
+          <i className={`fas ${ICONS[type]}`} aria-hidden="true"></i>
+          <span>{message}</span>
+          {retry && <button type="button" className="toast-retry" onClick={() => { close(id); retry(); }}>Try again</button>}
+          {type === "error" && <button type="button" className="toast-close" aria-label="Close message" onClick={() => close(id)}><i className="fas fa-times"></i></button>}
         </div>
-      ))}
+      )}
     </div>
   );
 }

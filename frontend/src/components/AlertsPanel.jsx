@@ -50,18 +50,18 @@ export default function AlertsPanel({ notifications, setNotifications, items = [
       await API.dismissNotification(n.id);
       setNotifications((prev) => prev.filter((other) => other.id !== n.id));
     } catch (err) {
-      toast.error(err.message);
+      toast.failed("Could not dismiss the alert", err, () => dismiss(n));
     }
   };
 
   const decideTip = async (tip, decision) => {
     try {
       const res = await API.decideLostTip(tip.id, decision);
-      toast.success(decision === "accept" ? "Accepted! You can now chat with the finder." : "Tip dismissed.");
+      toast.success(decision === "accept" ? "Accepted. You can now chat with the finder." : "Tip dismissed");
       loadTips();
       if (decision === "accept" && res.chat_thread_id) onOpenChat?.();
     } catch (err) {
-      toast.error(err.message || "Action failed");
+      toast.failed("Could not save your answer", err, () => decideTip(tip, decision));
     }
   };
 

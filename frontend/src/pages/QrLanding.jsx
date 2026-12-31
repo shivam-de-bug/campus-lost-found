@@ -2,9 +2,12 @@ import { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
 import API from "../api/apiClient";
 import PageBanner from "../components/PageBanner";
+import Form, { FieldNote } from "../components/Form";
+import { useToast } from "../components/ToastContext";
 
 export default function QrLanding() {
   const { token } = useParams();
+  const toast = useToast();
   const [item, setItem] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -20,20 +23,23 @@ export default function QrLanding() {
         setItem(data);
         setLoading(false);
       })
-      .catch(() => {
-        setError("This QR tag is invalid or has been deactivated by the owner.");
+      .catch((err) => {
+        setError(/not found/i.test(err.message)
+          ? "This tag does not exist, or its owner removed it."
+          : "Could not load this tag. Check your connection and reload the page.");
         setLoading(false);
       });
   }, [token]);
 
   const handleNotify = async (e) => {
     e.preventDefault();
+    toast.clear();
     setSending(true);
     try {
       await API.notifyQrOwner(token, { location, message, contact });
       setSent(true);
     } catch (err) {
-      setError(err.message || "Failed to notify owner");
+      toast.failed("Could not notify the owner", err); // the form stays as it was filled in
     } finally {
       setSending(false);
     }
@@ -56,7 +62,7 @@ export default function QrLanding() {
           ) : error ? (
             <div style={{ textAlign: "center" }}>
               <p style={{ color: "var(--danger)", marginBottom: 16 }}>{error}</p>
-              <Link to="/login" className="btn-primary">Go to 404 Found</Link>
+              <Link to="/" className="btn-primary" style={{ textDecoration: "none" }}>Go to 404 Found</Link>
             </div>
           ) : sent ? (
             <div style={{ textAlign: "center", padding: "var(--space-4) 0" }}>
@@ -67,6 +73,7 @@ export default function QrLanding() {
               <p style={{ color: "var(--text-muted)", fontSize: "0.9rem", lineHeight: 1.5 }}>
                 Thank you for helping return <strong>{item.item_name}</strong>. The owner has been informed of your scan and your campus details so they can coordinate the return.
               </p>
+              <Link to="/" className="btn-primary" style={{ marginTop: 16, textDecoration: "none" }}>Go to 404 Found</Link>
             </div>
           ) : (
             <>
@@ -87,18 +94,20 @@ export default function QrLanding() {
                 )}
               </div>
 
-              <form onSubmit={handleNotify} className="space-y-4">
+              <Form onSubmit={handleNotify} className="space-y-4">
                 <div>
                   <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, marginBottom: 6 }}>
                     Where did you find it? *
                   </label>
                   <input
                     type="text"
+                    name="location"
                     required
                     value={location}
                     onChange={(e) => setLocation(e.target.value)}
                     placeholder="e.g. Library 2nd Floor / Guard Desk"
                   />
+                  <FieldNote name="location">Say where you found it</FieldNote>
                 </div>
                 <div>
                   <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, marginBottom: 6 }}>
@@ -128,7 +137,7 @@ export default function QrLanding() {
                 <button type="submit" disabled={sending} className="btn-primary btn-full" style={{ background: "#047857", height: 44 }}>
                   {sending ? "Sending Alert..." : "Notify Owner"}
                 </button>
-              </form>
+              </Form>
             </>
           )}
         </div>

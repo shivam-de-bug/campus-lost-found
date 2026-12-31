@@ -707,6 +707,21 @@ def _require_admin(user: dict):
         raise HTTPException(status_code=403, detail="Only administrators can manage staff")
 
 
+def _photo_name(prefix: str, upload: UploadFile) -> str:
+    """A name of its own for an uploaded photo. Phones call every photo image.jpg, so two people
+    sending one in the same second would otherwise overwrite each other's."""
+    ext = os.path.splitext(upload.filename or "")[1].lower()
+    return f"{prefix}{int(time.time())}_{uuid.uuid4().hex[:8]}{ext if re.fullmatch(r'[.][a-z0-9]{1,5}', ext) else '.jpg'}"
+
+
+def _close_lost_reports(email: str, item: dict | None):
+    """Someone got this item back, so their lost reports of that kind are done. Others stay open."""
+    closed = db.resolve_lost_requests(email, (item or {}).get("category"))
+    for known in matcher.metadata:
+        if known["filename"] in closed:
+            known["status"] = "resolved"
+
+
 def _staff_view(u: dict) -> dict:
     return {k: u.get(k) for k in ("id", "name", "email", "role", "created_at")}
 
@@ -787,7 +802,7 @@ def vlm_auto_tag(
 ):
     """Applies CPU privacy blur first, then extracts structured VLM tags (with cache & fallback)."""
     os.makedirs(LOST_DIR, exist_ok=True)
-    tmp_path = os.path.join(LOST_DIR, f"preview_{int(time.time())}_{file.filename.replace(' ', '_')}")
+    tmp_path = os.path.join(LOST_DIR, _photo_name("preview_", file))
     try:
         with open(tmp_path, "wb") as f:
             shutil.copyfileobj(file.file, f)
@@ -812,6 +827,8 @@ def update_item_status(filename: str, req: StatusRequest, user: dict = Depends(g
     if user["role"] not in ("guard", "admin"):
         raise HTTPException(status_code=403, detail="Only guards and admins can process handovers and item status changes")
 
+    if req.status not in ("held", "claimed", "disputed", "lost", "resolved"):
+        raise HTTPException(status_code=400, detail="Unknown status")
     current = db.get_item_by_filename(filename)
     if current and req.status == "disputed":
         # Flagging a dispute must not lose who the item was handed to
@@ -833,11 +850,7 @@ def update_item_status(filename: str, req: StatusRequest, user: dict = Depends(g
             break
 
     if req.status == "claimed" and req.claimed_by:
-        resolved_count = db.resolve_lost_requests(req.claimed_by)
-        if resolved_count > 0:
-            for item in matcher.metadata:
-                if item.get("status") == "lost" and item.get("reported_by") == req.claimed_by:
-                    item["status"] = "resolved"
+        _close_lost_reports(req.claimed_by, current)
 
     storage.upload_data(BASE_DIR)
     return {"status": "success", "message": f"Item {filename} updated successfully"}
@@ -848,6 +861,10 @@ def raise_item_dispute(filename: str, req: Optional[DisputeRequest] = None, user
     item = db.get_item_by_filename(filename)
     if not item:
         raise HTTPException(status_code=404, detail="Item not found")
+    if item.get("status") in ("lost", "resolved"):
+        raise HTTPException(status_code=409, detail="Only a found item can be disputed")
+    if item.get("status") == "disputed":
+        raise HTTPException(status_code=409, detail="A dispute is already open for this item")
 
     db.update_item_status(
         filename,
@@ -950,7 +967,7 @@ def report_found(
         os.makedirs(FOUND_DIR, exist_ok=True)
         os.makedirs(FOUND_RAW_DIR, exist_ok=True)
         timestamp = int(time.time())
-        safe_filename = f"{timestamp}_{file.filename.replace(' ', '_')}"
+        safe_filename = _photo_name("", file)
         raw_path = os.path.join(FOUND_RAW_DIR, safe_filename)
         save_path = os.path.join(FOUND_DIR, safe_filename)
 
@@ -965,9 +982,9 @@ def report_found(
         # Optional extra photos (2-3 photo pooling)
         extra_paths = []
         extra_names = []
-        for idx, ef in enumerate(extra_files[:2]):
+        for ef in extra_files[:2]:
             if ef and ef.filename:
-                ef_name = f"{timestamp}_extra{idx}_{ef.filename.replace(' ', '_')}"
+                ef_name = _photo_name("", ef)
                 ef_raw_path = os.path.join(FOUND_RAW_DIR, ef_name)
                 ef_path = os.path.join(FOUND_DIR, ef_name)
                 with open(ef_raw_path, "wb") as f:
@@ -1044,7 +1061,7 @@ def report_lost(
         save_path = None
 
         if file and file.filename:
-            safe_filename = f"lost_{timestamp}_{file.filename.replace(' ', '_')}"
+            safe_filename = _photo_name("lost_", file)
             save_path = os.path.join(LOST_DIR, safe_filename)
             with open(save_path, "wb") as f:
                 shutil.copyfileobj(file.file, f)
@@ -1088,12 +1105,12 @@ def search_lost(
     use_rerank: bool = Form(True),
     user_payload: dict = Depends(get_current_user),
 ):
+    save_path = None
     try:
         os.makedirs(LOST_DIR, exist_ok=True)
-        save_path = None
 
         if file and file.filename:
-            save_path = os.path.join(LOST_DIR, f"q_{int(time.time())}_{file.filename.replace(' ', '_')}")
+            save_path = os.path.join(LOST_DIR, _photo_name("q_", file))
             with open(save_path, "wb") as f:
                 shutil.copyfileobj(file.file, f)
             privacy.blur_sensitive_regions(save_path, category=category)
@@ -1137,6 +1154,13 @@ def search_lost(
         import traceback
         traceback.print_exc()
         return JSONResponse(status_code=500, content={"error": str(e)})
+    finally:
+        # A search photo is only needed for the search; nobody can open it later
+        if save_path and os.path.exists(save_path):
+            try:
+                os.remove(save_path)
+            except OSError:
+                pass
 
 
 def item_for(item: dict, viewer: dict) -> dict:
@@ -1296,7 +1320,11 @@ def decide_claim(claim_id: int, req: ClaimDecisionRequest, user: dict = Depends(
     if not claim:
         raise HTTPException(status_code=404, detail="Claim not found")
 
-    name = claims.item_name(db.get_item_by_filename(claim["item_filename"]))
+    if claim.get("admin_decision") not in (None, "", "pending", "auto_approved"):
+        raise HTTPException(status_code=409, detail=f"This claim was already {claim['admin_decision']}")
+
+    decided_item = db.get_item_by_filename(claim["item_filename"])
+    name = claims.item_name(decided_item)
     db.decide_claim(claim_id, req.decision, user["email"])
 
     if req.decision == "approved":
@@ -1315,18 +1343,18 @@ def decide_claim(claim_id: int, req: ClaimDecisionRequest, user: dict = Depends(
                 item["handed_over_by"] = user["email"]
                 item["claimed_at"] = int(time.time())
                 break
-        db.resolve_lost_requests(claim["claimant_email"])
+        _close_lost_reports(claim["claimant_email"], decided_item)
         notifier.notify_user(
             user_email=claim["claimant_email"],
             title="Claim Approved!",
-            message=f"Your ownership claim for '{name}' was approved by Admin. Please collect it from the Security Desk.",
+            message=f"Your ownership claim for '{name}' was approved. Please collect it from the Security Desk.",
             found_filename=claim["item_filename"],
         )
     else:
         notifier.notify_user(
             user_email=claim["claimant_email"],
             title="Claim Not Approved",
-            message=f"Your ownership claim for '{name}' could not be verified by Admin.",
+            message=f"Your ownership claim for '{name}' could not be verified. You can still visit the Security Desk with your student ID.",
             found_filename=claim["item_filename"],
         )
 
@@ -1351,7 +1379,7 @@ def register_belonging(
     vlm_tags = {}
 
     if file and file.filename:
-        filename = f"reg_{qr_token}_{file.filename.replace(' ', '_')}"
+        filename = _photo_name("reg_", file)
         save_path = os.path.join(REGISTRY_DIR, filename)
         with open(save_path, "wb") as f:
             shutil.copyfileobj(file.file, f)

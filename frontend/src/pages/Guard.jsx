@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import API from "../api/apiClient";
 import { useToast } from "../components/ToastContext";
@@ -14,7 +14,7 @@ import HandOver from "../components/guard/HandOver";
 import HandedOver from "../components/guard/HandedOver";
 import { isAnswered, isPending } from "../utils/claimStatus";
 import useFreshClaims from "../utils/useFreshClaims";
-import useStaffAlerts from "../utils/useStaffAlerts";
+import useAlerts from "../utils/useAlerts";
 import { closeSmoothly } from "../utils/motion";
 import { NO_FILTERS } from "../utils/deskFilters";
 import ItemOverviewModal from "../components/ItemOverviewModal";
@@ -26,7 +26,7 @@ export default function Guard() {
   const { lang, t, translateBatch } = useLanguage();
   const navigate = useNavigate();
   const { state: asked } = useLocation();
-  const [alerts, setAlerts, unreadAlerts] = useStaffAlerts();
+  const [alerts, setAlerts, unreadAlerts] = useAlerts();
   const [items, setItems] = useState([]);
   const [claims, setClaims] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -58,41 +58,44 @@ export default function Guard() {
 
   useFreshClaims(setClaims);
 
-  const loadInventory = async () => {
-    setLoading(true);
+  // Quietly: without the loading placeholders or a message, for a list that is already on the screen
+  const loadInventory = async (quietly = false) => {
+    if (!quietly) setLoading(true);
     try {
       const [data, claimsData] = await Promise.all([
         API.getAllFound(),
-        API.getClaims().catch(() => ({ claims: [] })),
+        API.getClaims(),
       ]);
       setItems(data.items || []);
       setClaims(claimsData.claims || []);
     } catch (error) {
       console.error("Error loading items:", error);
-    } finally { setLoading(false); }
+      if (!quietly) toast.failed("Could not load the items", error, () => loadInventory());
+    } finally { if (!quietly) setLoading(false); }
   };
 
-  useEffect(() => { loadInventory(); }, []);
+  const opened = useRef(false);
+  useEffect(() => {
+    loadInventory(opened.current); // again on every change of page: others report and collect items meanwhile
+    opened.current = true;
+  }, [activeTab]);
 
   const handleDecideClaim = async (claimId, decision) => {
     setBusy(true);
     try {
       await API.decideClaim(claimId, decision);
-      toast.success(`Claim ${decision} successfully!`);
+      toast.success(`Claim ${decision}`);
       loadInventory();
     } catch (err) {
-      toast.error(err.message);
+      toast.failed("Could not save the decision", err, () => handleDecideClaim(claimId, decision));
     } finally {
       setBusy(false);
     }
   };
 
+  // Returns whether it was saved, so the form keeps what was typed if not
   const handleReportIntake = async (formData, reportFile, reportType = "found") => {
     if (reportType === "found") {
-      if (!reportFile || !formData.location || !formData.contact) {
-        toast.warning("Please fill all required fields");
-        return;
-      }
       const form = new FormData();
       form.append("file", reportFile);
       form.append("location", formData.location);
@@ -107,19 +110,17 @@ export default function Guard() {
         const res = await API.reportFound(form);
         toast.success(
           res.proactive_alerts > 0
-            ? `Logged at gate & sent ${res.proactive_alerts} proactive alert(s)!`
-            : "Item logged successfully at gate inventory!"
+            ? "Item added. We told someone who may have lost it."
+            : "Item added"
         );
         setActiveTab("desk");
         loadInventory();
+        return true;
       } catch (error) {
-        toast.error("Error reporting item: " + error.message);
+        toast.failed("Could not add the item", error);
+        return false;
       } finally { setLoading(false); }
     } else {
-      if (!formData.description || !formData.location || !formData.contact) {
-        toast.warning("Please fill description, location, and contact");
-        return;
-      }
       const form = new FormData();
       if (reportFile) form.append("file", reportFile);
       form.append("location", formData.location);
@@ -130,11 +131,13 @@ export default function Guard() {
       setLoading(true);
       try {
         await API.reportLost(form);
-        toast.success("Lost report logged at gate!");
+        toast.success("Lost report added");
         setActiveTab("desk");
         loadInventory();
+        return true;
       } catch (error) {
-        toast.error("Error reporting lost item: " + error.message);
+        toast.failed("Could not add the report", error);
+        return false;
       } finally { setLoading(false); }
     }
   };
@@ -143,11 +146,11 @@ export default function Guard() {
     setBusy(true);
     try {
       await API.updateItemStatus(item.filename, "claimed", roll, name);
-      toast.success("Item handed over!");
+      toast.success("Item handed over");
       setHandOverItem(null);
       loadInventory();
     } catch (error) {
-      toast.error("Error handing over the item: " + error.message);
+      toast.failed("Could not hand over the item", error);
     } finally { setBusy(false); }
   };
 
@@ -174,7 +177,7 @@ export default function Guard() {
 
   return (
     <div className={`page staff-page guard-page animate-fade-in ${handOverItem ? "is-handover" : ""}`}>
-      <Header title={titles[showing]} />
+      <Header title={titles[showing]} alerts={alerts} setAlerts={setAlerts} />
 
       <main className="page-content">
         {showing === "handover" && (

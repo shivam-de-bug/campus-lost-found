@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import API from "../api/apiClient";
 import { formatLocation } from "../utils/formatLocation";
 import { useToast } from "../components/ToastContext";
+import Form, { FieldNote } from "../components/Form";
 import Header from "../components/Header";
 import SearchBar from "../components/SearchBar";
 import ReportForm from "../components/ReportForm";
@@ -102,6 +103,7 @@ export default function Home() {
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [confirmState, setConfirmState] = useState(null);
   const lastScrollY = useRef(0);
+  const opened = useRef(false);
 
   useEffect(() => {
     setMobileBarsHidden(false);
@@ -146,7 +148,6 @@ export default function Home() {
   };
 
   useEffect(() => {
-    loadFoundItems();
     loadNotifications();
 
     let es = null;
@@ -174,15 +175,14 @@ export default function Home() {
     if (activeTab === "alerts" || activeTab === "home") {
       loadNotifications();
     }
+    // Again on these pages: others report and collect items meanwhile
+    if (!opened.current || ["home", "alerts", "my-reports"].includes(activeTab)) loadFoundItems(opened.current);
+    opened.current = true;
   }, [activeTab]);
 
   const handleSubmitLostTip = async (e) => {
     e.preventDefault();
     if (!foundTipTarget) return;
-    if (tipNote.trim().length < 3) {
-      toast.warning("Please enter a short note (at least 3 characters)");
-      return;
-    }
     setSubmittingTip(true);
     try {
       const form = new FormData();
@@ -193,59 +193,50 @@ export default function Home() {
       await API.submitLostTip(form);
       toast.success(
         tipHandoffType === "guard_desk"
-          ? "Owner notified! Please drop the item at Gate 1 Security Desk."
-          : "Connect request sent! The owner can now accept and chat with you."
+          ? "Owner notified. Please drop the item at the Gate 1 Security Desk."
+          : "Request sent. The owner can now accept and chat with you."
       );
       setFoundTipTarget(null);
       setTipNote("");
       setTipFile(null);
     } catch (err) {
-      toast.error(err.message || "Could not send found tip");
+      toast.failed("Could not notify the owner", err);
     } finally {
       setSubmittingTip(false);
     }
   };
 
-  const loadFoundItems = async () => {
-    setLoading(true);
+  // Quietly: without the loading placeholders or a message, for a list that is already on the screen
+  const loadFoundItems = async (quietly = false) => {
+    if (!quietly) setLoading(true);
     try {
       const data = await API.getAllFound();
       setFoundItems(data.items || []);
     } catch (error) {
       console.error("Error loading items:", error);
+      if (!quietly) toast.failed("Could not load the items", error, () => loadFoundItems());
     } finally {
-      setLoading(false);
+      if (!quietly) setLoading(false);
     }
   };
 
   const handleHybridSearch = async (searchPayload) => {
-    if (!searchPayload.file && !(searchPayload.text_query || "").trim()) {
-      toast.warning("Please provide a photo or description");
-      return;
-    }
+    toast.clear();
     setLoading(true);
     setHasSearched(false);
     try {
       const results = await API.searchLost(searchPayload);
       setSearchResults(results.matches || []);
-      if ((results.matches || []).length > 0) {
-        toast.success(`Found ${results.matches.length} matching items!`);
-      } else {
-        toast.info("No matches found. Try adjusting your description or filters.");
-      }
+      setHasSearched(true);
     } catch (error) {
-      toast.error("Error searching: " + error.message);
+      toast.failed("Could not search", error);
     } finally {
       setLoading(false);
-      setHasSearched(true);
     }
   };
 
+  // Returns whether it was sent, so the form keeps what was typed if not
   const handleReport = async (formData, reportFile, reportType) => {
-    if ((reportType === "found" && !reportFile) || !formData.location || !formData.contact) {
-      toast.warning("Please fill all required fields");
-      return;
-    }
     const form = new FormData();
     if (reportFile) form.append("file", reportFile);
     form.append("location", formData.location);
@@ -265,22 +256,24 @@ export default function Home() {
         const res = await API.reportFound(form);
         toast.success(
           res.proactive_alerts > 0
-            ? `Found item reported! Sent ${res.proactive_alerts} proactive match alert(s).`
-            : "Found item reported successfully!"
+            ? "Item reported. We told someone who may have lost it."
+            : "Item reported"
         );
       } else {
         const res = await API.reportLost(form);
         if (res.immediate_matches && res.immediate_matches.length > 0) {
-          toast.success(`Lost report filed & found ${res.immediate_matches.length} immediate match(es)!`);
+          toast.success("Report sent. We already found a possible match, see Alerts.");
         } else {
-          toast.success("Lost item reported! We'll alert you when a match is found.");
+          toast.success("Report sent. We'll alert you when something similar turns up.");
         }
       }
       setActiveTab("my-reports");
       loadFoundItems();
       loadNotifications();
+      return true;
     } catch (error) {
-      toast.error("Error reporting item: " + error.message);
+      toast.failed("Could not send your report", error);
+      return false;
     } finally {
       setLoading(false);
     }
@@ -300,10 +293,10 @@ export default function Home() {
     setLoading(true);
     try {
       await API.raiseDispute(filename);
-      toast.success("Dispute raised! Administrators have been notified.");
+      toast.success("Dispute raised. An admin will look into it.");
       loadFoundItems();
     } catch (error) {
-      toast.error("Error raising dispute: " + error.message);
+      toast.failed("Could not raise the dispute", error, () => performFlagDispute(filename));
     } finally {
       setLoading(false);
     }
@@ -327,7 +320,7 @@ export default function Home() {
       if (detailItem?.filename === filename) setDetailItem(null);
       loadFoundItems();
     } catch (error) {
-      toast.error("Error removing report: " + error.message);
+      toast.failed("Could not remove the report", error, () => performRemoveReport(filename));
     } finally {
       setLoading(false);
     }
@@ -350,7 +343,7 @@ export default function Home() {
   const toggleSaved = (filename) => {
     const next = savedItems.includes(filename) ? savedItems.filter((f) => f !== filename) : [...savedItems, filename];
     setSavedItems(next);
-    try { localStorage.setItem(savedKey(currentEmail), JSON.stringify(next)); } catch { toast.error("This browser could not save it"); }
+    try { localStorage.setItem(savedKey(currentEmail), JSON.stringify(next)); } catch { toast.error("Could not save the item in this browser"); }
   };
 
   // The user's own closed reports are only in My Reports
@@ -370,6 +363,28 @@ export default function Home() {
   }, [foundItems]);
 
   const isOwnReport = (item) => currentEmail && (item.reported_by || "").trim().toLowerCase() === currentEmail;
+
+  const openFoundTip = (item) => {
+    setFoundTipTarget(item);
+    setTipHandoffType("guard_desk");
+    setTipNote("");
+    setTipFile(null);
+  };
+
+  // The buttons on a Browse or AI Search card; your own reports have none to claim
+  const cardActions = (item) => {
+    const own = isOwnReport(item);
+    if (item.status === "lost") return !own && <button type="button" className="btn-primary" onClick={() => openFoundTip(item)}>I found this</button>;
+    const handedOver = item.status === "claimed";
+    return (
+      <>
+        {!own && !(handedOver && item.claimed_by_me) && (
+          <button type="button" className="btn-primary" onClick={() => setVerifyItem(item)}>{handedOver ? "Claim again" : "Claim item"}</button>
+        )}
+        {handedOver && <button type="button" className="btn-secondary" onClick={() => handleFlagDispute(item.filename)}>Raise dispute</button>}
+      </>
+    );
+  };
 
   const listRank = (item) => (isOwnReport(item) ? 2 : item.status === "claimed" ? 1 : 0);
 
@@ -409,7 +424,7 @@ export default function Home() {
 
   return (
     <div className={`page animate-fade-in ${sidebarCollapsed ? "sidebar-collapsed" : ""} ${mobileBarsHidden ? "mobile-bars-hidden" : ""}`}>
-      <Header title={PAGE_TITLES[activeTab]} />
+      <Header title={PAGE_TITLES[activeTab]} alerts={notifications} setAlerts={setNotifications} />
 
       <main className="page-content">
         {/* === HOME / BROWSE ITEMS (Matches 3-Column Reference) === */}
@@ -487,7 +502,7 @@ export default function Home() {
                 <div className="alerts-empty">
                   <SearchIcon size={28} />
                   <p>{listMode === "saved" && savedItems.length === 0 ? "Nothing saved yet. Tap the bookmark on an item to keep it here." : browseFiltered ? "Nothing matches your search" : "Nothing reported yet"}</p>
-                  <button type="button" className="btn-primary" style={{ padding: "8px 14px", fontSize: "0.8rem" }} onClick={() => { setReportMode(null); setActiveTab("report"); }}>
+                  <button type="button" className="btn-primary" onClick={() => { setReportMode(null); setActiveTab("report"); }}>
                     Report an item
                   </button>
                 </div>
@@ -501,7 +516,9 @@ export default function Home() {
                       onOpen={setDetailItem}
                       saved={savedItems.includes(item.filename)}
                       onToggleSaved={toggleSaved}
-                    />
+                    >
+                      {cardActions(item)}
+                    </ItemCard>
                   ))}
                 </div>
               )}
@@ -531,8 +548,8 @@ export default function Home() {
                   <h3 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 700 }}>
                     <i className="fas fa-bell mr-2" style={{ color: "var(--primary)" }}></i>My Alerts
                   </h3>
-                  <button onClick={() => setActiveTab("alerts")} style={{ background: "none", border: "none", color: "var(--primary)", fontSize: "0.75rem", fontWeight: 600, cursor: "pointer" }}>
-                    View All &gt;
+                  <button type="button" onClick={() => setActiveTab("alerts")} style={{ minHeight: 36, background: "none", color: "var(--primary)", fontSize: "0.8rem" }}>
+                    View All <ArrowRightIcon size={15} />
                   </button>
                 </div>
                 {notifications.length === 0 ? (
@@ -542,7 +559,6 @@ export default function Home() {
                       type="button"
                       onClick={() => { setReportMode("lost"); setActiveTab("report"); }}
                       className="btn-secondary"
-                      style={{ padding: "5px 10px", fontSize: "0.72rem" }}
                     >
                       Report a lost item
                     </button>
@@ -553,16 +569,9 @@ export default function Home() {
                       <div key={n.id} style={{ padding: 10, borderRadius: 10, background: n.is_read ? "#f8fafc" : "#f0fdfa", border: "1px solid var(--border)" }}>
                         <p style={{ margin: 0, fontSize: "0.78rem", fontWeight: 700 }}>{n.title}</p>
                         <p style={{ margin: "2px 0 0", fontSize: "0.72rem", color: "var(--text-muted)" }} className="line-clamp-2">{n.message}</p>
-                        {n.found_filename && (
-                          <button
-                            onClick={() => {
-                              const matched = foundItems.find((i) => i.filename === n.found_filename) || { filename: n.found_filename, description: n.title };
-                              setVerifyItem(matched);
-                            }}
-                            className="btn-primary"
-                            style={{ marginTop: 6, padding: "4px 10px", fontSize: "0.7rem" }}
-                          >
-                            <i className="fas fa-hand-pointer mr-1"></i> This is mine
+                        {listedItem(n) && (
+                          <button type="button" className="soft-btn" style={{ width: "100%", marginTop: 8 }} onClick={() => setDetailItem(listedItem(n))}>
+                            View item <ArrowRightIcon size={15} />
                           </button>
                         )}
                       </div>
@@ -629,9 +638,7 @@ export default function Home() {
                         <span className={`badge ${sure === "high" ? "badge-success" : sure === "medium" ? "badge-warning" : "badge-danger"}`}>
                           {item.confidence} ({Math.round(item.similarity * 100)}%)
                         </span>
-                        {!isOwnReport(item) && item.status !== "claimed" && (
-                          <button type="button" onClick={() => setVerifyItem(item)} className="btn-primary">Claim &amp; Verify</button>
-                        )}
+                        {cardActions(item)}
                       </ItemCard>
                     );
                   })}
@@ -642,7 +649,7 @@ export default function Home() {
             {hasSearched && !loading && (
               <div className="card" style={{ marginTop: 16, padding: "var(--space-4)", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
                 <div>
-                  <p style={{ margin: 0, fontWeight: 700, fontSize: "0.9rem" }}>Didn't find your item yet?</p>
+                  <p style={{ margin: 0, fontWeight: 700, fontSize: "0.9rem" }}>{searchResults.length ? "Didn't find your item yet?" : "No matches found"}</p>
                   <p style={{ margin: "2px 0 0", fontSize: "0.78rem", color: "var(--text-muted)" }}>
                     Save a Lost Report so we automatically alert you via Email, Telegram, or In-App when a match is found.
                   </p>
@@ -650,7 +657,6 @@ export default function Home() {
                 <button
                   onClick={() => { setReportMode("lost"); setActiveTab("report"); }}
                   className="btn-primary"
-                  style={{ padding: "8px 16px", fontSize: "0.8rem" }}
                 >
                   <i className="fas fa-flag mr-1"></i> Save as Lost Report
                 </button>
@@ -693,10 +699,10 @@ export default function Home() {
               onOpenChat={() => setActiveTab("chat")}
             >
               <div className="flex gap-2 justify-center flex-wrap">
-                <button type="button" className="btn-primary" style={{ padding: "8px 14px", fontSize: "0.8rem" }} onClick={() => { setReportMode("lost"); setActiveTab("report"); }}>
+                <button type="button" className="btn-primary" onClick={() => { setReportMode("lost"); setActiveTab("report"); }}>
                   Report a lost item
                 </button>
-                <button type="button" className="btn-secondary" style={{ padding: "8px 14px", fontSize: "0.8rem" }} onClick={() => setActiveTab("registry")}>
+                <button type="button" className="btn-secondary" onClick={() => setActiveTab("registry")}>
                   Register belongings
                 </button>
               </div>
@@ -721,7 +727,7 @@ export default function Home() {
               <div className="alerts-empty">
                 <FileTextIcon size={28} />
                 <p>{myReportedItems.length === 0 ? "You haven't reported anything yet" : "No reports in this category yet"}</p>
-                <button type="button" className="btn-primary" style={{ padding: "8px 14px", fontSize: "0.8rem" }} onClick={() => { setReportMode(null); setActiveTab("report"); }}>
+                <button type="button" className="btn-primary" onClick={() => { setReportMode(null); setActiveTab("report"); }}>
                   Report an item
                 </button>
               </div>
@@ -756,7 +762,7 @@ export default function Home() {
             onClick={() => setSidebarCollapsed((c) => !c)}
             title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
             style={{
-              width: 28, height: 28, borderRadius: 8, border: "1px solid var(--border)",
+              width: 36, height: 36, borderRadius: 10, border: "1px solid var(--border)",
               background: "#f8fafc", color: "var(--text-secondary)", cursor: "pointer",
               display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0
             }}
@@ -919,7 +925,7 @@ export default function Home() {
               data-tooltip="Sign Out"
               aria-label="Sign Out"
               style={{
-                width: 28, height: 28, borderRadius: 8,
+                width: 36, height: 36, borderRadius: 10,
                 border: "1px solid var(--border)", background: "#fff",
                 color: "var(--danger)", cursor: "pointer",
                 display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0
@@ -1065,12 +1071,7 @@ export default function Home() {
           role="student"
           currentUserEmail={currentUser.email}
           onClaimClick={(it) => setVerifyItem(it)}
-          onFoundThisClick={(it) => {
-            setFoundTipTarget(it);
-            setTipHandoffType("guard_desk");
-            setTipNote("");
-            setTipFile(null);
-          }}
+          onFoundThisClick={openFoundTip}
           onRemoveReport={(fname) => handleRemoveReport(fname)}
           onRaiseDispute={(it) => handleFlagDispute(it.filename)}
         />
@@ -1079,7 +1080,7 @@ export default function Home() {
       {/* I Found This Modal */}
       {foundTipTarget && createPortal(
         <div className="modal-overlay" onClick={() => setFoundTipTarget(null)}>
-          <div className="modal-card" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()}>
+          <div className="modal-card" style={{ maxWidth: 460, padding: 20 }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
               <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700 }}>
                 <i className="fas fa-hand-holding-heart mr-2" style={{ color: "#047857" }}></i>
@@ -1087,8 +1088,9 @@ export default function Home() {
               </h3>
               <button
                 type="button"
+                aria-label="Close"
                 onClick={() => setFoundTipTarget(null)}
-                style={{ background: "none", border: "none", fontSize: "1rem", color: "#5f6b7a", cursor: "pointer" }}
+                style={{ margin: "-10px -10px -10px 0", width: 40, height: 40, background: "none", border: "none", fontSize: "1rem", color: "#5f6b7a", cursor: "pointer" }}
               >
                 <i className="fas fa-times"></i>
               </button>
@@ -1096,7 +1098,7 @@ export default function Home() {
             <p style={{ fontSize: "0.8rem", color: "var(--text-muted)", marginBottom: 14 }}>
               Help return <b>{foundTipTarget.description || "this item"}</b> safely. The owner&apos;s contact stays private until they accept.
             </p>
-            <form onSubmit={handleSubmitLostTip} className="space-y-3">
+            <Form onSubmit={handleSubmitLostTip} className="space-y-3">
               <div className="grid gap-2" style={{ gridTemplateColumns: "1fr 1fr" }}>
                 <button
                   type="button"
@@ -1137,6 +1139,7 @@ export default function Home() {
                   Where did you find it / handover note *
                 </label>
                 <textarea
+                  name="tip_note"
                   required
                   minLength={3}
                   placeholder={
@@ -1148,6 +1151,7 @@ export default function Home() {
                   onChange={(e) => setTipNote(e.target.value)}
                   style={{ minHeight: 86, resize: "vertical" }}
                 />
+                <FieldNote name="tip_note">Write a short note, at least 3 letters</FieldNote>
               </div>
 
               <div>
@@ -1179,7 +1183,7 @@ export default function Home() {
                   {submittingTip ? "Sending..." : "Notify Owner"}
                 </button>
               </div>
-            </form>
+            </Form>
           </div>
         </div>,
         document.body
@@ -1197,7 +1201,7 @@ export default function Home() {
         <ClaimVerifyModal
           item={verifyItem}
           onClose={() => closeSmoothly(".claim-overlay", () => setVerifyItem(null))}
-          onSubmitted={loadFoundItems}
+          onSubmitted={() => loadFoundItems()}
           onBrowse={() => { setVerifyItem(null); setActiveTab("home"); }}
           onReportLost={() => { setVerifyItem(null); setReportMode("lost"); setActiveTab("report"); }}
         />

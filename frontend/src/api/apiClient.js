@@ -34,6 +34,13 @@ export const getReturnPath = () => {
 };
 export const clearReturnPath = () => sessionStorage.removeItem(RETURN_KEY);
 
+// The server's own reason if it gave one, else "HTTP 5xx" when it broke, else the given words.
+const problem = async (response, fallback) => {
+  const { detail } = await response.json().catch(() => ({}));
+  if (typeof detail === "string") return new Error(detail);
+  return new Error(response.status >= 500 ? `HTTP ${response.status}` : fallback);
+};
+
 const API = {
   // Use the current domain if deployed together, otherwise specify backend URL
   baseURL: import.meta.env.VITE_API_URL || window.location.origin,
@@ -58,8 +65,7 @@ const API = {
       });
       
       if (!response.ok) {
-        const err = await response.json();
-        throw new Error(err.detail || "Invalid credentials");
+        throw await problem(response, "Invalid credentials");
       }
       
       const data = await response.json();
@@ -88,16 +94,9 @@ const API = {
   },
 
   async getUsers() {
-    try {
-      const response = await authFetch(`${this.baseURL}/api/users`, {
-        headers: this.getHeaders()
-      });
-      if (!response.ok) throw new Error("Failed to fetch users");
-      return await response.json();
-    } catch (error) {
-      console.error("Error fetching users:", error);
-      return { users: [] };
-    }
+    const response = await authFetch(`${this.baseURL}/api/users`, { headers: this.getHeaders() });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return await response.json();
   },
 
 
@@ -117,18 +116,11 @@ const API = {
   },
 
   async getAllFound() {
-    try {
-      const response = await authFetch(`${this.baseURL}/all-found`, {
-        headers: this.getHeaders()
-      });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const data = await response.json();
-      rememberPhotoLinks(data.items);
-      return data;
-    } catch (error) {
-      console.error("Error fetching found items:", error);
-      return { items: [], total: 0 };
-    }
+    const response = await authFetch(`${this.baseURL}/all-found`, { headers: this.getHeaders() });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = await response.json();
+    rememberPhotoLinks(data.items);
+    return data;
   },
 
   async reportFound(formData) {
@@ -185,8 +177,7 @@ const API = {
       });
 
       if (!response.ok) {
-        const err = await response.json();
-        throw new Error(err.detail || `HTTP ${response.status}`);
+        throw await problem(response, `HTTP ${response.status}`);
       }
       const data = await response.json();
       rememberPhotoLinks(data.matches);
@@ -204,15 +195,14 @@ const API = {
       body: JSON.stringify({ reason }),
     });
     if (!response.ok) {
-      const err = await response.json().catch(() => ({}));
-      throw new Error(err.detail || "Failed to raise dispute");
+      throw await problem(response, "Failed to raise dispute");
     }
     return await response.json();
   },
 
   async updateItemStatus(filename, status, claimedBy = null, claimedByName = null) {
     try {
-      const response = await authFetch(`${this.baseURL}/api/items/${filename}/status`, {
+      const response = await authFetch(`${this.baseURL}/api/items/${encodeURIComponent(filename)}/status`, {
         method: "POST",
         headers: this.getHeaders({
           "Content-Type": "application/json"
@@ -225,8 +215,7 @@ const API = {
       });
       
       if (!response.ok) {
-        const err = await response.json();
-        throw new Error(err.detail || "Failed to update status");
+        throw await problem(response, "Failed to update status");
       }
       return await response.json();
     } catch (error) {
@@ -237,14 +226,13 @@ const API = {
 
   async deleteItem(filename) {
     try {
-      const response = await authFetch(`${this.baseURL}/api/items/${filename}`, {
+      const response = await authFetch(`${this.baseURL}/api/items/${encodeURIComponent(filename)}`, {
         method: "DELETE",
         headers: this.getHeaders()
       });
       
       if (!response.ok) {
-        const err = await response.json();
-        throw new Error(err.detail || "Failed to delete item");
+        throw await problem(response, "Failed to delete item");
       }
       return await response.json();
     } catch (error) {
@@ -306,8 +294,7 @@ const API = {
       body: JSON.stringify({ id_token: idToken }),
     });
     if (!response.ok) {
-      const err = await response.json();
-      throw new Error(err.detail || "Google sign-in failed");
+      throw await problem(response, "Google sign-in failed");
     }
     const data = await response.json();
     if (data.token) {
@@ -337,8 +324,7 @@ const API = {
       body: JSON.stringify({ item_filename: itemFilename }),
     });
     if (!response.ok) {
-      const err = await response.json();
-      throw new Error(err.detail || "Failed to start verification");
+      throw await problem(response, "Failed to start verification");
     }
     return this.withClearPhoto(await response.json());
   },
@@ -350,8 +336,7 @@ const API = {
       body: JSON.stringify({ answers }),
     });
     if (!response.ok) {
-      const err = await response.json();
-      throw new Error(err.detail || "Failed to submit claim answers");
+      throw await problem(response, "Failed to submit claim answers");
     }
     return this.withClearPhoto(await response.json());
   },
@@ -370,8 +355,7 @@ const API = {
       body: JSON.stringify({ is_mine: isMine }),
     });
     if (!response.ok) {
-      const err = await response.json();
-      throw new Error(err.detail || "Failed to save your answer");
+      throw await problem(response, "Failed to save your answer");
     }
     return await response.json();
   },
@@ -380,7 +364,7 @@ const API = {
     const response = await authFetch(`${this.baseURL}/api/claims`, {
       headers: this.getHeaders(),
     });
-    if (!response.ok) return { claims: [] };
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return await response.json();
   },
 
@@ -397,8 +381,7 @@ const API = {
       body: JSON.stringify({ decision }),
     });
     if (!response.ok) {
-      const err = await response.json();
-      throw new Error(err.detail || "Failed to record decision");
+      throw await problem(response, "Failed to record decision");
     }
     return await response.json();
   },
@@ -410,8 +393,7 @@ const API = {
       body: formData,
     });
     if (!response.ok) {
-      const err = await response.json();
-      throw new Error(err.detail || "Failed to register item");
+      throw await problem(response, "Failed to register item");
     }
     const data = await response.json();
     rememberPhotoLinks([data]);
@@ -422,7 +404,7 @@ const API = {
     const response = await authFetch(`${this.baseURL}/api/registry`, {
       headers: this.getHeaders(),
     });
-    if (!response.ok) return { items: [] };
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json();
     rememberPhotoLinks(data.items);
     return data;
@@ -433,7 +415,7 @@ const API = {
       method: "DELETE",
       headers: this.getHeaders(),
     });
-    if (!response.ok) throw new Error("Failed to delete registry item");
+    if (!response.ok) throw await problem(response, "Failed to delete registry item");
     return await response.json();
   },
 
@@ -444,20 +426,20 @@ const API = {
   },
 
   async getQrPublicInfo(qrToken) {
-    const response = await authFetch(`${this.baseURL}/api/qr/${qrToken}`, { headers: this.getHeaders() });
-    if (!response.ok) throw new Error("QR tag not found");
+    const response = await authFetch(`${this.baseURL}/api/qr/${encodeURIComponent(qrToken)}`, { headers: this.getHeaders() });
+    if (!response.ok) throw await problem(response, "QR tag not found");
     const data = await response.json();
     rememberPhotoLinks([data]);
     return data;
   },
 
   async notifyQrOwner(qrToken, payload) {
-    const response = await authFetch(`${this.baseURL}/api/qr/${qrToken}/notify`, {
+    const response = await authFetch(`${this.baseURL}/api/qr/${encodeURIComponent(qrToken)}/notify`, {
       method: "POST",
       headers: this.getHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify(payload),
     });
-    if (!response.ok) throw new Error("Failed to send notification");
+    if (!response.ok) throw await problem(response, "Failed to send notification");
     return await response.json();
   },
 
@@ -502,7 +484,7 @@ const API = {
     const response = await authFetch(`${this.baseURL}/api/notifications`, {
       headers: this.getHeaders(),
     });
-    if (!response.ok) return { notifications: [] };
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return await response.json();
   },
 
@@ -525,7 +507,7 @@ const API = {
     const response = await authFetch(`${this.baseURL}/api/analytics`, {
       headers: this.getHeaders(),
     });
-    if (!response.ok) throw new Error("Failed to load analytics");
+    if (!response.ok) throw await problem(response, "Failed to load analytics");
     return await response.json();
   },
 
@@ -533,7 +515,7 @@ const API = {
     const response = await authFetch(`${this.baseURL}/api/chat/threads`, {
       headers: this.getHeaders(),
     });
-    if (!response.ok) return { threads: [] };
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return await response.json();
   },
 
@@ -558,7 +540,7 @@ const API = {
       headers: this.getHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ body }),
     });
-    if (!response.ok) throw new Error("Failed to send message");
+    if (!response.ok) throw await problem(response, "Failed to send message");
     return await response.json();
   },
 
@@ -571,7 +553,7 @@ const API = {
       headers: this.getHeaders(),
       body: formData,
     });
-    if (!response.ok) throw new Error("Failed to send image");
+    if (!response.ok) throw await problem(response, "Failed to send image");
     return await response.json();
   },
 
@@ -581,7 +563,7 @@ const API = {
       headers: this.getHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ body }),
     });
-    if (!response.ok) throw new Error("Failed to edit message");
+    if (!response.ok) throw await problem(response, "Failed to edit message");
     return await response.json();
   },
 
@@ -590,7 +572,7 @@ const API = {
       method: "DELETE",
       headers: this.getHeaders(),
     });
-    if (!response.ok) throw new Error("Failed to delete message");
+    if (!response.ok) throw await problem(response, "Failed to delete message");
     return await response.json();
   },
 
@@ -600,8 +582,7 @@ const API = {
       headers: this.getHeaders(),
     });
     if (!response.ok) {
-      const err = await response.json().catch(() => ({}));
-      throw new Error(err.detail || "Failed to reset site data");
+      throw await problem(response, "Failed to reset site data");
     }
     return await response.json();
   },
@@ -623,8 +604,7 @@ const API = {
       body: formData,
     });
     if (!response.ok) {
-      const err = await response.json().catch(() => ({}));
-      throw new Error(err.detail || "Failed to send tip");
+      throw await problem(response, "Failed to send tip");
     }
     return await response.json();
   },
@@ -646,8 +626,7 @@ const API = {
       body: JSON.stringify({ decision }),
     });
     if (!response.ok) {
-      const err = await response.json().catch(() => ({}));
-      throw new Error(err.detail || "Failed to respond to tip");
+      throw await problem(response, "Failed to respond to tip");
     }
     return await response.json();
   },

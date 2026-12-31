@@ -3,7 +3,9 @@ import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import API from "../api/apiClient";
 import { useToast } from "./ToastContext";
+import Form, { FieldNote } from "./Form";
 import PageBanner from "./PageBanner";
+import ConfirmModal from "./ConfirmModal";
 import {
   ArrowLeftIcon, ArrowRightIcon, ChevronRightIcon, DownloadIcon, ImageIcon, LayersIcon, QrIcon, ScanIcon, ShareIcon, TagIcon, TrashIcon,
 } from "./Icons";
@@ -49,16 +51,16 @@ export default function RegistryPanel() {
   const [lockAspect, setLockAspect] = useState(true);
   const [includeLabel, setIncludeLabel] = useState(true);
 
+  // Checked when leaving the box, not while the number is still being typed
+  const inRange = (val) => Math.max(15, Math.min(120, Number(val) || 25));
   const updateWidthMm = (val) => {
-    const clean = Math.max(15, Math.min(120, Number(val) || 25));
-    setStickerMm(clean);
-    if (lockAspect) setStickerHeightMm(clean);
+    setStickerMm(val);
+    if (lockAspect) setStickerHeightMm(val);
   };
 
   const updateHeightMm = (val) => {
-    const clean = Math.max(15, Math.min(120, Number(val) || 25));
-    setStickerHeightMm(clean);
-    if (lockAspect) setStickerMm(clean);
+    setStickerHeightMm(val);
+    if (lockAspect) setStickerMm(val);
   };
 
   // In-Site QR Scanner Modal
@@ -67,6 +69,8 @@ export default function RegistryPanel() {
   const [cameraError, setCameraError] = useState("");
   const videoRef = useRef(null);
   const streamRef = useRef(null);
+  const scanningRef = useRef(false); // the camera may only be ready after the window was closed
+  const [removing, setRemoving] = useState(null);
 
   const loadRegistry = async () => {
     setLoading(true);
@@ -90,6 +94,8 @@ export default function RegistryPanel() {
       } else {
         setAllScans([]);
       }
+    } catch (err) {
+      toast.failed("Could not load your items", err, loadRegistry);
     } finally {
       setLoading(false);
     }
@@ -101,6 +107,7 @@ export default function RegistryPanel() {
   }, []);
 
   const stopCamera = () => {
+    scanningRef.current = false;
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
@@ -110,19 +117,29 @@ export default function RegistryPanel() {
   const extractToken = (raw) => {
     const trimmed = (raw || "").trim();
     if (!trimmed) return "";
-    const match = trimmed.match(/\/qr\/([A-Za-z0-9_-]+)/);
-    return match ? match[1] : trimmed;
+    const match = trimmed.match(/\/qr\/([\w-]+)/) || trimmed.match(/^([\w-]+)$/);
+    return match ? match[1] : "";
   };
 
   const openScanner = async () => {
     setScannerOpen(true);
     setCameraError("");
+    setManualToken("");
+    scanningRef.current = true;
+    if (!("BarcodeDetector" in window)) {
+      setCameraError("This browser cannot read QR codes here. Scan the tag with your phone's camera app, or paste its link below.");
+      return;
+    }
     try {
       if (!navigator.mediaDevices?.getUserMedia) {
-        setCameraError("Camera not available in this browser. Paste the QR token or URL below.");
+        setCameraError("No camera here. Paste the tag's link below.");
         return;
       }
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+      if (!scanningRef.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
       streamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
@@ -134,8 +151,9 @@ export default function RegistryPanel() {
           if (!streamRef.current || !videoRef.current) return;
           try {
             const codes = await detector.detect(videoRef.current);
-            if (codes.length > 0 && codes[0].rawValue) {
-              const token = extractToken(codes[0].rawValue);
+            // Any other QR code, such as a payment one, is ignored
+            const token = codes[0]?.rawValue.includes("/qr/") && extractToken(codes[0].rawValue);
+            if (token) {
               stopCamera();
               setScannerOpen(false);
               navigate(`/qr/${token}`);
@@ -149,16 +167,13 @@ export default function RegistryPanel() {
         setCameraError("Live auto-decode is supported on Chrome/Android/Edge. You can also enter the QR code token below.");
       }
     } catch {
-      setCameraError("Camera permission denied or unavailable. Enter the QR token or URL below.");
+      setCameraError("The camera is blocked or not available. Allow it in your browser, or paste the tag's link below.");
     }
   };
 
   const handleRegister = async (e) => {
     e.preventDefault();
-    if (!itemName.trim()) {
-      toast.warning("Please enter an item name");
-      return;
-    }
+    toast.clear();
     setSubmitting(true);
     try {
       const fd = new FormData();
@@ -168,7 +183,6 @@ export default function RegistryPanel() {
       if (file) fd.append("file", file);
       const res = await API.registerBelonging(fd);
       const registeredName = itemName.trim();
-      toast.success("Item registered & QR sticker generated!");
       setItemName("");
       setNotes("");
       setFile(null);
@@ -179,7 +193,7 @@ export default function RegistryPanel() {
         setStickerItem({ qr_token: res.qr_token, item_name: registeredName, category });
       }
     } catch (err) {
-      toast.error(err.message);
+      toast.failed("Could not register the item", err);
     } finally {
       setSubmitting(false);
     }
@@ -187,8 +201,8 @@ export default function RegistryPanel() {
 
   const downloadSizedSticker = async () => {
     if (!stickerItem) return;
-    const wMm = Math.max(15, Math.min(120, Number(stickerMm) || 25));
-    const hMm = Math.max(15, Math.min(120, Number(lockAspect ? wMm : stickerHeightMm) || wMm));
+    const wMm = inRange(stickerMm);
+    const hMm = lockAspect ? wMm : inRange(stickerHeightMm);
     const dpi = 300;
     const widthPx = Math.round((wMm / 25.4) * dpi);
     const heightPx = Math.round((hMm / 25.4) * dpi);
@@ -236,7 +250,7 @@ export default function RegistryPanel() {
       link.download = `qr-sticker-${stickerItem.qr_token}-${wMm}x${hMm}mm.png`;
       link.href = canvas.toDataURL("image/png");
       link.click();
-      toast.success(`Downloaded ${wMm}×${hMm}mm QR sticker!`);
+      toast.success("Sticker downloaded");
     } catch {
       window.open(API.getQrPngUrl(stickerItem.qr_token), "_blank");
     }
@@ -244,19 +258,20 @@ export default function RegistryPanel() {
 
   const printSizedSticker = () => {
     if (!stickerItem) return;
-    const wMm = Math.max(15, Math.min(120, Number(stickerMm) || 25));
-    const hMm = Math.max(15, Math.min(120, Number(lockAspect ? wMm : stickerHeightMm) || wMm));
+    const wMm = inRange(stickerMm);
+    const hMm = lockAspect ? wMm : inRange(stickerHeightMm);
     const qrUrl = API.getQrPngUrl(stickerItem.qr_token);
+    const name = (stickerItem.item_name || "404 Found").replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
     const win = window.open("", "_blank", "width=460,height=520");
     if (!win) {
-      toast.warning("Please allow pop-ups to print the sticker");
+      toast.warning("Allow pop-ups to print the sticker");
       return;
     }
     win.document.write(`
       <!doctype html>
       <html>
         <head>
-          <title>QR Sticker - ${stickerItem.item_name || "404 Found"}</title>
+          <title>QR Sticker - ${name}</title>
           <style>
             @page { margin: 8mm; }
             body { margin: 0; font-family: Arial, sans-serif; display: flex; flex-direction: column; align-items: center; padding: 12mm; }
@@ -281,7 +296,7 @@ export default function RegistryPanel() {
         <body>
           <div class="sticker">
             <img src="${qrUrl}" alt="QR Sticker" />
-            ${includeLabel ? `<div class="label">${stickerItem.item_name || "404 Found"}</div>` : ""}
+            ${includeLabel ? `<div class="label">${name}</div>` : ""}
           </div>
           <script>window.onload = () => { setTimeout(() => window.print(), 250); };</script>
         </body>
@@ -291,13 +306,13 @@ export default function RegistryPanel() {
   };
 
   const handleDelete = async (qrToken) => {
-    if (!confirm("Remove this item from your belongings registry?")) return;
+    setRemoving(null);
     try {
       await API.deleteRegistryItem(qrToken);
-      toast.success("Removed from registry");
+      toast.success("Item removed");
       loadRegistry();
     } catch (err) {
-      toast.error(err.message);
+      toast.failed("Could not remove the item", err, () => handleDelete(qrToken));
     }
   };
 
@@ -386,10 +401,11 @@ export default function RegistryPanel() {
       )}
 
       {view === "new" && (
-        <form onSubmit={handleRegister} className="card registry-form">
+        <Form onSubmit={handleRegister} className="card registry-form">
           <h3>Register a New Item</h3>
           <label>Item name
-            <input type="text" placeholder="E.g., Laptop, Water Bottle" value={itemName} onChange={(e) => setItemName(e.target.value)} required />
+            <input type="text" placeholder="E.g., Laptop, Water Bottle" value={itemName} onChange={(e) => setItemName(e.target.value)} name="item_name" required />
+            <FieldNote name="item_name">Enter the item's name</FieldNote>
           </label>
           <label>Category
             <select value={category} onChange={(e) => setCategory(e.target.value)}>
@@ -407,7 +423,7 @@ export default function RegistryPanel() {
           <button type="submit" disabled={submitting} className="btn-primary">
             <QrIcon />{submitting ? "Generating QR..." : "Register & Generate QR"}
           </button>
-        </form>
+        </Form>
       )}
 
       {view === "items" && (
@@ -440,13 +456,18 @@ export default function RegistryPanel() {
                   ))}
                   <div className="report-actions">
                     <button type="button" onClick={() => setStickerItem(reg)}><DownloadIcon />Save QR</button>
-                    <button type="button" className="danger" onClick={() => handleDelete(reg.qr_token)}><TrashIcon />Remove</button>
+                    <button type="button" className="danger" onClick={() => setRemoving(reg)}><TrashIcon />Remove</button>
                   </div>
                 </details>
               );
             })}
           </div>
         )
+      )}
+
+      {removing && (
+        <ConfirmModal danger title={`Remove ${removing.item_name}?`} message="Its QR tag stops working, so nobody who scans it can reach you. This cannot be undone."
+          confirmLabel="Remove" onCancel={() => setRemoving(null)} onConfirm={() => handleDelete(removing.qr_token)} />
       )}
 
       {/* In-Site QR Scanner Modal (portaled to body to escape parent stacking contexts) */}
@@ -501,10 +522,12 @@ export default function RegistryPanel() {
               </div>
               <button
                 type="button"
+                aria-label="Close"
                 onClick={() => { stopCamera(); setScannerOpen(false); }}
                 style={{
-                  width: 30,
-                  height: 30,
+                  width: 38,
+                  height: 38,
+                  flexShrink: 0,
                   borderRadius: 8,
                   border: "1px solid #e2e8f0",
                   background: "#ffffff",
@@ -611,7 +634,10 @@ export default function RegistryPanel() {
                 onSubmit={(e) => {
                   e.preventDefault();
                   const tok = extractToken(manualToken);
-                  if (!tok) return;
+                  if (!tok) {
+                    setCameraError("That is not a 404 Found tag. Paste the link from the tag, or its code.");
+                    return;
+                  }
                   stopCamera();
                   setScannerOpen(false);
                   navigate(`/qr/${tok}`);
@@ -620,12 +646,13 @@ export default function RegistryPanel() {
               >
                 <input
                   type="text"
-                  placeholder="Or paste QR token / URL..."
+                  aria-label="Tag link or code"
+                  placeholder="Or paste the tag's link"
                   value={manualToken}
                   onChange={(e) => setManualToken(e.target.value)}
                   style={{ flex: 1, minWidth: 0, borderRadius: 10 }}
                 />
-                <button type="submit" className="btn-primary" style={{ padding: "0 18px", background: "#047857", borderRadius: 10, flexShrink: 0 }}>
+                <button type="submit" className="btn-primary" style={{ padding: "0 18px", flexShrink: 0 }}>
                   Open
                 </button>
               </form>
@@ -786,10 +813,12 @@ export default function RegistryPanel() {
                     </div>
                     <button
                       type="button"
+                      aria-label="Close"
                       onClick={() => setStickerItem(null)}
                       style={{
-                        width: 30,
-                        height: 30,
+                        width: 38,
+                        height: 38,
+                        flexShrink: 0,
                         borderRadius: 8,
                         border: "1px solid #e2e8f0",
                         background: "#ffffff",
@@ -885,6 +914,7 @@ export default function RegistryPanel() {
                           max="120"
                           value={stickerMm}
                           onChange={(e) => updateWidthMm(e.target.value)}
+                          onBlur={(e) => updateWidthMm(inRange(e.target.value))}
                           style={{ borderRadius: 10, padding: "8px 10px" }}
                         />
                       </div>
@@ -898,8 +928,8 @@ export default function RegistryPanel() {
                         }}
                         title={lockAspect ? "Aspect ratio locked" : "Aspect ratio unlocked"}
                         style={{
-                          width: 34,
-                          height: 36,
+                          width: 40,
+                          height: 40,
                           borderRadius: 10,
                           border: "none",
                           background: lockAspect ? "#ccfbf1" : "#f1f5f9",
@@ -924,6 +954,7 @@ export default function RegistryPanel() {
                           max="120"
                           value={lockAspect ? stickerMm : stickerHeightMm}
                           onChange={(e) => updateHeightMm(e.target.value)}
+                          onBlur={(e) => updateHeightMm(inRange(e.target.value))}
                           style={{ borderRadius: 10, padding: "8px 10px" }}
                         />
                       </div>
@@ -1007,7 +1038,7 @@ export default function RegistryPanel() {
                       type="button"
                       onClick={printSizedSticker}
                       className="btn-secondary"
-                      style={{ padding: "9px 14px", borderRadius: 10 }}
+                      style={{ padding: "0 16px" }}
                     >
                       <i className="fas fa-print mr-1"></i> Print
                     </button>
@@ -1015,7 +1046,7 @@ export default function RegistryPanel() {
                       type="button"
                       onClick={downloadSizedSticker}
                       className="btn-primary"
-                      style={{ padding: "9px 16px", borderRadius: 10, background: "#047857" }}
+                      style={{ padding: "0 16px" }}
                     >
                       <i className="fas fa-download mr-1"></i> Download PNG
                     </button>

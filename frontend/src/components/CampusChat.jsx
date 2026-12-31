@@ -211,6 +211,11 @@ export default function CampusChat({ portalRole = "", openWith = null }) {
   };
 
   const selectThread = async (threadId) => {
+    if (activeThreadRef.current !== threadId) {
+      // What was picked or typed for one person must not go to the next
+      setChatInput("");
+      clearAttachment();
+    }
     activeThreadRef.current = threadId;
     setActiveThread(threadId);
     setMobileChatView("chat");
@@ -231,6 +236,13 @@ export default function CampusChat({ portalRole = "", openWith = null }) {
       if (ver === syncVersionRef.current) showMessages(threadId, list);
       markThreadSeen(threadId, Math.max(tObj?.count || 0, list.length));
     } catch {}
+  };
+
+  // Closes the chat too, so that new messages in it count as unread
+  const backToList = () => {
+    activeThreadRef.current = null;
+    setActiveThread(null);
+    setMobileChatView("list");
   };
 
   const handleFilePick = (e) => {
@@ -266,7 +278,7 @@ export default function CampusChat({ portalRole = "", openWith = null }) {
       showMessages(activeThread, d.messages || []);
       loadThreads();
     } catch (err) {
-      toast.error(err.message);
+      toast.failed("Could not delete the message", err);
       try {
         const d = await API.getChatMessages(activeThread);
         showMessages(activeThread, d.messages || []);
@@ -291,7 +303,7 @@ export default function CampusChat({ portalRole = "", openWith = null }) {
         showMessages(activeThread, d.messages || []);
         loadThreads();
       } catch (err) {
-        toast.error(err.message);
+        toast.failed("Could not change the message", err);
       } finally {
         setSendingChat(false);
       }
@@ -313,7 +325,7 @@ export default function CampusChat({ portalRole = "", openWith = null }) {
       showMessages(activeThread, d.messages || []);
       loadThreads();
     } catch (err) {
-      toast.error(err.message);
+      toast.failed("Could not send the message", err);
     } finally {
       setSendingChat(false);
     }
@@ -331,7 +343,7 @@ export default function CampusChat({ portalRole = "", openWith = null }) {
         const before = cache.messages.get(threadId) || [];
         if (!before.some((m) => m.id === id)) showMessages(threadId, [...before, { ...draft, id, sending: false }]);
       } catch (err) {
-        toast.error(err.message);
+        toast.failed("Could not send the message", err);
         if (activeThreadRef.current === threadId) setChatInput((text) => text || body); // to try again
       } finally {
         syncVersionRef.current += 1; // drop answers that were on their way
@@ -371,7 +383,7 @@ export default function CampusChat({ portalRole = "", openWith = null }) {
         <div className="chat-list-pane">
           <div className="chat-list-top">
             <h3>
-              {showUserPicker ? "Message User" : "Chats"}
+              {showUserPicker ? "New chat" : "Chats"}
             </h3>
             {isStaff && (
               <button
@@ -384,9 +396,8 @@ export default function CampusChat({ portalRole = "", openWith = null }) {
                   }
                 }}
                 className={showUserPicker ? "btn-secondary" : "btn-primary"}
-                style={{ padding: "5px 10px", fontSize: "0.72rem", borderRadius: 999, background: showUserPicker ? undefined : "#047857" }}
               >
-                <i className={`fas ${showUserPicker ? "fa-times" : "fa-plus"} mr-1`}></i>
+                <i className={`fas ${showUserPicker ? "fa-times" : "fa-plus"}`}></i>
                 {showUserPicker ? "Cancel" : "New Chat"}
               </button>
             )}
@@ -414,15 +425,16 @@ export default function CampusChat({ portalRole = "", openWith = null }) {
               <div style={{ padding: "10px 12px", borderBottom: "1px solid #e9edef" }}>
                 <input
                   type="text"
-                  placeholder="Search user name, email, or roll..."
+                  aria-label="Search students"
+                  placeholder="Name, email or roll number"
                   value={userSearch}
                   onChange={(e) => setUserSearch(e.target.value)}
-                  style={{ padding: "7px 12px", fontSize: "0.78rem", borderRadius: 8, background: "#f0f2f5" }}
+                  style={{ padding: "10px 12px", borderRadius: 10, background: "#f0f2f5" }}
                 />
               </div>
               <div style={{ flex: 1, overflowY: "auto" }}>
                 {platformUsers
-                  .filter((u) => u.email !== currentUser.email)
+                  .filter((u) => u.role === "student") // staff cannot open a student's kind of chat
                   .filter((u) => {
                     const q = userSearch.trim().toLowerCase();
                     if (!q) return true;
@@ -448,7 +460,7 @@ export default function CampusChat({ portalRole = "", openWith = null }) {
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <div className="truncate" style={{ fontWeight: 700, fontSize: "0.84rem", color: "#111b21" }}>{u.name || u.email}</div>
                         <div className="truncate" style={{ fontSize: "0.72rem", color: "#54656f" }}>
-                          {u.email} · {u.role}
+                          {u.email}
                         </div>
                       </div>
                     </div>
@@ -527,7 +539,7 @@ export default function CampusChat({ portalRole = "", openWith = null }) {
           ) : (
             <>
           <div className="chat-head">
-            <button type="button" onClick={() => setMobileChatView("list")} className="chat-back-btn" aria-label="Back to chats">
+            <button type="button" onClick={backToList} className="chat-back-btn" aria-label="Back to chats">
               <ArrowLeftIcon size={18} />
             </button>
             <span className="chat-avatar">{(formatThreadTitle(activeThreadObj) || "C").charAt(0).toUpperCase()}</span>
@@ -687,7 +699,7 @@ export default function CampusChat({ portalRole = "", openWith = null }) {
                               type="button"
                               onClick={() => startEdit(m)}
                               style={{
-                                width: "100%", textAlign: "left", padding: "8px 12px", border: "none",
+                                width: "100%", minHeight: 40, justifyContent: "flex-start", padding: "8px 14px", border: "none",
                                 background: "#ffffff", color: "#111b21", fontSize: "0.78rem", cursor: "pointer",
                                 display: "flex", alignItems: "center", gap: 8,
                               }}
@@ -703,7 +715,7 @@ export default function CampusChat({ portalRole = "", openWith = null }) {
                                 handleDelete(m.id);
                               }}
                               style={{
-                                width: "100%", textAlign: "left", padding: "8px 12px", border: "none",
+                                width: "100%", minHeight: 40, justifyContent: "flex-start", padding: "8px 14px", border: "none",
                                 background: "#ffffff", color: "#dc2626", fontSize: "0.78rem", cursor: "pointer",
                                 display: "flex", alignItems: "center", gap: 8,
                               }}
@@ -797,8 +809,9 @@ export default function CampusChat({ portalRole = "", openWith = null }) {
               </div>
               <button
                 type="button"
+                aria-label="Stop editing"
                 onClick={() => { setEditingMsg(null); setChatInput(""); }}
-                style={{ background: "none", border: "none", color: "#54656f", cursor: "pointer", padding: 4 }}
+                style={{ width: 36, height: 36, flexShrink: 0, background: "none", color: "#54656f" }}
               >
                 <i className="fas fa-times"></i>
               </button>
@@ -824,8 +837,9 @@ export default function CampusChat({ portalRole = "", openWith = null }) {
               </div>
               <button
                 type="button"
+                aria-label="Remove the photo"
                 onClick={clearAttachment}
-                style={{ background: "none", border: "none", color: "#dc2626", cursor: "pointer", padding: 4 }}
+                style={{ width: 36, height: 36, flexShrink: 0, background: "none", color: "#dc2626" }}
               >
                 <i className="fas fa-times"></i>
               </button>

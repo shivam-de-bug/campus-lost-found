@@ -4,6 +4,7 @@ import os
 import json
 import threading
 import time
+import uuid
 import faiss
 import numpy as np
 import torch
@@ -239,7 +240,7 @@ class LostAndFoundMatcher:
         else:
             text_desc = f"{category} {description}".strip()
             emb = self.get_text_embedding_multi(text_desc if text_desc else "unknown item")
-            filename = f"no_image_{int(time.time())}.png"
+            filename = f"no_image_{int(time.time())}_{uuid.uuid4().hex[:8]}.png"
 
         self.index.add(emb)
         self.metadata.append({

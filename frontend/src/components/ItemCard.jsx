@@ -20,7 +20,7 @@ const badgeFor = (status) => {
   return ["Found", "found"];
 };
 
-// A lost or found item. Tapping it opens the details, where it can be claimed.
+// A lost or found item. Tapping it opens the details; its buttons (children) sit at the bottom.
 export default function ItemCard({ item, onOpen, saved, onToggleSaved, blurPreview = false, children }) {
   const photoUrl = item.image_url || API.getPhotoUrl(item.filename);
   const [failedUrl, setFailedUrl] = useState(null);

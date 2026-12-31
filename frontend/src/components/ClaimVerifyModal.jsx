@@ -1,6 +1,7 @@
 import { useState } from "react";
 import API from "../api/apiClient";
 import { useToast } from "./ToastContext";
+import Form, { FieldNote } from "./Form";
 import { CheckCircleIcon, SearchIcon } from "./Icons";
 import { fadeInPhoto } from "../utils/motion";
 
@@ -17,9 +18,10 @@ function PhotoCheck({ claimId, photo, name, confirmed, onClose, onBrowse, onRepo
     setBusy(true);
     try {
       await API.confirmClaim(claimId, isMine);
+      toast.clear();
       setAnswer(isMine ? "yes" : "no");
     } catch (err) {
-      toast.error(err.message);
+      toast.failed("Could not save your answer", err);
     } finally {
       setBusy(false);
     }
@@ -77,6 +79,7 @@ export default function ClaimVerifyModal({ item, onClose, onSubmitted, onBrowse,
   };
 
   const handleStart = async () => {
+    toast.clear();
     setLoading(true);
     try {
       const data = await API.startClaim(item.filename);
@@ -94,7 +97,7 @@ export default function ClaimVerifyModal({ item, onClose, onSubmitted, onBrowse,
         setBlockedReason(err.message);
         setStep("blocked");
       } else {
-        toast.error(`Could not start the check: ${err.message}. Please try again.`);
+        toast.failed("Could not start the check", err);
       }
     } finally {
       setLoading(false);
@@ -103,23 +106,19 @@ export default function ClaimVerifyModal({ item, onClose, onSubmitted, onBrowse,
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (answers.some((a) => !a.trim())) {
-      toast.warning("Please answer all questions before submitting");
-      return;
-    }
+    toast.clear();
     setLoading(true);
     try {
       const res = await API.submitClaim(claimId, answers);
       setResult(res);
       setStep(res.check_photo ? "photo" : "result");
-      if (!res.check_photo) toast.success("Your answers were submitted.");
       if (onSubmitted) onSubmitted();
     } catch (err) {
       if (isBlockedError(err.message)) {
         setBlockedReason(err.message);
         setStep("blocked");
       } else {
-        toast.error(`Your answers were not submitted: ${err.message}. Please try again.`);
+        toast.failed("Could not send your answers", err);
       }
     } finally {
       setLoading(false);
@@ -169,7 +168,7 @@ export default function ClaimVerifyModal({ item, onClose, onSubmitted, onBrowse,
           )}
 
           {step === "questions" && (
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <Form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <div className="flex justify-between" style={{ fontSize: "0.78rem", fontWeight: 700, marginBottom: 6 }}>
                   <span>Answered {answeredCount} of {total}</span>
@@ -197,6 +196,7 @@ export default function ClaimVerifyModal({ item, onClose, onSubmitted, onBrowse,
                     {idx + 1}. {q}
                   </label>
                   <textarea
+                    name={`answer-${idx}`}
                     rows="2"
                     required
                     value={answers[idx] || ""}
@@ -207,12 +207,13 @@ export default function ClaimVerifyModal({ item, onClose, onSubmitted, onBrowse,
                     }}
                     placeholder="Type your answer"
                   />
+                  <FieldNote name={`answer-${idx}`}>Answer this question</FieldNote>
                 </div>
               ))}
               <button type="submit" disabled={loading} className="btn-primary btn-full">
                 {loading ? "Checking your answers…" : "Submit answers"}
               </button>
-            </form>
+            </Form>
           )}
 
           {step === "blocked" && (

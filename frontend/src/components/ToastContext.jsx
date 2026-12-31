@@ -1,38 +1,46 @@
-import { createContext, useContext, useState, useCallback } from "react";
+import { createContext, useContext, useState, useCallback, useMemo, useRef } from "react";
 
 const ToastContext = createContext(null);
+const LEAVE_MS = 200; // the fade-out in shell.css
 
-let toastId = 0;
+// The server's own reason if it gave one, else words a person can act on.
+const reasonFor = (err) => {
+  if (err instanceof TypeError) return "Check your connection.";
+  if (/^HTTP \d/.test(err?.message || "")) return "Something went wrong on our side.";
+  return err?.message || "";
+};
+const canRetry = (err) => err instanceof TypeError || /^(HTTP 5|Failed to)/.test(err?.message || "");
 
+// Short messages at the bottom of the screen, one at a time. Errors stay until closed.
 export function ToastProvider({ children }) {
-  const [toasts, setToasts] = useState([]);
+  const [toast, setToast] = useState(null);
+  const lastId = useRef(0);
 
-  // duration 0 keeps the toast on screen until the user dismisses it.
-  const addToast = useCallback((message, type = "info", duration = 4000) => {
-    const id = ++toastId;
-    setToasts((prev) => [...prev, { id, message, type, duration }]);
-    if (duration > 0) {
-      setTimeout(() => {
-        setToasts((prev) => prev.filter((t) => t.id !== id));
-      }, duration);
-    }
-    return id;
+  const close = useCallback((id) => {
+    setToast((t) => (t?.id === id ? { ...t, leaving: true } : t));
+    setTimeout(() => setToast((t) => (t?.id === id ? null : t)), LEAVE_MS);
   }, []);
 
-  const removeToast = useCallback((id) => {
-    setToasts((prev) => prev.filter((t) => t.id !== id));
-  }, []);
+  const show = useCallback((message, type, retry) => {
+    const id = ++lastId.current;
+    // News from the server must not push out an error that is still unread
+    setToast((t) => (type === "info" && t?.type === "error" && !t.leaving ? t : { id, message, type, retry }));
+    if (type !== "error") setTimeout(() => close(id), Math.max(3000, message.length * 70));
+  }, [close]);
 
-  const success = useCallback((msg) => addToast(msg, "success"), [addToast]);
-  const error = useCallback((msg) => addToast(msg, "error", 0), [addToast]);
-  const warning = useCallback((msg) => addToast(msg, "warning"), [addToast]);
-  const info = useCallback((msg) => addToast(msg, "info"), [addToast]);
+  const value = useMemo(() => ({
+    toast,
+    close,
+    clear: () => setToast(null),
+    success: (message) => show(message, "success"),
+    info: (message) => show(message, "info"),
+    warning: (message) => show(message, "warning"),
+    error: (message) => show(message, "error"),
+    // "Could not do this" with the reason, and "Try again" when trying again can help
+    failed: (what, err, retry) => show(`${what}. ${reasonFor(err)}`.trim(), "error", canRetry(err) ? retry : undefined),
+  }), [toast, close, show]);
 
-  return (
-    <ToastContext.Provider value={{ toasts, addToast, removeToast, success, error, warning, info }}>
-      {children}
-    </ToastContext.Provider>
-  );
+  return <ToastContext.Provider value={value}>{children}</ToastContext.Provider>;
 }
 
 export function useToast() {

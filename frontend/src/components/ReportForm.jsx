@@ -1,10 +1,9 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import API from "../api/apiClient";
-import { useToast } from "./ToastContext";
+import Form, { FieldNote } from "./Form";
 import PageBanner from "./PageBanner";
 
 export default function ReportForm({ onSubmit, loading, onCancel, initialType = "found", hideHeader = false }) {
-  const toast = useToast();
   const currentUser = API.getCurrentUser();
   const defaultContact = currentUser?.role === "guard" ? "111111111" : (currentUser?.email || "");
   const defaultLocation = currentUser?.role === "guard" ? "Main Gate" : "";
@@ -24,6 +23,7 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
   const [extraPreviews, setExtraPreviews] = useState([]);
   const [vlmTags, setVlmTags] = useState(null);
   const [tagging, setTagging] = useState(false);
+  const latestFile = useRef(null);
   // Consent is an explicit opt-in: starts unticked and must be ticked before submitting.
   const [consentAccepted, setConsentAccepted] = useState(false);
 
@@ -31,15 +31,18 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
     setReportType(initialType);
   }, [initialType]);
 
+  const categoryChosen = useRef(false); // the AI's guess must not replace the person's own choice
   const categories = ["Electronics", "Bottles", "ID Cards", "Bags", "Books", "Accessories", "Others"];
 
   const handleChange = (e) => {
     const { name, value } = e.target;
+    if (name === "category") categoryChosen.current = true;
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
   const handleFileChange = async (e) => {
     const file = e.target.files?.[0] || null;
+    latestFile.current = file;
     setReportFile(file);
     setPreviewUrl(file ? URL.createObjectURL(file) : null);
     setVlmTags(null);
@@ -47,11 +50,11 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
       setTagging(true);
       try {
         const res = await API.autoTagImage(file, formData.category);
-        if (res?.tags) {
+        if (res?.tags && latestFile.current === file) {
           setVlmTags(res.tags);
           setFormData((prev) => ({
             ...prev,
-            category: res.tags.suggested_category || prev.category || "",
+            category: (categoryChosen.current && prev.category) || res.tags.suggested_category || prev.category || "",
           }));
         }
       } catch (err) {
@@ -64,16 +67,12 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!consentAccepted) {
-      toast.warning("Tick the consent box below to submit your report");
-      document.getElementById("report-consent")?.focus();
-      return;
-    }
-    await onSubmit(
+    const sent = await onSubmit(
       { ...formData, vlm_tags: vlmTags ? JSON.stringify(vlmTags) : "", extraFiles },
       reportFile,
       reportType
     );
+    if (!sent) return;
     setFormData({
       description: "",
       location: defaultLocation,
@@ -118,7 +117,7 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
 
       <div className="card" style={{ borderRadius: "var(--radius-xl)" }}>
         <div className="card-body mobile-compact-card-body" style={{ padding: "var(--space-6)" }}>
-          <form onSubmit={handleSubmit} className="space-y-5">
+          <Form onSubmit={handleSubmit} className="space-y-5">
             {/* 2-Column Top Grid: Photo Upload Left + Description/Hidden Detail Right */}
             <div className="grid gap-5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))" }}>
               <div>
@@ -127,7 +126,7 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
                 </label>
                 <label style={{ display: "block", cursor: "pointer" }}>
                   <div className="upload-zone" style={{ padding: "var(--space-6) var(--space-4)", minHeight: 190, display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", borderRadius: "var(--radius-lg)" }}>
-                    <input type="file" accept="image/*" onChange={handleFileChange} required={reportType === "found"} style={{ display: "none" }} />
+                    <input type="file" name="photo" accept="image/*" onChange={handleFileChange} required={reportType === "found"} style={{ display: "none" }} />
                     {tagging ? (
                       <>
                         <div className="upload-zone-icon" style={{ marginBottom: 8 }}>
@@ -143,7 +142,7 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
                           style={{ width: 120, height: 120, objectFit: "cover", borderRadius: 12, border: "1px solid var(--border)", boxShadow: "0 2px 8px rgba(15,23,42,0.08)" }}
                         />
                         <p style={{ color: "var(--primary)", fontSize: "0.78rem", fontWeight: 700, margin: 0 }}>{reportFile.name}</p>
-                        <span className="btn-secondary" style={{ padding: "4px 10px", fontSize: "0.72rem", borderRadius: 6 }}>Change File</span>
+                        <span className="btn-secondary pick-btn">Change File</span>
                       </div>
                     ) : (
                       <>
@@ -154,11 +153,12 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
                         <p style={{ fontSize: "0.7rem", color: "var(--text-muted)", margin: "4px 0 10px", textAlign: "center" }}>
                           Faces &amp; ID numbers are automatically blurred
                         </p>
-                        <span className="btn-secondary" style={{ padding: "6px 14px", fontSize: "0.75rem", borderRadius: 8 }}>Choose Files</span>
+                        <span className="btn-secondary pick-btn">Choose Files</span>
                       </>
                     )}
                   </div>
                 </label>
+                <FieldNote name="photo">Add a photo of the item</FieldNote>
 
                 {reportType === "found" && (
                   <div style={{ marginTop: 10 }}>
@@ -186,7 +186,7 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
                             {extraFiles.length ? `${extraFiles.length} extra photo(s) selected` : "Add extra angle photos"}
                           </span>
                         </div>
-                        <span className="btn-secondary" style={{ padding: "4px 10px", fontSize: "0.7rem", borderRadius: 6 }}>Choose Files</span>
+                        <span className="btn-secondary pick-btn">Choose Files</span>
                       </div>
                     </label>
                   </div>
@@ -212,6 +212,7 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
                     rows="3"
                     required
                   />
+                  <FieldNote name="description">Describe the item</FieldNote>
                 </div>
 
                 {reportType === "found" ? (
@@ -245,7 +246,7 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
             </div>
 
             {/* Bottom Grid: Location, Category, Contact, Submit */}
-            <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", alignItems: "end" }}>
+            <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", alignItems: "start" }}>
               <div>
                 <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, color: "var(--text-primary)", marginBottom: 6 }}>
                   {reportType === "found" ? "Location Found *" : "Approximate Location *"}
@@ -259,6 +260,7 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
                   style={{ height: 44 }}
                   required
                 />
+                <FieldNote name="location">Enter the place</FieldNote>
               </div>
 
               <div>
@@ -269,6 +271,7 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
                   <option value="">Select Category</option>
                   {categories.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
+                <FieldNote name="category">Choose a category</FieldNote>
               </div>
 
               <div>
@@ -284,9 +287,10 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
                   style={{ height: 44 }}
                   required
                 />
+                <FieldNote name="contact">Enter your phone number or email</FieldNote>
               </div>
 
-              <div className="flex gap-2" style={{ alignItems: "center" }}>
+              <div className="flex gap-2 report-buttons">
                 <button type="submit" disabled={loading} className="btn-primary flex-1" style={{ height: 44, whiteSpace: "nowrap", padding: "0 16px" }}>
                   <i className={loading ? "fas fa-circle-notch fa-spin" : "fas fa-paper-plane"}></i>
                   <span>{loading ? "Submitting..." : "Submit Report"}</span>
@@ -305,8 +309,9 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
 
             <label className="flex items-start gap-2" style={{ fontSize: "0.74rem", color: "var(--text-muted)", cursor: "pointer" }}>
               <input
-                id="report-consent"
+                name="consent"
                 type="checkbox"
+                required
                 checked={consentAccepted}
                 onChange={(e) => setConsentAccepted(e.target.checked)}
                 style={{ width: "auto", marginTop: 2 }}
@@ -315,7 +320,8 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
                 I consent to storing this report for campus lost-and-found recovery (30-day retention). Faces and visible ID numbers are blurred automatically.
               </span>
             </label>
-          </form>
+            <FieldNote name="consent">Tick this box to submit your report</FieldNote>
+          </Form>
         </div>
       </div>
     </div>

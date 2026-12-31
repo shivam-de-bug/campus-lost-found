@@ -167,10 +167,6 @@ p { line-height: 1.6; }
   to { opacity: 1; transform: translateX(0); }
 }
 
-@keyframes slideOutRight {
-  from { opacity: 1; transform: translateX(0); }
-  to { opacity: 0; transform: translateX(100%); }
-}
 
 @keyframes countUp {
   from { opacity: 0; transform: translateY(10px); }
@@ -598,6 +594,7 @@ select {
   margin-top: 2px;
 }
 .modal-header .modal-close {
+  flex-shrink: 0;
   width: 32px;
   height: 32px;
   border-radius: 50%;
@@ -844,82 +841,6 @@ select {
 .skeleton-card {
   height: 320px;
   border-radius: var(--radius-2xl);
-}
-
-/* ---- Toast ---- */
-.toast-container {
-  position: fixed;
-  top: 16px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: var(--z-toast);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-2);
-  pointer-events: none;
-}
-@media (max-width: 639px) {
-  .toast-container {
-    top: 12px;
-    right: var(--space-3);
-    left: var(--space-3);
-    transform: none;
-  }
-}
-.toast {
-  pointer-events: all;
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: 11px 16px;
-  border-radius: 12px;
-  background: rgba(15, 23, 42, 0.94);
-  backdrop-filter: blur(10px);
-  color: #f8fafc;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-left-width: 4px;
-  box-shadow: 0 14px 32px rgba(15, 23, 42, 0.28);
-  animation: fadeIn var(--transition-fast) ease-out;
-  min-width: 260px;
-  max-width: 440px;
-}
-.toast-exit { animation: slideOutRight var(--transition-base) ease-in forwards; }
-.toast-success {
-  border-left-color: #10b981;
-}
-.toast-success .toast-icon { color: #34d399; }
-.toast-error {
-  border-left-color: #ef4444;
-}
-.toast-error .toast-icon { color: #f87171; }
-.toast-warning {
-  border-left-color: #f59e0b;
-}
-.toast-warning .toast-icon { color: #fbbf24; }
-.toast-info {
-  border-left-color: #14b8a6;
-}
-.toast-info .toast-icon { color: #2dd4bf; }
-.toast-icon { font-size: 1.1rem; flex-shrink: 0; }
-.toast-message { font-size: 0.85rem; font-weight: 600; flex: 1; }
-.toast-close {
-  background: none;
-  border: none;
-  color: inherit;
-  opacity: 0.6;
-  cursor: pointer;
-  padding: 4px;
-  font-size: 0.8rem;
-}
-.toast-close:hover { opacity: 1; transform: none; }
-.toast-progress {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  height: 2px;
-  border-radius: 0 0 var(--radius-xl) var(--radius-xl);
-  transition: width linear;
 }
 
 /* ---- Lightbox ---- */

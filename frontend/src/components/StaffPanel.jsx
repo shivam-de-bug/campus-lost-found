@@ -4,6 +4,7 @@ import API from "../api/apiClient";
 import { closeSmoothly } from "../utils/motion";
 import ConfirmModal from "./ConfirmModal";
 import { useToast } from "./ToastContext";
+import Form, { FieldNote } from "./Form";
 
 const EMPTY = { name: "", email: "", role: "guard" };
 const ROLE_LABEL = { guard: "Guard", admin: "Admin" };
@@ -60,7 +61,7 @@ export default function StaffPanel() {
       await API.removeStaff(person.id);
       toast.success(`${person.name} removed`);
     } catch (err) {
-      toast.error(err.message);
+      toast.failed(`Could not remove ${person.name}`, err, () => remove(person));
     } finally {
       await load();
       setBusy(false);
@@ -71,15 +72,17 @@ export default function StaffPanel() {
     <div className="space-y-6 animate-slide-up">
       <PageBanner scene="admin-staff" title="Staff" />
 
-      <form className="card staff-form" onSubmit={add}>
+      <Form className="card staff-form" onSubmit={add}>
         <p>They sign in with Google, using the address you add here.</p>
         <label>
           <span>Name</span>
-          <input type="text" value={form.name} onChange={change("name")} placeholder="Full name" maxLength={80} autoComplete="off" required />
+          <input type="text" name="staff_name" value={form.name} onChange={change("name")} placeholder="Full name" maxLength={80} autoComplete="off" required />
+          <FieldNote name="staff_name">Enter their name</FieldNote>
         </label>
         <label>
           <span>Gmail address</span>
-          <input type="email" value={form.email} onChange={change("email")} placeholder="name@gmail.com" autoComplete="off" required />
+          <input type="email" name="staff_email" value={form.email} onChange={change("email")} placeholder="name@gmail.com" autoComplete="off" required />
+          <FieldNote name="staff_email">Enter their full email address</FieldNote>
         </label>
         <label className="staff-form-role">
           <span>Role</span>
@@ -92,7 +95,7 @@ export default function StaffPanel() {
           Add {ROLE_LABEL[form.role].toLowerCase()}
         </button>
         {formError && <p role="alert" className="staff-error">{formError}</p>}
-      </form>
+      </Form>
 
       <div className="card staff-list">
         {loadError && (

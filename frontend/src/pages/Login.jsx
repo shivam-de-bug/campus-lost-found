@@ -26,8 +26,8 @@ export default function Login() {
     setLoading(true);
     try {
       const data = await API.login(email, password);
-      toast.success("Signed in! Redirecting...");
-      setTimeout(() => redirectUser(data.user.role), 700);
+      toast.clear();
+      redirectUser(data.user.role);
     } catch (err) {
       setFormError(err.message || "That email and password don't match. Check them and try again.");
     } finally {
@@ -60,8 +60,7 @@ export default function Login() {
         .then((res) => {
           if (res?.user) {
             localStorage.setItem("user", JSON.stringify(res.user));
-            toast.success(`Signed in as ${res.user.email}`);
-            setTimeout(() => redirectUser(res.user.role), 500);
+            redirectUser(res.user.role);
           } else {
             throw new Error("Could not load user profile");
           }
@@ -69,7 +68,7 @@ export default function Login() {
         .catch((err) => {
           localStorage.removeItem("token");
           localStorage.removeItem("user");
-          toast.error(err.message || "Google sign-in failed");
+          toast.failed("Could not sign in with Google", err);
         })
         .finally(() => setLoading(false));
     }
@@ -94,10 +93,10 @@ export default function Login() {
             setLoading(true);
             try {
               const data = await API.googleLogin(resp.credential);
-              toast.success(`Signed in as ${data.user.email}`);
-              setTimeout(() => redirectUser(data.user.role), 600);
+              toast.clear();
+              redirectUser(data.user.role);
             } catch (err) {
-              toast.error(err.message || "Google sign-in failed");
+              toast.failed("Could not sign in with Google", err);
             } finally {
               setLoading(false);
             }

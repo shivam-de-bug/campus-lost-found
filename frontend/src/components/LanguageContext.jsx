@@ -37,6 +37,9 @@ const DICTIONARY = {
     whoCollects: "Who is collecting it?",
     studentName: "Student name",
     studentNameHint: "Full name",
+    studentNameNote: "Enter the student's name",
+    rollNumberNote: "Enter the roll number",
+    idCheckedNote: "Check the ID card, then tick this",
     rollNumber: "Roll number",
     idVerifiedCheck: "I have checked the student's ID card and the details are correct.",
     confirmHandover: "Confirm handover",
@@ -114,6 +117,9 @@ const DICTIONARY = {
     whoCollects: "Item kaun le raha hai?",
     studentName: "Student ka naam",
     studentNameHint: "Poora naam",
+    studentNameNote: "Student ka naam likhein",
+    rollNumberNote: "Roll number likhein",
+    idCheckedNote: "ID card check karke ise tick karein",
     rollNumber: "Roll number",
     idVerifiedCheck: "Maine student ka ID card check kar liya hai aur details sahi hain.",
     confirmHandover: "Item dena confirm karein",
@@ -271,7 +277,8 @@ export function LanguageToggle({ compact = false }) {
         type="button"
         onClick={() => setLang("en")}
         style={{
-          padding: compact ? "4px 9px" : "5px 11px",
+          minHeight: 32,
+          padding: compact ? "0 12px" : "0 14px",
           borderRadius: 999,
           border: "none",
           fontSize: "0.72rem",
@@ -288,7 +295,8 @@ export function LanguageToggle({ compact = false }) {
         type="button"
         onClick={() => setLang("hinglish")}
         style={{
-          padding: compact ? "4px 9px" : "5px 11px",
+          minHeight: 32,
+          padding: compact ? "0 12px" : "0 14px",
           borderRadius: 999,
           border: "none",
           fontSize: "0.72rem",

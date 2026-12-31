@@ -417,16 +417,18 @@ class DatabaseManager:
                 (changes["description"], changes["location"], changes["contact"], changes["category"], changes["time_window"], filename),
             )
 
-    def resolve_lost_requests(self, student_email):
+    def resolve_lost_requests(self, student_email, category):
+        """Closes the student's lost reports in this category and returns their filenames."""
         with self.get_connection() as conn:
-            cursor = conn.cursor()
-            cursor.execute("""
-                UPDATE items
-                SET status = 'resolved'
+            rows = conn.execute("""
+                SELECT filename FROM items
                 WHERE reported_by = ? AND status = 'lost'
-            """, (student_email,))
+                  AND LOWER(COALESCE(NULLIF(category, ''), 'Others')) = LOWER(COALESCE(NULLIF(?, ''), 'Others'))
+            """, (student_email, category)).fetchall()
+            names = [row[0] for row in rows]
+            conn.executemany("UPDATE items SET status = 'resolved' WHERE filename = ?", [(n,) for n in names])
             conn.commit()
-            return cursor.rowcount
+            return names
 
     def delete_item(self, filename):
         with self.get_connection() as conn:

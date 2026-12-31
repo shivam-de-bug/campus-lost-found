@@ -6,6 +6,11 @@ import { formatLocation } from "../utils/formatLocation";
 const formatDay = (seconds) =>
   new Date(seconds * 1000).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" });
 
+// The server keeps them as a JSON list of names
+const extraPhotos = (item) => {
+  try { return JSON.parse(item.extra_photos || "[]") || []; } catch { return []; }
+};
+
 export default function ItemOverviewModal({
   item,
   onClose,
@@ -63,10 +68,7 @@ export default function ItemOverviewModal({
   // Short descriptions already serve as the title, so they are not repeated below it.
   const title = item.item_name || (description.length > 80 ? `${description.slice(0, 80).trim()}...` : description);
 
-  const allImages = [
-    ...(item.filename ? [item.filename] : []),
-    ...(Array.isArray(item.extra_filenames) ? item.extra_filenames : []),
-  ].filter((f) => API.getPhotoUrl(f));
+  const allImages = [item.filename, ...extraPhotos(item)].filter((f) => f && API.getPhotoUrl(f));
 
   const facts = [
     ["Location", formatLocation(item.location) || "Campus"],

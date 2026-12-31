@@ -67,11 +67,11 @@ export default function TelegramConnect() {
           </p>
         </div>
         {connected ? (
-          <button type="button" className="btn-secondary" disabled={busy} onClick={disconnect} style={{ padding: "8px 14px", fontSize: "0.8rem" }}>
+          <button type="button" className="btn-secondary" disabled={busy} onClick={disconnect}>
             Disconnect
           </button>
         ) : (
-          <button type="button" className={link ? "btn-secondary" : "btn-primary"} disabled={busy} onClick={connect} style={{ padding: "8px 14px", fontSize: "0.8rem" }}>
+          <button type="button" className={link ? "btn-secondary" : "btn-primary"} disabled={busy} onClick={connect}>
             {link ? "New code" : "Connect Telegram"}
           </button>
         )}
@@ -80,7 +80,7 @@ export default function TelegramConnect() {
       {link && !connected && (
         <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid var(--border)", fontSize: "0.84rem", color: "#334155" }}>
           {link.url && (
-            <a href={link.url} target="_blank" rel="noopener noreferrer" className="btn-primary" style={{ padding: "8px 14px", fontSize: "0.8rem", textDecoration: "none" }}>
+            <a href={link.url} target="_blank" rel="noopener noreferrer" className="btn-primary" style={{ textDecoration: "none" }}>
               Open Telegram and tap Start
             </a>
           )}

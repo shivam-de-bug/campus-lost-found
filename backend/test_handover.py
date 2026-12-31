@@ -279,3 +279,39 @@ def test_only_a_claimant_who_passed_can_confirm(main, client, monkeypatch):
     hand_over(main, client, "101_bag.jpg")
     assert confirm(client, main, passed, True) == 409
     assert start(client, main, "101_bag.jpg").status_code == 403
+
+
+def test_getting_one_item_back_leaves_other_lost_reports_open(main, client):
+    name = add(main)
+    same = add(main, "lost_5_card.jpg", status="lost", reported_by=OWNER)
+    other = add(main, "lost_6_phone.jpg", status="lost", reported_by=OWNER, category="Electronics")
+    hand_over(main, client, name)
+    status = {i["filename"]: i["status"] for i in main.db.get_items()}
+    assert (status[same], status[other]) == ("resolved", "lost")
+    assert status == {i["filename"]: i["status"] for i in main.matcher.metadata}
+
+
+def test_disputes_are_only_for_found_items_and_alert_staff_once(main, client):
+    name, lost = add(main), add(main, "lost_7_bag.jpg", status="lost")
+    who = auth(main, OTHER)
+    assert client.post(f"/api/items/{lost}/dispute", json={}, headers=who).status_code == 409
+    assert client.post(f"/api/items/{name}/dispute", json={}, headers=who).status_code == 200
+    assert client.post(f"/api/items/{name}/dispute", json={}, headers=who).status_code == 409
+    assert len(main.db.get_notifications(GUARD)) == 1
+
+
+def test_a_claim_is_decided_once(main, client, monkeypatch):
+    name = add(main)
+    claim_id, _ = reclaim(main, client, monkeypatch, name, "needs_more_review", 0.5)
+    guard = auth(main, GUARD, "guard")
+    assert client.post(f"/api/claims/{claim_id}/decide", json={"decision": "rejected"}, headers=guard).status_code == 200
+    assert client.post(f"/api/claims/{claim_id}/decide", json={"decision": "approved"}, headers=guard).status_code == 409
+    assert main.db.get_item_by_filename(name)["status"] == "held"
+
+
+def test_photos_with_the_same_name_do_not_overwrite_each_other(main):
+    from types import SimpleNamespace
+    photo = SimpleNamespace(filename="my photo #1.JPG")
+    names = {main._photo_name("lost_", photo) for _ in range(50)}
+    assert len(names) == 50 and all(n.startswith("lost_") and n.endswith(".jpg") and "#" not in n for n in names)
+    assert main._photo_name("", SimpleNamespace(filename="odd.name/../x")).endswith(".jpg")

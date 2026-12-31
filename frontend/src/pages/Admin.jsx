@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import API from "../api/apiClient";
 import { useToast } from "../components/ToastContext";
@@ -21,7 +21,7 @@ import { isAnswered, isPending } from "../utils/claimStatus";
 import { downloadCsv, reportRows } from "../utils/csvReports";
 import { closeSmoothly } from "../utils/motion";
 import useFreshClaims from "../utils/useFreshClaims";
-import useStaffAlerts from "../utils/useStaffAlerts";
+import useAlerts from "../utils/useAlerts";
 
 const EVERYTHING = { category: "All", location: "All", days: "all" };
 const READY_REPORTS = [
@@ -35,7 +35,7 @@ export default function Admin() {
   const navigate = useNavigate();
   const { state: asked } = useLocation();
   const [section, setSection] = useState(asked?.tab || "dashboard");
-  const [alerts, setAlerts, unreadAlerts] = useStaffAlerts();
+  const [alerts, setAlerts, unreadAlerts] = useAlerts();
   const [items, setItems] = useState([]);
   const [erased, setErased] = useState([]); // only their text is left
   const [users, setUsers] = useState([]);
@@ -54,9 +54,13 @@ export default function Admin() {
   useEffect(() => { window.scrollTo(0, 0); }, [section]);
   useFreshClaims(setClaims);
 
-  const load = async () => {
-    setLoading(true);
-    const part = (request, use) => request.then(use).catch((err) => console.error("Could not load part of the admin page:", err));
+  // Quietly: without the loading placeholders or a message, for a page that is already filled
+  const load = async (quietly = false) => {
+    if (!quietly) setLoading(true);
+    const part = (request, use) => request.then(use).catch((err) => {
+      console.error("Could not load part of the admin page:", err);
+      if (!quietly) toast.failed("Could not load everything on this page", err, () => load());
+    });
     await Promise.all([
       part(API.getAllFound(), (d) => setItems(d.items || [])),
       part(API.getItemArchive(), (d) => setErased(d.items || [])),
@@ -67,7 +71,11 @@ export default function Admin() {
     setLoading(false);
   };
 
-  useEffect(() => { load(); }, []);
+  const opened = useRef(false);
+  useEffect(() => {
+    load(opened.current); // again on every change of page: others report and collect items meanwhile
+    opened.current = true;
+  }, [section]);
 
   // Every item ever reported, including those erased since
   const records = useMemo(() => {
@@ -87,7 +95,7 @@ export default function Admin() {
   const download = (report) => {
     const rows = reportRows(report.type, report, records, claims);
     downloadCsv(report.name, rows);
-    toast.success(`Downloaded ${report.name} (${rows.length - 1} records)`);
+    toast.success(`${report.name} downloaded`);
   };
   const createReport = (report) => {
     const made = { ...report, id: Date.now() };
@@ -103,7 +111,7 @@ export default function Admin() {
       toast.success("Item deleted");
       load();
     } catch (err) {
-      toast.error("Error deleting item: " + err.message);
+      toast.failed("Could not delete the item", err, () => deleteItem({ filename }));
     } finally { setBusy(""); }
   };
 
@@ -115,7 +123,7 @@ export default function Admin() {
       load();
       return true;
     } catch (err) {
-      toast.error(err.message);
+      toast.failed("Could not delete the data", err);
       return false;
     } finally { setBusy(""); }
   };
@@ -133,7 +141,7 @@ export default function Admin() {
 
   return (
     <div className="page staff-page admin-page animate-fade-in">
-      <Header title={links.find((l) => l.id === section).label} />
+      <Header title={links.find((l) => l.id === section).label} alerts={alerts} setAlerts={setAlerts} />
       {/* Only the chat follows the language switch, which is inside it */}
       <EnglishOnly>
         {section !== "chat" && <main className="page-content">

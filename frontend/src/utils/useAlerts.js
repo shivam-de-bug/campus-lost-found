@@ -3,8 +3,8 @@ import API from "../api/apiClient";
 
 const REFRESH_MS = 30000;
 
-// A staff member's alerts, kept up to date: [alerts, setAlerts, how many are unread].
-export default function useStaffAlerts() {
+// The signed-in person's alerts, kept up to date: [alerts, setAlerts, how many are unread].
+export default function useAlerts() {
   const [alerts, setAlerts] = useState([]);
   useEffect(() => {
     const load = () => API.getNotifications().then((d) => setAlerts(d.notifications || [])).catch(() => {});

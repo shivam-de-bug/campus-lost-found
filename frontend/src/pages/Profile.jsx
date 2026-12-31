@@ -4,12 +4,14 @@ import API from "../api/apiClient";
 import Header from "../components/Header";
 import TelegramConnect from "../components/TelegramConnect";
 import PageBanner from "../components/PageBanner";
+import useAlerts from "../utils/useAlerts";
 
 export default function Profile() {
   const navigate = useNavigate();
-  const user = API.getCurrentUser() || { name: "Student", email: "", role: "student", roll_number: "N/A" };
-  const [stats, setStats] = useState({ reports: 0, qrTags: 0, unreadAlerts: 0 });
+  const user = API.getCurrentUser() || { name: "Student", email: "", role: "student" };
+  const [stats, setStats] = useState({ reports: 0, qrTags: 0 });
   const [loading, setLoading] = useState(true);
+  const [alerts, setAlerts, unreadAlerts] = useAlerts();
 
   const dashboardPath =
     user.role === "admin" ? "/admin" : user.role === "guard" ? "/guard" : "/";
@@ -19,18 +21,16 @@ export default function Profile() {
     const loadStats = async () => {
       try {
         const emailLower = (user.email || "").trim().toLowerCase();
-        const [foundRes, regRes, notifRes] = await Promise.all([
+        const [foundRes, regRes] = await Promise.all([
           API.getAllFound().catch(() => ({ items: [] })),
           API.getRegistry().catch(() => ({ items: [] })),
-          API.getNotifications().catch(() => ({ notifications: [] })),
         ]);
         if (!mounted) return;
         const myReports = (foundRes.items || []).filter(
           (i) => emailLower && (i.reported_by || "").trim().toLowerCase() === emailLower
         ).length;
         const qrTags = (regRes.items || regRes.belongings || []).length;
-        const unreadAlerts = (notifRes.notifications || []).filter((n) => !n.is_read).length;
-        setStats({ reports: myReports, qrTags, unreadAlerts });
+        setStats({ reports: myReports, qrTags });
       } finally {
         if (mounted) setLoading(false);
       }
@@ -48,7 +48,7 @@ export default function Profile() {
 
   return (
     <div className="page page-standalone animate-fade-in">
-      <Header title="Profile" />
+      <Header title="Profile" alerts={alerts} setAlerts={setAlerts} />
 
       <main style={{ maxWidth: 680, margin: "0 auto", padding: "14px 14px 24px", width: "100%" }}>
         <PageBanner scene="profile" title="Profile" />
@@ -57,7 +57,6 @@ export default function Profile() {
             type="button"
             onClick={() => navigate(dashboardPath)}
             className="btn-secondary"
-            style={{ padding: "6px 12px", fontSize: "0.78rem", borderRadius: 10 }}
           >
             <i className="fas fa-arrow-left mr-1"></i>Back to Dashboard
           </button>
@@ -122,38 +121,9 @@ export default function Profile() {
               >
                 {user.name || "Campus Member"}
               </h1>
-              <p style={{ margin: "4px 0 0", fontSize: "0.86rem", color: "#475569" }}>
+              <p style={{ margin: "4px 0 0", fontSize: "0.86rem", color: "#475569", overflowWrap: "anywhere" }}>
                 {user.email || "No email"}
               </p>
-              <div className="flex flex-wrap gap-2 mt-2">
-                <span
-                  style={{
-                    fontSize: "0.74rem",
-                    fontWeight: 600,
-                    color: "#047857",
-                    background: "#f0fdfa",
-                    border: "1px solid #ccfbf1",
-                    padding: "3px 10px",
-                    borderRadius: 999,
-                  }}
-                >
-                  <i className="fas fa-id-badge mr-1"></i>
-                  Roll / ID: {user.roll_number || "N/A"}
-                </span>
-                <span
-                  style={{
-                    fontSize: "0.74rem",
-                    fontWeight: 600,
-                    color: "#334155",
-                    background: "#f8fafc",
-                    border: "1px solid #e2e8f0",
-                    padding: "3px 10px",
-                    borderRadius: 999,
-                  }}
-                >
-                  <i className="fas fa-university mr-1"></i>IIIT-Delhi
-                </span>
-              </div>
             </div>
           </div>
         </div>
@@ -178,8 +148,8 @@ export default function Profile() {
             style={{ borderRadius: 14, padding: "12px 14px", cursor: "pointer" }}
           >
             <div style={{ fontSize: "0.7rem", fontWeight: 600, color: "#5f6b7a" }}>Alerts</div>
-            <div style={{ fontSize: "1.35rem", fontWeight: 800, color: stats.unreadAlerts > 0 ? "#dc2626" : "#0f172a", marginTop: 2 }}>
-              {loading ? "—" : stats.unreadAlerts}
+            <div style={{ fontSize: "1.35rem", fontWeight: 800, color: unreadAlerts > 0 ? "#dc2626" : "#0f172a", marginTop: 2 }}>
+              {loading ? "—" : unreadAlerts}
             </div>
           </div>
         </div>
@@ -196,7 +166,7 @@ export default function Profile() {
               type="button"
               onClick={() => navigate("/notifications")}
               className="btn-secondary btn-full"
-              style={{ justifyContent: "space-between", padding: "11px 14px", borderRadius: 12 }}
+              style={{ justifyContent: "space-between", minHeight: 46, padding: "0 14px" }}
             >
               <span>
                 <i className="fas fa-bell mr-2" style={{ color: "#047857" }}></i>View Notifications
@@ -208,7 +178,7 @@ export default function Profile() {
               type="button"
               onClick={() => navigate(dashboardPath)}
               className="btn-secondary btn-full"
-              style={{ justifyContent: "space-between", padding: "11px 14px", borderRadius: 12 }}
+              style={{ justifyContent: "space-between", minHeight: 46, padding: "0 14px" }}
             >
               <span>
                 <i className="fas fa-compass mr-2" style={{ color: "#047857" }}></i>Open Main Dashboard
@@ -220,7 +190,7 @@ export default function Profile() {
               type="button"
               onClick={handleLogout}
               className="btn-danger btn-full"
-              style={{ justifyContent: "center", padding: "11px 14px", borderRadius: 12 }}
+              style={{ minHeight: 46 }}
             >
               <i className="fas fa-sign-out-alt mr-2"></i>Sign Out
             </button>

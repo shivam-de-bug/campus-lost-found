@@ -1,12 +1,13 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import API from "../api/apiClient";
 
-export default function Header({ title }) {
+// `alerts` and `setAlerts` come from the page, so the bell and the Alerts page always agree.
+export default function Header({ title, alerts, setAlerts }) {
   const navigate = useNavigate();
   const [showDropdown, setShowDropdown] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
-  const [notifications, setNotifications] = useState([]);
+  const menusRef = useRef(null);
   const [scrolled, setScrolled] = useState(false);
   const user = API.getCurrentUser();
 
@@ -16,20 +17,26 @@ export default function Header({ title }) {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  const menuOpen = showDropdown || showNotifications;
   useEffect(() => {
-    if (user) {
-      API.getNotifications()
-        .then((d) => setNotifications(d.notifications || []))
-        .catch(() => {});
-    }
-  }, []);
+    if (!menuOpen) return undefined;
+    const close = () => { setShowDropdown(false); setShowNotifications(false); };
+    const onPress = (e) => { if (!menusRef.current?.contains(e.target)) close(); };
+    const onKey = (e) => { if (e.key === "Escape") close(); };
+    document.addEventListener("pointerdown", onPress);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPress);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menuOpen]);
 
-  const unreadCount = notifications.filter((n) => !n.is_read).length;
+  const unreadCount = alerts.filter((n) => !n.is_read).length;
 
   const handleMarkRead = async (id) => {
     try {
       await API.markNotificationRead(id);
-      setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, is_read: 1 } : n)));
+      setAlerts((prev) => prev.map((n) => (n.id === id ? { ...n, is_read: 1 } : n)));
     } catch {}
   };
 
@@ -69,7 +76,7 @@ export default function Header({ title }) {
 
         {/* User context menu */}
         {user ? (
-          <div className="flex items-center gap-3" style={{ marginLeft: "auto" }}>
+          <div ref={menusRef} className="flex items-center gap-3" style={{ marginLeft: "auto" }}>
             {/* Notification Bell (opens /notifications page on mobile, popover on desktop) */}
             <div className="relative">
               <button
@@ -84,9 +91,10 @@ export default function Header({ title }) {
                   setShowDropdown(false);
                 }}
                 className="btn-icon"
+                aria-label={unreadCount ? `Alerts, ${unreadCount} unread` : "Alerts"}
                 style={{
-                  width: 32,
-                  height: 32,
+                  width: 38,
+                  height: 38,
                   borderRadius: 10,
                   background: "var(--bg-elevated)",
                   border: "1px solid var(--border)",
@@ -116,15 +124,15 @@ export default function Header({ title }) {
               {showNotifications && (
                 <div className="dropdown notification-dropdown">
                   <div style={{ padding: "0 0 var(--space-2) 0", borderBottom: "1px solid var(--border)", display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "var(--space-2)" }}>
-                    <span style={{ fontWeight: 700, fontSize: "0.85rem", color: "var(--text-primary)" }}>Notifications</span>
-                    <span className="badge badge-primary" style={{ fontSize: "0.6rem" }}>{unreadCount} New</span>
+                    <span style={{ fontWeight: 700, fontSize: "0.85rem", color: "var(--text-primary)" }}>Alerts</span>
+                    <span className="badge badge-primary" style={{ fontSize: "0.6rem" }}>{unreadCount} new</span>
                   </div>
                   <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)", maxHeight: 260, overflowY: "auto" }}>
-                    {notifications.length === 0 ? (
+                    {alerts.length === 0 ? (
                       <p style={{ fontSize: "0.75rem", color: "var(--text-muted)", padding: "8px 0", textAlign: "center" }}>
-                        No proactive alerts yet.
+                        No alerts yet
                       </p>
-                    ) : notifications.map((n) => (
+                    ) : alerts.map((n) => (
                       <div
                         key={n.id}
                         onClick={() => !n.is_read && handleMarkRead(n.id)}
@@ -147,6 +155,9 @@ export default function Header({ title }) {
                       </div>
                     ))}
                   </div>
+                  <button type="button" className="soft-btn" style={{ width: "100%", marginTop: 10 }} onClick={() => { setShowNotifications(false); navigate("/notifications"); }}>
+                    See all alerts
+                  </button>
                 </div>
               )}
             </div>
@@ -165,10 +176,11 @@ export default function Header({ title }) {
                 setShowDropdown(!showDropdown);
                 setShowNotifications(false);
               }}
+              aria-label="Your account"
               data-tooltip={`${user.name} (${user.role})`}
               style={{
-                width: 34,
-                height: 34,
+                width: 38,
+                height: 38,
                 borderRadius: 10,
                 background: "linear-gradient(135deg, var(--primary), var(--accent))",
                 color: "white",
@@ -194,7 +206,7 @@ export default function Header({ title }) {
                   }}
                 />
               ) : (
-                user.name.charAt(0).toUpperCase()
+                (user.name || "U").charAt(0).toUpperCase()
               )}
             </button>
 
