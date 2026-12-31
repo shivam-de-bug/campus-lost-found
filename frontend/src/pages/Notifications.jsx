@@ -77,16 +77,7 @@ export default function Notifications() {
       <Header />
 
       <main style={{ maxWidth: 680, margin: "0 auto", padding: "14px 14px 40px", width: "100%" }}>
-        <div className="flex items-center justify-between gap-2 mb-3">
-          <button
-            type="button"
-            onClick={() => navigate(dashboardPath)}
-            className="btn-secondary"
-            style={{ padding: "6px 12px", fontSize: "0.78rem", borderRadius: 10 }}
-          >
-            <i className="fas fa-arrow-left mr-1"></i>Back
-          </button>
-
+        <div className="flex items-center justify-end gap-2 mb-3">
           {unreadCount > 0 && (
             <button
               type="button"

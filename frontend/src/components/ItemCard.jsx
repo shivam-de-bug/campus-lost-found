@@ -1,5 +1,6 @@
 import { useState } from "react";
 import API from "../api/apiClient";
+import { formatLocation } from "../utils/formatLocation";
 import ImageLightbox from "./ImageLightbox";
 
 const CATEGORY_ICONS = {
@@ -172,7 +173,7 @@ export default function ItemCard({ item, onClaimClick, onFoundThisClick, hideIma
             <div className="space-y-1" style={{ fontSize: "0.78rem" }}>
               <div className="info-row">
                 <span className="info-row-icon"><i className="fas fa-map-marker-alt"></i></span>
-                <span>{item.status === "lost" ? "Lost at:" : "Found at:"} <span className="info-row-value">{item.location}</span></span>
+                <span>{item.status === "lost" ? "Lost at:" : "Found at:"} <span className="info-row-value">{formatLocation(item.location)}</span></span>
               </div>
 
               <div className="info-row">

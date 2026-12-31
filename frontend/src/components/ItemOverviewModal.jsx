@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import API from "../api/apiClient";
+import { formatLocation } from "../utils/formatLocation";
 
 export default function ItemOverviewModal({
   item,
@@ -212,7 +213,7 @@ export default function ItemOverviewModal({
             <div style={{ paddingLeft: 10 }}>
               <div style={{ fontSize: "0.72rem", color: "#5f6b7a", marginBottom: 3 }}>Location</div>
               <div className="truncate" style={{ fontSize: "0.8rem", fontWeight: 600, color: "#0f172a" }}>
-                {item.location || "Campus"}
+                {formatLocation(item.location) || "Campus"}
               </div>
             </div>
           </div>

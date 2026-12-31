@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import API from "../api/apiClient";
+import { formatLocation } from "../utils/formatLocation";
 import { useToast } from "../components/ToastContext";
 import Header from "../components/Header";
 import ReportForm from "../components/ReportForm";
@@ -294,7 +295,7 @@ export default function Guard() {
                           </td>
                           <td><span className="badge badge-info">{item.category || "Others"}</span></td>
                           <td style={{ fontSize: "0.82rem", color: "var(--text-secondary)" }}>
-                            <i className="fas fa-location-dot mr-1" style={{ color: "var(--text-muted)" }}></i>{item.location}
+                            <i className="fas fa-location-dot mr-1" style={{ color: "var(--text-muted)" }}></i>{formatLocation(item.location)}
                           </td>
                           <td style={{ fontSize: "0.78rem", color: "var(--text-muted)", whiteSpace: "nowrap" }}>
                             {item.timestamp ? new Date(item.timestamp * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "Just now"}
@@ -412,7 +413,7 @@ export default function Guard() {
                               />
                               <div>
                                 <div style={{ fontWeight: 700, fontSize: "0.86rem", color: "var(--text-primary)" }}>{item.description || "N/A"}</div>
-                                <div style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>Found at: {item.location}</div>
+                                <div style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>Found at: {formatLocation(item.location)}</div>
                               </div>
                             </div>
                           </td>
@@ -475,7 +476,7 @@ export default function Guard() {
                         />
                         <div style={{ minWidth: 0 }}>
                           <div style={{ fontWeight: 700, fontSize: "0.88rem" }} className="truncate">{item.description || "Disputed Item"}</div>
-                          <div style={{ fontSize: "0.74rem", color: "var(--text-muted)" }}>{item.location} · {item.category || "Others"}</div>
+                          <div style={{ fontSize: "0.74rem", color: "var(--text-muted)" }}>{formatLocation(item.location)} · {item.category || "Others"}</div>
                         </div>
                       </div>
                       <button
@@ -618,7 +619,7 @@ export default function Guard() {
                   <div>
                     <span className="badge badge-primary mb-1">{selectedItem.category}</span>
                     <p style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: "0.9rem" }} className="line-clamp-1">{selectedItem.description}</p>
-                    <p style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}><i className="fas fa-map-pin mr-1"></i>Held at: {selectedItem.location}</p>
+                    <p style={{ fontSize: "0.7rem", color: "var(--text-muted)" }}><i className="fas fa-map-pin mr-1"></i>Held at: {formatLocation(selectedItem.location)}</p>
                   </div>
                 </div>
 

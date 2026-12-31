@@ -2,12 +2,13 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import API from "../api/apiClient";
+import { formatLocation } from "../utils/formatLocation";
 import { useToast } from "../components/ToastContext";
 import Header from "../components/Header";
 import SearchBar from "../components/SearchBar";
 import ReportForm from "../components/ReportForm";
 import ItemCard from "../components/ItemCard";
-import { SkeletonGrid } from "../components/Skeleton";
+import { SkeletonItemGrid } from "../components/Skeleton";
 import RegistryPanel from "../components/RegistryPanel";
 import ClaimVerifyModal from "../components/ClaimVerifyModal";
 import ItemOverviewModal from "../components/ItemOverviewModal";
@@ -355,6 +356,8 @@ export default function Home() {
     return Array.from(set);
   }, [foundItems]);
 
+  const isOwnReport = (item) => currentEmail && (item.reported_by || "").trim().toLowerCase() === currentEmail;
+
   const visibleFoundItems = activeListSource
     .filter((item) => {
       const matchesCat =
@@ -374,7 +377,9 @@ export default function Home() {
       sortOrder === "newest"
         ? (b.timestamp || 0) - (a.timestamp || 0)
         : (a.timestamp || 0) - (b.timestamp || 0)
-    );
+    )
+    // Items the signed-in user reported go to the end; the sort order is kept within each group.
+    .sort((a, b) => Number(isOwnReport(a)) - Number(isOwnReport(b)));
 
   const matchNotifs = notifications.filter((n) => (n.title || "").toLowerCase().includes("match"));
   const updateNotifs = notifications.filter((n) => !(n.title || "").toLowerCase().includes("match"));
@@ -501,7 +506,7 @@ export default function Home() {
               {/* Card Grid */}
               <div>
                 {loading ? (
-                  <SkeletonGrid count={3} />
+                  <SkeletonItemGrid count={6} />
                 ) : visibleFoundItems.length === 0 ? (
                   <div className="card" style={{ padding: "var(--space-8)", textAlign: "center" }}>
                     <p style={{ margin: "0 0 12px", fontWeight: 600, color: "var(--text-secondary)" }}>
@@ -1011,7 +1016,7 @@ export default function Home() {
                             </div>
                             <div className="truncate">
                               <i className="fas fa-location-dot mr-1"></i>
-                              {item.location || "Campus"}
+                              {formatLocation(item.location) || "Campus"}
                             </div>
                           </div>
                         </div>

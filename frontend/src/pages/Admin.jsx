@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate } from "react-router-dom";
 import API from "../api/apiClient";
+import { formatLocation } from "../utils/formatLocation";
 import { useToast } from "../components/ToastContext";
 import Sidebar from "../components/Sidebar";
 import CampusChat from "../components/CampusChat";
@@ -550,7 +551,7 @@ export default function Admin() {
                             <div style={{ minWidth: 0 }}>
                               <p style={{ margin: 0, fontWeight: 700, fontSize: "0.84rem" }} className="truncate">{item.description || "Reported Item"}</p>
                               <p style={{ margin: "2px 0 0", fontSize: "0.72rem", color: "var(--text-muted)" }} className="truncate">
-                                {item.location} · {item.status === "claimed" ? "Recovered" : item.status === "lost" ? "Lost" : "Held"}
+                                {formatLocation(item.location)} · {item.status === "claimed" ? "Recovered" : item.status === "lost" ? "Lost" : "Held"}
                               </p>
                             </div>
                           </div>
@@ -755,7 +756,7 @@ export default function Admin() {
                             </td>
                             <td><span className="badge badge-info">{item.category || "Others"}</span></td>
                             <td style={{ fontSize: "0.82rem", color: "var(--text-secondary)" }}>
-                              <i className="fas fa-location-dot mr-1" style={{ color: "var(--text-muted)" }}></i>{item.location}
+                              <i className="fas fa-location-dot mr-1" style={{ color: "var(--text-muted)" }}></i>{formatLocation(item.location)}
                             </td>
                             <td><span className="font-mono text-xs">{item.reported_by || "anonymous"}</span></td>
                             <td style={{ fontSize: "0.78rem", color: "var(--text-muted)", whiteSpace: "nowrap" }}>
@@ -934,7 +935,7 @@ export default function Admin() {
                                 onError={(e) => { e.target.src = "/placeholder.svg"; }} />
                               <div style={{ minWidth: 0 }}>
                                 <div style={{ fontWeight: 700, fontSize: "0.86rem" }} className="truncate">{item.description || "Disputed Item"}</div>
-                                <div style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>{item.location} · {item.reported_by || "anonymous"}</div>
+                                <div style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>{formatLocation(item.location)} · {item.reported_by || "anonymous"}</div>
                               </div>
                             </div>
                             <span className="badge badge-danger">Disputed</span>
@@ -990,7 +991,7 @@ export default function Admin() {
                         <div>
                           <span className="badge badge-danger mb-1">Disputed</span>
                           <h4 style={{ margin: 0, fontSize: "0.95rem" }}>{inspectorCase.data.description || "Item"}</h4>
-                          <p style={{ margin: "2px 0 0", fontSize: "0.75rem", color: "var(--text-muted)" }}>{inspectorCase.data.location}</p>
+                          <p style={{ margin: "2px 0 0", fontSize: "0.75rem", color: "var(--text-muted)" }}>{formatLocation(inspectorCase.data.location)}</p>
                         </div>
                       </div>
                       <div style={{ padding: "10px 12px", borderRadius: 10, background: "#fef2f2", border: "1px solid #fecaca", fontSize: "0.78rem", color: "#991b1b" }}>
@@ -1202,7 +1203,7 @@ export default function Admin() {
                         {hotspots.map((h, idx) => (
                           <div key={idx}>
                             <div className="flex justify-between items-center mb-1">
-                              <span style={{ fontSize: "0.85rem", fontWeight: 700, color: "var(--text-primary)" }}>{h.location}</span>
+                              <span style={{ fontSize: "0.85rem", fontWeight: 700, color: "var(--text-primary)" }}>{formatLocation(h.location)}</span>
                               <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{h.count} ({h.percentage}%)</span>
                             </div>
                             <div style={{ width: "100%", height: 8, background: "var(--bg-elevated)", borderRadius: "var(--radius-full)", overflow: "hidden" }}>
