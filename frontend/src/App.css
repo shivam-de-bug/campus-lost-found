@@ -2972,3 +2972,92 @@ input:focus, textarea:focus, select:focus {
 @media (prefers-reduced-motion: reduce) {
   .card, .btn-primary, .btn-secondary { transition: none !important; }
 }
+
+/* ============================================================
+   Dashboards (Admin & Guard): stat cards, tables, panels
+   ============================================================ */
+
+/* KPI rows: fit as many columns as the width allows, so four stats stay on one row */
+.grid-4 { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+@media (max-width: 1279px) {
+  .grid-4 { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+}
+
+/* Stat cards: a little more air, soft depth, teal hover accent */
+.stat-card {
+  padding: 16px 18px !important;
+  border-radius: 16px !important;
+  box-shadow: var(--premium-shadow) !important;
+  position: relative;
+  overflow: hidden;
+}
+.stat-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 100%;
+  height: 3px;
+  background: linear-gradient(90deg, #0f766e, #2dd4bf);
+  opacity: 0;
+  transition: opacity 200ms ease;
+}
+.stat-card:hover::before { opacity: 1; }
+.stat-value {
+  font-size: 1.65rem !important;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--premium-ink);
+  margin-top: 4px;
+}
+.stat-meta { margin-top: 10px; font-size: 0.74rem; }
+
+/* Tables: calmer header, readable rows, no awkward wrapping of short cells */
+.data-table th {
+  background: #f8fafc !important;
+  color: #5f6b7a !important;
+  font-size: 0.68rem !important;
+  padding: 12px 14px !important;
+  border-bottom: 1px solid #e5e9f0 !important;
+  white-space: nowrap;
+}
+.data-table td {
+  padding: 12px 14px !important;
+  border-bottom: 1px solid #f1f5f9 !important;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.data-table td .line-clamp-1 { white-space: normal; max-width: 260px; }
+.data-table tbody tr { transition: background-color 150ms ease, box-shadow 150ms ease; }
+.data-table tbody tr:hover { background: #f8fbfb !important; box-shadow: inset 3px 0 0 #0f766e; }
+.data-table tbody tr:last-child td { border-bottom: none !important; }
+.data-table .btn-primary { white-space: nowrap; }
+
+/* Panels: section headers read as titles, not labels */
+.section-header h3 { font-size: 1.1rem !important; letter-spacing: -0.02em; }
+.section-header i {
+  width: 30px; height: 30px; border-radius: 9px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--primary-subtle); color: var(--primary) !important;
+  font-size: 0.9rem !important;
+}
+
+/* Status and category pills: slightly larger, crisper */
+.data-table .badge { font-size: 0.66rem !important; padding: 4px 10px; }
+
+/* Empty states feel intentional */
+.empty-state-icon {
+  width: 64px; height: 64px; border-radius: 20px; margin: 0 auto var(--space-4);
+  display: flex; align-items: center; justify-content: center;
+  background: var(--primary-subtle); color: var(--primary); opacity: 1 !important; font-size: 1.5rem;
+}
+
+/* Tables: let ordinary cells wrap so every column, including Action, fits the card;
+   keep buttons and badges on one line */
+.data-table td {
+  white-space: normal !important;
+  min-width: 0;
+}
+.data-table td button,
+.data-table td .btn-primary,
+.data-table td .badge { white-space: nowrap !important; }
+.data-table td .line-clamp-1 { max-width: none; }
