@@ -9,7 +9,7 @@ import {
 // The student menu: at the side on laptops, at the bottom on phones, where `showMore` opens the rest.
 export default function StudentMenu({ active, onGo, unread, collapsed, onCollapse, showMore, onMore }) {
   const navigate = useNavigate();
-  const user = API.getCurrentUser() || { name: "Demo Student", roll_number: "2023504" };
+  const user = API.getCurrentUser() || { name: "Demo Student" };
   const [install] = useInstall();
   const closeMore = () => closeSmoothly(".mobile-more-popover", () => onMore(false));
 
@@ -171,9 +171,6 @@ export default function StudentMenu({ active, onGo, unread, collapsed, onCollaps
             <div style={{ minWidth: 0 }}>
               <div style={{ fontSize: "0.76rem", fontWeight: 700, color: "var(--text-primary)" }} className="truncate">
                 {user.name || "Student"}
-              </div>
-              <div style={{ fontSize: "0.64rem", color: "var(--text-muted)" }}>
-                {user.roll_number || "IIITD"}
               </div>
             </div>
           </div>
