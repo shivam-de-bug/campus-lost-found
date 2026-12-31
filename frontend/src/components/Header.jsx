@@ -3,7 +3,8 @@ import { Link, useNavigate } from "react-router-dom";
 import API from "../api/apiClient";
 
 // `alerts` and `setAlerts` come from the page, so the bell and the Alerts page always agree.
-export default function Header({ title, alerts, setAlerts }) {
+// On phones the bell is the only way to Alerts: `onOpenAlerts` opens it in place, `alertsOpen` marks the bell.
+export default function Header({ title, alerts, setAlerts, onOpenAlerts, alertsOpen = false }) {
   const navigate = useNavigate();
   const [showDropdown, setShowDropdown] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -31,6 +32,7 @@ export default function Header({ title, alerts, setAlerts }) {
     };
   }, [menuOpen]);
 
+  const openAlerts = onOpenAlerts || (() => navigate("/notifications"));
   const unreadCount = alerts.filter((n) => !n.is_read).length;
 
   const handleMarkRead = async (id) => {
@@ -77,14 +79,14 @@ export default function Header({ title, alerts, setAlerts }) {
         {/* User context menu */}
         {user ? (
           <div ref={menusRef} className="flex items-center gap-3" style={{ marginLeft: "auto" }}>
-            {/* Notification Bell (opens /notifications page on mobile, popover on desktop) */}
+            {/* Notification Bell (opens Alerts on mobile, popover on desktop) */}
             <div className="relative">
               <button
                 onClick={() => {
                   if (window.innerWidth < 768) {
                     setShowNotifications(false);
                     setShowDropdown(false);
-                    navigate("/notifications");
+                    openAlerts();
                     return;
                   }
                   setShowNotifications(!showNotifications);
@@ -92,13 +94,14 @@ export default function Header({ title, alerts, setAlerts }) {
                 }}
                 className="btn-icon"
                 aria-label={unreadCount ? `Alerts, ${unreadCount} unread` : "Alerts"}
+                aria-current={alertsOpen ? "page" : undefined}
                 style={{
                   width: 38,
                   height: 38,
                   borderRadius: 10,
-                  background: "var(--bg-elevated)",
+                  background: alertsOpen ? "var(--mint)" : "var(--bg-elevated)",
                   border: "1px solid var(--border)",
-                  color: "var(--text-secondary)",
+                  color: alertsOpen ? "#047857" : "var(--text-secondary)",
                   position: "relative",
                   display: "flex",
                   alignItems: "center",
@@ -155,7 +158,7 @@ export default function Header({ title, alerts, setAlerts }) {
                       </div>
                     ))}
                   </div>
-                  <button type="button" className="soft-btn" style={{ width: "100%", marginTop: 10 }} onClick={() => { setShowNotifications(false); navigate("/notifications"); }}>
+                  <button type="button" className="soft-btn" style={{ width: "100%", marginTop: 10 }} onClick={() => { setShowNotifications(false); openAlerts(); }}>
                     See all alerts
                   </button>
                 </div>

@@ -136,12 +136,12 @@ export default function Admin() {
     { id: "reports", label: "Reports", Icon: FileTextIcon, inMore: true },
     { id: "chat", label: "Chat", Icon: ChatIcon },
     { id: "staff", label: "Staff", Icon: UsersIcon, inMore: true },
-    { id: "alerts", label: "Alerts", Icon: BellIcon, count: unreadAlerts, inMore: true },
+    { id: "alerts", label: "Alerts", Icon: BellIcon, count: unreadAlerts, inHeader: true },
   ];
 
   return (
     <div className="page staff-page admin-page animate-fade-in">
-      <Header title={links.find((l) => l.id === section).label} alerts={alerts} setAlerts={setAlerts} />
+      <Header title={links.find((l) => l.id === section).label} alerts={alerts} setAlerts={setAlerts} onOpenAlerts={() => go("alerts")} alertsOpen={section === "alerts"} />
       {/* Only the chat follows the language switch, which is inside it */}
       <EnglishOnly>
         {section !== "chat" && <main className="page-content">

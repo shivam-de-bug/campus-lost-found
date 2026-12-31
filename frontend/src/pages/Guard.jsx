@@ -172,12 +172,12 @@ export default function Guard() {
     { id: "claims", label: titles.claims, Icon: ShieldCheckIcon, count: waiting },
     { id: "given", label: titles.given, Icon: ClipboardCheckIcon },
     { id: "chat", label: titles.chat, Icon: ChatIcon },
-    { id: "alerts", label: titles.alerts, Icon: BellIcon, count: unreadAlerts, inMore: true },
+    { id: "alerts", label: titles.alerts, Icon: BellIcon, count: unreadAlerts, inHeader: true },
   ];
 
   return (
     <div className={`page staff-page guard-page animate-fade-in ${handOverItem ? "is-handover" : ""}`}>
-      <Header title={titles[showing]} alerts={alerts} setAlerts={setAlerts} />
+      <Header title={titles[showing]} alerts={alerts} setAlerts={setAlerts} onOpenAlerts={() => go("alerts")} alertsOpen={showing === "alerts"} />
 
       <main className="page-content">
         {showing === "handover" && (

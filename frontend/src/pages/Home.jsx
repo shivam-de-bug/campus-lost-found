@@ -424,7 +424,7 @@ export default function Home() {
 
   return (
     <div className={`page animate-fade-in ${sidebarCollapsed ? "sidebar-collapsed" : ""} ${mobileBarsHidden ? "mobile-bars-hidden" : ""}`}>
-      <Header title={PAGE_TITLES[activeTab]} alerts={notifications} setAlerts={setNotifications} />
+      <Header title={PAGE_TITLES[activeTab]} alerts={notifications} setAlerts={setNotifications} onOpenAlerts={() => setActiveTab("alerts")} alertsOpen={activeTab === "alerts"} />
 
       <main className="page-content">
         {/* === HOME / BROWSE ITEMS (Matches 3-Column Reference) === */}
@@ -819,14 +819,11 @@ export default function Home() {
             type="button"
             onClick={() => (showMoreMenu ? closeMore() : setShowMoreMenu(true))}
             aria-label="More options"
-            className={`nav-item nav-mobile-only ${showMoreMenu || ["registry", "alerts", "my-reports"].includes(activeTab) ? "active" : ""}`}
+            className={`nav-item nav-mobile-only ${showMoreMenu || ["registry", "my-reports"].includes(activeTab) ? "active" : ""}`}
             style={{ position: "relative" }}
           >
             <MoreHorizontalIcon />
             <span>More</span>
-            {notifications.some((n) => !n.is_read) && (
-              <span className="mobile-more-dot" aria-label="Unread alerts" />
-            )}
           </button>
         </div>
 
@@ -842,19 +839,6 @@ export default function Home() {
               >
                 <QrIcon />
                 <span>QR Registry</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => { setActiveTab("alerts"); setShowMoreMenu(false); }}
-                className={`mobile-more-item ${activeTab === "alerts" ? "active" : ""}`}
-              >
-                <BellIcon />
-                <span>Alerts</span>
-                {notifications.some((n) => !n.is_read) && (
-                  <span className="mobile-more-badge">
-                    {notifications.filter((n) => !n.is_read).length}
-                  </span>
-                )}
               </button>
               <button
                 type="button"
