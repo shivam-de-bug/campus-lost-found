@@ -11,7 +11,7 @@ import { readSaved } from "../utils/savedItems";
 import { adminLinks, countWaiting, guardLinks } from "../utils/staffLinks";
 import { formatLocation } from "../utils/formatLocation";
 import { itemName } from "../utils/claimStatus";
-import { EnglishOnly, useLanguage } from "../components/LanguageContext";
+import { EnglishOnly, LanguageToggle, useLanguage } from "../components/LanguageContext";
 import StudentMenu from "../components/StudentMenu";
 import Sidebar from "../components/Sidebar";
 import ItemRows from "../components/ItemRows";
@@ -119,20 +119,7 @@ export default function Profile() {
       <Header title="Profile" alerts={alerts} setAlerts={setAlerts} />
 
       <main className={laptop ? "page-content" : "profile-phone"}>
-        <PageBanner scene="profile" title="Profile" onBack={!laptop && (() => navigate(dashboardPath))} backLabel="Back to Dashboard" beside={!laptop && (
-          <span
-            className="badge"
-            style={{
-              background: "#e6f4f1",
-              color: "#047857",
-              border: "1px solid #99f6e4",
-              fontSize: "0.72rem",
-              textTransform: "uppercase",
-            }}
-          >
-            {user.role || "student"}
-          </span>
-        )} />
+        <PageBanner scene="profile" title="Profile" onBack={!laptop && (() => navigate(dashboardPath))} backLabel="Back to Dashboard" />
         <div className="profile-columns">
         <div>
         {/* Profile Identity Card */}
@@ -185,7 +172,6 @@ export default function Profile() {
               <p style={{ margin: "4px 0 0", fontSize: "0.86rem", color: "#475569", overflowWrap: "anywhere" }}>
                 {user.email || "No email"}
               </p>
-              {laptop && <span className="profile-role">{user.role || "student"}</span>}
             </div>
           </div>
         </div>
@@ -214,6 +200,11 @@ export default function Profile() {
               {loading ? "—" : unreadAlerts}
             </div>
           </div>
+        </div>
+
+        <div className="card profile-language">
+          <p><strong>{user.role === "guard" ? t("language") : "Language"}</strong>{user.role === "guard" ? t("languageLine") : "For the messages in your chats"}</p>
+          <LanguageToggle />
         </div>
 
         <TelegramConnect />

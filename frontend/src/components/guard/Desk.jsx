@@ -2,7 +2,7 @@ import { useState } from "react";
 import DeskRow, { DeskRowsLoading } from "./DeskRow";
 import ItemFilters from "./ItemFilters";
 import PageBanner from "../PageBanner";
-import { LanguageToggle, useLanguage } from "../LanguageContext";
+import { useLanguage } from "../LanguageContext";
 import { BoxIcon, ClipboardCheckIcon, PlusCircleIcon } from "../Icons";
 import { daysUntilRemoval, formatDay } from "../../utils/deskTime";
 import { formatLocation } from "../../utils/formatLocation";
@@ -25,7 +25,7 @@ export default function Desk({ items, view, onView, waitingFor, loading, filters
 
   return (
     <div className="animate-slide-up">
-      <PageBanner scene="guard-desk" title={t("desk")} line={`${held.length} ${t("itemsHeld")}, ${handedOver} ${t("itemsHandedOver")}`} action={<><LanguageToggle />{addButton}</>} />
+      <PageBanner scene="guard-desk" title={t("desk")} line={`${held.length} ${t("itemsHeld")}, ${handedOver} ${t("itemsHandedOver")}`} action={addButton} />
       {onView && (
         <div className="pill-row">
           {[["held", t("atDesk"), held], ["ready", t("readyToCollect"), ready]].map(([id, label, list]) => (

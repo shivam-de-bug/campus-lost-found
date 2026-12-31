@@ -1,17 +1,19 @@
 import { useState } from "react";
 import ActivityChart from "./ActivityChart";
 import ItemStatus from "./ItemStatus";
+import Numbers from "./Numbers";
+import API from "../../api/apiClient";
 import DeskRow from "../guard/DeskRow";
 import PageBanner from "../PageBanner";
 import { CheckCircleIcon, ClockIcon, GavelIcon, ShieldCheckIcon } from "../Icons";
 import { isAnswered, isPending } from "../../utils/claimStatus";
 import { daysUntilRemoval, formatDay } from "../../utils/deskTime";
 import { formatLocation } from "../../utils/formatLocation";
+import { fadeInPhoto } from "../../utils/motion";
 
-const NAMED = 3;
+const NAMED = 3; // items shown for each task
 const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const nameOf = (item) => item.description || item.category || "Unnamed item";
-const listed = (names) => names.slice(0, NAMED).join(", ") + (names.length > NAMED ? ` and ${names.length - NAMED} more` : "");
 
 // What needs attention first, then the numbers.
 export default function Dashboard({ items, records, claims, users, qrTags, loading, period, onPeriod, onClaims, onItems, onOpen }) {
@@ -24,22 +26,30 @@ export default function Dashboard({ items, records, claims, users, qrTags, loadi
   const returned = records.filter((i) => i.status === "claimed").length;
   const latest = [...items].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0)).slice(0, 5);
 
-  const inDays = (item) => {
+  const itemOf = (filename) => items.find((i) => i.filename === filename);
+  const timeLeft = (item) => {
     const left = daysUntilRemoval(item, now);
-    return `${nameOf(item)} ${left > 0 ? `in ${count(left, "day", "days")}` : "today"}`;
+    return left > 0 ? `${count(left, "day", "days")} left` : "Last day";
   };
+  // `photos` are the items it is about: [item, a few words under its name]
   const tasks = [
     waiting.length > 0 && {
-      Icon: ShieldCheckIcon, title: `${count(waiting.length, "claim", "claims")} waiting for a guard`,
+      Icon: ShieldCheckIcon, look: "is-claims", title: `${count(waiting.length, "claim", "claims")} waiting for a guard`,
       line: passed ? `${passed} passed the AI check` : "None passed the AI check", action: "View claims", go: () => onClaims("waiting"),
+      photos: [...new Set(waiting.map((c) => c.item_filename))].map((filename) => {
+        const people = waiting.filter((c) => c.item_filename === filename);
+        return [itemOf(filename), people.length > 1 ? `${people.length} claims` : people[0].claimant_name];
+      }),
     },
     disputes.length > 0 && {
-      Icon: GavelIcon, title: count(disputes.length, "open dispute", "open disputes"),
-      line: listed(disputes.map(nameOf)), action: "View disputes", go: () => onClaims("disputes"),
+      Icon: GavelIcon, look: "is-dispute", title: count(disputes.length, "open dispute", "open disputes"),
+      line: "Someone else says it is theirs", action: "View disputes", go: () => onClaims("disputes"),
+      photos: disputes.map((i) => [i, formatLocation(i.location)]),
     },
     leaving.length > 0 && {
-      Icon: ClockIcon, title: `${count(leaving.length, "item", "items")} about to be removed`,
-      line: listed(leaving.map(inDays)), action: "See items", go: () => onItems("leaving"),
+      Icon: ClockIcon, look: "is-leaving", title: `${count(leaving.length, "item", "items")} about to be removed`,
+      line: "Nobody has claimed them", action: "See items", go: () => onItems("leaving"),
+      photos: leaving.map((i) => [i, timeLeft(i)]),
     },
   ].filter(Boolean);
   const numbers = [
@@ -56,20 +66,26 @@ export default function Dashboard({ items, records, claims, users, qrTags, loadi
           <p className="panel-empty">{loading ? "Loading…" : <><CheckCircleIcon size={18} /> Nothing right now. All claims and disputes are settled.</>}</p>
         ) : (
           <ul>
-            {tasks.map(({ Icon, title, line, action, go }) => (
-              <li key={title}>
-                <Icon size={21} />
+            {tasks.map(({ Icon, look, title, line, action, go, photos }) => (
+              <li key={title} className={look}>
+                <span className="task-icon"><Icon size={20} /></span>
                 <p><strong>{title}</strong>{line}</p>
                 <button type="button" className="soft-btn" onClick={go}>{action}</button>
+                <div className="task-photos">
+                  {photos.filter(([item]) => item).slice(0, NAMED).map(([item, note], i) => (
+                    <button key={`${item.filename}-${i}`} type="button" onClick={() => onOpen(item)}>
+                      <img src={API.getImageUrl(item.filename)} alt="" onLoad={fadeInPhoto} onError={(e) => { e.target.onerror = null; e.target.src = "/placeholder.svg"; }} />
+                      <span><b>{nameOf(item)}</b>{note}</span>
+                    </button>
+                  ))}
+                </div>
               </li>
             ))}
           </ul>
         )}
       </section>
 
-      <dl className="card numbers">
-        {numbers.map(([value, label]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
-      </dl>
+      <Numbers numbers={numbers} />
 
       <div className="panels">
         <ActivityChart records={records} period={period} onPeriod={onPeriod} />

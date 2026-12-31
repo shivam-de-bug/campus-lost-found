@@ -3,7 +3,7 @@ import CustomSelect from "../CustomSelect";
 import DeskRow from "./DeskRow";
 import ItemFilters from "./ItemFilters";
 import PageBanner from "../PageBanner";
-import { LanguageToggle, useLanguage } from "../LanguageContext";
+import { useLanguage } from "../LanguageContext";
 import { ClipboardCheckIcon } from "../Icons";
 import { formatDayTime } from "../../utils/deskTime";
 import { formatLocation } from "../../utils/formatLocation";
@@ -25,7 +25,7 @@ export default function HandedOver({ items, locations, onOpen }) {
 
   return (
     <div className="animate-slide-up">
-      <PageBanner scene="guard-given" title={t("handedOver")} line={t("handedOverLine")} action={<LanguageToggle />} />
+      <PageBanner scene="guard-given" title={t("handedOver")} line={t("handedOverLine")} />
       <ItemFilters filters={filters} onChange={setFilters} locations={locations} placeholder={t("searchHandedOver")} activeCount={days === "30" ? 0 : 1}>
         <CustomSelect value={days} onChange={setDays} minWidth={132} options={[
           { value: "7", label: t("last7") }, { value: "30", label: t("last30") }, { value: "90", label: t("last90") }, { value: "all", label: t("allTime") },

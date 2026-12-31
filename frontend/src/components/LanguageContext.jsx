@@ -77,6 +77,8 @@ const DICTIONARY = {
     last7: "Last 7 days",
     last30: "Last 30 days",
     last90: "Last 90 days",
+    language: "Language",
+    languageLine: "For all your pages and chats",
     allTime: "All time",
     tab_waiting: "Waiting",
     tab_disputes: "Disputes",
@@ -118,6 +120,8 @@ const DICTIONARY = {
     chatSubtitleGuard: "Messages with students and the security desk",
   },
   hinglish: {
+    language: "Bhasha",
+    languageLine: "Aapke sabhi pages aur chats ke liye",
     progress_report: "Report bhej rahe hain",
     progress_readPhoto: "Photo dekh rahe hain",
     progress_sendPhoto: "Photo bhej rahe hain",
@@ -333,64 +337,14 @@ export function useLanguage() {
   return useContext(LanguageContext);
 }
 
-export function LanguageToggle({ compact = false }) {
-  const { lang, setLang, translating } = useLanguage();
+// Only on the profile page
+export function LanguageToggle() {
+  const { lang, setLang } = useLanguage();
   return (
-    <div
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        gap: 2,
-        padding: 3,
-        borderRadius: 999,
-        background: "#f1f5f9",
-        border: "1px solid #e2e8f0",
-      }}
-      data-tooltip="Switch between English & Hinglish"
-      aria-label="Switch interface & text between English and Hinglish"
-    >
-      <button
-        type="button"
-        onClick={() => setLang("en")}
-        style={{
-          minHeight: 32,
-          padding: compact ? "0 12px" : "0 14px",
-          borderRadius: 999,
-          border: "none",
-          fontSize: "0.72rem",
-          fontWeight: 700,
-          cursor: "pointer",
-          background: lang === "en" ? "#047857" : "transparent",
-          color: lang === "en" ? "#ffffff" : "#475569",
-          transition: "all 150ms ease",
-        }}
-      >
-        EN
-      </button>
-      <button
-        type="button"
-        onClick={() => setLang("hinglish")}
-        style={{
-          minHeight: 32,
-          padding: compact ? "0 12px" : "0 14px",
-          borderRadius: 999,
-          border: "none",
-          fontSize: "0.72rem",
-          fontWeight: 700,
-          cursor: "pointer",
-          background: lang === "hinglish" ? "#047857" : "transparent",
-          color: lang === "hinglish" ? "#ffffff" : "#475569",
-          transition: "all 150ms ease",
-          display: "inline-flex",
-          alignItems: "center",
-          gap: 5,
-        }}
-      >
-        {translating && lang === "hinglish" && (
-          <i className="fas fa-circle-notch fa-spin" style={{ fontSize: "0.65rem" }}></i>
-        )}
-        Hinglish
-      </button>
+    <div className="lang-switch">
+      {[["en", "English"], ["hinglish", "Hinglish"]].map(([id, label]) => (
+        <button key={id} type="button" aria-pressed={lang === id} onClick={() => setLang(id)}>{label}</button>
+      ))}
     </div>
   );
 }

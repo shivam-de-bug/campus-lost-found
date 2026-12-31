@@ -32,7 +32,7 @@ const PICTURES = { // file name, width, line under the title
 
 // Guard pages give their own line, in the chosen language. Buttons (action) go on the right, before the picture.
 // Pages opened from another one give onBack, for the arrow before the title.
-export default function PageBanner({ scene, title, line: ownLine, action, beside, onBack, backLabel = "Back", children, as: Heading = "h2" }) {
+export default function PageBanner({ scene, title, line: ownLine, action, onBack, backLabel = "Back", children, as: Heading = "h2" }) {
   const [file, width, usualLine] = PICTURES[scene];
   return (
     <div className={`page-banner ${onBack ? "has-back" : ""}`}>
@@ -41,7 +41,6 @@ export default function PageBanner({ scene, title, line: ownLine, action, beside
           <div className="page-banner-title">
             {onBack && <button type="button" className="page-back" aria-label={backLabel} onClick={onBack}><ArrowLeftIcon size={20} /></button>}
             <Heading className="page-title">{title}</Heading>
-            {beside}
           </div>
           <p>{ownLine || usualLine}</p>
         </div>

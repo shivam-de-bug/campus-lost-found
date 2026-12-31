@@ -1,7 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import API from "../api/apiClient";
 import { UNDO_MS, useToast } from "./ToastContext";
-import { useLanguage, LanguageToggle } from "./LanguageContext";
+import { useLanguage } from "./LanguageContext";
 import PageBanner from "./PageBanner";
 import ItemRows from "./ItemRows";
 import useWide from "../utils/useWide";
@@ -649,7 +649,7 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
               )}
             </div>
             {deskPhone && <a className="chat-call" href={`tel:${deskPhone}`} aria-label="Call"><PhoneIcon size={20} /></a>}
-            {isStaff ? <LanguageToggle compact /> : (
+            {!isStaff && (
               <button type="button" className="chat-icon-btn" aria-label="About this chat" aria-expanded={showInfo} onClick={() => setShowInfo(!showInfo)}>
                 <InfoIcon size={20} />
               </button>
@@ -666,7 +666,6 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
                     : "Only you and the campus admins can read this chat."}{" "}
                 If they are offline, leave a message. You get an alert when they reply.
               </p>
-              <div><span>Language</span><LanguageToggle compact /></div>
             </div>
           )}
 

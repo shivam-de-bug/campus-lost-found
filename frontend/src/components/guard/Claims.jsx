@@ -3,7 +3,7 @@ import API from "../../api/apiClient";
 import ClaimAnswers from "../ClaimAnswers";
 import ImageLightbox from "../ImageLightbox";
 import PageBanner from "../PageBanner";
-import { LanguageToggle, useLanguage } from "../LanguageContext";
+import { useLanguage } from "../LanguageContext";
 import useWide from "../../utils/useWide";
 import { GavelIcon, MessageIcon, ShieldCheckIcon } from "../Icons";
 import { aiVerdict, isAnswered, isPending, itemName, VERDICT_KEYS } from "../../utils/claimStatus";
@@ -40,7 +40,7 @@ export default function Claims({ items, claims, busy, only, initialTab = "waitin
     <div className="animate-slide-up">
       {viewOnly
         ? <PageBanner scene="admin-claims" title="Claims" {...back} />
-        : <PageBanner scene="guard-claims" title={t("claims")} line={t("claimsLine")} action={<LanguageToggle />} {...back} />}
+        : <PageBanner scene="guard-claims" title={t("claims")} line={t("claimsLine")} {...back} />}
       <div className={`cases ${chosen ? "has-chosen" : ""}`}>
         <div className="case-list">
           <div className="pill-row">

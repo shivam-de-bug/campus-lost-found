@@ -155,7 +155,7 @@ export default function Admin() {
   return (
     <div className={`page staff-page admin-page animate-fade-in ${collapsed ? "sidebar-collapsed" : ""}`}>
       <Header title={links.find((l) => l.id === section).label} alerts={alerts} setAlerts={setAlerts} onOpenAlerts={() => go("alerts")} alertsOpen={section === "alerts"} />
-      {/* Only the chat follows the language switch, which is inside it */}
+      {/* Only the chat follows the language chosen in the profile */}
       <EnglishOnly>
         {section !== "chat" && <main className="page-content">
           {section === "dashboard" && (

@@ -167,13 +167,8 @@
   .campus-chat:not(.student-chat):has(.view-chat) .page-banner { display: none; }
 }
 
-/* Guard headers on phones: the language switch goes under the title, beside the picture */
 @media (max-width: 767px) {
-  .guard-page .page-banner-row:has(.page-banner-action) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; row-gap: 8px; }
-  .guard-page .page-banner-row:has(.page-banner-action) .page-banner-text { align-self: end; }
-  .guard-page .page-banner-action { grid-area: 2 / 1; align-self: start; margin: 0 0 0 14px; }
-  .guard-page .has-back .page-banner-action { margin-left: 0; }
-  .guard-page .page-banner-action + .page-banner-art { grid-area: 1 / 2 / 3; align-self: end; }
+  .guard-page .page-banner-action { display: none; } /* its button is above the list */
   .is-handover .page-banner-art { height: 76px; }
 }
 /* Short laptop screens: keeps the whole add form in view */
@@ -185,7 +180,7 @@
 
 /* Admin: panels, numbers and charts */
 .panel { padding: 16px 18px !important; }
-.panel.card:hover, .numbers.card:hover { transform: none; }
+.panel.card:hover, .numbers-card:hover { transform: none; }
 .panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; min-height: 34px; margin-bottom: 8px; }
 .panel-head h3 { margin: 0; color: #0f172a; font-size: 1.05rem; font-weight: 700; }
 .panel-head > button { padding: 6px 0; border: none; background: none; color: #047857; font: inherit; font-size: 0.8125rem; font-weight: 600; cursor: pointer; }
@@ -196,19 +191,30 @@
 .chart-panel { display: flex; flex-direction: column; }
 
 .tasks ul, .latest-items { margin: 0; padding: 0; list-style: none; }
-.tasks li { display: flex; align-items: center; gap: 14px; padding: 11px 0; }
-.tasks li + li { border-top: 1px solid #e6eeeb; }
-.tasks li > svg { flex-shrink: 0; color: #047857; }
-.tasks li p { flex: 1; min-width: 0; margin: 0; color: #5f6b7a; font-size: 0.8125rem; line-height: 1.45; overflow-wrap: anywhere; }
-.tasks li strong { display: block; color: #0f172a; font-size: 0.925rem; font-weight: 600; }
-.tasks li button { flex-shrink: 0; min-width: 130px; min-height: 40px; }
+.tasks ul { display: grid; gap: 10px; padding-bottom: 4px; }
+.tasks li { --ink: #04684b; --tint: #e9f6f0; --badge: #c5e9db; display: grid; grid-template-columns: auto minmax(180px, 0.55fr) minmax(0, 1fr) 132px; align-items: center; gap: 12px 14px; padding: 12px 14px; border-radius: 14px; background: var(--tint); }
+.tasks .is-leaving { --ink: #7a4a05; --tint: #fef6e0; --badge: #fbdf9d; }
+.tasks .is-dispute { --ink: #a61b1b; --tint: #fdf0ee; --badge: #f8d0ca; }
+.task-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: var(--badge); color: var(--ink); }
+.tasks li p { min-width: 0; margin: 0; color: #56616f; font-size: 0.8125rem; line-height: 1.4; overflow-wrap: anywhere; }
+.tasks li strong { display: block; color: #0f172a; font-size: 0.95rem; font-weight: 700; }
+.tasks li > button { grid-column: 4; grid-row: 1; min-width: 0; min-height: 40px; padding: 0 12px; background: #ffffff; color: var(--ink); }
+.task-photos { display: grid; grid-column: 3; grid-row: 1; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.task-photos button { display: flex; align-items: center; justify-content: flex-start; gap: 9px; min-width: 0; padding: 0; border: none; background: none; font: inherit; text-align: left; cursor: pointer; }
+.task-photos img { flex-shrink: 0; width: 46px; height: 46px; border-radius: 10px; background: #ffffff; object-fit: cover; }
+.task-photos span { min-width: 0; color: var(--ink); font-size: 0.75rem; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
+.task-photos b { display: -webkit-box; overflow: hidden; color: #0f172a; font-size: 0.8rem; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
 
-.numbers { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin: 16px 0; padding: 14px 18px !important; }
+.numbers-card { margin: 16px 0; padding: 14px 18px !important; }
+.numbers { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.numbers-card .qr-dots { display: none; }
 .numbers > div { display: flex; flex-direction: column-reverse; }
 .numbers dd { margin: 0; color: #0f172a; font-size: 1.4rem; font-weight: 700; line-height: 1.25; }
 .numbers dt { color: #5f6b7a; font-size: 0.8rem; }
 
 .chart-key { display: flex; gap: 16px; margin: 0 0 12px; color: #475569; font-size: 0.78rem; }
+.chart-key b { color: #0f172a; }
+.chart-key span:nth-child(3) { margin-left: auto; }
 .chart-key i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 3px; vertical-align: -1px; }
 .is-reported { background: #047857; }
 .is-returned { background: #4fc3a1; }
@@ -261,11 +267,18 @@
 @media (max-width: 767px) {
   .panel { padding: 13px 14px !important; }
   .panels, .panels.is-even { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .numbers { grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 12px 0; padding: 12px 14px !important; }
+  .numbers-card { margin: 12px 0; padding: 12px 14px 8px !important; }
+  .numbers { grid-template-columns: none; grid-auto-columns: calc((100% - 24px) / 3); grid-auto-flow: column; overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .numbers::-webkit-scrollbar { display: none; }
+  .numbers > :nth-child(3n + 1) { scroll-snap-align: start; }
+  .numbers-card .qr-dots { display: flex; }
   .numbers dd { font-size: 1.2rem; }
   .numbers dt { font-size: 0.75rem; }
-  .tasks li { gap: 11px; }
-  .tasks li button { min-width: 0; padding: 0 12px; font-size: 0.78rem; }
+  .tasks li { grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px 10px; padding: 12px; }
+  .tasks li > button { grid-column: 3; min-width: 0; padding: 0 12px; font-size: 0.78rem; }
+  .task-photos { grid-column: 1 / -1; grid-row: 2; gap: 8px; }
+  .task-photos button { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 5px; }
+  .task-photos img { width: 100%; height: 62px; }
   .chart { min-height: 160px; flex-basis: 160px; }
   .admin-page .desk-list .desk-row-side { flex-direction: column; align-items: flex-end; gap: 2px; }
 }
