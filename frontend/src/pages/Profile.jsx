@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import API from "../api/apiClient";
 import Header from "../components/Header";
 import TelegramConnect from "../components/TelegramConnect";
+import PageBanner from "../components/PageBanner";
 
 export default function Profile() {
   const navigate = useNavigate();
@@ -47,9 +48,10 @@ export default function Profile() {
 
   return (
     <div className="page page-standalone animate-fade-in">
-      <Header />
+      <Header title="Profile" />
 
       <main style={{ maxWidth: 680, margin: "0 auto", padding: "14px 14px 40px", width: "100%" }}>
+        <PageBanner scene="profile" title="Profile" />
         <div className="flex items-center justify-between mb-3">
           <button
             type="button"

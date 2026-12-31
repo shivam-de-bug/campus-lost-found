@@ -17,7 +17,6 @@
 @media (max-width: 767px) {
   .page-title { font-size: 1.5rem !important; line-height: 1.3; }
   .admin-content { padding: 0; }
-  .mobile-hero-banner .page-title { margin-bottom: 14px; }
 }
 
 @media (min-width: 768px) {
@@ -25,12 +24,11 @@
   .page-content { padding-top: var(--shell-top) !important; }
   /* Fills the window below the page title (110px) and above the bottom gap (24px) */
   .chat-workspace { height: clamp(380px, calc(100svh - 134px), 760px); }
+  .student-chat .chat-workspace { height: clamp(380px, calc(100svh - 156px), 760px); } /* below the banner */
   .admin-content { padding: 0; }
 
   /* A hidden mobile block must not push the desktop version down */
   .page-content .mobile-only-block ~ .desktop-only-block { margin-top: 0; }
-  .page-content .mobile-hero-banner ~ .desktop-hero-only { margin-top: 0 !important; }
-  .desktop-campus-blend { margin-top: calc(-1 * var(--shell-top)); }
 
   .bottom-nav,
   .bottom-nav.collapsed { padding-top: var(--shell-top) !important; }
@@ -45,6 +43,49 @@
   .sidebar-brand span { line-height: 1.3; }
   .sidebar-nav-links { margin-top: 24px !important; }
 }
+
+/* The pale header on student pages (PageBanner.jsx) */
+.page-banner { position: relative; z-index: 21; width: 100%; margin: calc(-1 * var(--banner-gap)) 0 20px; --banner-gap: 14px; }
+.page-banner::before { /* the colour runs to both edges of the window */
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: #e1f5ee; box-shadow: 0 0 0 100vmax #e1f5ee; clip-path: inset(0 -100vmax);
+}
+.page-banner-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding-top: var(--banner-gap); }
+.page-banner-text { display: flex; align-items: center; gap: 8px; align-self: center; min-width: 0; }
+.page-banner .page-title { color: #04342c; }
+.page-banner-art { display: block; flex-shrink: 0; width: 168px; fill: #ffffff; stroke: #0f766e; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.page-banner-art .tint { fill: #a9dfcd; }
+.page-banner-art .line { fill: none; }
+.page-banner-art .glass { fill: rgba(255, 255, 255, 0.55); stroke-width: 3; }
+.page-banner-art .thick { stroke-width: 6; }
+.page-banner-art .dot { fill: #0f766e; }
+
+@media (max-width: 767px) {
+  .page-banner { margin-bottom: 12px; padding-bottom: 18px; }
+  .page-banner:has(> .mobile-only-block) { padding-bottom: 32px; } /* room under the Browse buttons */
+  .page:has(.page-banner) { background: #f6f8f9 !important; }
+  .page-banner::after { /* the page slides up over the banner with rounded corners */
+    content: ""; position: absolute; right: -14px; bottom: -1px; left: -14px; z-index: -1;
+    height: 19px; border-radius: 18px 18px 0 0; background: #f6f8f9;
+  }
+  .page-banner .page-title { font-size: 1.4rem !important; line-height: 1.25; }
+
+  /* The chat list starts below the banner; an open chat takes the whole screen */
+  .student-chat .page-banner { margin-bottom: 0; }
+  .student-chat.view-chat .page-banner { display: none; }
+  .student-chat .chat-workspace.view-list { margin-top: 0 !important; height: calc(100svh - 234px) !important; }
+}
+@media (min-width: 768px) {
+  .page-banner { --banner-gap: 20px; }
+  .page-banner-row { gap: 24px; }
+  .page-banner-text { align-self: flex-start; } /* level with the sidebar logo */
+  .page-banner-art { width: 200px; }
+}
+
+/* Alerts with nothing in them */
+.alerts-empty { padding: 36px 16px; text-align: center; }
+.alerts-empty > i { font-size: 1.75rem; color: #0f766e; }
+.alerts-empty > p { margin: 12px 0 16px; font-weight: 600; color: #334155; }
 
 /* Browse: search and filters stay in view while the list scrolls */
 .browse-toolbar {

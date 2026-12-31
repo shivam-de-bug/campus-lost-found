@@ -2,12 +2,19 @@ import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import API from "../api/apiClient";
 
-export default function Header() {
+export default function Header({ title }) {
   const navigate = useNavigate();
   const [showDropdown, setShowDropdown] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [notifications, setNotifications] = useState([]);
+  const [scrolled, setScrolled] = useState(false);
   const user = API.getCurrentUser();
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 90);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   useEffect(() => {
     if (user) {
@@ -56,7 +63,7 @@ export default function Header() {
             margin: 0,
             color: "var(--text-primary)",
           }}>
-            404 Found
+            {(scrolled && title) || "404 Found"}
           </h1>
         </Link>
 

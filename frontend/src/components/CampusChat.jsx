@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import API from "../api/apiClient";
 import { useToast } from "./ToastContext";
 import { useLanguage, LanguageToggle } from "./LanguageContext";
+import PageBanner from "./PageBanner";
 
 export default function CampusChat({ portalRole = "" }) {
   const toast = useToast();
@@ -250,19 +251,18 @@ export default function CampusChat({ portalRole = "" }) {
   const activeThreadObj = chatThreads.find((t) => t.thread_id === activeThread);
 
   return (
-    <div className="animate-slide-up max-w-4xl mx-auto">
-      <div className="mb-4 desktop-only-block">
+    <div className={`animate-slide-up ${isStaff ? "max-w-4xl mx-auto" : `student-chat view-${mobileChatView}`}`}>
+      {!isStaff && <PageBanner scene="chat" title="Chat & Support" />}
+      {isStaff && <div className="mb-4 desktop-only-block">
         <h2 className="page-title">
           Chat &amp; Support
         </h2>
         <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", marginTop: 4 }}>
           {currentUser.role === "guard"
             ? "Security Guard desk and direct guard support conversations."
-            : currentUser.role === "admin"
-            ? "Campus Admin desk and direct admin support conversations."
-            : "Message either the Security Guard Desk or Campus Admin separately."}
+            : "Campus Admin desk and direct admin support conversations."}
         </p>
-      </div>
+      </div>}
 
       <div
         className={`card chat-workspace view-${mobileChatView}`}

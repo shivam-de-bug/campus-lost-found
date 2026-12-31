@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import API from "../api/apiClient";
 import { useToast } from "./ToastContext";
+import PageBanner from "./PageBanner";
 
 export default function ReportForm({ onSubmit, loading, onCancel, initialType = "found", hideHeader = false }) {
   const toast = useToast();
@@ -91,18 +92,9 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
   return (
     <div className="animate-slide-up">
       {!hideHeader ? (
-        <div className="flex justify-between items-center flex-wrap gap-3 mb-5">
-          <div>
-            <h2 className="page-title">
-              {reportType === "lost" ? "Report Lost Item" : "Report Found Item"}
-            </h2>
-            <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", marginTop: 4 }}>
-              {reportType === "lost"
-                ? "Tell us about the item you lost. We'll try to find a match and notify you."
-                : "Upload a photo of the item you found. AI will auto-tag it and alert matching owners."}
-            </p>
-          </div>
-          <div className="tab-switcher report-mode-switcher">
+        <>
+          <PageBanner scene={reportType} title={reportType === "lost" ? "Report Lost Item" : "Report Found Item"} />
+          <div className="tab-switcher report-mode-switcher mb-5">
             <button type="button" onClick={() => setReportType("lost")} className={reportType === "lost" ? "active" : ""}>
               <span className="desktop-only-block">Report Lost</span>
               <span className="mobile-only-block">Lost</span>
@@ -112,7 +104,7 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
               <span className="mobile-only-block">Found</span>
             </button>
           </div>
-        </div>
+        </>
       ) : (
         <div className="tab-switcher mb-5" style={{ width: "100%", maxWidth: "100%" }}>
           <button type="button" onClick={() => setReportType("found")} className={reportType === "found" ? "active" : ""}>

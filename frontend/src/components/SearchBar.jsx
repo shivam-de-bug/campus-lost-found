@@ -1,4 +1,5 @@
 import { useState } from "react";
+import PageBanner from "./PageBanner";
 
 export default function SearchBar({ onImageSearch, onTextSearch, onHybridSearch, loading }) {
   const [selectedFile, setSelectedFile] = useState(null);
@@ -52,14 +53,7 @@ export default function SearchBar({ onImageSearch, onTextSearch, onHybridSearch,
 
   return (
     <div className="animate-slide-up">
-      <div className="mb-5">
-        <h2 className="page-title">
-          AI Search
-        </h2>
-        <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", marginTop: 4 }}>
-          Add a photo, a description, or both, and AI will look for matching items.
-        </p>
-      </div>
+      <PageBanner scene="search" title="AI Search" />
 
       <div className="card" style={{ borderRadius: "var(--radius-xl)" }}>
         <div className="card-body mobile-compact-card-body" style={{ padding: "var(--space-6)" }}>

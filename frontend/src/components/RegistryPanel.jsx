@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import API from "../api/apiClient";
 import { useToast } from "./ToastContext";
+import PageBanner from "./PageBanner";
 
 export default function RegistryPanel() {
   const toast = useToast();
@@ -286,13 +287,10 @@ export default function RegistryPanel() {
 
   return (
     <div className="space-y-6 animate-slide-up">
-      {/* Header with (i) Floating Info Button + Scan QR CTA */}
-      <div className="flex justify-between items-start flex-wrap gap-3 relative">
-        <div>
-          <div className="flex items-center gap-2">
-            <h2 className="page-title">
-              <span>Belongings Registry &amp; QR</span>
-            </h2>
+      <PageBanner
+        scene="registry"
+        title="Belongings Registry & QR"
+        beside={
             <div className="relative">
               <button
                 type="button"
@@ -361,15 +359,12 @@ export default function RegistryPanel() {
                 </div>
               )}
             </div>
-          </div>
-          <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", marginTop: 4 }}>
-            Register your valuable items to get a printable QR sticker, or scan a found item's QR tag in-site.
-          </p>
-        </div>
-        <button onClick={openScanner} className="btn-primary desktop-only-block" style={{ padding: "10px 18px", fontSize: "0.84rem" }}>
+        }
+      />
+
+      <button onClick={openScanner} className="btn-primary desktop-only-block" style={{ padding: "10px 18px", fontSize: "0.84rem" }}>
           <i className="fas fa-camera mr-2"></i> Scan QR Tag
-        </button>
-      </div>
+      </button>
 
       {/* Mobile-Only Register | Scan QR Switcher */}
       <div className="mobile-only-block">

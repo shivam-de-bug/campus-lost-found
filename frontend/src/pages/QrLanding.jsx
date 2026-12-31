@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useParams, Link } from "react-router-dom";
 import API from "../api/apiClient";
+import PageBanner from "../components/PageBanner";
 
 export default function QrLanding() {
   const { token } = useParams();
@@ -43,19 +44,14 @@ export default function QrLanding() {
       width: "100%",
       display: "flex",
       flexDirection: "column",
-      justifyContent: "center",
       alignItems: "center",
-      padding: "20px 14px",
+      padding: "14px 14px 40px",
       background: "#f6f8f9",
       boxSizing: "border-box",
     }}>
+      <PageBanner scene="scan" as="h1" title="Found a Tagged Belonging?" />
       <div className="card" style={{ maxWidth: 460, width: "100%", borderRadius: "var(--radius-2xl)", background: "#ffffff" }}>
         <div className="card-body" style={{ padding: "22px 20px" }}>
-          <div style={{ textAlign: "center", marginBottom: "var(--space-5)" }}>
-            <span className="badge badge-info" style={{ marginBottom: 8 }}>404 Found · QR Tag Relay</span>
-            <h2 style={{ margin: "6px 0 0", fontSize: "1.4rem", fontWeight: 800 }}>Found a Tagged Belonging?</h2>
-          </div>
-
           {loading ? (
             <p style={{ textAlign: "center", color: "var(--text-muted)" }}>Loading item details...</p>
           ) : error ? (

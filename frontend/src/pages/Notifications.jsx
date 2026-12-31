@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import API from "../api/apiClient";
 import Header from "../components/Header";
 import { useToast } from "../components/ToastContext";
+import PageBanner from "../components/PageBanner";
 
 export default function Notifications() {
   const navigate = useNavigate();
@@ -74,9 +75,10 @@ export default function Notifications() {
 
   return (
     <div className="page page-standalone animate-fade-in">
-      <Header />
+      <Header title="Alerts" />
 
       <main style={{ maxWidth: 680, margin: "0 auto", padding: "14px 14px 40px", width: "100%" }}>
+        <PageBanner scene="alerts" as="h1" title="Alerts" />
         <div className="flex items-center justify-end gap-2 mb-3">
           {unreadCount > 0 && (
             <button
@@ -88,24 +90,6 @@ export default function Notifications() {
               <i className="fas fa-check-double mr-1"></i>Mark all read ({unreadCount})
             </button>
           )}
-        </div>
-
-        <div className="mb-3">
-          <h1
-            style={{
-              fontFamily: "'Plus Jakarta Sans', sans-serif",
-              fontSize: "1.35rem",
-              fontWeight: 800,
-              margin: 0,
-              color: "#0f172a",
-            }}
-          >
-            <i className="fas fa-bell mr-2" style={{ color: "#0f766e" }}></i>
-            Notifications
-          </h1>
-          <p style={{ margin: "2px 0 0", fontSize: "0.8rem", color: "#5f6b7a" }}>
-            Proactive AI matches, found tips, and claim updates.
-          </p>
         </div>
 
         {/* Filter Pills */}
@@ -182,10 +166,9 @@ export default function Notifications() {
             Loading notifications...
           </div>
         ) : visible.length === 0 ? (
-          <div className="card" style={{ borderRadius: 14, padding: "28px 16px", textAlign: "center", color: "#5f6b7a" }}>
-            <i className="fas fa-bell-slash" style={{ fontSize: "1.5rem", color: "#cbd5e1", marginBottom: 8 }}></i>
-            <p style={{ margin: "0 0 4px", fontSize: "0.85rem", fontWeight: 600 }}>No notifications here yet.</p>
-            <p style={{ margin: "0 0 12px", fontSize: "0.8rem" }}>Alerts appear here when a matching item is found or a handover needs your action.</p>
+          <div className="alerts-empty">
+            <i className="fas fa-bell" aria-hidden="true"></i>
+            <p>{filter === "all" ? "No alerts yet" : "No alerts in this category yet"}</p>
             <button
               type="button"
               onClick={() => navigate(dashboardPath)}

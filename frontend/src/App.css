@@ -2293,29 +2293,6 @@ input:focus, select:focus, textarea:focus {
     height: 0 !important;
   }
 
-  .desktop-hero-only {
-    display: none !important;
-  }
-
-  .mobile-hero-banner {
-    display: block !important;
-    position: relative;
-    margin: -18px -12px 0 -12px;
-    padding: 22px 16px 140px;
-    background-image: linear-gradient(180deg, rgba(240, 249, 255, 0.92) 0%, rgba(240, 249, 255, 0.72) 55%, rgba(255, 255, 255, 0.05) 100%), url('/campus-bg.jpg');
-    background-size: cover;
-    background-position: center bottom;
-  }
-
-  .mobile-sheet-body {
-    background: #f6f8f9;
-    border-radius: 22px 22px 0 0;
-    margin: -22px -12px 0 -12px;
-    padding: 16px 12px 8px;
-    position: relative;
-    z-index: 2;
-  }
-
   .mobile-hide-rail {
     display: none !important;
   }
@@ -2472,10 +2449,6 @@ input:focus, select:focus, textarea:focus {
   }
 }
 
-.mobile-hero-banner {
-  display: none;
-}
-
 .mobile-filter-btn {
   display: none;
 }
@@ -2503,20 +2476,6 @@ input:focus, select:focus, textarea:focus {
 
 .data-table tbody tr:hover {
   background-color: #f8fafc;
-}
-
-.desktop-campus-blend {
-  position: relative;
-  z-index: 0;
-  height: 132px;
-  margin: -24px -32px 0 0;
-  background-image:
-    linear-gradient(to right, #f6f8f9 0%, rgba(246, 248, 249, 0.55) 26%, rgba(246, 248, 249, 0) 60%),
-    linear-gradient(to top, #f6f8f9 0%, rgba(246, 248, 249, 0.45) 22%, rgba(246, 248, 249, 0) 55%),
-    url('/campus-bg.jpg');
-  background-size: cover;
-  background-position: center bottom;
-  pointer-events: none;
 }
 
 /* ---- Premium Custom Select Dropdown ---- */

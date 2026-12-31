@@ -30,6 +30,10 @@ import {
   SlidersIcon,
   MoreHorizontalIcon,
 } from "../components/Icons";
+import PageBanner from "../components/PageBanner";
+
+// Shown in the phone's top bar once the page title has scrolled away
+const PAGE_TITLES = { lost: "AI Search", report: "Report Item", registry: "QR Registry", alerts: "Alerts", "my-reports": "My Reports", chat: "Chat & Support" };
 
 export default function Home() {
   const navigate = useNavigate();
@@ -397,48 +401,36 @@ export default function Home() {
 
   return (
     <div className={`page animate-fade-in ${sidebarCollapsed ? "sidebar-collapsed" : ""} ${mobileBarsHidden ? "mobile-bars-hidden" : ""}`}>
-      <Header />
+      <Header title={PAGE_TITLES[activeTab]} />
 
       <main className="page-content">
         {/* === HOME / BROWSE ITEMS (Matches 3-Column Reference) === */}
         {(activeTab === "home" || activeTab === "found") && (
-          <div className="workspace-with-rail animate-slide-up">
+          <div className="animate-slide-up">
+          <PageBanner scene="browse" as="h1" title="Find and Recover Your Belongings">
+            <div className="mobile-only-block">
+              <div className="grid gap-2" style={{ gridTemplateColumns: "1fr 1fr", paddingTop: 12 }}>
+                <button
+                  onClick={() => { setReportMode("lost"); setActiveTab("report"); }}
+                  className="btn-primary"
+                  style={{ padding: "10px 8px", fontSize: "0.78rem" }}
+                >
+                  <i className="fas fa-flag mr-1"></i> Report Lost Item
+                </button>
+                <button
+                  onClick={() => { setReportMode("found"); setActiveTab("report"); }}
+                  className="btn-secondary"
+                  style={{ padding: "10px 8px", fontSize: "0.78rem" }}
+                >
+                  <i className="fas fa-box-open mr-1"></i> Report Found Item
+                </button>
+              </div>
+            </div>
+          </PageBanner>
+          <div className="workspace-with-rail">
             {/* Main Column */}
             <div className="space-y-5">
-              {/* Mobile-Only Campus Hero Banner */}
-              <div className="mobile-hero-banner">
-                <h1 className="page-title">
-                  Find and Recover Your Belongings
-                </h1>
-                <div className="grid gap-2" style={{ gridTemplateColumns: "1fr 1fr" }}>
-                  <button
-                    onClick={() => { setReportMode("lost"); setActiveTab("report"); }}
-                    className="btn-primary"
-                    style={{ padding: "10px 8px", fontSize: "0.78rem" }}
-                  >
-                    <i className="fas fa-flag mr-1"></i> Report Lost Item
-                  </button>
-                  <button
-                    onClick={() => { setReportMode("found"); setActiveTab("report"); }}
-                    className="btn-secondary"
-                    style={{ padding: "10px 8px", fontSize: "0.78rem" }}
-                  >
-                    <i className="fas fa-box-open mr-1"></i> Report Found Item
-                  </button>
-                </div>
-              </div>
-
-              {/* Desktop-Only Header */}
-              <div className="desktop-hero-only" style={{ marginBottom: 18 }}>
-                <h1 className="page-title">
-                  Find and Recover Your Belongings
-                </h1>
-                <p style={{ margin: "6px 0 0", fontSize: "0.88rem", color: "var(--text-muted)", lineHeight: 1.45 }}>
-                  Browse items held at campus security or help return lost belongings to their owners.
-                </p>
-              </div>
-
-              <div className="mobile-sheet-body space-y-4">
+              <div className="space-y-4">
               {/* Segmented Tabs: Found Items | Lost Reports */}
               <div className="underline-tabs">
                 <button
@@ -582,9 +574,6 @@ export default function Home() {
 
             {/* Right Rail (hidden on mobile) */}
             <div className="space-y-4 mobile-hide-rail">
-              {/* Top-Right Blended Campus Header Visual */}
-              <div className="desktop-only-block desktop-campus-blend" aria-hidden="true" />
-
               {/* Compact Report Actions above My Alerts */}
               <div className="grid gap-2" style={{ gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)" }}>
                 <button
@@ -687,6 +676,7 @@ export default function Home() {
               </div>
             </div>
           </div>
+          </div>
         )}
 
         {/* === AI SEARCH TAB (Panel 2) === */}
@@ -769,14 +759,7 @@ export default function Home() {
         {/* === ALERTS TAB (Panel 6) === */}
         {activeTab === "alerts" && (
           <div className="animate-slide-up space-y-5">
-            <div>
-              <h2 className="page-title">
-                Alerts
-              </h2>
-              <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", marginTop: 4 }}>
-                Notifications about potential matches, updates to your reports, and item handovers.
-              </p>
-            </div>
+            <PageBanner scene="alerts" title="Alerts" />
 
             <div className="tab-switcher" style={{ width: "100%", maxWidth: "100%" }}>
               <button type="button" onClick={() => setAlertFilter("all")} className={alertFilter === "all" ? "active" : ""}>
@@ -850,23 +833,22 @@ export default function Home() {
               </div>
             )}
 
-            <div className="card" style={{ borderRadius: "var(--radius-xl)" }}>
-              <div className="card-body mobile-compact-card-body" style={{ padding: "var(--space-4)" }}>
-                {visibleNotifs.length === 0 ? (
-                  <div style={{ textAlign: "center", padding: "var(--space-6)" }}>
-                    <p style={{ margin: "0 0 12px", color: "var(--text-muted)" }}>
-                      {alertFilter === "all" ? "No alerts yet." : "No alerts in this category yet."} Alerts appear when a matching item is found.
-                    </p>
-                    <div className="flex gap-2 justify-center flex-wrap">
-                      <button type="button" className="btn-primary" style={{ padding: "8px 14px", fontSize: "0.8rem" }} onClick={() => { setReportMode("lost"); setActiveTab("report"); }}>
-                        Report a lost item
-                      </button>
-                      <button type="button" className="btn-secondary" style={{ padding: "8px 14px", fontSize: "0.8rem" }} onClick={() => setActiveTab("registry")}>
-                        Register belongings
-                      </button>
-                    </div>
-                  </div>
-                ) : (
+            {visibleNotifs.length === 0 ? (
+              <div className="alerts-empty">
+                <i className="fas fa-bell" aria-hidden="true"></i>
+                <p>{alertFilter === "all" ? "No alerts yet" : "No alerts in this category yet"}</p>
+                <div className="flex gap-2 justify-center flex-wrap">
+                  <button type="button" className="btn-primary" style={{ padding: "8px 14px", fontSize: "0.8rem" }} onClick={() => { setReportMode("lost"); setActiveTab("report"); }}>
+                    Report a lost item
+                  </button>
+                  <button type="button" className="btn-secondary" style={{ padding: "8px 14px", fontSize: "0.8rem" }} onClick={() => setActiveTab("registry")}>
+                    Register belongings
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="card" style={{ borderRadius: "var(--radius-xl)" }}>
+                <div className="card-body mobile-compact-card-body" style={{ padding: "var(--space-4)" }}>
                   <div className="space-y-3">
                     {visibleNotifs.map((n) => {
                       const isMatch = (n.title || "").toLowerCase().includes("match");
@@ -928,25 +910,19 @@ export default function Home() {
                       );
                     })}
                   </div>
-                )}
+                </div>
               </div>
-            </div>
+            )}
           </div>
         )}
 
         {/* === MY REPORTS TAB === */}
         {activeTab === "my-reports" && (
           <div className="animate-slide-up space-y-4">
-            {/* Mobile Header + Pill Filters */}
+            <PageBanner scene="reports" title="My Reports" />
+
+            {/* Mobile Pill Filters */}
             <div className="mobile-only-block space-y-3">
-              <div>
-                <h2 className="page-title">
-                  My Reports
-                </h2>
-                <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", marginTop: 4 }}>
-                  Track and manage your lost and found reports.
-                </p>
-              </div>
               <div className="mobile-pill-row">
                 {[
                   { id: "all", label: `All (${myReportedItems.length})`, icon: null },
@@ -994,7 +970,6 @@ export default function Home() {
 
             {/* Desktop Card Grid */}
             <div className="desktop-only-block space-y-4">
-              <h2 className="page-title">My Reports</h2>
               {visibleMyReports.length === 0 ? (
                 <div className="card empty-state">
                   <div className="empty-state-icon"><i className="fas fa-file-circle-exclamation"></i></div>
