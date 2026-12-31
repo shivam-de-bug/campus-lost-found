@@ -48,7 +48,7 @@ function AlertItem({ item, hidePhoto }) {
 
 // The alerts themselves: cards on phones, a list with the chosen alert beside it on laptops. canOpen says whether an alert's item can still be opened. onStillMissing
 // and onThank answer the alerts that ask something.
-export default function AlertsPanel({ notifications, setNotifications, items = [], canOpen, onOpenItem, onOpenChat, onStillMissing, onThank, children }) {
+export default function AlertsPanel({ notifications, setNotifications, items = [], canOpen, onOpenItem, onOpenChat, onStillMissing, onThank }) {
   const toast = useToast();
   const [filter, setFilter] = useState("all");
   const [tips, setTips] = useState([]);
@@ -189,7 +189,6 @@ export default function AlertsPanel({ notifications, setNotifications, items = [
         <div className="alerts-empty">
           <BellIcon size={28} />
           <p>{filter === "all" ? "No alerts yet" : "No alerts in this category yet"}</p>
-          {children}
         </div>
       )}
 

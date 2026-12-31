@@ -72,6 +72,7 @@
 
 /* Alerts with nothing in them */
 .alerts-empty { padding: 36px 16px; text-align: center; }
+@media (max-width: 767px) { .alerts-list .alerts-empty { padding-top: 96px; } } /* clear of the filter buttons */
 .alerts-empty > svg { margin: 0 auto; color: #047857; }
 .alerts-empty > p { margin: 12px 0 16px; font-weight: 600; color: #334155; }
 

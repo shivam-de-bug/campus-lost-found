@@ -770,16 +770,7 @@ export default function Home() {
               onOpenChat={() => setActiveTab("chat")}
               onStillMissing={answerStillMissing}
               onThank={setThankFor}
-            >
-              <div className="flex gap-2 justify-center flex-wrap">
-                <button type="button" className="btn-primary" onClick={() => { setReportMode("lost"); setActiveTab("report"); }}>
-                  Report a lost item
-                </button>
-                <button type="button" className="btn-secondary" onClick={() => setActiveTab("registry")}>
-                  Register belongings
-                </button>
-              </div>
-            </AlertsPanel>
+            />
             {notifications.length === 0 && handedInLately(5)}
           </div>
         )}
