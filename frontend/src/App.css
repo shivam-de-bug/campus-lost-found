@@ -1901,7 +1901,15 @@ input:focus, select:focus, textarea:focus {
   min-width: 0;
 }
 
+/* Keep the rail beside the list down to tablet widths; stack it only below 900px */
 @media (max-width: 1120px) {
+  .workspace-with-rail {
+    grid-template-columns: minmax(0, 1fr) 260px;
+    gap: 18px;
+  }
+}
+
+@media (max-width: 900px) {
   .workspace-with-rail {
     grid-template-columns: 1fr;
   }
