@@ -385,13 +385,53 @@ export default function Admin() {
 
   const disputedItems = items.filter(item => item.status === "disputed");
 
+  // The open case. Shown beside the list on laptops and under the tapped case on phones.
+  const caseDetails = !inspectorCase ? null : inspectorCase.kind === "dispute" ? (
+      <div className="space-y-4">
+        <div className="flex items-center gap-3">
+          <img src={API.getImageUrl(inspectorCase.data.filename)} alt="" style={{ width: 64, height: 64, borderRadius: 12, objectFit: "cover", border: "1px solid var(--border)" }}
+            onError={(e) => { e.target.src = "/placeholder.svg"; }} />
+          <div>
+            <span className="badge badge-danger mb-1">Disputed</span>
+            <h4 style={{ margin: 0, fontSize: "0.95rem" }}>{inspectorCase.data.description || "Item"}</h4>
+            <p style={{ margin: "2px 0 0", fontSize: "0.75rem", color: "var(--text-muted)" }}>{formatLocation(inspectorCase.data.location)}</p>
+          </div>
+        </div>
+        <div style={{ padding: "10px 12px", borderRadius: 10, background: "#fef2f2", border: "1px solid #fecaca", fontSize: "0.78rem", color: "#991b1b" }}>
+          Dispute resolution and handover are handled by the Security Guard Desk.
+        </div>
+      </div>
+    ) : (
+      (() => {
+        const c = inspectorCase.data;
+        return (
+          <div className="space-y-3">
+            <div className="flex items-center gap-3">
+              <img src={API.getImageUrl(c.item_filename)} alt="" style={{ width: 58, height: 58, borderRadius: 10, objectFit: "cover", border: "1px solid var(--border)" }}
+                onError={(e) => { e.target.src = "/placeholder.svg"; }} />
+              <div>
+                <div style={{ fontWeight: 700, fontSize: "0.92rem" }}>{c.claimant_name}</div>
+                <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{c.claimant_email}</div>
+              </div>
+            </div>
+            {c.reasoning && <p style={{ fontSize: "0.8rem", color: "var(--text-secondary)", margin: 0 }}>{c.reasoning}</p>}
+            <ClaimAnswers claim={c} />
+            <div style={{ padding: "10px 12px", borderRadius: 10, background: "#f8fafc", border: "1px solid #e2e8f0", fontSize: "0.78rem", color: "var(--text-secondary)" }}>
+              Guard Decision: <strong>{String(c.admin_decision || "pending").toUpperCase()}</strong>
+            </div>
+          </div>
+        );
+      })()
+  );
+  const toggleCase = (kind, data, isOpen) => setInspectorCase(isOpen ? null : { kind, data });
+
   return (
     <div className="page animate-fade-in">
       <Sidebar activeSection={activeSection} onSectionChange={setActiveSection} />
 
       <main style={{ flex: 1, display: "flex", flexDirection: "column", minWidth: 0 }} className="page-content">
         {/* Header */}
-        <header className="app-header">
+        <header className="app-header admin-header">
           <div className="app-header-inner">
             <div>
               <h1 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.2rem", margin: 0, display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
@@ -456,7 +496,7 @@ export default function Admin() {
               </div>
 
               {/* 4 KPI Cards */}
-              <div className="grid grid-4">
+              <div className="grid grid-4 staff-stats">
                 {[
                   { label: "Total Items", value: stats.total, Icon: BoxIcon, color: "var(--primary-subtle)", iconColor: "#0f766e", meta: `${stats.held} active held` },
                   { label: "Active Users", value: stats.activeUsers, Icon: UsersIcon, color: "var(--info-subtle)", iconColor: "#0f766e", meta: "Registered members" },
@@ -482,7 +522,7 @@ export default function Admin() {
               </div>
 
               {/* Chart + Recent Activity Split */}
-              <div className="grid gap-5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))" }}>
+              <div className="grid gap-5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))" }}>
                 <div className="card" style={{ padding: "var(--space-5)", gridColumn: "span 1" }}>
                   <div className="flex justify-between items-center flex-wrap gap-2 mb-4">
                     <h3 style={{ margin: 0, fontSize: "1rem", fontWeight: 700 }}>
@@ -590,7 +630,7 @@ export default function Admin() {
                 <h3 style={{ margin: "0 0 12px", fontSize: "0.95rem", fontWeight: 700 }}>
                   <i className="fas fa-bolt mr-2" style={{ color: "#0f766e" }}></i>Quick Actions
                 </h3>
-                <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
+                <div className="grid gap-3 staff-actions" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
                   {[
                     { title: "Manage Inventory", icon: "fa-boxes-stacked", target: "items" },
                     { title: "Verify Claims", icon: "fa-shield-halved", target: "disputes" },
@@ -662,7 +702,7 @@ export default function Admin() {
                 </p>
               </div>
 
-              <div className="grid grid-4">
+              <div className="grid grid-4 staff-stats">
                 {[
                   { label: "Total Items", value: stats.total, icon: "fa-box", color: "var(--primary-subtle)", iconColor: "#0f766e", meta: "All logged records" },
                   { label: "Found Items", value: foundCount, icon: "fa-inbox", color: "var(--success-subtle)", iconColor: "var(--success)", meta: `${stats.total > 0 ? Math.round((foundCount / stats.total) * 100) : 0}% of total` },
@@ -687,7 +727,7 @@ export default function Admin() {
               <div className="card">
                 <div className="card-body" style={{ padding: "var(--space-6)" }}>
                   <div className="flex justify-between items-center flex-wrap gap-3 mb-4">
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap gap-2 staff-pills">
                       {[
                         { id: "all", label: `All Items (${items.length})` },
                         { id: "found", label: `Found (${stats.held})` },
@@ -706,7 +746,7 @@ export default function Admin() {
                       ))}
                     </div>
                   </div>
-                  <div className="flex flex-wrap gap-3 mb-5">
+                  <div className="flex flex-wrap gap-3 mb-5 staff-filters">
                     <div className="input-icon-wrapper" style={{ flex: "1 1 220px" }}>
                       <span className="input-icon"><i className="fas fa-search"></i></span>
                       <input type="text" placeholder="Search by item name, description, or location..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} style={{ paddingLeft: "2.5rem" }} />
@@ -741,7 +781,7 @@ export default function Admin() {
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="data-table">
+                    <table className="data-table staff-table">
                       <thead>
                         <tr>
                           <th>Item</th>
@@ -756,7 +796,7 @@ export default function Admin() {
                       <tbody>
                         {filteredItems.map((item, idx) => (
                           <tr key={idx} onClick={() => setDetailItem(item)} style={{ cursor: "pointer" }}>
-                            <td>
+                            <td className="cell-main">
                               <div className="flex items-center gap-3">
                                 <img
                                   src={API.getImageUrl(item.filename)}
@@ -766,6 +806,9 @@ export default function Admin() {
                                 />
                                 <div style={{ minWidth: 0 }}>
                                   <div style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: "0.86rem" }} className="line-clamp-1">{item.description || "Unidentified"}</div>
+                                  <div className="cell-sub">
+                                    {formatLocation(item.location)} · {item.timestamp ? new Date(item.timestamp * 1000).toLocaleDateString() : "Recent"}
+                                  </div>
                                 </div>
                               </div>
                             </td>
@@ -777,14 +820,14 @@ export default function Admin() {
                             <td style={{ fontSize: "0.78rem", color: "var(--text-muted)", whiteSpace: "nowrap" }}>
                               {item.timestamp ? new Date(item.timestamp * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "Recent"}
                             </td>
-                            <td>
+                            <td className="cell-side">
                               <span className={`badge ${item.status === "claimed" ? "badge-success" : item.status === "disputed" ? "badge-danger" : item.status === "lost" ? "badge-warning" : "badge-primary"}`}>
                                 {item.status || "held"}
                               </span>
                             </td>
-                            <td onClick={(e) => e.stopPropagation()}>
+                            <td className="cell-side" onClick={(e) => e.stopPropagation()}>
                               <div className="flex gap-2 justify-center">
-                                <button onClick={() => setDetailItem(item)} className="btn-icon" data-tooltip="View Details" aria-label="View Details">
+                                <button onClick={() => setDetailItem(item)} className="btn-icon cell-extra" data-tooltip="View Details" aria-label="View Details">
                                   <i className="fas fa-eye" style={{ fontSize: "0.8rem" }}></i>
                                 </button>
                                 <button onClick={() => handleDeleteItem(item.filename)} className="btn-icon" style={{ color: "var(--danger)", background: "var(--danger-subtle)", borderColor: "rgba(239,68,68,0.18)" }} data-tooltip="Delete Item" aria-label="Delete Item">
@@ -865,7 +908,7 @@ export default function Admin() {
                 </p>
               </div>
 
-              <div className="grid grid-4">
+              <div className="grid grid-4 staff-stats">
                 {[
                   { label: "Open Cases", value: disputedItems.length + claims.filter(c => c.admin_decision === "pending" && isAnswered(c)).length, icon: "fa-folder-open", color: "var(--primary-subtle)", iconColor: "#0f766e", meta: "Awaiting action" },
                   { label: "Under Review", value: claims.filter(c => c.admin_decision === "pending" && isAnswered(c)).length, icon: "fa-hourglass-half", color: "var(--warning-subtle)", iconColor: "var(--warning)", meta: "AI claim checks" },
@@ -887,10 +930,10 @@ export default function Admin() {
                 ))}
               </div>
 
-              <div className="grid gap-5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(310px, 1fr))", alignItems: "start" }}>
+              <div className="grid gap-5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 310px), 1fr))", alignItems: "start" }}>
                 {/* Left: Cases List */}
                 <div className="card" style={{ padding: "var(--space-5)" }}>
-                  <div className="flex flex-wrap gap-2 mb-4">
+                  <div className="flex flex-wrap gap-2 mb-4 staff-pills">
                     {[
                       { id: "all", label: `All Cases (${disputedItems.length + claims.length})` },
                       { id: "disputed", label: `Disputed (${disputedItems.length})` },
@@ -921,7 +964,7 @@ export default function Admin() {
                       {(disputeTab === "all" || disputeTab === "disputed") && disputedItems.map((item, idx) => (
                         <div
                           key={`disp-${idx}`}
-                          onClick={() => setInspectorCase({ kind: "dispute", data: item })}
+                          onClick={() => toggleCase("dispute", item, inspectorCase?.data?.filename === item.filename)}
                           style={{
                             padding: 12,
                             borderRadius: 12,
@@ -941,13 +984,16 @@ export default function Admin() {
                             </div>
                             <span className="badge badge-danger">Disputed</span>
                           </div>
+                          {inspectorCase?.data?.filename === item.filename && (
+                            <div className="mobile-only-block case-inline" onClick={(e) => e.stopPropagation()}>{caseDetails}</div>
+                          )}
                         </div>
                       ))}
 
                       {(disputeTab === "all" || disputeTab === "claims") && claims.map((c) => (
                         <div
                           key={`claim-${c.id}`}
-                          onClick={() => setInspectorCase({ kind: "claim", data: c })}
+                          onClick={() => toggleCase("claim", c, inspectorCase?.kind === "claim" && inspectorCase.data.id === c.id)}
                           style={{
                             padding: 12,
                             borderRadius: 12,
@@ -971,6 +1017,9 @@ export default function Admin() {
                               {String(c.admin_decision || "pending").toUpperCase()}
                             </span>
                           </div>
+                          {inspectorCase?.kind === "claim" && inspectorCase.data.id === c.id && (
+                            <div className="mobile-only-block case-inline" onClick={(e) => e.stopPropagation()}>{caseDetails}</div>
+                          )}
                         </div>
                       ))}
                     </div>
@@ -978,48 +1027,12 @@ export default function Admin() {
                 </div>
 
                 {/* Right: Dispute / Claim Details Inspector */}
-                <div className="card" style={{ padding: "var(--space-5)" }}>
+                <div className="card desktop-only-block" style={{ padding: "var(--space-5)" }}>
                   <h3 style={{ margin: "0 0 12px", fontSize: "1rem", fontWeight: 700 }}>Dispute &amp; Claim Details</h3>
-                  {!inspectorCase ? (
+                  {caseDetails || (
                     <p style={{ color: "var(--text-muted)", fontSize: "0.84rem", margin: 0 }}>
                       Select a disputed item or AI verification claim on the left to inspect evidence and take action.
                     </p>
-                  ) : inspectorCase.kind === "dispute" ? (
-                    <div className="space-y-4">
-                      <div className="flex items-center gap-3">
-                        <img src={API.getImageUrl(inspectorCase.data.filename)} alt="" style={{ width: 64, height: 64, borderRadius: 12, objectFit: "cover", border: "1px solid var(--border)" }}
-                          onError={(e) => { e.target.src = "/placeholder.svg"; }} />
-                        <div>
-                          <span className="badge badge-danger mb-1">Disputed</span>
-                          <h4 style={{ margin: 0, fontSize: "0.95rem" }}>{inspectorCase.data.description || "Item"}</h4>
-                          <p style={{ margin: "2px 0 0", fontSize: "0.75rem", color: "var(--text-muted)" }}>{formatLocation(inspectorCase.data.location)}</p>
-                        </div>
-                      </div>
-                      <div style={{ padding: "10px 12px", borderRadius: 10, background: "#fef2f2", border: "1px solid #fecaca", fontSize: "0.78rem", color: "#991b1b" }}>
-                        Dispute resolution and handover are handled by the Security Guard Desk.
-                      </div>
-                    </div>
-                  ) : (
-                    (() => {
-                      const c = inspectorCase.data;
-                      return (
-                        <div className="space-y-3">
-                          <div className="flex items-center gap-3">
-                            <img src={API.getImageUrl(c.item_filename)} alt="" style={{ width: 58, height: 58, borderRadius: 10, objectFit: "cover", border: "1px solid var(--border)" }}
-                              onError={(e) => { e.target.src = "/placeholder.svg"; }} />
-                            <div>
-                              <div style={{ fontWeight: 700, fontSize: "0.92rem" }}>{c.claimant_name}</div>
-                              <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>{c.claimant_email}</div>
-                            </div>
-                          </div>
-                          {c.reasoning && <p style={{ fontSize: "0.8rem", color: "var(--text-secondary)", margin: 0 }}>{c.reasoning}</p>}
-                          <ClaimAnswers claim={c} />
-                          <div style={{ padding: "10px 12px", borderRadius: 10, background: "#f8fafc", border: "1px solid #e2e8f0", fontSize: "0.78rem", color: "var(--text-secondary)" }}>
-                            Guard Decision: <strong>{String(c.admin_decision || "pending").toUpperCase()}</strong>
-                          </div>
-                        </div>
-                      );
-                    })()
                   )}
                 </div>
               </div>
@@ -1048,7 +1061,7 @@ export default function Admin() {
                 </button>
               </div>
 
-              <div className="grid grid-4">
+              <div className="grid grid-4 staff-stats">
                 {[
                   { label: "Total Reports", value: stats.total, icon: "fa-box", color: "var(--primary-subtle)", iconColor: "#0f766e" },
                   { label: "Items Recovered", value: stats.claimed, icon: "fa-circle-check", color: "var(--success-subtle)", iconColor: "var(--success)" },
@@ -1069,7 +1082,7 @@ export default function Admin() {
                 ))}
               </div>
 
-              <div className="grid gap-5" style={{ gridTemplateColumns: "minmax(0, 1.6fr) minmax(0, 1fr)", alignItems: "start" }}>
+              <div className="grid gap-5 staff-split" style={{ gridTemplateColumns: "minmax(0, 1.6fr) minmax(0, 1fr)", alignItems: "start" }}>
                 {/* Area Trend Chart */}
                 <div className="card" style={{ padding: "var(--space-6)" }}>
                   <div className="flex justify-between items-center flex-wrap gap-2 mb-4">
@@ -1225,7 +1238,7 @@ export default function Admin() {
                 </p>
               </div>
 
-              <div className="grid grid-4">
+              <div className="grid grid-4 staff-stats">
                 {[
                   { label: "Total Items", value: stats.total, icon: "fa-box", color: "var(--primary-subtle)", iconColor: "#0f766e" },
                   { label: "Recovered Items", value: stats.claimed, icon: "fa-circle-check", color: "var(--success-subtle)", iconColor: "var(--success)" },
@@ -1299,7 +1312,7 @@ export default function Admin() {
                 </div>
               </div>
 
-              <div className="grid gap-5" style={{ gridTemplateColumns: "minmax(0, 1.8fr) minmax(0, 1fr)", alignItems: "start" }}>
+              <div className="grid gap-5 staff-split" style={{ gridTemplateColumns: "minmax(0, 1.8fr) minmax(0, 1fr)", alignItems: "start" }}>
                 <div className="card" style={{ padding: "var(--space-5)" }}>
                   <h3 style={{ margin: "0 0 14px", fontSize: "1rem", fontWeight: 700 }}>
                     Generated Reports ({generatedReports.length})

@@ -187,3 +187,50 @@
   .login-photo { height: 240px; height: clamp(100px, calc(100svh - 460px), 280px); min-height: 0; border-right: none; }
   .login-panel { padding: 24px 24px 26px; }
 }
+
+/* Admin and guard pages on phones */
+.cell-sub { display: none; }
+
+@media (max-width: 767px) {
+  /* Same height as the header on every other page */
+  .admin-header h1 + p { display: none; }
+  .admin-header h1 span { width: 30px !important; height: 30px !important; }
+  .admin-header .btn-danger { padding: 7px 12px !important; font-size: 0.75rem !important; }
+  .admin-header .app-header-inner { min-height: 37px; }
+
+  .staff-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .staff-stats .stat-card { padding: 11px 12px !important; }
+  .staff-stats .stat-value { font-size: 1.35rem !important; margin-top: 2px; }
+  .staff-stats .stat-icon { width: 28px; height: 28px; flex-shrink: 0; font-size: 0.8rem; }
+  .staff-stats .stat-icon svg { width: 16px; height: 16px; }
+  .staff-stats .stat-meta { margin-top: 4px; font-size: 0.7rem; }
+  .guard-stats { width: 100%; }
+  .guard-stats .stat-card { flex: 1 1 0; min-width: 0 !important; padding: 8px 10px !important; }
+
+  .staff-split { grid-template-columns: minmax(0, 1fr) !important; }
+  .staff-actions { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px; }
+  .staff-actions > button { padding: 10px !important; }
+  .staff-actions > button > .fa-arrow-right { display: none; }
+
+  .staff-filters { gap: 10px; }
+  .staff-filters > .input-icon-wrapper { flex: 1 1 100% !important; }
+  .staff-filters > select { flex: 1 1 0; width: auto !important; min-width: 0; }
+  .staff-pills { gap: 6px; }
+  .staff-pills > button { padding: 7px 10px !important; font-size: 0.73rem !important; }
+
+  /* Tables become a list: the item on the left, its status or button on the right.
+     Everything else is in the details that open on tap. */
+  .staff-table, .staff-table tbody { display: block; width: 100%; }
+  .staff-table thead, .staff-table td, .staff-table .cell-extra { display: none !important; }
+  .staff-table tr { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-bottom: 1px solid #eef2f6; }
+  .card > .overflow-x-auto > .staff-table tr { padding-inline: 14px; }
+  .staff-table tbody tr:last-child { border-bottom: none; }
+  .staff-table td.cell-main, .staff-table td.cell-side { display: block !important; padding: 0 !important; border: none !important; }
+  .staff-table td.cell-main { flex: 1 1 0; min-width: 0; }
+  .staff-table td.cell-side { flex-shrink: 0; }
+  .staff-table .cell-main > div > div { min-width: 0; }
+  .staff-table .cell-sub { display: block; margin-top: 2px; overflow: hidden; color: var(--text-muted); font-size: 0.74rem; text-overflow: ellipsis; white-space: nowrap; }
+
+  .case-inline { margin-top: 12px; padding-top: 12px; border-top: 1px solid #cfe9e4; cursor: default; }
+  .case-inline > div > .flex:first-child { display: none; } /* the row above already shows the photo and name */
+}

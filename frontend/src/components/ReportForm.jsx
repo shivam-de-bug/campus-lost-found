@@ -307,7 +307,7 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
               </div>
             </div>
 
-            <p style={{ margin: 0, fontSize: "0.8rem", color: "var(--text-secondary)" }}>
+            <p style={{ margin: "12px 0 0", fontSize: "0.8rem", color: "var(--text-secondary)" }}>
               Only report items lost or found on campus, and describe them accurately.
             </p>
 

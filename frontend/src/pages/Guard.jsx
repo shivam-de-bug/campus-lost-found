@@ -206,7 +206,7 @@ export default function Guard() {
                 {t("guardSubtitle")}
               </p>
             </div>
-            <div className="flex items-center gap-3 flex-wrap">
+            <div className="flex items-center gap-3 flex-wrap guard-stats">
               <LanguageToggle />
               <div className="stat-card" style={{ padding: "12px 22px", textAlign: "center", minWidth: 106, background: "#f0fdf4", borderColor: "#bbf7d0" }}>
                 <span className="stat-label">{t("held")}</span>
@@ -230,7 +230,7 @@ export default function Guard() {
                   <h3 style={{ margin: 0 }}>{t("currentInventory")} ({activeHeldItems.length})</h3>
                 </div>
               </div>
-              <div className="flex flex-wrap gap-3">
+              <div className="flex flex-wrap gap-3 staff-filters">
                 <div className="input-icon-wrapper" style={{ flex: "1 1 220px" }}>
                   <span className="input-icon"><i className="fas fa-search"></i></span>
                   <input type="text" placeholder={t("searchPlaceholder")} value={invQuery} onChange={(e) => setInvQuery(e.target.value)} style={{ paddingLeft: "2.5rem" }} />
@@ -267,7 +267,7 @@ export default function Guard() {
             ) : (
               <div className="card" style={{ overflow: "hidden" }}>
                 <div className="overflow-x-auto">
-                  <table className="data-table">
+                  <table className="data-table staff-table">
                     <thead>
                       <tr>
                         <th>{t("colItemDesc")}</th>
@@ -281,7 +281,7 @@ export default function Guard() {
                     <tbody>
                       {activeHeldItems.map((item, idx) => (
                         <tr key={idx} onClick={() => setDetailItem(item)} style={{ cursor: "pointer" }}>
-                          <td>
+                          <td className="cell-main">
                             <div className="flex items-center gap-3">
                               <img
                                 src={API.getImageUrl(item.filename || "")}
@@ -291,7 +291,10 @@ export default function Guard() {
                               />
                               <div style={{ minWidth: 0 }}>
                                 <div style={{ fontWeight: 700, fontSize: "0.86rem", color: "var(--text-primary)" }} className="line-clamp-1">{tx(item.description) || "Unidentified Item"}</div>
-                                <div style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>{item.contact || "—"}</div>
+                                <div className="cell-extra" style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>{item.contact || "—"}</div>
+                                <div className="cell-sub">
+                                  {formatLocation(item.location)} · {item.timestamp ? new Date(item.timestamp * 1000).toLocaleDateString() : "Just now"}
+                                </div>
                               </div>
                             </div>
                           </td>
@@ -303,7 +306,7 @@ export default function Guard() {
                             {item.timestamp ? new Date(item.timestamp * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "Just now"}
                           </td>
                           <td><span className="badge badge-success">Held</span></td>
-                          <td style={{ textAlign: "right" }} onClick={(e) => e.stopPropagation()}>
+                          <td className="cell-side" style={{ textAlign: "right" }} onClick={(e) => e.stopPropagation()}>
                             <button onClick={() => setSelectedItem(item)} className="btn-primary" style={{ padding: "6px 12px", fontSize: "0.75rem", background: "#0f766e" }}>
                               Process Claim
                             </button>
@@ -358,7 +361,7 @@ export default function Guard() {
                 </select>
             </div>
             <div className="card" style={{ padding: "var(--space-5)" }}>
-              <div className="flex flex-wrap gap-3">
+              <div className="flex flex-wrap gap-3 staff-filters">
                 <div className="input-icon-wrapper" style={{ flex: "1 1 220px" }}>
                   <span className="input-icon"><i className="fas fa-search"></i></span>
                   <input type="text" placeholder="Search by item, description, or owner..." value={logQuery} onChange={(e) => setLogQuery(e.target.value)} style={{ paddingLeft: "2.5rem" }} />
@@ -386,7 +389,7 @@ export default function Guard() {
                 </div>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="data-table">
+                  <table className="data-table staff-table">
                     <thead>
                       <tr>
                         <th>Item</th>
@@ -399,7 +402,7 @@ export default function Guard() {
                     <tbody>
                       {claimedHistory.map((item, idx) => (
                         <tr key={idx} onClick={() => setDetailItem(item)} style={{ cursor: "pointer" }}>
-                          <td>
+                          <td className="cell-main">
                             <div className="flex items-center gap-3">
                               <img
                                 src={API.getImageUrl(item.filename)}
@@ -409,7 +412,11 @@ export default function Guard() {
                               />
                               <div>
                                 <div style={{ fontWeight: 700, fontSize: "0.86rem", color: "var(--text-primary)" }}>{item.description || "N/A"}</div>
-                                <div style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>Found at: {formatLocation(item.location)}</div>
+                                <div className="cell-extra" style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>Found at: {formatLocation(item.location)}</div>
+                                <div className="cell-sub">Given to {item.claimed_by_name || "N/A"} ({item.claimed_by || "N/A"})</div>
+                                <div className="cell-sub">
+                                  {item.timestamp ? new Date(item.timestamp * 1000).toLocaleDateString() : "Recently"} · by {item.handed_over_by || "Gate Desk"}
+                                </div>
                               </div>
                             </div>
                           </td>
