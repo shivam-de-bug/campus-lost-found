@@ -624,7 +624,7 @@ select {
 /* ---- Page Layout ---- */
 .page {
   min-height: 100vh;
-  min-height: 100dvh;
+  min-height: 100svh; /* the height with the phone browser's toolbars showing, so short pages never scroll */
   background: var(--bg-base);
   padding-bottom: 80px;
   overflow-x: hidden;
@@ -745,7 +745,7 @@ select {
 /* ---- Sizing ---- */
 .w-full { width: 100%; }
 .h-full { height: 100%; }
-.min-h-screen { min-height: 100vh; min-height: 100dvh; }
+.min-h-screen { min-height: 100vh; min-height: 100svh; }
 .max-w-md { max-width: 480px; }
 .max-w-lg { max-width: 560px; }
 .max-w-2xl { max-width: 672px; }
@@ -1645,9 +1645,9 @@ input[type="checkbox"] {
 
 @media (max-width: 767px) {
   .chat-workspace {
-    margin: -14px -12px -12px !important;
+    margin: -14px -12px !important;
     width: calc(100% + 24px) !important;
-    height: calc(100dvh - 122px) !important;
+    height: calc(100svh - 126px) !important; /* the header and the bottom bar */
     border-radius: 0 !important;
     border: none !important;
     box-shadow: none !important;
@@ -2462,15 +2462,6 @@ input:focus, select:focus, textarea:focus {
   .alert-item-card {
     padding: 14px !important;
     border-radius: 16px !important;
-  }
-
-  .report-progress-track {
-    display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
-    align-items: center;
-    position: relative;
-    margin-top: 12px;
-    padding-top: 4px;
   }
 
   .registry-info-card {

@@ -9,6 +9,7 @@ import Header from "../components/Header";
 import SearchBar from "../components/SearchBar";
 import ReportForm from "../components/ReportForm";
 import ItemCard from "../components/ItemCard";
+import ReportCard from "../components/ReportCard";
 import { SkeletonItemGrid } from "../components/Skeleton";
 import RegistryPanel from "../components/RegistryPanel";
 import ClaimVerifyModal from "../components/ClaimVerifyModal";
@@ -983,87 +984,11 @@ export default function Home() {
                   </div>
                 </div>
               ) : (
-                visibleMyReports.map((item, idx) => {
-                  const isClosed = item.status === "claimed" || item.status === "resolved";
-                  const statusLabel = item.status === "claimed" ? "Handed over" : isClosed ? "Closed" : item.status === "disputed" ? "Disputed" : item.status === "lost" ? "Under Review" : "Held at Gates";
-                  const statusBg = isClosed ? "#f1f5f9" : item.status === "disputed" ? "#fef2f2" : "#fef3c7";
-                  const statusColor = isClosed ? "#475569" : item.status === "disputed" ? "#b91c1c" : "#b45309";
-                  return (
-                    <div
-                      key={idx}
-                      className="card"
-                      onClick={() => setDetailItem(item)}
-                      style={{ borderRadius: 16, padding: 14, cursor: "pointer" }}
-                    >
-                      <div className="flex items-start gap-3">
-                        <div className="mobile-icon-box">
-                          <i className={
-                            item.category === "Electronics" ? "fas fa-laptop"
-                              : item.category === "Bottles" ? "fas fa-bottle-water"
-                              : "fas fa-box-open"
-                          }></i>
-                        </div>
-                        <div style={{ flex: 1, minWidth: 0 }}>
-                          <div className="flex items-center justify-between gap-2">
-                            <h4 className="truncate" style={{ margin: 0, fontSize: "0.95rem", fontWeight: 700 }}>
-                              {item.description || item.category || "Reported Item"}
-                            </h4>
-                            <span style={{
-                              padding: "3px 9px", borderRadius: 999,
-                              background: statusBg, color: statusColor,
-                              fontSize: "0.68rem", fontWeight: 700, whiteSpace: "nowrap", flexShrink: 0
-                            }}>
-                              {statusLabel}
-                            </span>
-                          </div>
-                          <div style={{ fontSize: "0.74rem", color: "var(--text-muted)", marginTop: 4 }} className="space-y-1">
-                            <div>
-                              <i className="far fa-calendar mr-1"></i>
-                              Submitted {item.timestamp ? new Date(item.timestamp * 1000).toLocaleDateString() : "Recently"}
-                            </div>
-                            <div className="truncate">
-                              <i className="fas fa-location-dot mr-1"></i>
-                              {formatLocation(item.location) || "Campus"}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-
-                      {!isClosed ? (
-                        <div className="report-progress-track">
-                          <div style={{ textAlign: "left" }}>
-                            <span style={{ display: "inline-flex", width: 16, height: 16, borderRadius: "50%", background: "#0f766e", color: "#fff", fontSize: "0.58rem", alignItems: "center", justifyContent: "center" }}>
-                              <i className="fas fa-check"></i>
-                            </span>
-                            <div style={{ fontSize: "0.68rem", color: "var(--text-secondary)", marginTop: 2 }}>Submitted</div>
-                          </div>
-                          <div style={{ textAlign: "center" }}>
-                            <span style={{ display: "inline-block", width: 14, height: 14, borderRadius: "50%", border: "2px solid #0f766e", background: "#fff" }} />
-                            <div style={{ fontSize: "0.68rem", color: "#0f766e", fontWeight: 700, marginTop: 2 }}>Under Review</div>
-                          </div>
-                          <div style={{ textAlign: "right" }}>
-                            <span style={{ display: "inline-block", width: 14, height: 14, borderRadius: "50%", border: "2px solid #cbd5e1", background: "#fff" }} />
-                            <div style={{ fontSize: "0.68rem", color: "var(--text-muted)", marginTop: 2 }}>Resolved</div>
-                          </div>
-                        </div>
-                      ) : (
-                        <div style={{ marginTop: 10, padding: "7px 10px", borderRadius: 10, background: "#f8fafc", fontSize: "0.74rem", color: "var(--text-secondary)", fontWeight: 600 }}>
-                          <i className="far fa-circle-check mr-1"></i> Resolved
-                        </div>
-                      )}
-                      {item.status !== "claimed" && (
-                        <button
-                          type="button"
-                          onClick={(e) => { e.stopPropagation(); handleRemoveReport(item.filename); }}
-                          className="btn-danger btn-full"
-                          style={{ marginTop: 10, padding: "7px 10px", fontSize: "0.74rem" }}
-                        >
-                          <i className="fas fa-trash-can mr-1"></i> Remove Report
-                        </button>
-                      )}
-                    </div>
-                  );
-                })
+                <div className="report-grid">
+                  {visibleMyReports.map((item) => (
+                    <ReportCard key={item.filename} item={item} onOpen={setDetailItem} onRemove={handleRemoveReport} onDispute={handleFlagDispute} />
+                  ))}
+                </div>
               )}
             </div>
 
@@ -1088,28 +1013,9 @@ export default function Home() {
                   </div>
                 </div>
               ) : (
-                <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))" }}>
-                  {visibleMyReports.map((item, idx) => (
-                    <div key={idx} className="flex flex-col gap-2" onClick={() => setDetailItem(item)} style={{ cursor: "pointer" }}>
-                      <ItemCard item={item} showBadges />
-                      {item.status === "claimed" ? (
-                        <button
-                          onClick={(e) => { e.stopPropagation(); handleFlagDispute(item.filename); }}
-                          className="btn-danger"
-                          style={{ fontSize: "0.74rem", padding: "6px 10px" }}
-                        >
-                          <i className="fas fa-triangle-exclamation"></i> Dispute Claim
-                        </button>
-                      ) : (
-                        <button
-                          onClick={(e) => { e.stopPropagation(); handleRemoveReport(item.filename); }}
-                          className="btn-danger"
-                          style={{ fontSize: "0.74rem", padding: "6px 10px" }}
-                        >
-                          <i className="fas fa-trash-can"></i> Remove Report
-                        </button>
-                      )}
-                    </div>
+                <div className="report-grid">
+                  {visibleMyReports.map((item) => (
+                    <ReportCard key={item.filename} item={item} onOpen={setDetailItem} onRemove={handleRemoveReport} onDispute={handleFlagDispute} />
                   ))}
                 </div>
               )}

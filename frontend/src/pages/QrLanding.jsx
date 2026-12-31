@@ -39,8 +39,7 @@ export default function QrLanding() {
   };
 
   return (
-    <div style={{
-      minHeight: "100vh",
+    <div className="min-h-screen" style={{
       width: "100%",
       display: "flex",
       flexDirection: "column",

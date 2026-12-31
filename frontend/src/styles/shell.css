@@ -114,3 +114,43 @@
 .waiting-time { flex-shrink: 0; text-align: right; }
 .waiting-time strong, .waiting-time span { display: block; }
 .waiting-list .waiting-time span { color: #b91c1c; }
+
+/* My Reports: one compact card for phones and laptops */
+.report-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 14px; }
+.report-card { display: flex; flex-direction: column; padding: 12px; font-size: 0.75rem; }
+.report-main { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 0; border: none; background: none; color: #5f6b7a; font: inherit; line-height: 1.5; text-align: left; cursor: pointer; margin-bottom: 12px; }
+.report-photo { display: flex; flex-shrink: 0; align-items: center; justify-content: center; width: 56px; height: 56px; overflow: hidden; border-radius: 8px; background: #eef1f4; color: #8a96a3; font-size: 1.1rem; }
+.report-photo img { width: 100%; height: 100%; object-fit: cover; }
+.report-info { flex: 1; min-width: 0; }
+.report-info > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.report-info strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin-bottom: 2px; color: #0f172a; font-size: 0.8125rem; font-weight: 600; line-height: 1.35; white-space: normal; }
+.report-info i { width: 16px; font-size: 0.6875rem; }
+.report-main:hover strong { color: #0f766e; }
+.report-status { flex-shrink: 0; padding: 2px 8px; border-radius: 999px; background: #fef3c7; color: #92400e; font-size: 0.6875rem; font-weight: 600; }
+.report-status.done { background: #f1f5f9; color: #475569; }
+.report-status.alert { background: #fef2f2; color: #b91c1c; }
+.report-steps { display: flex; margin: auto 0 10px; padding: 0; list-style: none; font-size: 0.6875rem; color: #5f6b7a; }
+.report-steps li { position: relative; flex: 1; padding-top: 16px; text-align: center; }
+.report-steps li::before { content: ""; position: absolute; top: 0; left: 50%; z-index: 1; box-sizing: border-box; width: 10px; height: 10px; margin-left: -5px; border: 2px solid #cbd5e1; border-radius: 50%; background: #ffffff; }
+.report-steps li + li::after { content: ""; position: absolute; top: 4px; left: -50%; width: 100%; height: 2px; background: #e2e8f0; }
+.report-steps li.done::before { border-color: #0f766e; background: #0f766e; }
+.report-steps li.done::after, .report-steps li.current::after { background: #0f766e; }
+.report-steps li.current { color: #0f766e; font-weight: 600; }
+.report-steps li.current::before { border-color: #0f766e; }
+.report-steps li.current.alert { color: #b91c1c; }
+.report-steps li.current.alert::before { border-color: #b91c1c; }
+.report-action { width: 100%; min-height: 32px; border: 1px solid #fecaca; border-radius: 8px; background: #ffffff; color: #b91c1c; font: inherit; font-weight: 600; cursor: pointer; }
+.report-action:hover { background: #fef2f2; }
+.report-action i { margin-right: 6px; }
+@media (max-width: 767px) { .report-action { min-height: 40px; } }
+
+/* Sign-in */
+.login-page { display: flex; align-items: center; justify-content: center; min-height: 100vh; min-height: 100svh; padding: 24px 16px; }
+.login-photo { position: relative; min-height: 220px; overflow: hidden; border-right: 1px solid #e2e8f0; background: #e8f2fc; }
+.login-panel { display: flex; flex-direction: column; justify-content: center; padding: 36px 32px; background: #ffffff; }
+@media (max-width: 767px) {
+  .login-page { padding: 14px 16px; }
+  /* The photo gives way so that the form fits without scrolling: 460px is everything but the photo */
+  .login-photo { height: 240px; height: clamp(100px, calc(100svh - 460px), 280px); min-height: 0; border-right: none; }
+  .login-panel { padding: 24px 24px 26px; }
+}

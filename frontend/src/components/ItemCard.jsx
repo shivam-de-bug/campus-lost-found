@@ -23,7 +23,7 @@ const CATEGORY_COLORS = {
   Others: { bg: "#f3f4f6", color: "#4b5563", border: "#e5e7eb" },
 };
 
-export default function ItemCard({ item, onClaimClick, onFoundThisClick, onDisputeClick, hideImage = false, blurPreview = false, showBadges = false }) {
+export default function ItemCard({ item, onClaimClick, onFoundThisClick, onDisputeClick, hideImage = false, blurPreview = false }) {
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const catIcon = CATEGORY_ICONS[item.category] || "fa-cube";
   const catStyle = CATEGORY_COLORS[item.category] || CATEGORY_COLORS.Others;
@@ -55,7 +55,7 @@ export default function ItemCard({ item, onClaimClick, onFoundThisClick, onDispu
     ? "status-dot-lost"
     : "status-dot-held";
 
-  // "Handed over" is the only status every card shows; the other badges are for My Reports.
+  // "Handed over" is the only status a card shows.
   const handedOver = item.status === "claimed";
   const statusText = handedOver ? "Handed over" : item.status || "held";
 
@@ -115,18 +115,8 @@ export default function ItemCard({ item, onClaimClick, onFoundThisClick, onDispu
                 </div>
               )}
 
-              {/* Category Badge */}
-              {showBadges && item.category && (
-                <div style={{ position: "absolute", top: "var(--space-2)", left: "var(--space-2)", zIndex: 1 }}>
-                  <span className="badge badge-glass" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                    <i className={`fas ${catIcon}`} style={{ fontSize: "0.6rem" }}></i>
-                    {item.category}
-                  </span>
-                </div>
-              )}
-
               {/* Status Badge */}
-              {(showBadges || handedOver) && <div style={{ position: "absolute", top: "var(--space-2)", right: "var(--space-2)", zIndex: 1 }}>
+              {handedOver && <div style={{ position: "absolute", top: "var(--space-2)", right: "var(--space-2)", zIndex: 1 }}>
                 <span className={`badge ${statusClass}`} style={{ display: "flex", alignItems: "center", gap: 4 }}>
                   {(item.status && item.status !== "held") && (
                     <span className={`status-dot ${statusDotClass}`} style={{ width: 6, height: 6 }}></span>

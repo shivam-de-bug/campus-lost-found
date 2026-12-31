@@ -118,14 +118,7 @@ export default function Login() {
   }, [googleClientId, oauthFlow]);
 
   return (
-    <div style={{
-      minHeight: "100vh",
-      background: "transparent",
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "center",
-      padding: "24px 16px",
-    }}>
+    <div className="login-page">
       <div className="card animate-slide-up" style={{
         width: "100%",
         maxWidth: 1140,
@@ -138,13 +131,7 @@ export default function Login() {
         border: "1px solid #e2e8f0",
       }}>
         {/* Left Campus Image Panel */}
-        <div style={{
-          background: "#e8f2fc",
-          minHeight: 220,
-          position: "relative",
-          overflow: "hidden",
-          borderRight: "1px solid #e2e8f0",
-        }}>
+        <div className="login-photo">
           <img
             src="/iiitd-campus.jpg"
             alt="IIIT Delhi Campus"
@@ -159,7 +146,7 @@ export default function Login() {
         </div>
 
         {/* Right Campus Sign-In Panel */}
-        <div style={{ padding: "36px 32px", background: "#ffffff", display: "flex", flexDirection: "column", justifyContent: "center" }}>
+        <div className="login-panel">
           <div style={{ marginBottom: 24 }}>
             <h3 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.45rem", margin: "0 0 4px", color: "#1f2937" }}>
               Sign in to 404 Found
