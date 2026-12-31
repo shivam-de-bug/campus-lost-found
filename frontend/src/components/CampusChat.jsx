@@ -6,7 +6,7 @@ import PageBanner from "./PageBanner";
 import ItemRows from "./ItemRows";
 import useWide from "../utils/useWide";
 import {
-  ArrowLeftIcon, ChevronRightIcon, ImageIcon, InfoIcon, LockIcon, PencilIcon, PhoneIcon, QuestionIcon, SearchIcon, SmileIcon,
+  ArrowLeftIcon, ChevronRightIcon, ImageIcon, InfoIcon, LockIcon, PencilIcon, PhoneIcon, QuestionIcon, SearchIcon, SmileIcon, TrashIcon,
 } from "./Icons";
 
 // What an empty chat shows, by the start of its thread id
@@ -34,6 +34,13 @@ const newDraft = (threadId, body, user, role) => ({
   threadId, body, sending: true, created_at: Date.now() / 1000,
   sender_email: user.email, sender_name: user.name, sender_role: user.role || role,
 });
+
+// Opens a message's menu above it when there is no room below, as for the newest message
+const placeMenu = (menu) => {
+  if (!menu) return;
+  const room = menu.closest(".chat-messages-area").getBoundingClientRect().bottom - menu.parentElement.getBoundingClientRect().bottom;
+  menu.classList.toggle("opens-up", room < menu.offsetHeight + 12);
+};
 
 // `openWith` is { email, name } of someone to write to straight away (staff only).
 // `openItems` is [[item, its status in words]] that a student may ask about, shown on laptops.
@@ -732,52 +739,18 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
                         </button>
                       )}
 
-                      {/* Dropdown Menu */}
+                      {/* Edit and Delete */}
                       {openMenuId === m.id && !m.is_deleted && (
                         <div
+                          ref={placeMenu}
+                          className={`chat-msg-menu ${isMine ? "is-mine" : ""}`}
                           onClick={(e) => e.stopPropagation()}
-                          style={{
-                            position: "absolute",
-                            top: 24,
-                            right: isMine ? 6 : "auto",
-                            left: isMine ? "auto" : 6,
-                            background: "#ffffff",
-                            border: "1px solid #e9edef",
-                            borderRadius: 10,
-                            boxShadow: "0 6px 20px rgba(11, 20, 26, 0.16)",
-                            zIndex: 20,
-                            minWidth: 120,
-                            overflow: "hidden",
-                          }}
                         >
                           {isMine && m.body && (
-                            <button
-                              type="button"
-                              onClick={() => startEdit(m)}
-                              style={{
-                                width: "100%", minHeight: 40, justifyContent: "flex-start", padding: "8px 14px", border: "none",
-                                background: "#ffffff", color: "#111b21", fontSize: "0.78rem", cursor: "pointer",
-                                display: "flex", alignItems: "center", gap: 8,
-                              }}
-                            >
-                              <i className="fas fa-pen" style={{ color: "#047857", fontSize: "0.7rem" }}></i> Edit
-                            </button>
+                            <button type="button" onClick={() => startEdit(m)}><PencilIcon size={16} /> Edit</button>
                           )}
                           {canDelete && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleDelete(m.id);
-                              }}
-                              style={{
-                                width: "100%", minHeight: 40, justifyContent: "flex-start", padding: "8px 14px", border: "none",
-                                background: "#ffffff", color: "#dc2626", fontSize: "0.78rem", cursor: "pointer",
-                                display: "flex", alignItems: "center", gap: 8,
-                              }}
-                            >
-                              <i className="fas fa-trash-can" style={{ fontSize: "0.7rem" }}></i> Delete
-                            </button>
+                            <button type="button" className="is-danger" onClick={() => handleDelete(m.id)}><TrashIcon size={16} /> Delete</button>
                           )}
                         </div>
                       )}

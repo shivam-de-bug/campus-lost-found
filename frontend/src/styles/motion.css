@@ -90,7 +90,7 @@
 /* Chat */
 .student-chat .chat-workspace { animation: appear 320ms ease-out backwards; }
 .chat-welcome, .chat-scene { animation: appear 320ms ease-out backwards; }
-.chat-emojis, .chat-info { animation: menu-in 180ms var(--ease-out) backwards; }
+.chat-emojis, .chat-info, .chat-msg-menu { animation: menu-in 180ms var(--ease-out) backwards; }
 .chat-bubble.is-sending { transform-origin: right bottom; animation: bubble-in 260ms var(--ease-out) backwards; }
 .chat-messages-area > :nth-last-child(2) .chat-bubble.is-theirs { transform-origin: left bottom; animation: bubble-in 260ms var(--ease-out) backwards; }
 
