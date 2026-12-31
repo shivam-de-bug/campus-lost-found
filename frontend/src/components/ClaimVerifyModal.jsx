@@ -82,7 +82,7 @@ export default function ClaimVerifyModal({ item, onClose, onSubmitted }) {
         <div className="card-body" style={{ padding: "var(--space-6)" }}>
           <div className="flex justify-between items-center mb-4">
             <h3 id="claim-verify-title" style={{ margin: 0, fontWeight: 800 }}>
-              <i className="fas fa-shield-check" style={{ color: "var(--primary-light)", marginRight: 8 }}></i>
+              <i className="fas fa-shield-halved" style={{ color: "var(--primary-light)", marginRight: 8 }}></i>
               Verify you own this item
             </h3>
             <button onClick={onClose} className="btn-icon" aria-label="Close verification">

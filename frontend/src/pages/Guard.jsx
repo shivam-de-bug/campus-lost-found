@@ -491,7 +491,7 @@ export default function Guard() {
             {/* AI Agent Claim Verifications */}
             <div className="card" style={{ padding: "var(--space-5)" }}>
               <div className="section-header">
-                <i className="fas fa-shield-check" style={{ color: "#0f766e" }}></i>
+                <i className="fas fa-shield-halved" style={{ color: "#0f766e" }}></i>
                 <h3>{t("claimVerifications")} ({claims.length})</h3>
               </div>
               {claims.length === 0 ? (

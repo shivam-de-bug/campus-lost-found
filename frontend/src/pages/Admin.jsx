@@ -7,6 +7,7 @@ import { useToast } from "../components/ToastContext";
 import Sidebar from "../components/Sidebar";
 import CampusChat from "../components/CampusChat";
 import StaffPanel from "../components/StaffPanel";
+import WaitingLongest from "../components/WaitingLongest";
 import ClaimAnswers from "../components/ClaimAnswers";
 import { aiVerdict, isAnswered, itemName } from "../utils/claimStatus";
 import ItemOverviewModal from "../components/ItemOverviewModal";
@@ -583,10 +584,10 @@ export default function Admin() {
                 </h3>
                 <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
                   {[
-                    { title: "Manage Inventory", sub: "Inspect items and update status", icon: "fa-boxes-stacked", target: "items" },
-                    { title: "Verify Claims", sub: "Review AI claims & disputes", icon: "fa-shield-check", target: "disputes" },
-                    { title: "View Trends", sub: "Explore recovery analytics", icon: "fa-chart-line", target: "analytics" },
-                    { title: "Generate Report", sub: "Export CSV summaries", icon: "fa-file-invoice", target: "reports" },
+                    { title: "Manage Inventory", icon: "fa-boxes-stacked", target: "items" },
+                    { title: "Verify Claims", icon: "fa-shield-halved", target: "disputes" },
+                    { title: "View Trends", icon: "fa-chart-line", target: "analytics" },
+                    { title: "Generate Report", icon: "fa-file-invoice", target: "reports" },
                   ].map((qa, idx) => (
                     <button
                       key={idx}
@@ -602,10 +603,7 @@ export default function Admin() {
                         <div style={{ width: 38, height: 38, borderRadius: 10, background: "#f0fdfa", color: "#0f766e", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                           <i className={`fas ${qa.icon}`}></i>
                         </div>
-                        <div>
-                          <div style={{ fontWeight: 700, fontSize: "0.86rem", color: "var(--text-primary)" }}>{qa.title}</div>
-                          <div style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>{qa.sub}</div>
-                        </div>
+                        <span style={{ fontWeight: 700, fontSize: "0.86rem", color: "var(--text-primary)" }}>{qa.title}</span>
                       </div>
                       <i className="fas fa-arrow-right" style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}></i>
                     </button>
@@ -1202,21 +1200,7 @@ export default function Admin() {
                   </div>
                 </div>
 
-              {analyticsData?.suggestions?.length > 0 && (
-                <div className="card" style={{ padding: "var(--space-5)", borderLeft: "4px solid #0f766e" }}>
-                  <h3 style={{ margin: "0 0 10px", fontSize: "0.95rem" }}>
-                    <i className="fas fa-bolt" style={{ color: "#0f766e", marginRight: 8 }}></i>
-                    Key Trends &amp; Recommendations
-                  </h3>
-                  <div className="space-y-2">
-                    {analyticsData.suggestions.map((s, idx) => (
-                      <div key={idx} style={{ padding: "10px 12px", borderRadius: 10, background: "var(--bg-surface)", border: "1px solid var(--border-subtle)", fontSize: "0.82rem", color: "var(--text-secondary)" }}>
-                        {s}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+              <WaitingLongest items={items} onOpen={setDetailItem} />
               </div>
             </div>
           )}

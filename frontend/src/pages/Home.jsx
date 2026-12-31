@@ -723,7 +723,7 @@ export default function Home() {
                       </div>
                       {item.reported_by !== currentUser.email && item.status !== "claimed" && (
                         <button onClick={() => setVerifyItem(item)} className="btn-primary" style={{ fontSize: "0.75rem", padding: "6px 10px" }}>
-                          <i className="fas fa-shield-check"></i> Claim &amp; Verify
+                          <i className="fas fa-shield-halved"></i> Claim &amp; Verify
                         </button>
                       )}
                     </div>

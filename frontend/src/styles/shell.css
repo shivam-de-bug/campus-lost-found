@@ -99,3 +99,18 @@
 .claim-answers li + li { margin-top: 8px; }
 .claim-answers strong { display: block; font-weight: 600; color: #0f172a; overflow-wrap: anywhere; }
 .claim-answers .claim-expected { display: block; color: #0f766e; overflow-wrap: anywhere; }
+
+/* Trends: unclaimed items waiting longest */
+.waiting-list { margin: 0; padding: 0; list-style: none; }
+.waiting-list li + li { border-top: 1px solid #e9edf0; }
+.waiting-list button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 0; border: none; background: none; text-align: left; font-size: 0.8125rem; line-height: 1.45; cursor: pointer; }
+.waiting-list button:hover .waiting-item strong { color: #0f766e; }
+.waiting-list img { flex-shrink: 0; width: 38px; height: 38px; border-radius: 8px; object-fit: cover; }
+.waiting-item { flex: 1; min-width: 0; }
+.waiting-item strong, .waiting-item span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.waiting-list strong { font-weight: 600; color: #0f172a; }
+.waiting-list span span { font-size: 0.75rem; color: #5f6b7a; }
+.waiting-item strong::first-letter { text-transform: uppercase; }
+.waiting-time { flex-shrink: 0; text-align: right; }
+.waiting-time strong, .waiting-time span { display: block; }
+.waiting-list .waiting-time span { color: #b91c1c; }
