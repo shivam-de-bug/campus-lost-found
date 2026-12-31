@@ -786,6 +786,8 @@ select {
   border-color: var(--primary);
   background: var(--primary-subtle);
 }
+.space-y-1 > * + * { margin-top: var(--space-1); }
+.space-y-2 > * + * { margin-top: var(--space-2); }
 .space-y-3 > * + * { margin-top: var(--space-3); }
 .space-y-4 > * + * { margin-top: var(--space-4); }
 .space-y-5 > * + * { margin-top: var(--space-5); }
