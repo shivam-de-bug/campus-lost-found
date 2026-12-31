@@ -186,7 +186,7 @@ export default function ClaimVerifyModal({ item, onClose, onSubmitted }) {
                 </p>
               </div>
 
-              {verified && item.filename && (
+              {result.auto_approved && item.filename && (
                 <div style={{ padding: 12, borderRadius: 12, border: "1px solid var(--border)", background: "#f8fafc" }}>
                   <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "#0f172a", marginBottom: 8 }}>
                     Check the photo matches your item:

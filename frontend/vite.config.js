@@ -22,6 +22,10 @@ export default defineConfig({
         target: 'http://127.0.0.1:7860',
         changeOrigin: true,
       },
+      '/lost_items': {
+        target: 'http://127.0.0.1:7860',
+        changeOrigin: true,
+      },
       '/found_items': {
         target: 'http://127.0.0.1:7860',
         changeOrigin: true,

@@ -1,7 +1,7 @@
 from fastapi import FastAPI, UploadFile, File, Form, Depends, HTTPException, Header, Request
 from typing import Optional, List
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import HTMLResponse, JSONResponse, Response, RedirectResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, RedirectResponse, StreamingResponse
 import asyncio
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
@@ -28,6 +28,7 @@ from vlm_service import VLMService
 from notifications import NotificationService
 from telegram_bot import TelegramBotHandler
 from analytics import compute_analytics
+import photos
 
 app = FastAPI(title="404 Found - Smart Campus Lost & Found API")
 
@@ -74,15 +75,18 @@ tg_handler = TelegramBotHandler(db, matcher, vlm, privacy, notifier, BASE_DIR)
 
 # Mount Static Directories
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
-app.mount("/found_items", StaticFiles(directory=FOUND_DIR), name="found_items")
-app.mount("/lost_items", StaticFiles(directory=LOST_DIR), name="lost_items")
+# /found_items and /lost_items are routes further down, not mounts: they check who is asking.
 app.mount("/registry_items", StaticFiles(directory=REGISTRY_DIR), name="registry_items")
 app.mount("/chat_media", StaticFiles(directory=CHAT_MEDIA_DIR), name="chat_media")
 app.mount("/assets", StaticFiles(directory=DIST_ASSETS_DIR), name="assets")
 
 # JWT security setup
 security = HTTPBearer()
-SECRET_KEY = os.environ.get("JWT_SECRET_KEY", "campus-lost-found-secret-key-12345")
+SECRET_KEY = os.environ.get("JWT_SECRET_KEY", "").strip()
+if not SECRET_KEY:
+    # Never fall back to a key that is in the repository: anyone could sign themselves in as a guard.
+    SECRET_KEY = os.urandom(32).hex()
+    print("SECURITY: JWT_SECRET_KEY is not set. Using a temporary key, so everyone is signed out on restart.")
 ALLOWED_EMAIL_DOMAIN = os.environ.get("ALLOWED_EMAIL_DOMAIN", "iiitd.ac.in").strip().lower()
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
 GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
@@ -171,6 +175,40 @@ def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(securit
     if not payload:
         raise HTTPException(status_code=401, detail="Session expired or invalid token")
     return payload
+
+
+def optional_user(authorization: Optional[str]) -> dict | None:
+    if authorization and authorization.startswith("Bearer "):
+        return verify_token(authorization.split(" ", 1)[1])
+    return None
+
+
+# ======================================================================
+# Item photos: originals only through a signed link, a blurred copy otherwise
+# ======================================================================
+def _serve_photo(directory: str, folder: str, filename: str, expires, sig):
+    path = photos.safe_file(directory, filename)
+    if not path:
+        raise HTTPException(status_code=404, detail="Photo not found")
+    if photos.is_valid(SECRET_KEY, folder, filename, expires, sig):
+        return FileResponse(path, headers={"Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff"})
+    # Tip proofs, search uploads and other working files have no public version at all.
+    if folder == "lost_items" and not filename.startswith(photos.LOST_REPORT_PREFIXES):
+        raise HTTPException(status_code=404, detail="Photo not found")
+    blurred = photos.blurred_copy(path)
+    if blurred is None:
+        raise HTTPException(status_code=404, detail="Photo not found")
+    return Response(blurred, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=3600"})
+
+
+@app.get("/found_items/{filename}")
+def found_photo(filename: str, expires: Optional[str] = None, sig: Optional[str] = None):
+    return _serve_photo(FOUND_DIR, "found_items", filename, expires, sig)
+
+
+@app.get("/lost_items/{filename}")
+def lost_photo(filename: str, expires: Optional[str] = None, sig: Optional[str] = None):
+    return _serve_photo(LOST_DIR, "lost_items", filename, expires, sig)
 
 
 # Pydantic models
@@ -295,7 +333,7 @@ def register(req: RegisterRequest):
         "email": email,
         "password_hash": pw_hash,
         "salt": salt,
-        "role": req.role.strip() if req.role in ["student", "guard", "admin"] else "student",
+        "role": "student",  # never taken from the request: guards and admins see private photos and details
         "roll_number": req.roll_number.strip() if req.roll_number else "N/A",
         "created_at": int(time.time()),
     }
@@ -846,7 +884,8 @@ async def search_lost(
                 top_n=5,
             )
 
-        return {"matches": candidates[:5], "reranked": reranked}
+        matches = [{**c, "photo_links": photos.links_for(SECRET_KEY, c, user_payload)} for c in candidates[:5]]
+        return {"matches": matches, "reranked": reranked}
     except Exception as e:
         print(f"CRITICAL ERROR in search_lost: {str(e)}")
         import traceback
@@ -856,14 +895,9 @@ async def search_lost(
 
 @app.get("/all-found")
 def all_found(authorization: str = Header(None)):
-    is_privileged = False
-    user_email = ""
-    if authorization and authorization.startswith("Bearer "):
-        payload = verify_token(authorization.split(" ")[1])
-        if payload:
-            user_email = (payload.get("email") or "").strip().lower()
-            if payload.get("role") in ["admin", "guard"]:
-                is_privileged = True
+    viewer = optional_user(authorization)
+    user_email = ((viewer or {}).get("email") or "").strip().lower()
+    is_privileged = bool(viewer) and viewer.get("role") in ("admin", "guard")
 
     raw_items = matcher.metadata
     if not is_privileged:
@@ -883,6 +917,7 @@ def all_found(authorization: str = Header(None)):
         if not is_privileged:
             copy_item.pop("hidden_detail", None)
         copy_item["has_hidden_detail"] = has_hidden
+        copy_item["photo_links"] = photos.links_for(SECRET_KEY, item, viewer)
         safe_items.append(copy_item)
 
     return JSONResponse({"items": safe_items, "total": len(safe_items)})
@@ -951,7 +986,10 @@ def submit_claim_answers(claim_id: int, req: ClaimSubmitRequest, user: dict = De
             found_filename=claim["item_filename"],
         )
 
-    return {"claim_id": claim_id, "auto_approved": auto_approved, **eval_res}
+    # An approved claimant may check the photo against their item.
+    names = photos.photo_names(item)[:1] if auto_approved else []
+    photo_links = {name: photos.signed_path(SECRET_KEY, name) for name in names}
+    return {"claim_id": claim_id, "auto_approved": auto_approved, "photo_links": photo_links, **eval_res}
 
 
 @app.get("/api/claims")
@@ -1328,6 +1366,9 @@ async def create_lost_tip(
 @app.get("/api/lost-tips")
 def list_lost_tips(user: dict = Depends(get_current_user)):
     tips = db.get_lost_tips_for_user(user["email"])
+    for tip in tips:
+        proof = tip.get("proof_filename")
+        tip["photo_links"] = {proof: photos.signed_path(SECRET_KEY, proof)} if proof else {}
     return {"tips": tips}
 
 
@@ -1498,7 +1539,7 @@ def translate_texts(req: TranslateRequest, user: dict = Depends(get_current_user
 # Serve single page React app for all other routes (SPA routing support)
 @app.get("/{catchall:path}", response_class=HTMLResponse)
 def serve_spa(catchall: str):
-    if catchall.startswith("api/") or catchall.startswith("found_items/") or catchall.startswith("registry_items/") or catchall.startswith("chat_media/") or catchall.startswith("static/") or catchall.startswith("assets/"):
+    if catchall.startswith("api/") or catchall.startswith("found_items/") or catchall.startswith("lost_items/") or catchall.startswith("registry_items/") or catchall.startswith("chat_media/") or catchall.startswith("static/") or catchall.startswith("assets/"):
         return JSONResponse(status_code=404, content={"detail": "Not found"})
 
     dist_index = os.path.join(FRONTEND_DIR, "dist", "index.html")

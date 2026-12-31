@@ -644,7 +644,7 @@ export default function Home() {
                             </div>
                             {tip.proof_filename && (
                               <img
-                                src={`${API.baseURL}/lost_items/${tip.proof_filename}`}
+                                src={API.getImageUrl(tip.proof_filename)}
                                 alt="Proof"
                                 style={{ width: 64, height: 64, objectFit: "cover", borderRadius: 8, border: "1px solid #e2e8f0" }}
                               />

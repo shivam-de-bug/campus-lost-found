@@ -1,6 +1,16 @@
 // API Client for 404 Found Backend
 // Configure the backend URL - adjust based on your deployment
 
+// Signed links to original photos, keyed by filename. The server only sends them for photos this
+// user may see; for anything else the plain URL is used and the server returns a blurred copy.
+const photoLinks = new Map();
+
+const rememberPhotoLinks = (records) => {
+  (records || []).forEach((record) => {
+    Object.entries(record?.photo_links || {}).forEach(([name, path]) => photoLinks.set(name, path));
+  });
+};
+
 const API = {
   // Use the current domain if deployed together, otherwise specify backend URL
   baseURL: import.meta.env.VITE_API_URL || window.location.origin,
@@ -96,6 +106,7 @@ const API = {
 
 
   logout() {
+    photoLinks.clear();
     localStorage.removeItem("token");
     localStorage.removeItem("user");
   },
@@ -115,7 +126,9 @@ const API = {
         headers: this.getHeaders()
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      return await response.json();
+      const data = await response.json();
+      rememberPhotoLinks(data.items);
+      return data;
     } catch (error) {
       console.error("Error fetching found items:", error);
       return { items: [], total: 0 };
@@ -179,7 +192,9 @@ const API = {
         const err = await response.json();
         throw new Error(err.detail || `HTTP ${response.status}`);
       }
-      return await response.json();
+      const data = await response.json();
+      rememberPhotoLinks(data.matches);
+      return data;
     } catch (error) {
       console.error("Error searching lost items:", error);
       throw error;
@@ -247,7 +262,10 @@ const API = {
     if (!filename || filename === "text_only" || filename.startsWith("text_")) {
       return "/placeholder.svg";
     }
-    if (filename.startsWith("lost_")) {
+    if (photoLinks.has(filename)) {
+      return `${this.baseURL}${photoLinks.get(filename)}`;
+    }
+    if (/^(lost_|tg_lost_|tip_)/.test(filename)) {
       return `${this.baseURL}/lost_items/${filename}`;
     }
     return `${this.baseURL}/found_items/${filename}`;
@@ -327,7 +345,9 @@ const API = {
       const err = await response.json();
       throw new Error(err.detail || "Failed to submit claim answers");
     }
-    return await response.json();
+    const data = await response.json();
+    rememberPhotoLinks([data]);
+    return data;
   },
 
   async getClaims() {
@@ -541,7 +561,9 @@ const API = {
       headers: this.getHeaders(),
     });
     if (!response.ok) return { tips: [] };
-    return await response.json();
+    const data = await response.json();
+    rememberPhotoLinks(data.tips);
+    return data;
   },
 
   async decideLostTip(tipId, decision) {
