@@ -104,7 +104,7 @@ export default function ItemOverviewModal({
               borderRadius: 8,
               border: "1px solid #e2e8f0",
               background: "#ffffff",
-              color: "#64748b",
+              color: "#5f6b7a",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -156,7 +156,7 @@ export default function ItemOverviewModal({
                   {item.item_name || description}
                 </div>
                 {(isAdminOrGuard || isOwner) && (
-                  <div style={{ fontSize: "0.76rem", color: "#64748b", fontFamily: "monospace", marginTop: 2 }}>
+                  <div style={{ fontSize: "0.76rem", color: "#5f6b7a", fontFamily: "monospace", marginTop: 2 }}>
                     REF-{shortRef}
                   </div>
                 )}
@@ -200,17 +200,17 @@ export default function ItemOverviewModal({
             }}
           >
             <div style={{ paddingRight: 10, borderRight: "1px solid #e2e8f0" }}>
-              <div style={{ fontSize: "0.72rem", color: "#64748b", marginBottom: 3 }}>Last Updated</div>
+              <div style={{ fontSize: "0.72rem", color: "#5f6b7a", marginBottom: 3 }}>Last Updated</div>
               <div style={{ fontSize: "0.8rem", fontWeight: 600, color: "#0f172a" }}>{formattedDate}</div>
             </div>
             <div style={{ padding: "0 10px", borderRight: "1px solid #e2e8f0" }}>
-              <div style={{ fontSize: "0.72rem", color: "#64748b", marginBottom: 3 }}>Category</div>
+              <div style={{ fontSize: "0.72rem", color: "#5f6b7a", marginBottom: 3 }}>Category</div>
               <div style={{ fontSize: "0.8rem", fontWeight: 600, color: "#0f172a" }}>
                 {item.category || "Others"}
               </div>
             </div>
             <div style={{ paddingLeft: 10 }}>
-              <div style={{ fontSize: "0.72rem", color: "#64748b", marginBottom: 3 }}>Location</div>
+              <div style={{ fontSize: "0.72rem", color: "#5f6b7a", marginBottom: 3 }}>Location</div>
               <div className="truncate" style={{ fontSize: "0.8rem", fontWeight: 600, color: "#0f172a" }}>
                 {item.location || "Campus"}
               </div>
@@ -316,7 +316,7 @@ export default function ItemOverviewModal({
               <div className="space-y-1.5" style={{ fontSize: "0.8rem" }}>
                 {item.time_window && (
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <span style={{ color: "#64748b", display: "flex", alignItems: "center", gap: 8 }}>
+                    <span style={{ color: "#5f6b7a", display: "flex", alignItems: "center", gap: 8 }}>
                       <i className="fas fa-clock" style={{ width: 14, textAlign: "center" }}></i>
                       Time Window
                     </span>
@@ -327,7 +327,7 @@ export default function ItemOverviewModal({
                 {isAdminOrGuard && (
                   <>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-                      <span style={{ color: "#64748b", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+                      <span style={{ color: "#5f6b7a", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
                         <i className="fas fa-user" style={{ width: 14, textAlign: "center" }}></i>
                         Reported By
                       </span>
@@ -336,7 +336,7 @@ export default function ItemOverviewModal({
                       </strong>
                     </div>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-                      <span style={{ color: "#64748b", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+                      <span style={{ color: "#5f6b7a", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
                         <i className="fas fa-phone" style={{ width: 14, textAlign: "center" }}></i>
                         Contact
                       </span>

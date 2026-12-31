@@ -333,7 +333,7 @@ export default function CampusChat({ portalRole = "" }) {
                       </div>
                       <div style={{ minWidth: 0, flex: 1 }}>
                         <div className="truncate" style={{ fontWeight: 700, fontSize: "0.84rem", color: "#111b21" }}>{u.name || u.email}</div>
-                        <div className="truncate" style={{ fontSize: "0.72rem", color: "#667781" }}>
+                        <div className="truncate" style={{ fontSize: "0.72rem", color: "#54656f" }}>
                           {u.email} · {u.role}
                         </div>
                       </div>
@@ -381,7 +381,7 @@ export default function CampusChat({ portalRole = "" }) {
                           </span>
                         )}
                       </div>
-                      <p style={{ fontSize: "0.76rem", color: "#667781", margin: "2px 0 0" }} className="truncate">{t.last_msg}</p>
+                      <p style={{ fontSize: "0.76rem", color: "#54656f", margin: "2px 0 0" }} className="truncate">{t.last_msg}</p>
                     </div>
                   </div>
                 );
@@ -402,7 +402,7 @@ export default function CampusChat({ portalRole = "" }) {
               padding: 32,
               background: "#f8fafc",
               textAlign: "center",
-              color: "#64748b",
+              color: "#5f6b7a",
             }}>
               <div style={{
                 width: 64,
@@ -544,7 +544,7 @@ export default function CampusChat({ portalRole = "" }) {
                             background: isMine ? "rgba(217, 253, 211, 0.9)" : "rgba(255, 255, 255, 0.9)",
                             border: "none",
                             borderRadius: 999,
-                            color: "#667781",
+                            color: "#54656f",
                             cursor: "pointer",
                             padding: "2px 4px",
                             fontSize: "0.68rem",
@@ -611,11 +611,11 @@ export default function CampusChat({ portalRole = "" }) {
                       {/* Message Content + Inline Meta (WhatsApp style) */}
                       {m.is_deleted ? (
                         <div style={{ display: "inline-flex", flexWrap: "wrap", alignItems: "flex-end", gap: 8 }}>
-                          <span style={{ fontSize: "0.82rem", fontStyle: "italic", color: "#667781" }}>
+                          <span style={{ fontSize: "0.82rem", fontStyle: "italic", color: "#54656f" }}>
                             <i className="fas fa-ban mr-1" style={{ fontSize: "0.72rem" }}></i>
                             This message was deleted
                           </span>
-                          <span style={{ fontSize: "0.62rem", color: "#667781", whiteSpace: "nowrap", marginLeft: "auto" }}>
+                          <span style={{ fontSize: "0.62rem", color: "#54656f", whiteSpace: "nowrap", marginLeft: "auto" }}>
                             {new Date(m.created_at * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                           </span>
                         </div>
@@ -649,7 +649,7 @@ export default function CampusChat({ portalRole = "" }) {
                             )}
                             <span style={{
                               fontSize: "0.62rem",
-                              color: "#667781",
+                              color: "#54656f",
                               display: "inline-flex",
                               alignItems: "center",
                               gap: 4,
@@ -713,7 +713,7 @@ export default function CampusChat({ portalRole = "" }) {
                 <img src={attachedPreview} alt="Preview" style={{ width: 44, height: 44, borderRadius: 8, objectFit: "cover" }} />
                 <div>
                   <div style={{ fontSize: "0.76rem", fontWeight: 600, color: "#111b21" }}>Photo ready to send</div>
-                  <div style={{ fontSize: "0.68rem", color: "#667781" }}>Add a caption below or hit send</div>
+                  <div style={{ fontSize: "0.68rem", color: "#54656f" }}>Add a caption below or hit send</div>
                 </div>
               </div>
               <button

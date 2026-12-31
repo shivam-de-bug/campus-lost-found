@@ -158,13 +158,13 @@ export default function Profile() {
         {/* Activity Stats */}
         <div className="grid gap-3 mb-3" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
           <div className="card" style={{ borderRadius: 14, padding: "12px 14px" }}>
-            <div style={{ fontSize: "0.7rem", fontWeight: 600, color: "#64748b" }}>My Reports</div>
+            <div style={{ fontSize: "0.7rem", fontWeight: 600, color: "#5f6b7a" }}>My Reports</div>
             <div style={{ fontSize: "1.35rem", fontWeight: 800, color: "#0f172a", marginTop: 2 }}>
               {loading ? "—" : stats.reports}
             </div>
           </div>
           <div className="card" style={{ borderRadius: 14, padding: "12px 14px" }}>
-            <div style={{ fontSize: "0.7rem", fontWeight: 600, color: "#64748b" }}>QR Tags</div>
+            <div style={{ fontSize: "0.7rem", fontWeight: 600, color: "#5f6b7a" }}>QR Tags</div>
             <div style={{ fontSize: "1.35rem", fontWeight: 800, color: "#0f766e", marginTop: 2 }}>
               {loading ? "—" : stats.qrTags}
             </div>
@@ -174,7 +174,7 @@ export default function Profile() {
             onClick={() => navigate("/notifications")}
             style={{ borderRadius: 14, padding: "12px 14px", cursor: "pointer" }}
           >
-            <div style={{ fontSize: "0.7rem", fontWeight: 600, color: "#64748b" }}>Alerts</div>
+            <div style={{ fontSize: "0.7rem", fontWeight: 600, color: "#5f6b7a" }}>Alerts</div>
             <div style={{ fontSize: "1.35rem", fontWeight: 800, color: stats.unreadAlerts > 0 ? "#dc2626" : "#0f172a", marginTop: 2 }}>
               {loading ? "—" : stats.unreadAlerts}
             </div>
@@ -196,7 +196,7 @@ export default function Profile() {
               <span>
                 <i className="fas fa-bell mr-2" style={{ color: "#0f766e" }}></i>View Notifications
               </span>
-              <i className="fas fa-chevron-right" style={{ fontSize: "0.75rem", color: "#94a3b8" }}></i>
+              <i className="fas fa-chevron-right" style={{ fontSize: "0.75rem", color: "#5f6b7a" }}></i>
             </button>
 
             <button
@@ -208,7 +208,7 @@ export default function Profile() {
               <span>
                 <i className="fas fa-compass mr-2" style={{ color: "#0f766e" }}></i>Open Main Dashboard
               </span>
-              <i className="fas fa-chevron-right" style={{ fontSize: "0.75rem", color: "#94a3b8" }}></i>
+              <i className="fas fa-chevron-right" style={{ fontSize: "0.75rem", color: "#5f6b7a" }}></i>
             </button>
 
             <button

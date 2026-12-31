@@ -799,7 +799,7 @@ export default function Home() {
                               <p style={{ fontSize: "0.8rem", color: "#334155", margin: "4px 0 6px" }}>
                                 {tip.note}
                               </p>
-                              <div style={{ fontSize: "0.7rem", color: "#64748b" }}>
+                              <div style={{ fontSize: "0.7rem", color: "#5f6b7a" }}>
                                 Item Ref: {tip.lost_filename}
                               </div>
                             </div>
@@ -1447,7 +1447,7 @@ export default function Home() {
               <button
                 type="button"
                 onClick={() => setFoundTipTarget(null)}
-                style={{ background: "none", border: "none", fontSize: "1rem", color: "#64748b", cursor: "pointer" }}
+                style={{ background: "none", border: "none", fontSize: "1rem", color: "#5f6b7a", cursor: "pointer" }}
               >
                 <i className="fas fa-times"></i>
               </button>

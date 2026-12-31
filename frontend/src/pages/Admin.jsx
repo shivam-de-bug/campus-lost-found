@@ -64,7 +64,7 @@ export default function Admin() {
       const cat = (it.category || "Others").trim();
       counts[cat] = (counts[cat] || 0) + 1;
     });
-    const colors = ["#0f766e", "#14b8a6", "#0d9488", "#2dd4bf", "#64748b", "#94a3b8"];
+    const colors = ["#0f766e", "#14b8a6", "#0d9488", "#2dd4bf", "#5f6b7a", "#94a3b8"];
     const total = items.length || 1;
     let offset = 0;
     return Object.entries(counts)
@@ -496,7 +496,7 @@ export default function Admin() {
                           return (
                             <g key={idx}>
                               <line x1={padX} y1={y} x2={w - padX} y2={y} stroke="#e2e8f0" strokeDasharray="3 3" />
-                              <text x={4} y={y + 4} fontSize="10" fill="#94a3b8">{Math.round(t * maxVal)}</text>
+                              <text x={4} y={y + 4} fontSize="10" fill="#5f6b7a">{Math.round(t * maxVal)}</text>
                             </g>
                           );
                         })}
@@ -511,7 +511,7 @@ export default function Admin() {
                             <g key={i}>
                               <circle cx={cx} cy={cyRep} r="3.5" fill="#ffffff" stroke="#0f766e" strokeWidth="2" />
                               <circle cx={cx} cy={cyRec} r="3.2" fill="#ffffff" stroke="#2dd4bf" strokeWidth="2" />
-                              <text x={cx} y={h + 8} textAnchor="middle" fontSize="10" fill="#64748b">{d.label}</text>
+                              <text x={cx} y={h + 8} textAnchor="middle" fontSize="10" fill="#5f6b7a">{d.label}</text>
                             </g>
                           );
                         })}
@@ -1117,7 +1117,7 @@ export default function Admin() {
                           return (
                             <g key={idx}>
                               <line x1={padX} y1={y} x2={w - padX} y2={y} stroke="#e2e8f0" strokeDasharray="3 3" />
-                              <text x={4} y={y + 4} fontSize="10" fill="#94a3b8">{Math.round(t * maxVal)}</text>
+                              <text x={4} y={y + 4} fontSize="10" fill="#5f6b7a">{Math.round(t * maxVal)}</text>
                             </g>
                           );
                         })}
@@ -1132,7 +1132,7 @@ export default function Admin() {
                             <g key={i}>
                               <circle cx={cx} cy={cyRep} r="3.5" fill="#ffffff" stroke="#0f766e" strokeWidth="2" />
                               <circle cx={cx} cy={cyRec} r="3.2" fill="#ffffff" stroke="#2dd4bf" strokeWidth="2" />
-                              <text x={cx} y={h + 8} textAnchor="middle" fontSize="10" fill="#64748b">{d.label}</text>
+                              <text x={cx} y={h + 8} textAnchor="middle" fontSize="10" fill="#5f6b7a">{d.label}</text>
                             </g>
                           );
                         })}

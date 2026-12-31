@@ -735,7 +735,7 @@ export default function RegistryPanel() {
                 </div>
                 <div>
                   <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 800, color: "#0f172a" }}>Scan QR Tag</h3>
-                  <p style={{ margin: "2px 0 0", fontSize: "0.75rem", color: "#64748b" }}>Align the QR sticker inside the frame</p>
+                  <p style={{ margin: "2px 0 0", fontSize: "0.75rem", color: "#5f6b7a" }}>Align the QR sticker inside the frame</p>
                 </div>
               </div>
               <button
@@ -747,7 +747,7 @@ export default function RegistryPanel() {
                   borderRadius: 8,
                   border: "1px solid #e2e8f0",
                   background: "#ffffff",
-                  color: "#64748b",
+                  color: "#5f6b7a",
                   cursor: "pointer",
                   display: "flex",
                   alignItems: "center",
@@ -986,7 +986,7 @@ export default function RegistryPanel() {
                     <i className="fas fa-ruler-combined" style={{ color: "#0f766e", fontSize: "0.75rem" }}></i>
                     {stickerMm} × {lockAspect ? stickerMm : stickerHeightMm} mm
                   </span>
-                  <div style={{ fontSize: "0.7rem", color: "#64748b", marginTop: 6 }}>
+                  <div style={{ fontSize: "0.7rem", color: "#5f6b7a", marginTop: 6 }}>
                     Actual print size ({(stickerMm / 10).toFixed(1)} × {((lockAspect ? stickerMm : stickerHeightMm) / 10).toFixed(1)} cm)
                   </div>
                 </div>
@@ -1018,7 +1018,7 @@ export default function RegistryPanel() {
                         <h3 style={{ margin: 0, fontSize: "1.15rem", fontWeight: 800, color: "#0f172a" }}>
                           Download QR Sticker
                         </h3>
-                        <p style={{ margin: "2px 0 0", fontSize: "0.78rem", color: "#64748b" }}>
+                        <p style={{ margin: "2px 0 0", fontSize: "0.78rem", color: "#5f6b7a" }}>
                           Customize your sticker before downloading or printing.
                         </p>
                       </div>
@@ -1032,7 +1032,7 @@ export default function RegistryPanel() {
                         borderRadius: 8,
                         border: "1px solid #e2e8f0",
                         background: "#ffffff",
-                        color: "#64748b",
+                        color: "#5f6b7a",
                         cursor: "pointer",
                         display: "flex",
                         alignItems: "center",
@@ -1098,9 +1098,9 @@ export default function RegistryPanel() {
                                 <i className="fas fa-check"></i>
                               </span>
                             )}
-                            <i className={`fas ${preset.icon}`} style={{ color: active ? "#0f766e" : "#64748b", fontSize: "0.95rem", marginBottom: 2 }}></i>
+                            <i className={`fas ${preset.icon}`} style={{ color: active ? "#0f766e" : "#5f6b7a", fontSize: "0.95rem", marginBottom: 2 }}></i>
                             <span style={{ fontSize: "0.82rem", fontWeight: 700 }}>{preset.label}</span>
-                            <span style={{ fontSize: "0.68rem", color: "#64748b" }}>{preset.sub}</span>
+                            <span style={{ fontSize: "0.68rem", color: "#5f6b7a" }}>{preset.sub}</span>
                           </button>
                         );
                       })}
@@ -1115,7 +1115,7 @@ export default function RegistryPanel() {
                     </div>
                     <div style={{ display: "flex", alignItems: "flex-end", gap: 10 }}>
                       <div style={{ flex: 1 }}>
-                        <label style={{ display: "block", fontSize: "0.7rem", color: "#64748b", marginBottom: 4 }}>
+                        <label style={{ display: "block", fontSize: "0.7rem", color: "#5f6b7a", marginBottom: 4 }}>
                           Width (mm)
                         </label>
                         <input
@@ -1142,7 +1142,7 @@ export default function RegistryPanel() {
                           borderRadius: 10,
                           border: "none",
                           background: lockAspect ? "#ccfbf1" : "#f1f5f9",
-                          color: lockAspect ? "#0f766e" : "#64748b",
+                          color: lockAspect ? "#0f766e" : "#5f6b7a",
                           cursor: "pointer",
                           display: "flex",
                           alignItems: "center",
@@ -1154,7 +1154,7 @@ export default function RegistryPanel() {
                       </button>
 
                       <div style={{ flex: 1 }}>
-                        <label style={{ display: "block", fontSize: "0.7rem", color: "#64748b", marginBottom: 4 }}>
+                        <label style={{ display: "block", fontSize: "0.7rem", color: "#5f6b7a", marginBottom: 4 }}>
                           Height (mm)
                         </label>
                         <input
@@ -1185,7 +1185,7 @@ export default function RegistryPanel() {
                         <div style={{ fontSize: "0.84rem", fontWeight: 700, color: "#0f172a" }}>
                           Include Sticker Label
                         </div>
-                        <div style={{ fontSize: "0.72rem", color: "#64748b" }}>
+                        <div style={{ fontSize: "0.72rem", color: "#5f6b7a" }}>
                           Show item name below the QR code.
                         </div>
                       </div>
@@ -1237,7 +1237,7 @@ export default function RegistryPanel() {
                     flexWrap: "wrap",
                   }}
                 >
-                  <span style={{ fontSize: "0.72rem", color: "#64748b", display: "flex", alignItems: "center", gap: 6 }}>
+                  <span style={{ fontSize: "0.72rem", color: "#5f6b7a", display: "flex", alignItems: "center", gap: 6 }}>
                     <i className="fas fa-info-circle"></i>
                     High-resolution PNG · Print-ready
                   </span>

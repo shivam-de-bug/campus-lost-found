@@ -112,7 +112,7 @@ export default function Notifications() {
             <i className="fas fa-bell mr-2" style={{ color: "#0f766e" }}></i>
             Notifications
           </h1>
-          <p style={{ margin: "2px 0 0", fontSize: "0.8rem", color: "#64748b" }}>
+          <p style={{ margin: "2px 0 0", fontSize: "0.8rem", color: "#5f6b7a" }}>
             Proactive AI matches, found tips, and claim updates.
           </p>
         </div>
@@ -187,11 +187,11 @@ export default function Notifications() {
 
         {/* Notifications List */}
         {loading ? (
-          <div className="card" style={{ borderRadius: 14, padding: 24, textAlign: "center", color: "#64748b", fontSize: "0.84rem" }}>
+          <div className="card" style={{ borderRadius: 14, padding: 24, textAlign: "center", color: "#5f6b7a", fontSize: "0.84rem" }}>
             Loading notifications...
           </div>
         ) : visible.length === 0 ? (
-          <div className="card" style={{ borderRadius: 14, padding: "28px 16px", textAlign: "center", color: "#64748b" }}>
+          <div className="card" style={{ borderRadius: 14, padding: "28px 16px", textAlign: "center", color: "#5f6b7a" }}>
             <i className="fas fa-bell-slash" style={{ fontSize: "1.5rem", color: "#cbd5e1", marginBottom: 8 }}></i>
             <p style={{ margin: "0 0 4px", fontSize: "0.85rem", fontWeight: 600 }}>No notifications here yet.</p>
             <p style={{ margin: "0 0 12px", fontSize: "0.8rem" }}>Alerts appear here when a matching item is found or a handover needs your action.</p>
@@ -226,7 +226,7 @@ export default function Notifications() {
                     )}
                     <span>{n.title}</span>
                   </span>
-                  <span style={{ fontSize: "0.68rem", color: "#64748b", flexShrink: 0, marginTop: 2 }}>
+                  <span style={{ fontSize: "0.68rem", color: "#5f6b7a", flexShrink: 0, marginTop: 2 }}>
                     {n.created_at ? new Date(n.created_at * 1000).toLocaleDateString() : ""}
                   </span>
                 </div>
