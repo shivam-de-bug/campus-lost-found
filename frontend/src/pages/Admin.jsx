@@ -40,6 +40,7 @@ export default function Admin() {
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedDispute, setSelectedDispute] = useState(null);
+  const [archivedItems, setArchivedItems] = useState([]);
   const [disputeTab, setDisputeTab] = useState("all");
   const [inspectorCase, setInspectorCase] = useState(null);
   const [detailItem, setDetailItem] = useState(null);
@@ -122,7 +123,10 @@ export default function Admin() {
 
   const handleDownloadSystemReport = (title) => {
     const kind = (title || "").toLowerCase();
-    const baseFiltered = items.filter((i) =>
+    // Erased items live on only as text records, and only these reports use them.
+    const known = new Set(items.map((i) => i.filename));
+    const erasedItems = archivedItems.filter((i) => !known.has(i.filename)).map((i) => ({ ...i, status: "claimed" }));
+    const baseFiltered = [...items, ...erasedItems].filter((i) =>
       (reportCat === "All" || (i.category || "Others") === reportCat) &&
       (reportLoc === "All" || (i.location || "").toLowerCase() === reportLoc.toLowerCase())
     );
@@ -268,6 +272,10 @@ export default function Admin() {
         const claimsRes = await API.getClaims();
         setClaims(claimsRes.claims || []);
       } catch (err) { console.error("Could not load claims:", err); }
+      try {
+        const archiveRes = await API.getItemArchive();
+        setArchivedItems(archiveRes.items || []);
+      } catch (err) { console.error("Could not load the archive of erased items:", err); }
       try {
         const analyticsRes = await API.getAnalytics();
         setAnalyticsData(analyticsRes);
@@ -608,7 +616,7 @@ export default function Admin() {
                   <i className="fas fa-triangle-exclamation mr-2"></i>Danger Zone
                 </h3>
                 <p style={{ margin: "0 0 12px", fontSize: "0.8rem", color: "var(--text-muted)" }}>
-                  Clears all items, claims, disputes, chats, notifications and QR registry data. User accounts are kept. This cannot be undone.
+                  Clears all items, claims, disputes, chats, notifications, QR registry data and the text records of erased items. User accounts are kept. This cannot be undone.
                 </p>
                 <div className="flex items-center gap-2 flex-wrap">
                   <input

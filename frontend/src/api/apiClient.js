@@ -1,8 +1,9 @@
 // API Client for 404 Found Backend
 // Configure the backend URL - adjust based on your deployment
 
-// Signed links to original photos, keyed by filename. The server only sends them for photos this
-// user may see; for anything else the plain URL is used and the server returns a blurred copy.
+// Signed links to uploaded photos, keyed by filename ("qr:<token>" for QR codes). <img> tags can't
+// send the login, so the server puts these in its responses: originals or blurred copies,
+// depending on who is asking. Without a link no photo is served.
 const photoLinks = new Map();
 
 const rememberPhotoLinks = (records) => {
@@ -10,6 +11,28 @@ const rememberPhotoLinks = (records) => {
     Object.entries(record?.photo_links || {}).forEach(([name, path]) => photoLinks.set(name, path));
   });
 };
+
+// Every endpoint needs a login. When it has expired, go back to the sign-in page.
+const authFetch = async (url, options) => {
+  const response = await fetch(url, options);
+  if (response.status === 401 && window.location.pathname !== "/login") {
+    API.logout();
+    rememberReturnPath();
+    window.location.assign("/login");
+  }
+  return response;
+};
+
+// Someone who scanned a QR tag comes back to it after signing in.
+const RETURN_KEY = "returnTo";
+export const rememberReturnPath = () => {
+  if (window.location.pathname.startsWith("/qr/")) sessionStorage.setItem(RETURN_KEY, window.location.pathname);
+};
+export const getReturnPath = () => {
+  const path = sessionStorage.getItem(RETURN_KEY) || "";
+  return /^\/qr\/[\w-]+$/.test(path) ? path : "";
+};
+export const clearReturnPath = () => sessionStorage.removeItem(RETURN_KEY);
 
 const API = {
   // Use the current domain if deployed together, otherwise specify backend URL
@@ -51,36 +74,9 @@ const API = {
     }
   },
 
-  async register(email, password, name, rollNumber = "N/A", role = "student") {
-    try {
-      const response = await fetch(`${this.baseURL}/api/auth/register`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({ email, password, name, roll_number: rollNumber, role })
-      });
-      
-      if (!response.ok) {
-        const err = await response.json();
-        throw new Error(err.detail || "Registration failed");
-      }
-      
-      const data = await response.json();
-      if (data.token) {
-        localStorage.setItem("token", data.token);
-        localStorage.setItem("user", JSON.stringify(data.user));
-      }
-      return data;
-    } catch (error) {
-      console.error("Registration API error:", error);
-      throw error;
-    }
-  },
-
   async getMe() {
     try {
-      const response = await fetch(`${this.baseURL}/api/auth/me`, {
+      const response = await authFetch(`${this.baseURL}/api/auth/me`, {
         headers: this.getHeaders()
       });
       if (!response.ok) throw new Error("Session invalid");
@@ -93,7 +89,7 @@ const API = {
 
   async getUsers() {
     try {
-      const response = await fetch(`${this.baseURL}/api/users`, {
+      const response = await authFetch(`${this.baseURL}/api/users`, {
         headers: this.getHeaders()
       });
       if (!response.ok) throw new Error("Failed to fetch users");
@@ -122,7 +118,7 @@ const API = {
 
   async getAllFound() {
     try {
-      const response = await fetch(`${this.baseURL}/all-found`, {
+      const response = await authFetch(`${this.baseURL}/all-found`, {
         headers: this.getHeaders()
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -137,7 +133,7 @@ const API = {
 
   async reportFound(formData) {
     try {
-      const response = await fetch(`${this.baseURL}/report-found`, {
+      const response = await authFetch(`${this.baseURL}/report-found`, {
         method: "POST",
         headers: this.getHeaders(), // Appends authorization token
         body: formData, // Already FormData with file
@@ -152,7 +148,7 @@ const API = {
 
   async reportLost(formData) {
     try {
-      const response = await fetch(`${this.baseURL}/report-lost`, {
+      const response = await authFetch(`${this.baseURL}/report-lost`, {
         method: "POST",
         headers: this.getHeaders(),
         body: formData,
@@ -182,7 +178,7 @@ const API = {
         formData.append("category", searchData.category);
       }
 
-      const response = await fetch(`${this.baseURL}/search-lost`, {
+      const response = await authFetch(`${this.baseURL}/search-lost`, {
         method: "POST",
         headers: this.getHeaders(),
         body: formData,
@@ -202,7 +198,7 @@ const API = {
   },
 
   async raiseDispute(filename, reason = "") {
-    const response = await fetch(`${this.baseURL}/api/items/${encodeURIComponent(filename)}/dispute`, {
+    const response = await authFetch(`${this.baseURL}/api/items/${encodeURIComponent(filename)}/dispute`, {
       method: "POST",
       headers: this.getHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ reason }),
@@ -216,7 +212,7 @@ const API = {
 
   async updateItemStatus(filename, status, claimedBy = null, claimedByName = null) {
     try {
-      const response = await fetch(`${this.baseURL}/api/items/${filename}/status`, {
+      const response = await authFetch(`${this.baseURL}/api/items/${filename}/status`, {
         method: "POST",
         headers: this.getHeaders({
           "Content-Type": "application/json"
@@ -241,7 +237,7 @@ const API = {
 
   async deleteItem(filename) {
     try {
-      const response = await fetch(`${this.baseURL}/api/items/${filename}`, {
+      const response = await authFetch(`${this.baseURL}/api/items/${filename}`, {
         method: "DELETE",
         headers: this.getHeaders()
       });
@@ -265,14 +261,11 @@ const API = {
     if (photoLinks.has(filename)) {
       return `${this.baseURL}${photoLinks.get(filename)}`;
     }
-    if (/^(lost_|tg_lost_|tip_)/.test(filename)) {
-      return `${this.baseURL}/lost_items/${filename}`;
-    }
-    return `${this.baseURL}/found_items/${filename}`;
+    return "/placeholder.svg";
   },
 
   getRegistryImageUrl(filename) {
-    return `${this.baseURL}/registry_items/${filename}`;
+    return this.getImageUrl(filename);
   },
 
   // --- Semester 3 Endpoints ---
@@ -313,7 +306,7 @@ const API = {
     const formData = new FormData();
     formData.append("file", file);
     if (category) formData.append("category", category);
-    const response = await fetch(`${this.baseURL}/api/vlm/auto-tag`, {
+    const response = await authFetch(`${this.baseURL}/api/vlm/auto-tag`, {
       method: "POST",
       headers: this.getHeaders(),
       body: formData,
@@ -323,7 +316,7 @@ const API = {
   },
 
   async startClaim(itemFilename) {
-    const response = await fetch(`${this.baseURL}/api/claims/start`, {
+    const response = await authFetch(`${this.baseURL}/api/claims/start`, {
       method: "POST",
       headers: this.getHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ item_filename: itemFilename }),
@@ -336,7 +329,7 @@ const API = {
   },
 
   async submitClaim(claimId, answers) {
-    const response = await fetch(`${this.baseURL}/api/claims/${claimId}/submit`, {
+    const response = await authFetch(`${this.baseURL}/api/claims/${claimId}/submit`, {
       method: "POST",
       headers: this.getHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ answers }),
@@ -351,15 +344,21 @@ const API = {
   },
 
   async getClaims() {
-    const response = await fetch(`${this.baseURL}/api/claims`, {
+    const response = await authFetch(`${this.baseURL}/api/claims`, {
       headers: this.getHeaders(),
     });
     if (!response.ok) return { claims: [] };
     return await response.json();
   },
 
+  async getItemArchive() {
+    const response = await authFetch(`${this.baseURL}/api/admin/archive`, { headers: this.getHeaders() });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return await response.json();
+  },
+
   async decideClaim(claimId, decision) {
-    const response = await fetch(`${this.baseURL}/api/claims/${claimId}/decide`, {
+    const response = await authFetch(`${this.baseURL}/api/claims/${claimId}/decide`, {
       method: "POST",
       headers: this.getHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ decision }),
@@ -372,7 +371,7 @@ const API = {
   },
 
   async registerBelonging(formData) {
-    const response = await fetch(`${this.baseURL}/api/registry`, {
+    const response = await authFetch(`${this.baseURL}/api/registry`, {
       method: "POST",
       headers: this.getHeaders(),
       body: formData,
@@ -381,19 +380,23 @@ const API = {
       const err = await response.json();
       throw new Error(err.detail || "Failed to register item");
     }
-    return await response.json();
+    const data = await response.json();
+    rememberPhotoLinks([data]);
+    return data;
   },
 
   async getRegistry() {
-    const response = await fetch(`${this.baseURL}/api/registry`, {
+    const response = await authFetch(`${this.baseURL}/api/registry`, {
       headers: this.getHeaders(),
     });
     if (!response.ok) return { items: [] };
-    return await response.json();
+    const data = await response.json();
+    rememberPhotoLinks(data.items);
+    return data;
   },
 
   async deleteRegistryItem(qrToken) {
-    const response = await fetch(`${this.baseURL}/api/registry/${qrToken}`, {
+    const response = await authFetch(`${this.baseURL}/api/registry/${qrToken}`, {
       method: "DELETE",
       headers: this.getHeaders(),
     });
@@ -403,17 +406,20 @@ const API = {
 
   getQrPngUrl(qrToken) {
     const origin = encodeURIComponent(window.location.origin);
-    return `${this.baseURL}/api/registry/${qrToken}/qr.png?base_url=${origin}`;
+    const link = photoLinks.get(`qr:${qrToken}`);
+    return link ? `${this.baseURL}${link}&base_url=${origin}` : "/placeholder.svg";
   },
 
   async getQrPublicInfo(qrToken) {
-    const response = await fetch(`${this.baseURL}/api/qr/${qrToken}`);
+    const response = await authFetch(`${this.baseURL}/api/qr/${qrToken}`, { headers: this.getHeaders() });
     if (!response.ok) throw new Error("QR tag not found");
-    return await response.json();
+    const data = await response.json();
+    rememberPhotoLinks([data]);
+    return data;
   },
 
   async notifyQrOwner(qrToken, payload) {
-    const response = await fetch(`${this.baseURL}/api/qr/${qrToken}/notify`, {
+    const response = await authFetch(`${this.baseURL}/api/qr/${qrToken}/notify`, {
       method: "POST",
       headers: this.getHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify(payload),
@@ -423,7 +429,7 @@ const API = {
   },
 
   async getRegistryScans(qrToken) {
-    const response = await fetch(`${this.baseURL}/api/registry/${qrToken}/scans`, {
+    const response = await authFetch(`${this.baseURL}/api/registry/${qrToken}/scans`, {
       headers: this.getHeaders(),
     });
     if (!response.ok) return { scans: [] };
@@ -436,7 +442,7 @@ const API = {
   },
 
   async getNotifications() {
-    const response = await fetch(`${this.baseURL}/api/notifications`, {
+    const response = await authFetch(`${this.baseURL}/api/notifications`, {
       headers: this.getHeaders(),
     });
     if (!response.ok) return { notifications: [] };
@@ -444,14 +450,14 @@ const API = {
   },
 
   async markNotificationRead(notifId) {
-    await fetch(`${this.baseURL}/api/notifications/${notifId}/read`, {
+    await authFetch(`${this.baseURL}/api/notifications/${notifId}/read`, {
       method: "POST",
       headers: this.getHeaders(),
     });
   },
 
   async getAnalytics() {
-    const response = await fetch(`${this.baseURL}/api/analytics`, {
+    const response = await authFetch(`${this.baseURL}/api/analytics`, {
       headers: this.getHeaders(),
     });
     if (!response.ok) throw new Error("Failed to load analytics");
@@ -459,7 +465,7 @@ const API = {
   },
 
   async getChatThreads() {
-    const response = await fetch(`${this.baseURL}/api/chat/threads`, {
+    const response = await authFetch(`${this.baseURL}/api/chat/threads`, {
       headers: this.getHeaders(),
     });
     if (!response.ok) return { threads: [] };
@@ -467,20 +473,22 @@ const API = {
   },
 
   async getChatMessages(threadId) {
-    const response = await fetch(`${this.baseURL}/api/chat/threads/${encodeURIComponent(threadId)}`, {
+    const response = await authFetch(`${this.baseURL}/api/chat/threads/${encodeURIComponent(threadId)}`, {
       headers: this.getHeaders(),
     });
     if (response.status === 403) return { messages: [], forbidden: true };
     if (!response.ok) return { messages: [] };
-    return await response.json();
+    const data = await response.json();
+    rememberPhotoLinks(data.messages);
+    return data;
   },
 
   getChatMediaUrl(filename) {
-    return `${this.baseURL}/chat_media/${encodeURIComponent(filename)}`;
+    return this.getImageUrl(filename);
   },
 
   async sendChatMessage(threadId, body) {
-    const response = await fetch(`${this.baseURL}/api/chat/threads/${encodeURIComponent(threadId)}`, {
+    const response = await authFetch(`${this.baseURL}/api/chat/threads/${encodeURIComponent(threadId)}`, {
       method: "POST",
       headers: this.getHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ body }),
@@ -493,7 +501,7 @@ const API = {
     const formData = new FormData();
     formData.append("file", file);
     formData.append("body", caption);
-    const response = await fetch(`${this.baseURL}/api/chat/threads/${encodeURIComponent(threadId)}/upload`, {
+    const response = await authFetch(`${this.baseURL}/api/chat/threads/${encodeURIComponent(threadId)}/upload`, {
       method: "POST",
       headers: this.getHeaders(),
       body: formData,
@@ -503,7 +511,7 @@ const API = {
   },
 
   async editChatMessage(msgId, body) {
-    const response = await fetch(`${this.baseURL}/api/chat/messages/${msgId}`, {
+    const response = await authFetch(`${this.baseURL}/api/chat/messages/${msgId}`, {
       method: "PATCH",
       headers: this.getHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ body }),
@@ -513,7 +521,7 @@ const API = {
   },
 
   async deleteChatMessage(msgId) {
-    const response = await fetch(`${this.baseURL}/api/chat/messages/${msgId}`, {
+    const response = await authFetch(`${this.baseURL}/api/chat/messages/${msgId}`, {
       method: "DELETE",
       headers: this.getHeaders(),
     });
@@ -522,7 +530,7 @@ const API = {
   },
 
   async resetSiteData() {
-    const response = await fetch(`${this.baseURL}/api/admin/reset-data`, {
+    const response = await authFetch(`${this.baseURL}/api/admin/reset-data`, {
       method: "POST",
       headers: this.getHeaders(),
     });
@@ -534,7 +542,7 @@ const API = {
   },
 
   async translateTexts(texts, target = "hinglish") {
-    const response = await fetch(`${this.baseURL}/api/translate`, {
+    const response = await authFetch(`${this.baseURL}/api/translate`, {
       method: "POST",
       headers: this.getHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ texts, target }),
@@ -544,7 +552,7 @@ const API = {
   },
 
   async submitLostTip(formData) {
-    const response = await fetch(`${this.baseURL}/api/lost-tips`, {
+    const response = await authFetch(`${this.baseURL}/api/lost-tips`, {
       method: "POST",
       headers: this.getHeaders(),
       body: formData,
@@ -557,7 +565,7 @@ const API = {
   },
 
   async getLostTips() {
-    const response = await fetch(`${this.baseURL}/api/lost-tips`, {
+    const response = await authFetch(`${this.baseURL}/api/lost-tips`, {
       headers: this.getHeaders(),
     });
     if (!response.ok) return { tips: [] };
@@ -567,7 +575,7 @@ const API = {
   },
 
   async decideLostTip(tipId, decision) {
-    const response = await fetch(`${this.baseURL}/api/lost-tips/${tipId}/decide`, {
+    const response = await authFetch(`${this.baseURL}/api/lost-tips/${tipId}/decide`, {
       method: "POST",
       headers: this.getHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({ decision }),

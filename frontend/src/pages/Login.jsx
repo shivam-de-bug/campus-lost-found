@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import API from "../api/apiClient";
+import API, { clearReturnPath, getReturnPath } from "../api/apiClient";
 import { useToast } from "../components/ToastContext";
 
 export default function Login() {
@@ -36,7 +36,10 @@ export default function Login() {
   };
 
   const redirectUser = (userRole) => {
-    if (userRole === "admin") navigate("/admin");
+    const returnPath = getReturnPath();
+    clearReturnPath();
+    if (returnPath) navigate(returnPath);
+    else if (userRole === "admin") navigate("/admin");
     else if (userRole === "guard") navigate("/guard");
     else navigate("/");
   };
@@ -162,6 +165,7 @@ export default function Login() {
               Sign in to 404 Found
             </h3>
             <p style={{ color: "var(--text-muted)", fontSize: "0.84rem", margin: 0 }}>
+              {getReturnPath() && "Sign in to tell the owner you found their item. "}
               Use your @iiitd.ac.in Google account or staff credentials.
             </p>
           </div>

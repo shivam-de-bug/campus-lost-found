@@ -12,7 +12,7 @@ import Notifications from "./pages/Notifications";
 import ProtectedRoute from "./components/ProtectedRoute";
 import "./App.css";
 import "./styles/shell.css";
-import "./styles/browse.css";
+import "./styles/details.css";
 
 function App() {
   return (
@@ -20,9 +20,9 @@ function App() {
       <ToastProvider>
       <BrowserRouter>
         <Routes>
-          {/* Public login & QR scan landing routes */}
+          {/* Login, and the QR tag page for any signed-in user */}
           <Route path="/login" element={<Login />} />
-          <Route path="/qr/:token" element={<QrLanding />} />
+          <Route path="/qr/:token" element={<ProtectedRoute><QrLanding /></ProtectedRoute>} />
 
           {/* User / Student Home route */}
           <Route

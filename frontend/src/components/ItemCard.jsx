@@ -23,7 +23,7 @@ const CATEGORY_COLORS = {
   Others: { bg: "#f3f4f6", color: "#4b5563", border: "#e5e7eb" },
 };
 
-export default function ItemCard({ item, onClaimClick, onFoundThisClick, hideImage = false, blurPreview = false }) {
+export default function ItemCard({ item, onClaimClick, onFoundThisClick, onDisputeClick, hideImage = false, blurPreview = false, showBadges = false }) {
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const catIcon = CATEGORY_ICONS[item.category] || "fa-cube";
   const catStyle = CATEGORY_COLORS[item.category] || CATEGORY_COLORS.Others;
@@ -51,6 +51,10 @@ export default function ItemCard({ item, onClaimClick, onFoundThisClick, hideIma
     : item.status === "lost"
     ? "status-dot-lost"
     : "status-dot-held";
+
+  // "Handed over" is the only status every card shows; the other badges are for My Reports.
+  const handedOver = item.status === "claimed";
+  const statusText = handedOver ? "Handed over" : item.status || "held";
 
   const parsedTags = (() => {
     if (!item.vlm_tags) return null;
@@ -110,7 +114,7 @@ export default function ItemCard({ item, onClaimClick, onFoundThisClick, hideIma
               </div>
 
               {/* Category Badge */}
-              {item.category && (
+              {showBadges && item.category && (
                 <div style={{ position: "absolute", top: "var(--space-2)", left: "var(--space-2)", zIndex: 1 }}>
                   <span className="badge badge-glass" style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
                     <i className={`fas ${catIcon}`} style={{ fontSize: "0.6rem" }}></i>
@@ -120,14 +124,14 @@ export default function ItemCard({ item, onClaimClick, onFoundThisClick, hideIma
               )}
 
               {/* Status Badge */}
-              <div style={{ position: "absolute", top: "var(--space-2)", right: "var(--space-2)", zIndex: 1 }}>
+              {(showBadges || handedOver) && <div style={{ position: "absolute", top: "var(--space-2)", right: "var(--space-2)", zIndex: 1 }}>
                 <span className={`badge ${statusClass}`} style={{ display: "flex", alignItems: "center", gap: 4 }}>
                   {(item.status && item.status !== "held") && (
                     <span className={`status-dot ${statusDotClass}`} style={{ width: 6, height: 6 }}></span>
                   )}
-                  {item.status || "held"}
+                  {statusText}
                 </span>
-              </div>
+              </div>}
             </div>
           )}
 
@@ -214,6 +218,32 @@ export default function ItemCard({ item, onClaimClick, onFoundThisClick, hideIma
             )}
           </div>
         </div>
+
+        {/* Handed over: until the item is erased, others can still claim or dispute it */}
+        {handedOver && (onClaimClick || onDisputeClick) && (
+          <div style={{ padding: "0 14px 12px", display: "flex", gap: 8 }}>
+            {onClaimClick && (
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); onClaimClick(item); }}
+                className="btn-primary"
+                style={{ flex: "1 1 0", minWidth: 0, padding: "8px 6px", fontSize: "0.78rem", whiteSpace: "nowrap" }}
+              >
+                Claim again
+              </button>
+            )}
+            {onDisputeClick && (
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); onDisputeClick(item); }}
+                className="btn-secondary"
+                style={{ flex: "1 1 0", minWidth: 0, padding: "8px 6px", fontSize: "0.78rem", whiteSpace: "nowrap" }}
+              >
+                Raise dispute
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Handover claims action */}
         {onClaimClick && item.status !== "claimed" && (

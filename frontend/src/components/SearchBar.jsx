@@ -6,6 +6,7 @@ export default function SearchBar({ onImageSearch, onTextSearch, onHybridSearch,
   const [searchText, setSearchText] = useState("");
   const [location, setLocation] = useState("");
   const [category, setCategory] = useState("");
+  const [showMissing, setShowMissing] = useState(false);
 
   const handleFileChange = (e) => {
     const file = e.target.files?.[0] || null;
@@ -27,6 +28,10 @@ export default function SearchBar({ onImageSearch, onTextSearch, onHybridSearch,
   const handleRunSearch = (e) => {
     if (e) e.preventDefault();
     const trimmedText = searchText.trim();
+    if (!selectedFile && !trimmedText) {
+      setShowMissing(true);
+      return;
+    }
     if (onHybridSearch) {
       onHybridSearch({
         file: selectedFile,
@@ -43,7 +48,7 @@ export default function SearchBar({ onImageSearch, onTextSearch, onHybridSearch,
     }
   };
 
-  const canSearch = Boolean(selectedFile || searchText.trim());
+  const missing = showMissing && !selectedFile && !searchText.trim();
 
   return (
     <div className="animate-slide-up">
@@ -52,7 +57,7 @@ export default function SearchBar({ onImageSearch, onTextSearch, onHybridSearch,
           AI Search
         </h2>
         <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", marginTop: 4 }}>
-          Find potential matches using an image, description, or both. Powered by vision-language AI.
+          Add a photo, a description, or both, and AI will look for matching items.
         </p>
       </div>
 
@@ -81,7 +86,7 @@ export default function SearchBar({ onImageSearch, onTextSearch, onHybridSearch,
                         <i className="fas fa-cloud-arrow-up"></i>
                       </div>
                       <p style={{ color: "var(--text-primary)", fontSize: "0.85rem", fontWeight: 700, margin: 0 }}>
-                        Upload an image (optional)
+                        Upload a photo
                       </p>
                       <p style={{ fontSize: "0.7rem", color: "var(--text-muted)", margin: "4px 0 10px" }}>
                         Faces &amp; ID numbers are automatically blurred
@@ -93,10 +98,13 @@ export default function SearchBar({ onImageSearch, onTextSearch, onHybridSearch,
               </label>
 
               <div style={{ display: "flex", flexDirection: "column" }}>
-                <label style={{ display: "block", fontSize: "0.8rem", fontWeight: 700, color: "var(--text-primary)", marginBottom: 8 }}>
-                  Describe your item (optional)
+                <label htmlFor="ai-search-text" style={{ display: "block", fontSize: "0.8rem", fontWeight: 700, color: "var(--text-primary)", marginBottom: 8 }}>
+                  Describe your item
                 </label>
                 <textarea
+                  id="ai-search-text"
+                  aria-invalid={missing}
+                  aria-describedby={missing ? "ai-search-missing" : undefined}
                   placeholder="E.g., black wallet, blue water bottle, silver MacBook charger..."
                   value={searchText}
                   onChange={(e) => setSearchText(e.target.value)}
@@ -105,20 +113,27 @@ export default function SearchBar({ onImageSearch, onTextSearch, onHybridSearch,
               </div>
             </div>
 
+            {missing && (
+              <p id="ai-search-missing" role="alert" style={{ margin: "12px 0 0", fontSize: "0.82rem", fontWeight: 600, color: "#b91c1c" }}>
+                Add a photo or describe your item to search.
+              </p>
+            )}
+
             {/* Bottom Filter + CTA Row */}
-            <div className="grid gap-3 items-end" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))" }}>
-              <div>
+            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "flex-end", gap: 12 }}>
+              <div style={{ flex: "1 1 160px", minWidth: 0 }}>
                 <label className="mobile-field-label">Location</label>
                 <input
                   type="text"
                   placeholder="All Locations (e.g., Library, LHC)"
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
+                  style={{ height: 46 }}
                 />
               </div>
-              <div>
+              <div style={{ flex: "1 1 160px", minWidth: 0 }}>
                 <label className="mobile-field-label">Category</label>
-                <select value={category} onChange={(e) => setCategory(e.target.value)}>
+                <select value={category} onChange={(e) => setCategory(e.target.value)} style={{ height: 46 }}>
                   <option value="">All Categories</option>
                   <option value="Electronics">Electronics</option>
                   <option value="Bottles">Bottles</option>
@@ -129,7 +144,7 @@ export default function SearchBar({ onImageSearch, onTextSearch, onHybridSearch,
                   <option value="Others">Others</option>
                 </select>
               </div>
-              <button type="submit" disabled={!canSearch || loading} className="btn-primary btn-full" style={{ height: 42 }}>
+              <button type="submit" disabled={loading} className="btn-primary" style={{ flex: "1 1 160px", height: 46, minHeight: 0 }}>
                 {loading ? (
                   <>
                     <i className="fas fa-circle-notch fa-spin"></i>

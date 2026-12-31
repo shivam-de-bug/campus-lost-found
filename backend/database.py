@@ -67,6 +67,25 @@ class DatabaseManager:
                 "privacy_blurred": "INTEGER DEFAULT 0",
             })
 
+            # Text-only record of handed-over items, kept for the admin CSV after the item is erased
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS item_archive (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    filename TEXT UNIQUE NOT NULL,
+                    description TEXT,
+                    category TEXT,
+                    location TEXT,
+                    contact TEXT,
+                    reported_by TEXT,
+                    timestamp INTEGER,
+                    claimed_by TEXT,
+                    claimed_by_name TEXT,
+                    handed_over_by TEXT,
+                    claimed_at INTEGER,
+                    erased_at INTEGER NOT NULL
+                )
+            """)
+
             # VLM response cache
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS vlm_cache (
@@ -234,7 +253,11 @@ class DatabaseManager:
                 with open(metadata_file, "r") as f:
                     try:
                         items = json.load(f)
+                        cursor.execute("SELECT filename FROM item_archive")
+                        erased = {row[0] for row in cursor.fetchall()}
                         for i in items:
+                            if i["filename"] in erased:
+                                continue
                             cursor.execute("""
                                 INSERT INTO items (filename, location, contact, description, category, status, timestamp, reported_by, claimed_by, claimed_by_name, handed_over_by)
                                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -360,6 +383,53 @@ class DatabaseManager:
             cursor.execute("DELETE FROM items WHERE filename = ?", (filename,))
             conn.commit()
             return cursor.rowcount > 0
+
+    def start_erase_timer(self, filename, claimed_at):
+        """For handed-over items that predate claimed_at: count the two weeks from now."""
+        with self.get_connection() as conn:
+            conn.execute("UPDATE items SET claimed_at = ? WHERE filename = ? AND claimed_at IS NULL", (claimed_at, filename))
+            conn.commit()
+
+    def has_open_reclaim(self, filename, claimed_at):
+        """True if someone claimed the item after its handover and staff have not decided yet."""
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("""
+                SELECT 1 FROM claim_verifications
+                WHERE item_filename = ? AND updated_at > ? AND admin_decision = 'pending'
+                  AND recommendation NOT IN ('pending', 'reject')
+                LIMIT 1
+            """, (filename, claimed_at))
+            return cursor.fetchone() is not None
+
+    def archive_and_erase_item(self, filename, claimed_at, erased_at):
+        """Moves a handed-over item to the text archive and erases the rest, in one transaction.
+        Returns False if the item changed (disputed, handed over again) in the meantime."""
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("""
+                INSERT OR REPLACE INTO item_archive (
+                    filename, description, category, location, contact, reported_by, timestamp,
+                    claimed_by, claimed_by_name, handed_over_by, claimed_at, erased_at
+                )
+                SELECT filename, description, category, location, contact, reported_by, timestamp,
+                       claimed_by, claimed_by_name, handed_over_by, claimed_at, ?
+                FROM items WHERE filename = ? AND status = 'claimed' AND claimed_at = ?
+            """, (erased_at, filename, claimed_at))
+            if cursor.rowcount != 1:
+                conn.rollback()
+                return False
+            cursor.execute("DELETE FROM items WHERE filename = ?", (filename,))
+            cursor.execute("DELETE FROM claim_verifications WHERE item_filename = ?", (filename,))
+            cursor.execute("DELETE FROM notifications WHERE found_filename = ?", (filename,))
+            conn.commit()
+            return True
+
+    def get_item_archive(self):
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM item_archive ORDER BY claimed_at DESC")
+            return [dict(row) for row in cursor.fetchall()]
 
     def delete_items_by_filenames(self, filenames):
         if not filenames:
@@ -624,6 +694,7 @@ class DatabaseManager:
             cursor = conn.cursor()
             for table in (
                 "items",
+                "item_archive",
                 "vlm_cache",
                 "registry_items",
                 "qr_scans",

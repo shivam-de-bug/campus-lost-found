@@ -1,4 +1,4 @@
-from fastapi import FastAPI, UploadFile, File, Form, Depends, HTTPException, Header, Request
+from fastapi import FastAPI, UploadFile, File, Form, Depends, HTTPException, Request
 from typing import Optional, List
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, RedirectResponse, StreamingResponse
@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel
 import shutil, os, sys, time, logging, io, uuid
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 import uvicorn
 import hashlib
 import hmac
@@ -30,7 +30,8 @@ from telegram_bot import TelegramBotHandler
 from analytics import compute_analytics
 import photos
 
-app = FastAPI(title="404 Found - Smart Campus Lost & Found API")
+# No public API docs: they would list every endpoint to visitors who are not signed in
+app = FastAPI(title="404 Found - Smart Campus Lost & Found API", docs_url=None, redoc_url=None, openapi_url=None)
 
 # Add CORS Middleware
 app.add_middleware(
@@ -75,13 +76,11 @@ tg_handler = TelegramBotHandler(db, matcher, vlm, privacy, notifier, BASE_DIR)
 
 # Mount Static Directories
 app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
-# /found_items and /lost_items are routes further down, not mounts: they check who is asking.
-app.mount("/registry_items", StaticFiles(directory=REGISTRY_DIR), name="registry_items")
-app.mount("/chat_media", StaticFiles(directory=CHAT_MEDIA_DIR), name="chat_media")
+# User uploads are served by routes further down, not mounts: they need a signed link.
 app.mount("/assets", StaticFiles(directory=DIST_ASSETS_DIR), name="assets")
 
 # JWT security setup
-security = HTTPBearer()
+security = HTTPBearer(auto_error=False)
 SECRET_KEY = os.environ.get("JWT_SECRET_KEY", "").strip()
 if not SECRET_KEY:
     # Never fall back to a key that is in the repository: anyone could sign themselves in as a guard.
@@ -169,36 +168,29 @@ def ensure_default_users():
             })
 
 
-def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)) -> dict:
-    token = credentials.credentials
-    payload = verify_token(token)
+def get_current_user(credentials: Optional[HTTPAuthorizationCredentials] = Depends(security)) -> dict:
+    payload = verify_token(credentials.credentials) if credentials else None
     if not payload:
         raise HTTPException(status_code=401, detail="Session expired or invalid token")
     return payload
 
 
-def optional_user(authorization: Optional[str]) -> dict | None:
-    if authorization and authorization.startswith("Bearer "):
-        return verify_token(authorization.split(" ", 1)[1])
-    return None
-
-
 # ======================================================================
-# Item photos: originals only through a signed link, a blurred copy otherwise
+# Uploaded files: only through the signed links that signed-in API responses contain
 # ======================================================================
 def _serve_photo(directory: str, folder: str, filename: str, expires, sig):
+    original = photos.is_valid(SECRET_KEY, folder, filename, expires, sig)
+    if not original and not photos.is_valid(SECRET_KEY, f"blurred/{folder}", filename, expires, sig):
+        raise HTTPException(status_code=401, detail="Sign in to see this photo")
     path = photos.safe_file(directory, filename)
     if not path:
         raise HTTPException(status_code=404, detail="Photo not found")
-    if photos.is_valid(SECRET_KEY, folder, filename, expires, sig):
+    if original:
         return FileResponse(path, headers={"Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff"})
-    # Tip proofs, search uploads and other working files have no public version at all.
-    if folder == "lost_items" and not filename.startswith(photos.LOST_REPORT_PREFIXES):
-        raise HTTPException(status_code=404, detail="Photo not found")
     blurred = photos.blurred_copy(path)
     if blurred is None:
         raise HTTPException(status_code=404, detail="Photo not found")
-    return Response(blurred, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=3600"})
+    return Response(blurred, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=3600"})
 
 
 @app.get("/found_items/{filename}")
@@ -209,6 +201,16 @@ def found_photo(filename: str, expires: Optional[str] = None, sig: Optional[str]
 @app.get("/lost_items/{filename}")
 def lost_photo(filename: str, expires: Optional[str] = None, sig: Optional[str] = None):
     return _serve_photo(LOST_DIR, "lost_items", filename, expires, sig)
+
+
+@app.get("/registry_items/{filename}")
+def registry_photo(filename: str, expires: Optional[str] = None, sig: Optional[str] = None):
+    return _serve_photo(REGISTRY_DIR, "registry_items", filename, expires, sig)
+
+
+@app.get("/chat_media/{filename}")
+def chat_photo(filename: str, expires: Optional[str] = None, sig: Optional[str] = None):
+    return _serve_photo(CHAT_MEDIA_DIR, "chat_media", filename, expires, sig)
 
 
 # Pydantic models
@@ -266,6 +268,69 @@ class ChatMessageRequest(BaseModel):
     body: str
 
 
+ERASE_AFTER_SECONDS = 14 * 24 * 60 * 60
+ERASE_CHECK_SECONDS = 60 * 60
+
+
+def erase_photos(item: dict) -> bool:
+    """Deletes every photo of an item here and in the dataset. If the dataset copy cannot be
+    removed nothing is deleted and False is returned."""
+    names = {os.path.basename(n) for n in photos.photo_names(item)}
+    folders = (FOUND_DIR, FOUND_RAW_DIR, LOST_DIR)
+    if not storage.delete_files([f"{os.path.basename(d)}/{n}" for d in folders for n in names]):
+        return False
+    for folder in folders:
+        for name in names:
+            path = os.path.join(folder, name)
+            if os.path.isfile(path):
+                try:
+                    os.remove(path)
+                except OSError as e:
+                    print(f"Error removing file {path}: {e}")
+    return True
+
+
+def erase_handed_over_items(now: Optional[int] = None) -> list:
+    """Two weeks after handover an item is erased; only its text record stays, for the admin CSV.
+    Disputed items, and items someone else is claiming, wait until staff have decided."""
+    now = now or int(time.time())
+    erased = []
+    for item in db.get_items():
+        if item.get("status") != "claimed":
+            continue
+        filename, claimed_at = item["filename"], item.get("claimed_at")
+        if not claimed_at:
+            db.start_erase_timer(filename, now)
+            for m_item in matcher.metadata:
+                if m_item["filename"] == filename:
+                    m_item["claimed_at"] = now
+            continue
+        if now - claimed_at < ERASE_AFTER_SECONDS or db.has_open_reclaim(filename, claimed_at):
+            continue
+        if erase_photos(item) and db.archive_and_erase_item(filename, claimed_at, now):
+            erased.append(filename)
+    return erased
+
+
+def run_erase_job():
+    erased = set(erase_handed_over_items())
+    if erased:
+        print(f"Erased {len(erased)} item(s) handed over more than two weeks ago")
+        matcher.metadata = [i for i in matcher.metadata if i["filename"] not in erased]
+        matcher.rebuild_index(BASE_DIR)
+        matcher.save(path=BASE_DIR)
+        storage.upload_data(BASE_DIR)
+
+
+async def erase_loop():
+    while True:
+        await asyncio.sleep(ERASE_CHECK_SECONDS)
+        try:
+            await asyncio.to_thread(run_erase_job)
+        except Exception as e:
+            print(f"Erase job failed, will retry: {e}")
+
+
 @app.on_event("startup")
 async def startup_event():
     print("=" * 50)
@@ -278,26 +343,24 @@ async def startup_event():
 
     print(f"Registered Users count: {len(db.get_users())}")
 
-    # Auto-cleanup only items older than 30 days (never delete claimed items on restart)
+    # Items handed over more than two weeks ago; checked again every hour while running
+    pruned = bool(erase_handed_over_items())
+    app.state.erase_task = asyncio.create_task(erase_loop())
+    app.state.webhook_task = asyncio.create_task(asyncio.to_thread(tg_handler.secure_webhook))
+
+    # Auto-cleanup of other items older than 30 days (handed-over and disputed items follow the rule above)
     now = int(time.time())
     thirty_days = 30 * 24 * 60 * 60
     items = db.get_items()
-    pruned = False
     valid_items = []
 
     for item in items:
-        is_old = (now - item.get("timestamp", now)) > thirty_days
+        is_old = (now - item.get("timestamp", now)) > thirty_days and item.get("status") not in ("claimed", "disputed")
 
         if is_old:
             print(f"Pruning expired item {item['filename']} (age > 30 days)")
+            erase_photos(item)
             db.delete_item(item["filename"])
-            for folder in (FOUND_DIR, FOUND_RAW_DIR, LOST_DIR):
-                path = os.path.join(folder, item["filename"])
-                if os.path.exists(path):
-                    try:
-                        os.remove(path)
-                    except Exception:
-                        pass
             pruned = True
         else:
             valid_items.append(item)
@@ -311,8 +374,7 @@ async def startup_event():
         print("Rebuilding FAISS index...")
         matcher.rebuild_index(BASE_DIR)
         matcher.save(path=BASE_DIR)
-        if len(items) > 0:
-            storage.upload_data(BASE_DIR)
+        storage.upload_data(BASE_DIR)
 
     print(f"Items currently in database: {len(matcher.metadata)}")
     print("=" * 50)
@@ -322,7 +384,10 @@ async def startup_event():
 # Authentication Endpoints (Password + Google OAuth @iiitd.ac.in)
 # ======================================================================
 @app.post("/api/auth/register")
-def register(req: RegisterRequest):
+def register(req: RegisterRequest, user: dict = Depends(get_current_user)):
+    """Admins add password accounts, staff included. Everyone else signs in with campus Google."""
+    if user["role"] != "admin":
+        raise HTTPException(status_code=403, detail="Only administrators can create accounts")
     email = req.email.strip().lower()
     if db.get_user_by_email(email):
         raise HTTPException(status_code=400, detail="Email is already registered")
@@ -333,15 +398,13 @@ def register(req: RegisterRequest):
         "email": email,
         "password_hash": pw_hash,
         "salt": salt,
-        "role": "student",  # never taken from the request: guards and admins see private photos and details
+        "role": req.role if req.role in ("student", "guard", "admin") else "student",
         "roll_number": req.roll_number.strip() if req.roll_number else "N/A",
         "created_at": int(time.time()),
     }
     db.add_user(new_user)
     storage.upload_data(BASE_DIR)
-    token = generate_token(new_user)
     return {
-        "token": token,
         "user": {
             "name": new_user["name"],
             "email": new_user["email"],
@@ -398,6 +461,25 @@ def _upsert_google_user(email: str, name: str, picture: str = "") -> dict:
     return user
 
 
+def _allowed_frontend(request: Request, url: Optional[str]) -> str:
+    """Google sign-in hands the login token to this address, so it must be one of ours."""
+    url = (url or "").rstrip("/")
+    extra = [u.strip().rstrip("/") for u in os.environ.get("ALLOWED_FRONTEND_URLS", "").split(",") if u.strip()]
+    if url in (PUBLIC_FRONTEND_URL, *extra):
+        return url
+    try:
+        parts = urlsplit(url)
+        host = request.url.hostname
+        if url == f"{parts.scheme}://{parts.netloc}" and "@" not in parts.netloc and "\\" not in url:
+            if parts.scheme == "https" and parts.port is None and parts.hostname == host:
+                return url
+            if parts.scheme == "http" and parts.hostname in ("localhost", "127.0.0.1"):
+                return url
+    except ValueError:
+        pass
+    return PUBLIC_FRONTEND_URL
+
+
 def _resolve_google_callback_uri(request: Request) -> str:
     if GOOGLE_REDIRECT_URI:
         return GOOGLE_REDIRECT_URI
@@ -421,9 +503,7 @@ def google_oauth_config():
 def google_oauth_authorize(request: Request, frontend_url: Optional[str] = None):
     if not GOOGLE_CLIENT_ID or not GOOGLE_CLIENT_SECRET:
         raise HTTPException(status_code=503, detail="Google OAuth is not configured on the server")
-    target_fe = (frontend_url or PUBLIC_FRONTEND_URL).rstrip("/")
-    if not (target_fe.startswith("http://") or target_fe.startswith("https://")):
-        target_fe = PUBLIC_FRONTEND_URL
+    target_fe = _allowed_frontend(request, frontend_url)
     state = base64.urlsafe_b64encode(json.dumps({"frontend_url": target_fe}).encode()).decode()
     params = urlencode({
         "client_id": GOOGLE_CLIENT_ID,
@@ -448,9 +528,7 @@ def google_oauth_callback(
     if state:
         try:
             decoded = json.loads(base64.urlsafe_b64decode(state.encode()).decode())
-            candidate = (decoded.get("frontend_url") or "").rstrip("/")
-            if candidate.startswith("http://") or candidate.startswith("https://"):
-                target_fe = candidate
+            target_fe = _allowed_frontend(request, decoded.get("frontend_url"))
         except Exception:
             pass
 
@@ -499,6 +577,8 @@ def google_oauth_callback(
 @app.post("/api/auth/google")
 def google_oauth_login(req: GoogleAuthRequest):
     """Verifies Google ID token and restricts access to @iiitd.ac.in accounts."""
+    if not GOOGLE_CLIENT_ID:
+        raise HTTPException(status_code=503, detail="Google sign-in is not configured on the server")
     try:
         with httpx.Client(timeout=10.0) as client:
             resp = client.get("https://oauth2.googleapis.com/tokeninfo", params={"id_token": req.id_token})
@@ -510,7 +590,7 @@ def google_oauth_login(req: GoogleAuthRequest):
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"Google verification error: {e}")
 
-    if GOOGLE_CLIENT_ID and info.get("aud") != GOOGLE_CLIENT_ID:
+    if info.get("aud") != GOOGLE_CLIENT_ID:
         raise HTTPException(status_code=401, detail="Google token audience mismatch")
 
     user = _upsert_google_user(info.get("email", ""), info.get("name", ""), info.get("picture", ""))
@@ -556,6 +636,7 @@ def get_users(user: dict = Depends(get_current_user)):
 async def vlm_auto_tag(
     file: UploadFile = File(...),
     category: str = Form(""),
+    user: dict = Depends(get_current_user),
 ):
     """Applies CPU privacy blur first, then extracts structured VLM tags (with cache & fallback)."""
     os.makedirs(LOST_DIR, exist_ok=True)
@@ -581,8 +662,14 @@ async def vlm_auto_tag(
 # ======================================================================
 @app.post("/api/items/{filename}/status")
 def update_item_status(filename: str, req: StatusRequest, user: dict = Depends(get_current_user)):
-    if user["role"] != "guard" and req.status != "disputed":
-        raise HTTPException(status_code=403, detail="Only Security Guards can process handovers and item status changes")
+    if user["role"] not in ("guard", "admin"):
+        raise HTTPException(status_code=403, detail="Only guards and admins can process handovers and item status changes")
+
+    current = db.get_item_by_filename(filename)
+    if current and req.status == "disputed":
+        # Flagging a dispute must not lose who the item was handed to
+        req.claimed_by = req.claimed_by or current.get("claimed_by")
+        req.claimed_by_name = req.claimed_by_name or current.get("claimed_by_name")
 
     updated = db.update_item_status(filename, req.status, req.claimed_by, req.claimed_by_name, user["email"])
     if not updated:
@@ -620,7 +707,7 @@ def raise_item_dispute(filename: str, req: Optional[DisputeRequest] = None, user
         "disputed",
         item.get("claimed_by"),
         item.get("claimed_by_name"),
-        user["email"],
+        item.get("handed_over_by"),
     )
     for m_item in matcher.metadata:
         if m_item["filename"] == filename:
@@ -628,7 +715,7 @@ def raise_item_dispute(filename: str, req: Optional[DisputeRequest] = None, user
             break
 
     reason_text = f" Reason: {req.reason.strip()}" if (req and req.reason and req.reason.strip()) else ""
-    for u in db.get_all_users():
+    for u in db.get_users():
         if u.get("role") in ("guard", "admin"):
             notifier.notify_user(
                 user_email=u["email"],
@@ -656,13 +743,8 @@ def delete_item(filename: str, user: dict = Depends(get_current_user)):
     if user["role"] != "admin" and target_item.get("reported_by") != user["email"]:
         raise HTTPException(status_code=403, detail="Only administrators or the reporter can delete this item")
 
-    for folder in (FOUND_DIR, FOUND_RAW_DIR, LOST_DIR):
-        file_path = os.path.join(folder, filename)
-        if os.path.exists(file_path):
-            try:
-                os.remove(file_path)
-            except Exception as e:
-                print(f"Error removing file {file_path}: {e}")
+    if not erase_photos(target_item):
+        raise HTTPException(status_code=503, detail="The stored photos could not be deleted. Please try again.")
 
     db.delete_item(filename)
     matcher.metadata.pop(idx_to_remove)
@@ -685,14 +767,10 @@ async def report_found(
     hidden_detail: str = Form(""),
     vlm_tags: str = Form(""),
     extra_files: List[UploadFile] = File(default=[]),
-    authorization: str = Header(None),
+    user: dict = Depends(get_current_user),
 ):
     try:
-        reported_by = "anonymous"
-        if authorization and authorization.startswith("Bearer "):
-            payload = verify_token(authorization.split(" ")[1])
-            if payload:
-                reported_by = payload["email"]
+        reported_by = user["email"]
 
         os.makedirs(FOUND_DIR, exist_ok=True)
         os.makedirs(FOUND_RAW_DIR, exist_ok=True)
@@ -780,14 +858,10 @@ async def report_lost(
     category: str = Form(""),
     time_window: str = Form(""),
     file: UploadFile = File(None),
-    authorization: str = Header(None),
+    user: dict = Depends(get_current_user),
 ):
     try:
-        reported_by = "anonymous"
-        if authorization and authorization.startswith("Bearer "):
-            payload = verify_token(authorization.split(" ")[1])
-            if payload:
-                reported_by = payload["email"]
+        reported_by = user["email"]
 
         os.makedirs(LOST_DIR, exist_ok=True)
         timestamp = int(time.time())
@@ -835,15 +909,8 @@ async def search_lost(
     location: str = Form(""),
     category: str = Form(""),
     use_rerank: bool = Form(True),
-    authorization: str = Header(None),
+    user_payload: dict = Depends(get_current_user),
 ):
-    token = None
-    if authorization and authorization.startswith("Bearer "):
-        token = authorization.split(" ")[1]
-
-    if not token or not verify_token(token):
-        raise HTTPException(status_code=401, detail="Authentication required to perform search")
-
     try:
         os.makedirs(LOST_DIR, exist_ok=True)
         save_path = None
@@ -857,8 +924,7 @@ async def search_lost(
         if not (text_query and text_query.strip()) and not save_path:
             return JSONResponse(status_code=400, content={"error": "Provide image or text"})
 
-        user_payload = verify_token(token)
-        is_student = user_payload and user_payload["role"] == "student"
+        is_student = user_payload["role"] == "student"
         exclude = ("claimed", "lost", "resolved") if is_student else ("lost", "resolved")
 
         # Hybrid retrieval returns top 20 candidates
@@ -884,7 +950,10 @@ async def search_lost(
                 top_n=5,
             )
 
-        matches = [{**c, "photo_links": photos.links_for(SECRET_KEY, c, user_payload)} for c in candidates[:5]]
+        matches = [
+            {**hide_handover_details(c, user_payload), "photo_links": photos.links_for(SECRET_KEY, c, user_payload)}
+            for c in candidates[:5]
+        ]
         return {"matches": matches, "reranked": reranked}
     except Exception as e:
         print(f"CRITICAL ERROR in search_lost: {str(e)}")
@@ -893,17 +962,28 @@ async def search_lost(
         return JSONResponse(status_code=500, content={"error": str(e)})
 
 
+def hide_handover_details(item: dict, viewer: dict) -> dict:
+    """Everyone may see that an item was handed over, but only staff and its reporter see to whom."""
+    item = dict(item)
+    ids = {(viewer.get(k) or "").strip().lower() for k in ("email", "roll_number")} - {"", "n/a"}
+    item["claimed_by_me"] = (item.get("claimed_by") or "").strip().lower() in ids
+    is_reporter = (item.get("reported_by") or "").strip().lower() == (viewer.get("email") or "-").strip().lower()
+    if viewer.get("role") not in ("guard", "admin") and not is_reporter:
+        for key in ("claimed_by", "claimed_by_name", "handed_over_by"):
+            item.pop(key, None)
+    return item
+
+
 @app.get("/all-found")
-def all_found(authorization: str = Header(None)):
-    viewer = optional_user(authorization)
-    user_email = ((viewer or {}).get("email") or "").strip().lower()
-    is_privileged = bool(viewer) and viewer.get("role") in ("admin", "guard")
+def all_found(viewer: dict = Depends(get_current_user)):
+    user_email = (viewer.get("email") or "").strip().lower()
+    is_privileged = viewer.get("role") in ("admin", "guard")
 
     raw_items = matcher.metadata
     if not is_privileged:
         filtered = [
             i for i in raw_items
-            if i.get("status", "held") not in ["claimed", "resolved"]
+            if i.get("status", "held") != "resolved"
             or (user_email and (i.get("reported_by") or "").strip().lower() == user_email)
         ]
     else:
@@ -912,7 +992,9 @@ def all_found(authorization: str = Header(None)):
     # Never expose private hidden_detail to non-privileged users
     safe_items = []
     for item in filtered:
-        copy_item = dict(item)
+        copy_item = hide_handover_details(item, viewer)
+        if item.get("status") == "claimed" and item.get("claimed_at"):
+            copy_item["erase_at"] = item["claimed_at"] + ERASE_AFTER_SECONDS
         has_hidden = bool(copy_item.get("hidden_detail"))
         if not is_privileged:
             copy_item.pop("hidden_detail", None)
@@ -933,6 +1015,8 @@ def start_claim_verification(req: ClaimStartRequest, user: dict = Depends(get_cu
         raise HTTPException(status_code=404, detail="Item not found")
     if item.get("reported_by") == user["email"]:
         raise HTTPException(status_code=403, detail="You cannot claim an item that you reported")
+    if item.get("status") == "claimed" and hide_handover_details(item, user)["claimed_by_me"]:
+        raise HTTPException(status_code=403, detail="This item was already handed over to you")
 
     prior_claims = [
         c for c in db.get_claim_verifications(item_filename=req.item_filename)
@@ -975,8 +1059,20 @@ def submit_claim_answers(claim_id: int, req: ClaimSubmitRequest, user: dict = De
         eval_res["reasoning"],
     )
 
+    # Once an item has been handed over, only a person can decide who it really belongs to.
+    contested = item.get("status") == "claimed" or bool(item.get("claimed_at"))
+    if contested and eval_res["recommendation"] != "reject":
+        for u in db.get_users():
+            if u.get("role") in ("guard", "admin"):
+                notifier.notify_user(
+                    user_email=u["email"],
+                    title="New claim on a handed-over item",
+                    message=f"{user.get('name', user['email'])} ({user['email']}) also claims '{item.get('description') or claim['item_filename']}'. Please review the claim.",
+                    found_filename=claim["item_filename"],
+                )
+
     auto_approved = False
-    if eval_res["recommendation"] == "accept" and float(eval_res["confidence"]) >= 0.90:
+    if not contested and eval_res["recommendation"] == "accept" and float(eval_res["confidence"]) >= 0.90:
         db.decide_claim(claim_id, "auto_approved", "ai_agent_90_gate")
         auto_approved = True
         notifier.notify_user(
@@ -989,7 +1085,7 @@ def submit_claim_answers(claim_id: int, req: ClaimSubmitRequest, user: dict = De
     # An approved claimant may check the photo against their item.
     names = photos.photo_names(item)[:1] if auto_approved else []
     photo_links = {name: photos.signed_path(SECRET_KEY, name) for name in names}
-    return {"claim_id": claim_id, "auto_approved": auto_approved, "photo_links": photo_links, **eval_res}
+    return {"claim_id": claim_id, "auto_approved": auto_approved, "contested": contested, "photo_links": photo_links, **eval_res}
 
 
 @app.get("/api/claims")
@@ -1003,8 +1099,8 @@ def list_claims(user: dict = Depends(get_current_user)):
 
 @app.post("/api/claims/{claim_id}/decide")
 def decide_claim(claim_id: int, req: ClaimDecisionRequest, user: dict = Depends(get_current_user)):
-    if user["role"] != "guard":
-        raise HTTPException(status_code=403, detail="Only Security Guards verify and decide claims")
+    if user["role"] not in ("guard", "admin"):
+        raise HTTPException(status_code=403, detail="Only guards and admins can decide claims")
     if req.decision not in ("approved", "rejected"):
         raise HTTPException(status_code=400, detail="Decision must be 'approved' or 'rejected'")
 
@@ -1090,12 +1186,19 @@ async def register_belonging(
         "qr_token": qr_token,
         "qr_url": f"{PUBLIC_FRONTEND_URL}/qr/{qr_token}",
         "vlm_tags": vlm_tags,
+        "photo_links": qr_image_link(qr_token),
     }
+
+
+def qr_image_link(qr_token: str) -> dict:
+    return {f"qr:{qr_token}": photos.signed_url(SECRET_KEY, "qr", qr_token, f"/api/registry/{qr_token}/qr.png")}
 
 
 @app.get("/api/registry")
 def list_registry(user: dict = Depends(get_current_user)):
     items = db.get_registry_items(owner_email=None if user["role"] == "admin" else user["email"])
+    for item in items:
+        item["photo_links"] = qr_image_link(item["qr_token"])
     return {"items": items}
 
 
@@ -1108,7 +1211,9 @@ def remove_registry_item(qr_token: str, user: dict = Depends(get_current_user)):
 
 
 @app.get("/api/registry/{qr_token}/qr.png")
-def get_qr_png(qr_token: str, base_url: Optional[str] = None):
+def get_qr_png(qr_token: str, base_url: Optional[str] = None, expires: Optional[str] = None, sig: Optional[str] = None):
+    if not photos.is_valid(SECRET_KEY, "qr", qr_token, expires, sig):
+        raise HTTPException(status_code=401, detail="Sign in to see this QR code")
     reg = db.get_registry_by_token(qr_token)
     if not reg:
         raise HTTPException(status_code=404, detail="QR token not found")
@@ -1120,8 +1225,8 @@ def get_qr_png(qr_token: str, base_url: Optional[str] = None):
 
 
 @app.get("/api/qr/{qr_token}")
-def get_qr_landing_info(qr_token: str):
-    """Public QR scan landing endpoint: returns item info WITHOUT exposing owner email/phone."""
+def get_qr_landing_info(qr_token: str, user: dict = Depends(get_current_user)):
+    """QR scan landing endpoint: returns item info WITHOUT exposing owner email/phone."""
     reg = db.get_registry_by_token(qr_token)
     if not reg:
         raise HTTPException(status_code=404, detail="QR tag not found")
@@ -1131,30 +1236,24 @@ def get_qr_landing_info(qr_token: str):
         "category": reg["category"],
         "notes": reg["notes"],
         "filename": reg["filename"],
+        "photo_links": {reg["filename"]: photos.signed_url(SECRET_KEY, "registry_items", reg["filename"])} if reg["filename"] else {},
     }
 
 
 @app.post("/api/qr/{qr_token}/notify")
-def notify_qr_owner(qr_token: str, req: QRNotifyRequest, authorization: str = Header(None)):
-    """Contact relay: notifies owner and logs scanner user info if signed in."""
+def notify_qr_owner(qr_token: str, req: QRNotifyRequest, user: dict = Depends(get_current_user)):
+    """Contact relay: notifies owner and logs who scanned the tag."""
     reg = db.get_registry_by_token(qr_token)
     if not reg:
         raise HTTPException(status_code=404, detail="QR tag not found")
 
-    scanner_email, scanner_name, scanner_roll = None, None, None
-    if authorization and authorization.startswith("Bearer "):
-        payload = verify_token(authorization.split(" ")[1])
-        if payload:
-            scanner_email = payload.get("email")
-            scanner_name = payload.get("name")
-            scanner_roll = payload.get("roll_number")
-
-    scanner_info = f"{scanner_name} ({scanner_email}, Roll: {scanner_roll})" if scanner_email else "Anonymous / Guest"
+    scanner_email, scanner_name, scanner_roll = user["email"], user.get("name"), user.get("roll_number")
+    scanner_info = f"{scanner_name} ({scanner_email}, Roll: {scanner_roll})"
     msg = (
         f"Scanned by: {scanner_info}\n"
         f"Location: {req.location or 'Not specified'}\n"
         f"Finder message: {req.message or 'No message'}\n"
-        f"Finder contact: {req.contact or scanner_email or 'Anonymous'}"
+        f"Finder contact: {req.contact or scanner_email}"
     )
     notifier.notify_user(
         user_email=reg["owner_email"],
@@ -1163,7 +1262,7 @@ def notify_qr_owner(qr_token: str, req: QRNotifyRequest, authorization: str = He
         chat_id=reg.get("telegram_chat_id"),
     )
     db.record_qr_scan(
-        qr_token, req.message, req.location, req.contact or scanner_email or "",
+        qr_token, req.message, req.location, req.contact or scanner_email,
         notified=1, scanner_email=scanner_email, scanner_name=scanner_name, scanner_roll=scanner_roll
     )
     storage.upload_data(BASE_DIR)
@@ -1230,15 +1329,19 @@ def mark_notification_read(notif_id: int, user: dict = Depends(get_current_user)
 
 @app.post("/api/telegram/webhook")
 async def telegram_webhook(request: Request):
+    # Telegram cannot sign in; it proves itself with the secret we gave it in secure_webhook()
+    given = request.headers.get("X-Telegram-Bot-Api-Secret-Token", "")
+    if not tg_handler.token or not hmac.compare_digest(given.encode(), tg_handler.webhook_secret.encode()):
+        raise HTTPException(status_code=401, detail="Not a Telegram request")
     update = await request.json()
-    if tg_handler.token:
-        asyncio.create_task(asyncio.to_thread(tg_handler.process_update_background, update))
-        return {"ok": True}
-    return tg_handler.handle_update(update)
+    asyncio.create_task(asyncio.to_thread(tg_handler.process_update_background, update))
+    return {"ok": True}
 
 
 @app.get("/api/telegram/status")
-def telegram_status():
+def telegram_status(user: dict = Depends(get_current_user)):
+    if user["role"] != "admin":
+        raise HTTPException(status_code=403, detail="Only administrators can read the bot status")
     return {
         "configured": bool(tg_handler.token),
         "valid_format": ":" in tg_handler.token,
@@ -1439,7 +1542,11 @@ def get_chat_threads(user: dict = Depends(get_current_user)):
 def get_thread_messages(thread_id: str, user: dict = Depends(get_current_user)):
     if not _can_access_thread(thread_id, user):
         raise HTTPException(status_code=403, detail="Access denied for this chat thread")
-    return {"messages": db.get_chat_messages(thread_id)}
+    messages = db.get_chat_messages(thread_id)
+    for m in messages:
+        name = m.get("image_filename")
+        m["photo_links"] = {name: photos.signed_url(SECRET_KEY, "chat_media", name)} if name else {}
+    return {"messages": messages}
 
 
 @app.post("/api/chat/threads/{thread_id}")
@@ -1503,6 +1610,14 @@ def delete_chat_message(msg_id: int, user: dict = Depends(get_current_user)):
     db.delete_chat_message(msg_id)
     storage.upload_data(BASE_DIR)
     return {"status": "success"}
+
+
+@app.get("/api/admin/archive")
+def get_item_archive(user: dict = Depends(get_current_user)):
+    """Text records of erased handed-over items, for the CSV reports."""
+    if user["role"] != "admin":
+        raise HTTPException(status_code=403, detail="Only administrators can read the archive")
+    return {"items": db.get_item_archive()}
 
 
 @app.post("/api/admin/reset-data")

@@ -17,6 +17,7 @@
 @media (max-width: 767px) {
   .page-title { font-size: 1.5rem !important; line-height: 1.3; }
   .admin-content { padding: 0; }
+  .mobile-hero-banner .page-title { margin-bottom: 14px; }
 }
 
 @media (min-width: 768px) {
@@ -25,6 +26,8 @@
 
   /* A hidden mobile block must not push the desktop version down */
   .page-content .mobile-only-block ~ .desktop-only-block { margin-top: 0; }
+  .page-content .mobile-hero-banner ~ .desktop-hero-only { margin-top: 0 !important; }
+  .desktop-campus-blend { margin-top: calc(-1 * var(--shell-top)); }
 
   .bottom-nav,
   .bottom-nav.collapsed { padding-top: var(--shell-top) !important; }

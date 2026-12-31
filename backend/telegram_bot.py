@@ -1,5 +1,6 @@
 import os
 import html
+import hashlib
 import json
 import time
 import shutil
@@ -68,6 +69,8 @@ class TelegramBotHandler:
         self.notifier = notifier
         self.base_dir = base_dir
         self.token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+        # Sent by Telegram with every webhook call, so nobody else can pose as Telegram
+        self.webhook_secret = hashlib.sha256(f"webhook:{self.token}".encode()).hexdigest() if self.token else ""
         self._seen_updates = deque(maxlen=500)
         self._seen_lock = threading.Lock()
 
@@ -94,6 +97,24 @@ class TelegramBotHandler:
         except Exception as e:
             print(f"TG_API_EXC ({method}): {e}")
             return False
+
+    def secure_webhook(self):
+        """Registers the current webhook address again, this time with our secret. The webhook
+        refuses calls without it."""
+        if not self.token:
+            return
+        url = ""
+        try:
+            with httpx.Client(timeout=12.0) as client:
+                info = client.get(f"https://api.telegram.org/bot{self.token}/getWebhookInfo").json()
+            url = (info.get("result") or {}).get("url") or ""
+        except Exception as e:
+            print(f"TELEGRAM: could not read the webhook address: {type(e).__name__}")
+        if url and self._tg_api("setWebhook", {"url": url, "secret_token": self.webhook_secret}):
+            print("TELEGRAM: webhook secured")
+        else:
+            print("TELEGRAM: webhook NOT secured, so bot messages will be refused. Call setWebhook with "
+                  "secret_token = sha256('webhook:' + bot token), then restart.")
 
     def _send_typing(self, chat_id: str):
         self._tg_api("sendChatAction", {"chat_id": chat_id, "action": "typing"}, timeout=5.0)

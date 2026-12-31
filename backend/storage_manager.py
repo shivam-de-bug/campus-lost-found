@@ -1,6 +1,6 @@
 import os
 import sqlite3
-from huggingface_hub import HfApi, snapshot_download
+from huggingface_hub import CommitOperationDelete, HfApi, snapshot_download
 
 PERSIST_PATTERNS = [
     "found_items/*",
@@ -63,6 +63,26 @@ class StorageManager:
             print("STORAGE_DEBUG: Initial sync-down complete.")
         except Exception as e:
             print(f"STORAGE_DEBUG: Sync-down failed or dataset empty: {e}")
+
+    def delete_files(self, rel_paths):
+        """Removes files from the dataset. upload_data never deletes, so without this an erased
+        photo would come back on the next restart. Returns False if they could not be removed."""
+        if not self.repo_id or not self.token:
+            return True
+        try:
+            existing = set(self.api.list_repo_files(self.repo_id, repo_type="dataset"))
+            ops = [CommitOperationDelete(path_in_repo=p) for p in rel_paths if p in existing]
+            if ops:
+                self.api.create_commit(
+                    repo_id=self.repo_id,
+                    repo_type="dataset",
+                    operations=ops,
+                    commit_message="Erase item photos",
+                )
+            return True
+        except Exception as e:
+            print(f"STORAGE_DEBUG: Could not delete files from dataset: {e}")
+            return False
 
     def upload_data(self, local_dir):
         """Flushes SQLite WAL and uploads local files to the dataset."""

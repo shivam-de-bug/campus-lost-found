@@ -1,8 +1,7 @@
 """Decides who gets an original item photo and who gets a blurred copy.
 
-<img> tags cannot send an Authorization header, so an API response that has already
-checked the viewer hands out signed links. A link without a valid signature still works,
-but only ever returns a blurred copy.
+<img> tags cannot send an Authorization header, so API responses, which already require a
+login, hand out signed links that expire. Without a valid signature nothing is served.
 """
 import hashlib
 import hmac
@@ -35,12 +34,22 @@ def folder_for(filename: str) -> str:
     return "lost_items" if filename.startswith((*LOST_REPORT_PREFIXES, "tip_")) else "found_items"
 
 
-def signed_path(secret: str, filename: str) -> str:
+def signed_url(secret: str, folder: str, filename: str, path: str = "") -> str:
+    """Link to one file, valid for about 12 hours. path overrides the default /folder/filename."""
     # Rounded to the hour so the link stays the same between refreshes and can be cached.
     expires = (int(time.time()) // HOUR + LINK_HOURS + 1) * HOUR
-    folder = folder_for(filename)
     sig = _signature(secret, folder, filename, expires)
-    return f"/{folder}/{quote(filename)}?expires={expires}&sig={sig}"
+    return f"{path or f'/{folder}/{quote(filename)}'}?expires={expires}&sig={sig}"
+
+
+def signed_path(secret: str, filename: str) -> str:
+    return signed_url(secret, folder_for(filename), filename)
+
+
+def blurred_path(secret: str, filename: str) -> str:
+    # Signed under its own name, so it cannot be turned into a link to the original.
+    folder = folder_for(filename)
+    return signed_url(secret, f"blurred/{folder}", filename, f"/{folder}/{quote(filename)}")
 
 
 def is_valid(secret: str, folder: str, filename: str, expires, sig) -> bool:
@@ -76,10 +85,12 @@ def photo_names(item: dict) -> list:
 
 
 def links_for(secret: str, item: dict, user: dict | None) -> dict:
-    """{filename: signed path} for every photo of the item, or {} if the viewer may not see them."""
-    if not can_view_original(item, user):
+    """{filename: signed path} for every photo of the item: originals if the viewer may see them,
+    otherwise blurred copies. Nothing without a login."""
+    if not user:
         return {}
-    return {name: signed_path(secret, name) for name in photo_names(item)}
+    link = signed_path if can_view_original(item, user) else blurred_path
+    return {name: link(secret, name) for name in photo_names(item)}
 
 
 def safe_file(directory: str, filename: str) -> str | None:

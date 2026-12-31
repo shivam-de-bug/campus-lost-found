@@ -66,7 +66,7 @@ export default function ClaimVerifyModal({ item, onClose, onSubmitted }) {
 
   const answeredCount = answers.filter((a) => a.trim()).length;
   const total = questions.length;
-  const verified = result && (result.auto_approved || result.recommendation === "accept");
+  const verified = result && !result.contested && (result.auto_approved || result.recommendation === "accept");
 
   return (
     <div

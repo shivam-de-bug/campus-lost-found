@@ -3,6 +3,9 @@ import { createPortal } from "react-dom";
 import API from "../api/apiClient";
 import { formatLocation } from "../utils/formatLocation";
 
+const formatDay = (seconds) =>
+  new Date(seconds * 1000).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" });
+
 export default function ItemOverviewModal({
   item,
   onClose,
@@ -44,7 +47,7 @@ export default function ItemOverviewModal({
 
   const statusRaw = (item.status || "held").toLowerCase();
   const statusLabel =
-    { claimed: "Claimed", resolved: "Resolved", lost: "Lost", disputed: "Disputed" }[statusRaw] || "Held at security";
+    { claimed: "Handed over", resolved: "Resolved", lost: "Lost", disputed: "Disputed" }[statusRaw] || "Held at security";
 
   const shortRef = (item.filename || item.id || "ITEM")
     .replace(/\.[^.]+$/, "")
@@ -75,6 +78,8 @@ export default function ItemOverviewModal({
     ["Reported", formattedDate],
     ["Category", item.category || "Others"],
     item.time_window && ["Time window", item.time_window],
+    item.status === "claimed" && item.claimed_at && ["Handed over on", formatDay(item.claimed_at)],
+    item.status === "claimed" && item.erase_at && ["Removed on", formatDay(item.erase_at)],
     isAdminOrGuard && ["Reported by", item.reported_by || "anonymous"],
     isAdminOrGuard && ["Contact", item.contact || "Not provided"],
     (isAdminOrGuard || isOwner) && item.claimed_by_name && ["Claimed by", `${item.claimed_by_name} (${item.claimed_by || "N/A"})`],
@@ -155,7 +160,7 @@ export default function ItemOverviewModal({
                   I found this
                 </button>
               )}
-              {item.status !== "lost" && item.status !== "claimed" && !isOwner && onClaimClick && (
+              {item.status !== "lost" && !(item.status === "claimed" && item.claimed_by_me) && !isOwner && onClaimClick && (
                 <button
                   type="button"
                   onClick={() => {
@@ -164,7 +169,7 @@ export default function ItemOverviewModal({
                   }}
                   className="flat-btn primary"
                 >
-                  Claim this item
+                  {item.status === "claimed" ? "Claim again" : "Claim this item"}
                 </button>
               )}
               {isOwner && item.status !== "claimed" && onRemoveReport && (

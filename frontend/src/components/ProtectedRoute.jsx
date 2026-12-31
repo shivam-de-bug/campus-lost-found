@@ -1,11 +1,12 @@
 import { Navigate, Link } from "react-router-dom";
-import API from "../api/apiClient";
+import API, { rememberReturnPath } from "../api/apiClient";
 
 export default function ProtectedRoute({ children, allowedRoles }) {
   const user = API.getCurrentUser();
   const token = localStorage.getItem("token");
 
   if (!token || !user) {
+    rememberReturnPath();
     return <Navigate to="/login" replace />;
   }
 

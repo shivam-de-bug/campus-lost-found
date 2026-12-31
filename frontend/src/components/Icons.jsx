@@ -24,11 +24,14 @@ export const HomeIcon = (p) => (
   </Icon>
 );
 
-export const SparklesIcon = (p) => (
+// The letters "AI" in a frame with a spark, for AI Search
+export const AiIcon = (p) => (
   <Icon {...p}>
-    <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" />
-    <path d="M20 3v4" />
-    <path d="M22 5h-4" />
+    <path d="M13 4H6a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h11a3 3 0 0 0 3-3v-7" />
+    <path d="M6.8 17 9.7 9.5 12.6 17" />
+    <path d="M7.8 14.6h3.8" />
+    <path d="M16 11.5V17" />
+    <path d="M19 1l1 3 3 1-3 1-1 3-1-3-3-1 3-1z" fill="currentColor" stroke="none" />
   </Icon>
 );
 

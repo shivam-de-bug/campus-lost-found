@@ -1,0 +1,158 @@
+/* Item details side panel, shared by students, guards and admins. */
+
+.flat-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid #d5dbe1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f172a;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+.flat-btn:hover { background: #f3f5f7; }
+.flat-btn.primary {
+  background: #0f766e;
+  border-color: #0f766e;
+  color: #ffffff;
+}
+.flat-btn.primary:hover { background: #115e59; }
+.flat-btn.danger { color: #b91c1c; }
+
+.photo-frame {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #eef1f4;
+  color: #8a96a3;
+  font-size: 1.75rem;
+}
+.photo-frame img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: opacity 160ms ease;
+}
+/* Scaled up so the soft edge of the blur falls outside the frame */
+.photo-frame img.is-blurred { filter: blur(14px); transform: scale(1.15); }
+
+/* ---- Item details side panel ---- */
+.details-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(15, 23, 42, 0.32);
+  animation: fadeIn 140ms ease-out;
+}
+.details-panel {
+  display: flex;
+  flex-direction: column;
+  width: 440px;
+  max-width: 100%;
+  height: 100%;
+  background: #ffffff;
+  animation: detailsIn 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes detailsIn {
+  from { transform: translateX(32px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+.details-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px 10px 24px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #55616e;
+}
+.details-close {
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: #0f172a;
+  font-size: 1rem;
+  cursor: pointer;
+}
+.details-close:hover { background: #f3f5f7; }
+.details-body {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 24px 24px;
+}
+.details-body .photo-frame { aspect-ratio: 4 / 3; }
+.details-body .photo-frame img:not(.is-blurred) { object-fit: contain; }
+.details-caption { margin: 8px 0 0; font-size: 0.8125rem; color: #5f6b7a; }
+.details-thumbs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.details-thumbs button {
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  overflow: hidden;
+  border: none;
+  border-radius: 6px;
+  background: #eef1f4;
+  cursor: pointer;
+}
+.details-thumbs button.active { outline: 2px solid #0f766e; outline-offset: 2px; }
+.details-thumbs img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.details-title {
+  margin: 20px 0 0;
+  font-size: 1.375rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.details-title::first-letter { text-transform: uppercase; }
+.details-status { margin: 4px 0 0; font-size: 0.875rem; font-weight: 600; color: #0f766e; }
+.details-status.lost { color: #b45309; }
+.details-status.disputed { color: #b91c1c; }
+.details-text { margin: 16px 0 0; font-size: 0.9375rem; line-height: 1.55; color: #334155; overflow-wrap: anywhere; }
+.details-facts { margin: 20px 0 0; font-size: 0.875rem; }
+.details-facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 10px 0;
+  border-top: 1px solid #e9edf0;
+}
+.details-facts dt { flex-shrink: 0; color: #55616e; }
+.details-facts dd { margin: 0; color: #0f172a; font-weight: 500; text-align: right; overflow-wrap: anywhere; }
+.details-actions {
+  display: flex;
+  gap: 8px;
+  padding: 16px 24px calc(16px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid #e9edf0;
+}
+.details-actions:empty { display: none; }
+.details-actions .flat-btn { flex: 1 1 0; min-height: 44px; }
+.details-actions .flat-btn.primary { flex-grow: 1.6; }
+
+/* ---- Phones ---- */
+@media (max-width: 767px) {
+  .details-panel { width: 100%; }
+  .details-top { padding-left: 16px; }
+  .details-body { padding: 0 16px 20px; }
+  .details-actions { padding-left: 16px; padding-right: 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .details-overlay, .details-panel { animation: none; }
+}
