@@ -46,29 +46,29 @@
 
 /* The pale header on student pages (PageBanner.jsx) */
 .page-banner { position: relative; z-index: 21; width: 100%; margin: calc(-1 * var(--banner-gap)) 0 20px; --banner-gap: 14px; }
-.page-banner::before { /* the colour runs to both edges of the window */
-  content: ""; position: absolute; inset: 0; z-index: -1;
-  background: #e1f5ee; box-shadow: 0 0 0 100vmax #e1f5ee; clip-path: inset(0 -100vmax);
+/* Colour fades from the banner into the page, so there is no edge between them */
+.page:has(.page-banner), .min-h-screen:has(> .page-banner) {
+  background: linear-gradient(180deg, #dcf3ea 0, #e6f6f0 180px, #f2faf7 460px) !important;
 }
+.page:has(.page-banner) .browse-toolbar { background: transparent; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
 .page-banner-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding-top: var(--banner-gap); }
-.page-banner-text { display: flex; align-items: center; gap: 8px; align-self: center; min-width: 0; }
-.page-banner .page-title { color: #04342c; }
+.page-banner-text { align-self: center; min-width: 0; }
+.page-banner-title { display: flex; align-items: center; gap: 8px; }
+.page-banner .page-title { position: relative; padding-left: 14px; color: #0f172a; }
+.page-banner .page-title::before { content: ""; position: absolute; top: 4px; bottom: -11px; left: 0; width: 4px; border-radius: 4px; background: #0f766e; }
+.page-banner-text > p { margin: 2px 0 0; padding-left: 14px; font-size: 0.84rem; line-height: 1.35; color: #4b5b6b; text-wrap: balance; }
 .page-banner-art { display: block; flex-shrink: 0; width: auto; height: 88px; }
 
 @media (max-width: 767px) {
-  .page-banner { margin-bottom: 12px; padding-bottom: 18px; }
-  .page-banner:has(> .mobile-only-block) { padding-bottom: 32px; } /* room under the Browse buttons */
-  .page:has(.page-banner) { background: #f6f8f9 !important; }
-  .page-banner::after { /* the page slides up over the banner with rounded corners */
-    content: ""; position: absolute; right: -14px; bottom: -1px; left: -14px; z-index: -1;
-    height: 19px; border-radius: 18px 18px 0 0; background: #f6f8f9;
-  }
-  .page-banner .page-title { font-size: 1.4rem !important; line-height: 1.25; }
+  .page-banner { margin-bottom: 14px; }
+  .page:has(.page-banner) .app-header { border-bottom: none !important; border-radius: 0 0 18px 18px; }
+  .page-banner .page-title { font-size: 1.3rem !important; line-height: 1.25; }
+  .page-banner-text > p { font-size: 0.78rem; }
 
   /* The chat list starts below the banner; an open chat takes the whole screen */
-  .student-chat .page-banner { margin-bottom: 0; }
+  .student-chat .page-banner { margin-bottom: 8px; }
   .student-chat.view-chat .page-banner { display: none; }
-  .student-chat .chat-workspace.view-list { margin-top: 0 !important; height: calc(100svh - 246px) !important; }
+  .student-chat .chat-workspace.view-list { margin-top: 0 !important; height: calc(100svh - 236px) !important; border-radius: 18px 18px 0 0 !important; }
 }
 @media (min-width: 768px) {
   .page-banner { --banner-gap: 20px; }

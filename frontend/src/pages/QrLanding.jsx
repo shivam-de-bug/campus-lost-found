@@ -46,7 +46,6 @@ export default function QrLanding() {
       flexDirection: "column",
       alignItems: "center",
       padding: "14px 14px 40px",
-      background: "#f6f8f9",
       boxSizing: "border-box",
     }}>
       <PageBanner scene="scan" as="h1" title="Found a Tagged Belonging?" />
