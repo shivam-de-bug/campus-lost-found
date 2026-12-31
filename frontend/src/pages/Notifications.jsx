@@ -193,7 +193,16 @@ export default function Notifications() {
         ) : visible.length === 0 ? (
           <div className="card" style={{ borderRadius: 14, padding: "28px 16px", textAlign: "center", color: "#64748b" }}>
             <i className="fas fa-bell-slash" style={{ fontSize: "1.5rem", color: "#cbd5e1", marginBottom: 8 }}></i>
-            <p style={{ margin: 0, fontSize: "0.85rem", fontWeight: 600 }}>No notifications here yet.</p>
+            <p style={{ margin: "0 0 4px", fontSize: "0.85rem", fontWeight: 600 }}>No notifications here yet.</p>
+            <p style={{ margin: "0 0 12px", fontSize: "0.8rem" }}>Alerts appear here when a matching item is found or a handover needs your action.</p>
+            <button
+              type="button"
+              onClick={() => navigate(dashboardPath)}
+              className="btn-secondary"
+              style={{ padding: "7px 14px", fontSize: "0.8rem" }}
+            >
+              Back to dashboard
+            </button>
           </div>
         ) : (
           <div className="space-y-2.5">

@@ -503,8 +503,30 @@ export default function Home() {
                 {loading ? (
                   <SkeletonGrid count={3} />
                 ) : visibleFoundItems.length === 0 ? (
-                  <div className="card" style={{ padding: "var(--space-8)", textAlign: "center", color: "var(--text-muted)" }}>
-                    No {listMode === "found" ? "found items" : "lost reports"} match your current filters.
+                  <div className="card" style={{ padding: "var(--space-8)", textAlign: "center" }}>
+                    <p style={{ margin: "0 0 12px", fontWeight: 600, color: "var(--text-secondary)" }}>
+                      No {listMode === "found" ? "found items" : "lost reports"} match your current filters.
+                    </p>
+                    <div className="flex gap-2 justify-center flex-wrap">
+                      {(feedFilter || feedCategory !== "All" || locationFilter) && (
+                        <button
+                          type="button"
+                          className="btn-secondary"
+                          style={{ padding: "8px 14px", fontSize: "0.8rem" }}
+                          onClick={() => { setFeedFilter(""); setFeedCategory("All"); setLocationFilter(""); }}
+                        >
+                          Clear filters
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="btn-primary"
+                        style={{ padding: "8px 14px", fontSize: "0.8rem" }}
+                        onClick={() => { setReportMode(listMode === "found" ? "found" : "lost"); setActiveTab("report"); }}
+                      >
+                        {listMode === "found" ? "Report a found item" : "Report a lost item"}
+                      </button>
+                    </div>
                   </div>
                 ) : (
                   <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(215px, 1fr))" }}>
@@ -577,7 +599,17 @@ export default function Home() {
                   </button>
                 </div>
                 {notifications.length === 0 ? (
-                  <p style={{ fontSize: "0.78rem", color: "var(--text-muted)", margin: 0 }}>No alerts yet. File a lost report or register a QR tag!</p>
+                  <div>
+                    <p style={{ fontSize: "0.78rem", color: "var(--text-muted)", margin: "0 0 8px" }}>No alerts yet. Alerts appear when a matching item is found.</p>
+                    <button
+                      type="button"
+                      onClick={() => { setReportMode("lost"); setActiveTab("report"); }}
+                      className="btn-secondary"
+                      style={{ padding: "5px 10px", fontSize: "0.72rem" }}
+                    >
+                      Report a lost item
+                    </button>
+                  </div>
                 ) : (
                   <div className="space-y-2">
                     {notifications.slice(0, 3).map((n) => (
@@ -807,9 +839,19 @@ export default function Home() {
             <div className="card" style={{ borderRadius: "var(--radius-xl)" }}>
               <div className="card-body mobile-compact-card-body" style={{ padding: "var(--space-4)" }}>
                 {visibleNotifs.length === 0 ? (
-                  <p style={{ textAlign: "center", color: "var(--text-muted)", padding: "var(--space-6)" }}>
-                    No alerts in this category yet. File a lost report or register belongings with QR tags!
-                  </p>
+                  <div style={{ textAlign: "center", padding: "var(--space-6)" }}>
+                    <p style={{ margin: "0 0 12px", color: "var(--text-muted)" }}>
+                      {alertFilter === "all" ? "No alerts yet." : "No alerts in this category yet."} Alerts appear when a matching item is found.
+                    </p>
+                    <div className="flex gap-2 justify-center flex-wrap">
+                      <button type="button" className="btn-primary" style={{ padding: "8px 14px", fontSize: "0.8rem" }} onClick={() => { setReportMode("lost"); setActiveTab("report"); }}>
+                        Report a lost item
+                      </button>
+                      <button type="button" className="btn-secondary" style={{ padding: "8px 14px", fontSize: "0.8rem" }} onClick={() => setActiveTab("registry")}>
+                        Register belongings
+                      </button>
+                    </div>
+                  </div>
                 ) : (
                   <div className="space-y-3">
                     {visibleNotifs.map((n) => {
@@ -916,7 +958,17 @@ export default function Home() {
             <div className="mobile-only-block space-y-3">
               {visibleMyReports.length === 0 ? (
                 <div className="card" style={{ borderRadius: 16, padding: "28px 16px", textAlign: "center", color: "var(--text-muted)", fontSize: "0.86rem" }}>
-                  No reports in this category yet.
+                  <p style={{ margin: "0 0 12px" }}>
+                    {myReportedItems.length === 0 ? "You haven't reported anything yet." : "No reports in this category yet."}
+                  </p>
+                  <div className="flex gap-2 justify-center flex-wrap">
+                    <button type="button" className="btn-primary" style={{ padding: "8px 14px", fontSize: "0.8rem" }} onClick={() => { setReportMode("lost"); setActiveTab("report"); }}>
+                      Report lost
+                    </button>
+                    <button type="button" className="btn-secondary" style={{ padding: "8px 14px", fontSize: "0.8rem" }} onClick={() => { setReportMode("found"); setActiveTab("report"); }}>
+                      Report found
+                    </button>
+                  </div>
                 </div>
               ) : (
                 visibleMyReports.map((item, idx) => {
@@ -1014,9 +1066,17 @@ export default function Home() {
                   <div className="empty-state-icon"><i className="fas fa-file-circle-exclamation"></i></div>
                   <p style={{ fontWeight: 600 }}>
                     {myReportedItems.length === 0
-                      ? "You have not reported any items yet."
+                      ? "You haven't reported anything yet."
                       : "No reports match this filter."}
                   </p>
+                  <div className="flex gap-2 justify-center flex-wrap" style={{ marginTop: 12 }}>
+                    <button type="button" className="btn-primary" style={{ padding: "8px 14px", fontSize: "0.8rem" }} onClick={() => { setReportMode("lost"); setActiveTab("report"); }}>
+                      Report lost
+                    </button>
+                    <button type="button" className="btn-secondary" style={{ padding: "8px 14px", fontSize: "0.8rem" }} onClick={() => { setReportMode("found"); setActiveTab("report"); }}>
+                      Report found
+                    </button>
+                  </div>
                 </div>
               ) : (
                 <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))" }}>

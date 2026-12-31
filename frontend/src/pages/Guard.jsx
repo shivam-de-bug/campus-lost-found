@@ -252,6 +252,14 @@ export default function Guard() {
                 <div className="empty-state-icon"><i className="fas fa-box-open"></i></div>
                 <h3>{t("emptyInventoryTitle")}</h3>
                 <p>{t("emptyInventoryDesc")}</p>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  style={{ marginTop: 12, padding: "8px 14px", fontSize: "0.8rem", background: "#0f766e" }}
+                  onClick={() => setActiveTab("intake")}
+                >
+                  Log a found item
+                </button>
               </div>
             ) : (
               <div className="card" style={{ overflow: "hidden" }}>
@@ -376,7 +384,8 @@ export default function Guard() {
               {claimedHistory.length === 0 ? (
                 <div className="empty-state">
                   <div className="empty-state-icon"><i className="fas fa-folder-open"></i></div>
-                  <p style={{ fontWeight: 600 }}>No claimed items logged yet.</p>
+                  <p style={{ fontWeight: 600, margin: "0 0 4px" }}>No claimed items logged yet.</p>
+                  <p style={{ margin: 0, fontSize: "0.82rem", color: "var(--text-muted)" }}>Items you release to their owners will be recorded here.</p>
                 </div>
               ) : (
                 <div className="overflow-x-auto">

@@ -12,21 +12,24 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [formError, setFormError] = useState("");
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!email || !password) {
-      toast.warning("Please enter your email and password");
+      setFormError("Enter your email and password to sign in.");
       return;
     }
 
+    setFormError("");
     setLoading(true);
     try {
       const data = await API.login(email, password);
       toast.success("Signed in! Redirecting...");
       setTimeout(() => redirectUser(data.user.role), 700);
     } catch (err) {
-      toast.error(err.message || "Invalid email or password");
+      setFormError(err.message || "That email and password don't match. Check them and try again.");
     } finally {
       setLoading(false);
     }
@@ -216,15 +219,52 @@ export default function Login() {
                 type="email"
                 placeholder="name@iiitd.ac.in"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => { setEmail(e.target.value); setFormError(""); }}
+                autoComplete="username"
                 required
               />
             </div>
 
             <div>
-              <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 600, marginBottom: 6 }}>Password</label>
-              <input type="password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} required />
+              <label htmlFor="login-password" style={{ display: "block", fontSize: "0.78rem", fontWeight: 600, marginBottom: 6 }}>Password</label>
+              <div style={{ position: "relative" }}>
+                <input
+                  id="login-password"
+                  type={showPassword ? "text" : "password"}
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => { setPassword(e.target.value); setFormError(""); }}
+                  autoComplete="current-password"
+                  required
+                  style={{ paddingRight: 44 }}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-pressed={showPassword}
+                  style={{
+                    position: "absolute", right: 4, top: "50%", transform: "translateY(-50%)",
+                    width: 36, height: 36, border: "none", background: "transparent",
+                    color: "var(--text-muted)", cursor: "pointer", borderRadius: 8,
+                    display: "flex", alignItems: "center", justifyContent: "center",
+                  }}
+                >
+                  <i className={`fas ${showPassword ? "fa-eye-slash" : "fa-eye"}`}></i>
+                </button>
+              </div>
             </div>
+
+            {formError && (
+              <div role="alert" style={{
+                padding: "10px 12px", borderRadius: 10, background: "#fef2f2",
+                border: "1px solid #fecaca", color: "#991b1b", fontSize: "0.82rem", fontWeight: 600,
+                display: "flex", alignItems: "flex-start", gap: 8,
+              }}>
+                <i className="fas fa-circle-exclamation" style={{ marginTop: 2 }}></i>
+                <span>{formError}</span>
+              </div>
+            )}
 
             <button type="submit" disabled={loading} className="btn-primary btn-full" style={{ height: 44, marginTop: 8 }}>
               {loading ? (

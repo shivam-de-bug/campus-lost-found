@@ -712,7 +712,15 @@ export default function Admin() {
                 {filteredItems.length === 0 ? (
                   <div className="empty-state">
                     <div className="empty-state-icon"><i className="fas fa-box-open"></i></div>
-                    <p>No items found matching the selected filters.</p>
+                    <p style={{ margin: "0 0 12px" }}>No items match the selected filters.</p>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      style={{ padding: "7px 14px", fontSize: "0.8rem" }}
+                      onClick={() => { setSearchQuery(""); setCategoryFilter("All"); setStatusFilter("all"); setInventoryTab("all"); }}
+                    >
+                      Clear filters
+                    </button>
                   </div>
                 ) : (
                   <div className="overflow-x-auto">
