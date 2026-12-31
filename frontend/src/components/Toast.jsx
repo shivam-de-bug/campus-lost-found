@@ -20,7 +20,7 @@ export default function Toast() {
             <i className={`fas ${ICON_MAP[toast.type] || ICON_MAP.info}`}></i>
           </span>
           <span className="toast-message">{toast.message}</span>
-          <button className="toast-close" onClick={() => removeToast(toast.id)}>
+          <button className="toast-close" onClick={() => removeToast(toast.id)} aria-label="Dismiss message">
             <i className="fas fa-times"></i>
           </button>
         </div>

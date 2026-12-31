@@ -7,12 +7,15 @@ let toastId = 0;
 export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([]);
 
+  // duration 0 keeps the toast on screen until the user dismisses it.
   const addToast = useCallback((message, type = "info", duration = 4000) => {
     const id = ++toastId;
     setToasts((prev) => [...prev, { id, message, type, duration }]);
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, duration);
+    if (duration > 0) {
+      setTimeout(() => {
+        setToasts((prev) => prev.filter((t) => t.id !== id));
+      }, duration);
+    }
     return id;
   }, []);
 
@@ -21,7 +24,7 @@ export function ToastProvider({ children }) {
   }, []);
 
   const success = useCallback((msg) => addToast(msg, "success"), [addToast]);
-  const error = useCallback((msg) => addToast(msg, "error"), [addToast]);
+  const error = useCallback((msg) => addToast(msg, "error", 0), [addToast]);
   const warning = useCallback((msg) => addToast(msg, "warning"), [addToast]);
   const info = useCallback((msg) => addToast(msg, "info"), [addToast]);
 

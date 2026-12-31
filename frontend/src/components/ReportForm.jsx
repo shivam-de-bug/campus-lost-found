@@ -1,7 +1,9 @@
 import { useState, useEffect } from "react";
 import API from "../api/apiClient";
+import { useToast } from "./ToastContext";
 
 export default function ReportForm({ onSubmit, loading, onCancel, initialType = "found", hideHeader = false }) {
+  const toast = useToast();
   const currentUser = API.getCurrentUser();
   const defaultContact = currentUser?.role === "guard" ? "111111111" : (currentUser?.email || "");
   const defaultLocation = currentUser?.role === "guard" ? "Main Gate" : "";
@@ -21,7 +23,8 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
   const [extraPreviews, setExtraPreviews] = useState([]);
   const [vlmTags, setVlmTags] = useState(null);
   const [tagging, setTagging] = useState(false);
-  const [consentAccepted, setConsentAccepted] = useState(true);
+  // Consent is an explicit opt-in: starts unticked and must be ticked before submitting.
+  const [consentAccepted, setConsentAccepted] = useState(false);
 
   useEffect(() => {
     setReportType(initialType);
@@ -60,7 +63,11 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!consentAccepted) return;
+    if (!consentAccepted) {
+      toast.warning("Tick the consent box below to submit your report");
+      document.getElementById("report-consent")?.focus();
+      return;
+    }
     await onSubmit(
       { ...formData, vlm_tags: vlmTags ? JSON.stringify(vlmTags) : "", extraFiles },
       reportFile,
@@ -289,7 +296,7 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
               </div>
 
               <div className="flex gap-2" style={{ alignItems: "center" }}>
-                <button type="submit" disabled={loading || !consentAccepted} className="btn-primary flex-1" style={{ height: 44, whiteSpace: "nowrap", padding: "0 16px" }}>
+                <button type="submit" disabled={loading} className="btn-primary flex-1" style={{ height: 44, whiteSpace: "nowrap", padding: "0 16px" }}>
                   <i className={loading ? "fas fa-circle-notch fa-spin" : "fas fa-paper-plane"}></i>
                   <span>{loading ? "Submitting..." : "Submit Report"}</span>
                 </button>
@@ -303,10 +310,10 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
 
             <label className="flex items-start gap-2" style={{ fontSize: "0.74rem", color: "var(--text-muted)", cursor: "pointer" }}>
               <input
+                id="report-consent"
                 type="checkbox"
                 checked={consentAccepted}
                 onChange={(e) => setConsentAccepted(e.target.checked)}
-                required
                 style={{ width: "auto", marginTop: 2 }}
               />
               <span>
