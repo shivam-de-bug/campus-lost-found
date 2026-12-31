@@ -10,13 +10,13 @@ function RowPhoto({ item }) {
 }
 
 // A short list with small photos, used beside the main part of a laptop page.
-// `rows` is [{ id, item, title, text, side, onOpen }].
-export default function ItemRows({ rows }) {
+// `rows` is [{ id, item, title, text, side, onOpen }]; `current` is the id of the one that is open.
+export default function ItemRows({ rows, current }) {
   return (
     <ul className="item-rows">
       {rows.map(({ id, item, title, text, side, onOpen }) => (
         <li key={id}>
-          <button type="button" onClick={onOpen}>
+          <button type="button" aria-current={id === current || undefined} onClick={onOpen}>
             <RowPhoto item={item} />
             <span><strong>{title}</strong><span>{text}</span></span>
             {side && <time>{side}</time>}

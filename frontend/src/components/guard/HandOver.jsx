@@ -1,5 +1,7 @@
 import { useState } from "react";
 import API from "../../api/apiClient";
+import HandOverChecks from "./HandOverChecks";
+import useWide from "../../utils/useWide";
 import ImageLightbox from "../ImageLightbox";
 import PageBanner from "../PageBanner";
 import Form, { FieldNote } from "../Form";
@@ -22,12 +24,13 @@ function CodeInput({ value, onChange, label }) {
 
 // Gives an item to the person collecting it: with their code if it is waiting for them, else
 // with their ID card. Also settles a disputed item.
-export default function HandOver({ item, busy, onBack, onConfirm, onPutBack, onSeeAnswers }) {
+export default function HandOver({ item, claims, busy, onBack, onConfirm, onPutBack, onSeeAnswers }) {
   const { t, tx } = useLanguage();
   const [name, setName] = useState("");
   const [roll, setRoll] = useState("");
   const [idChecked, setIdChecked] = useState(false);
   const waiting = item.status === "ready";
+  const roomy = useWide(1100);
   const [byCode, setByCode] = useState(waiting);
   const [code, setCode] = useState("");
   const [asking, setAsking] = useState(false);
@@ -44,7 +47,7 @@ export default function HandOver({ item, busy, onBack, onConfirm, onPutBack, onS
     <div className="animate-slide-up">
       <PageBanner scene="guard-handover" title={waiting ? t("giveItem") : item.status === "disputed" ? t("resolveDispute") : t("handOver")} line={t(byCode ? "giveItemLine" : "handOverLine")} />
       <button type="button" className="back-link" onClick={onBack}><ArrowLeftIcon size={17} />{t("back")}</button>
-      <div className="handover">
+      <div className={`handover ${roomy ? "with-checks" : ""}`}>
         <div className={`card handover-item ${waiting ? "is-waiting" : ""}`}>
           <button type="button" aria-label={t("enlargePhoto")} onClick={() => setEnlarged(true)}>
             <img src={photo} alt="" onError={(e) => { e.target.onerror = null; e.target.src = "/placeholder.svg"; }} />
@@ -54,7 +57,7 @@ export default function HandOver({ item, busy, onBack, onConfirm, onPutBack, onS
             ? <p>{t("forPerson")} <strong>{item.claimed_by_name}</strong><br />{item.claimed_by}</p>
             : <p>{formatLocation(item.location) || "Campus"} · {item.category || "Others"}</p>}
           {item.kept_at && <p className="handover-place"><PinIcon size={16} />{item.kept_at}</p>}
-          {waiting && item.ready_claim_id && <button type="button" className="case-link" onClick={() => onSeeAnswers(item)}>{t("seeAnswers")}</button>}
+          {waiting && item.ready_claim_id && !roomy && <button type="button" className="case-link" onClick={() => onSeeAnswers(item)}>{t("seeAnswers")}</button>}
         </div>
         <Form className="card handover-form" onSubmit={submit}>
           {byCode ? (
@@ -89,6 +92,7 @@ export default function HandOver({ item, busy, onBack, onConfirm, onPutBack, onS
             </div>
           )}
         </Form>
+        {roomy && <HandOverChecks item={item} claims={claims} />}
       </div>
       {asking && (
         <ConfirmModal title={t("putBackAsk")} message={t("putBackNote")} confirmLabel={t("putBack")}

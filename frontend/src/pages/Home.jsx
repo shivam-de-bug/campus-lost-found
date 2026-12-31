@@ -12,6 +12,8 @@ import ItemCard from "../components/ItemCard";
 import PickupCode from "../components/PickupCode";
 import ReportCard from "../components/ReportCard";
 import ReportStart from "../components/ReportStart";
+import ItemRows from "../components/ItemRows";
+import { reportStatus } from "../utils/reportStatus";
 import EditReportModal from "../components/EditReportModal";
 import AlertsPanel from "../components/AlertsPanel";
 import CampusArt from "../components/CampusArt";
@@ -101,6 +103,8 @@ export default function Home() {
   const opened = useRef(false);
   const itemToOpen = useRef(location.state?.item); // chosen on the Profile page
   const laptop = useWide();
+  const beside = useWide(1000); // room for an open report next to the list
+  const [chosenReport, setChosenReport] = useState(null);
 
   useEffect(() => {
     setMobileBarsHidden(false);
@@ -351,6 +355,7 @@ export default function Home() {
     closed: myReportedItems.filter(isClosed),
   };
   const visibleMyReports = reportGroups[reportFilter];
+  const openReport = visibleMyReports.find((i) => i.filename === chosenReport) || visibleMyReports[0];
   const reportActions = { onOpen: setDetailItem, onEdit: setEditItem, onRemove: (f) => handleRemoveReport(f), onDispute: (f) => handleFlagDispute(f), onStillMissing: answerStillMissing };
 
   const [savedItems, setSavedItems] = useState(() => readSaved(currentEmail));
@@ -741,7 +746,8 @@ export default function Home() {
           />
         ) : (
           <ReportStart
-            reports={myReportedItems.slice(0, 3)}
+            reports={myReportedItems.slice(0, laptop ? 4 : 3)}
+            beside={laptop && handedInLately}
             onChoose={setReportMode}
             onViewAll={() => { setReportFilter("all"); setActiveTab("my-reports"); }}
             {...reportActions}
@@ -799,11 +805,22 @@ export default function Home() {
                   Report an item
                 </button>
               </div>
+            ) : beside ? (
+              <div className="reports-split">
+                <div className="card panel">
+                  <ItemRows current={openReport.filename} rows={visibleMyReports.map((item) => ({
+                    id: item.filename, item, title: item.description || item.category || "Reported item", text: formatLocation(item.location) || "Campus",
+                    side: reportStatus(item).label, onOpen: () => setChosenReport(item.filename),
+                  }))} />
+                </div>
+                <ReportCard key={openReport.filename} large item={openReport} {...reportActions} />
+              </div>
             ) : (
               <div className="report-grid">
                 {visibleMyReports.map((item) => <ReportCard key={item.filename} item={item} {...reportActions} />)}
               </div>
             )}
+            {myReportedItems.length === 0 && handedInLately(5)}
           </div>
         )}
 

@@ -212,7 +212,7 @@ export default function Guard() {
 
       <main className="page-content">
         {showing === "handover" && (
-          <HandOver key={handOverItem.filename} item={handOverItem} busy={busy} onBack={() => setHandOverItem(null)} onConfirm={confirmHandOver}
+          <HandOver key={handOverItem.filename} item={handOverItem} claims={claims.filter((c) => c.item_filename === handOverItem.filename)} busy={busy} onBack={() => setHandOverItem(null)} onConfirm={confirmHandOver}
             onPutBack={putBack} onSeeAnswers={(item) => { go("claims"); setClaimsTab("decided"); setClaimsFor(item.filename); }} />
         )}
         {showing === "desk" && (

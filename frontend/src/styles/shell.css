@@ -699,3 +699,21 @@ a:is(.btn-primary, .btn-secondary), .pick-btn { display: inline-flex; align-item
   .chat-list-pane { flex-basis: 42%; }
   .chat-thread-text strong { white-space: normal; }
 }
+
+/* Laptops: reports, scans and the hand-over checks beside the main part */
+.item-rows button[aria-current] { width: calc(100% + 20px); margin-inline: -10px; padding-inline: 10px; border-radius: 12px; background: var(--mint); }
+.item-rows button[aria-current] strong { color: #047857; }
+.report-card.is-large { padding: 18px 18px 8px !important; font-size: 0.84rem; }
+.is-large .report-photo { width: 140px; height: 105px; }
+.is-large .report-info strong { font-size: 1.05rem; }
+.report-next { margin: 12px 0; padding: 11px 14px; border-radius: 12px; background: #edf7f3; color: #475569; line-height: 1.5; }
+.report-next strong { display: block; color: #085041; font-size: 0.8rem; }
+.registry-none { margin: 0; color: #5f6b7a; font-size: 0.84rem; line-height: 1.5; }
+@media (min-width: 1000px) {
+  .reports-beside, .registry-more { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 24px; }
+  .reports-beside { grid-template-columns: minmax(300px, 5fr) minmax(0, 8fr); }
+  .registry-more .section-line { min-height: 36px; margin-top: 12px; }
+  .registry-more .how-steps li { padding-inline: 6px; }
+  .reports-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 24px; }
+  .reports-split > .report-card { position: sticky; top: 16px; }
+}

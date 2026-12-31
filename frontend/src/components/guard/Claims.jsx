@@ -5,10 +5,9 @@ import ImageLightbox from "../ImageLightbox";
 import PageBanner from "../PageBanner";
 import { LanguageToggle, useLanguage } from "../LanguageContext";
 import { ArrowLeftIcon, GavelIcon, MessageIcon, ShieldCheckIcon } from "../Icons";
-import { aiVerdict, isAnswered, isPending, itemName } from "../../utils/claimStatus";
+import { aiVerdict, isAnswered, isPending, itemName, VERDICT_KEYS } from "../../utils/claimStatus";
 import { formatLocation } from "../../utils/formatLocation";
 
-const VERDICT_KEYS = { accept: "aiPassed", reject: "aiFailed", needs_more_review: "aiNotSure" };
 const photoFailed = (e) => { e.target.onerror = null; e.target.src = "/placeholder.svg"; };
 
 // Ownership claims and disputed items: the list, with the open case beside it (its own screen on phones).

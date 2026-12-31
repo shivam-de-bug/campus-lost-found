@@ -2,16 +2,8 @@ import { fadeInPhoto } from "../utils/motion";
 import { useState } from "react";
 import API from "../api/apiClient";
 import { formatLocation } from "../utils/formatLocation";
+import { reportStatus } from "../utils/reportStatus";
 import { CalendarIcon, PencilIcon, PinIcon, TrashIcon } from "./Icons";
-
-const STATUS = {
-  claimed: { label: "Handed over", tone: "done" },
-  resolved: { label: "Closed", tone: "done" },
-  ready: { label: "Being collected", tone: "done" },
-  disputed: { label: "Disputed", tone: "alert" },
-  lost: { label: "Lost", tone: "lost" },
-};
-const HELD = { label: "Held at security", tone: "held" };
 
 // The three steps of a report, and how many of them are finished.
 const progress = (status) => {
@@ -22,16 +14,16 @@ const progress = (status) => {
   return { steps: ["Submitted", status === "disputed" ? "In dispute" : "Waiting for owner", "Handed over"], done: 1 };
 };
 
-// One of the user's own reports, on phones and laptops alike.
-export default function ReportCard({ item, onOpen, onEdit, onRemove, onDispute, onStillMissing }) {
+// One of the user's own reports. `large` is the open one beside the list on laptops.
+export default function ReportCard({ item, large = false, onOpen, onEdit, onRemove, onDispute, onStillMissing }) {
   const [photoFailed, setPhotoFailed] = useState(false);
   const photo = API.getPhotoUrl(item.filename);
-  const status = STATUS[item.status] || HELD;
+  const status = reportStatus(item);
   const { steps, done } = progress(item.status);
   const editable = !item.status || item.status === "held" || item.status === "lost";
 
   return (
-    <article className="card report-card">
+    <article className={`card report-card ${large ? "is-large" : ""}`}>
       <button type="button" className="report-main" onClick={() => onOpen(item)}>
         <span className="report-photo">
           {photo && !photoFailed
@@ -57,6 +49,7 @@ export default function ReportCard({ item, onOpen, onEdit, onRemove, onDispute, 
           </li>
         ))}
       </ol>
+      {large && <p className="report-next"><strong>What happens next</strong>{status.next}</p>}
 
       {item.status === "lost" && item.asked_at && (
         <div className="report-ask">

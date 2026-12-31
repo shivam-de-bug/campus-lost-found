@@ -1,5 +1,8 @@
 import PageBanner from "./PageBanner";
 import ReportCard from "./ReportCard";
+import ItemRows from "./ItemRows";
+import { reportStatus } from "../utils/reportStatus";
+import { formatLocation } from "../utils/formatLocation";
 import { ArrowRightIcon, BoxIcon, SearchIcon } from "./Icons";
 
 const CHOICES = [
@@ -8,7 +11,8 @@ const CHOICES = [
 ];
 
 // The first screen of Report: what happened, and the user's latest reports.
-export default function ReportStart({ reports, onChoose, onViewAll, ...cardActions }) {
+// Laptops get `beside` (items handed in lately) next to the reports, or below the choices if there are none.
+export default function ReportStart({ reports, onChoose, onViewAll, beside, ...cardActions }) {
   return (
     <div className="animate-slide-up">
       <PageBanner scene="report" title="Report" />
@@ -22,7 +26,25 @@ export default function ReportStart({ reports, onChoose, onViewAll, ...cardActio
           </button>
         ))}
       </div>
-      {reports.length > 0 && (
+      {beside && reports.length === 0 && beside(5)}
+      {beside && reports.length > 0 && (
+        <div className="reports-beside">
+          <section>
+            <div className="section-line">
+              <h3>Your Recent Reports</h3>
+              <button type="button" onClick={onViewAll}>View All <ArrowRightIcon size={15} /></button>
+            </div>
+            <div className="card panel">
+              <ItemRows rows={reports.map((item) => ({
+                id: item.filename, item, title: item.description || item.category || "Reported item", text: formatLocation(item.location) || "Campus",
+                side: reportStatus(item).label, onOpen: () => cardActions.onOpen(item),
+              }))} />
+            </div>
+          </section>
+          {beside(3)}
+        </div>
+      )}
+      {!beside && reports.length > 0 && (
         <>
           <div className="section-line">
             <h3>Your Recent Reports</h3>

@@ -9,6 +9,7 @@ import ConfirmModal from "./ConfirmModal";
 import PhotoChoice from "./PhotoChoice";
 import PhotoWays from "./PhotoWays";
 import QrSlides from "./QrSlides";
+import useWide from "../utils/useWide";
 import {
   ArrowLeftIcon, ArrowRightIcon, ChevronRightIcon, DownloadIcon, LayersIcon, QrIcon, ScanIcon, ShareIcon, TagIcon, TrashIcon,
 } from "./Icons";
@@ -77,6 +78,7 @@ export default function RegistryPanel() {
   const streamRef = useRef(null);
   const scanningRef = useRef(false); // the camera may only be ready after the window was closed
   const [removing, setRemoving] = useState(null);
+  const laptop = useWide(1000);
 
   const loadRegistry = async () => {
     setLoading(true);
@@ -406,6 +408,33 @@ export default function RegistryPanel() {
             </div>
           </div>
 
+          <div className={laptop && items.length > 0 ? "registry-more" : undefined}>
+          {laptop && items.length > 0 && (
+            <section>
+              <div className="section-line">
+                <h3>Latest scans</h3>
+                {allScans.length > 0 && <button type="button" onClick={() => goTo("items")}>View All <ArrowRightIcon size={15} /></button>}
+              </div>
+              {allScans.length > 0 ? (
+                <div className="card panel">
+                  <ul className="item-rows">
+                    {allScans.slice(0, 3).map((scan) => (
+                      <li key={scan.id}>
+                        <button type="button" onClick={() => goTo("items")}>
+                          <span className="row-photo"><ScanIcon size={20} /></span>
+                          <span><strong>{scan.item_name}</strong><span>{scan.scanner_name || "Someone"}{scan.finder_message ? `: ${scan.finder_message}` : " scanned the tag"}</span></span>
+                          <time>{new Date(scan.created_at * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</time>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : (
+                <p className="registry-none">{loading ? "Loading..." : "No scans yet. Stick the QR on your item, and messages from whoever finds it show up here."}</p>
+              )}
+            </section>
+          )}
+          <section>
           <div className="section-line"><h3>How it works</h3></div>
           <ol className="how-steps">
             {[
@@ -421,6 +450,8 @@ export default function RegistryPanel() {
               </li>
             ))}
           </ol>
+          </section>
+          </div>
         </>
       )}
 
