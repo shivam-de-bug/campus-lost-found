@@ -21,7 +21,7 @@ export const adminLinks = (waiting, unread) => [
 
 export const guardLinks = (t, waiting, unread) => [
   { id: "desk", label: t("desk"), Icon: BoxIcon },
-  { id: "add", label: t("addItem"), Icon: PlusCircleIcon, inMore: true },
+  { id: "add", label: t("addItemShort"), Icon: PlusCircleIcon },
   { id: "claims", label: t("claims"), Icon: ShieldCheckIcon, count: waiting },
   { id: "given", label: t("handedOver"), Icon: ClipboardCheckIcon },
   { id: "chat", label: t("chat"), Icon: ChatIcon },

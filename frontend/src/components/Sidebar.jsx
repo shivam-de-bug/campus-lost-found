@@ -55,7 +55,6 @@ export default function Sidebar({ links, active, onGo }) {
                 <Icon /><span>{label}</span>
               </button>
             ))}
-            <button type="button" role="menuitem" onClick={signOut} className="mobile-more-item is-sign-out"><span>{t("signOut")}</span></button>
           </div>
         </>
       )}
