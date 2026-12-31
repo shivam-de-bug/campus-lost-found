@@ -1183,17 +1183,12 @@ def submit_claim_answers(claim_id: int, req: ClaimSubmitRequest, background: Bac
     background.add_task(storage.upload_data, BASE_DIR)  # after replying; a restart must not lose the answers
 
     contested = claims.is_contested(item)
-    if contested and eval_res["recommendation"] != "reject":
-        claims.alert_staff_of_reclaim(db, notifier, item, user)
-
-    auto_approved = False
-    if not contested and eval_res["recommendation"] == "accept" and float(eval_res["confidence"]) >= 0.90:
-        db.decide_claim(claim_id, "auto_approved", "ai_agent_90_gate")
-        auto_approved = True
+    auto_approved = claims.settle(db, notifier, claim_id, item, user, eval_res)
+    if auto_approved:
         notifier.notify_user(
             user_email=claim["claimant_email"],
-            title="Claim Approved (Ready for Handover)",
-            message=f"Your ownership claim for '{claims.item_name(item)}' has been approved! Please bring your student ID to the Security Desk for handover.",
+            title=claims.APPROVED_TITLE,
+            message=claims.approved_message(item),
             found_filename=claim["item_filename"],
         )
 

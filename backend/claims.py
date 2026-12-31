@@ -60,6 +60,31 @@ def is_contested(item: dict) -> bool:
     return item.get("status") == "claimed" or bool(item.get("claimed_at"))
 
 
+def is_sure(eval_res: dict) -> bool:
+    return eval_res["recommendation"] == "accept" and float(eval_res["confidence"]) >= 0.90
+
+
+def settle(db, notifier, claim_id: int, item: dict, user: dict, eval_res: dict) -> bool:
+    """After the AI check: approves the claim if the AI is sure, and says whether it did. Approval
+    only means the claimant may come to the desk; staff still check their ID and hand the item over."""
+    if is_contested(item):
+        if eval_res["recommendation"] != "reject":
+            alert_staff_of_reclaim(db, notifier, item, user)
+        return False
+    if not is_sure(eval_res):
+        return False
+    db.decide_claim(claim_id, "auto_approved", "ai_agent_90_gate")
+    return True
+
+
+APPROVED_TITLE = "Claim Approved (Ready for Handover)"
+
+
+def approved_message(item: dict) -> str:
+    return (f"Your ownership claim for '{item_name(item)}' has been approved! "
+            "Please bring your student ID to the Security Desk for handover.")
+
+
 def alert_staff_of_reclaim(db, notifier, item: dict, user: dict):
     for u in db.get_users():
         if u.get("role") in ("guard", "admin"):

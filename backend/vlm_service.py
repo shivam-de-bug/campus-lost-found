@@ -374,6 +374,10 @@ class VLMService:
                 "Be strict against generic answers that only repeat the public listing.\n"
                 "First work out the correct answer to each question yourself, only from the photo and the details above, never from the claimant's answers. "
                 "Use null where those do not tell you.\n"
+                "A question whose correct answer is null must not count against the claimant. "
+                "Accept different wording, spelling mistakes, short answers and approximate places, dates and colours when the meaning matches. "
+                "Recommend accept only if at least one answer matches a detail that is not in the public listing (description, category, location). "
+                "Recommend reject only if answers contradict what you can see or know. Otherwise recommend needs_more_review.\n"
                 'Return ONLY a JSON object: {"expected_answers": [<short correct answer or null, one per question, in order>], '
                 '"recommendation": "accept" | "reject" | "needs_more_review", '
                 '"confidence": <float 0.0-1.0>, "reasoning": "<2-3 sentence explanation for the admin>"}.'
@@ -391,29 +395,28 @@ class VLMService:
             raw = self._call_gemini(parts, temperature=0.1)
             parsed = self._parse_json(raw)
             if isinstance(parsed, dict) and parsed.get("recommendation") in ["accept", "reject", "needs_more_review"]:
+                try:
+                    confidence = min(1.0, max(0.0, float(parsed.get("confidence"))))
+                except (TypeError, ValueError):
+                    confidence = 0.5
                 return {
                     "recommendation": parsed["recommendation"],
-                    "confidence": round(float(parsed.get("confidence", 0.5)), 2),
+                    "confidence": round(confidence, 2),
                     "reasoning": str(parsed.get("reasoning", "")),
                     "expected_answers": self._one_per_question(parsed.get("expected_answers"), questions),
                 }
 
-        # Deterministic fallback evaluator
+        # The AI is unavailable. Matching words can support a claim, but a mismatch proves nothing,
+        # so this never rejects: people get only one attempt, and a guard can read the answers.
         hidden = (item.get("hidden_detail") or "").lower().strip()
         joined_answers = " ".join(answers).lower()
         answer_words = {w.strip(".,!?") for w in joined_answers.split() if len(w.strip(".,!?")) > 2}
 
         if not hidden:
-            if len(joined_answers.strip()) >= 25:
-                return {
-                    "recommendation": "needs_more_review",
-                    "confidence": 0.55,
-                    "reasoning": "No hidden intake detail was recorded; claimant provided detailed answers for manual admin review.",
-                }
             return {
-                "recommendation": "reject",
-                "confidence": 0.72,
-                "reasoning": "Claimant answers are too brief or vague to establish ownership.",
+                "recommendation": "needs_more_review",
+                "confidence": 0.5,
+                "reasoning": "The AI was unavailable and no hidden detail was recorded, so the answers were not checked. Please review them.",
             }
 
         hidden_words = {w.strip(".,!?") for w in hidden.split() if len(w.strip(".,!?")) > 2}
@@ -424,16 +427,10 @@ class VLMService:
                 "confidence": round(min(0.95, 0.65 + overlap * 0.3), 2),
                 "reasoning": f"Claimant answers match key elements of the private hidden detail ({int(overlap*100)}% keyword overlap).",
             }
-        elif overlap >= 0.2:
-            return {
-                "recommendation": "needs_more_review",
-                "confidence": 0.52,
-                "reasoning": "Partial overlap with hidden intake detail; human admin verification recommended.",
-            }
         return {
-            "recommendation": "reject",
-            "confidence": 0.78,
-            "reasoning": "Claimant answers did not match the private hidden detail recorded at intake.",
+            "recommendation": "needs_more_review",
+            "confidence": 0.5,
+            "reasoning": f"The AI was unavailable. Only {int(overlap*100)}% of the words in the hidden detail appear in the answers. Please review them.",
         }
 
     def translate_to_hinglish(self, texts: list[str], target_lang: str = "hinglish") -> list[str]:

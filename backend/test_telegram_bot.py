@@ -142,11 +142,39 @@ def test_bot_claims_follow_the_website_rules(main, client, monkeypatch):
 
     taken = add_item(main, "5_d.jpg", status="claimed", claimed_by=BEN, claimed_at=5)
     assert "Question 1/1" in tap(main, f"verify:{taken}")
-    assert "Verification Submitted" in say(main, "blue sticker")
+    assert "A guard will decide" in say(main, "blue sticker")
     claim = main.db.get_claim_verifications(item_filename=taken)[0]
     assert (claim["claimant_email"], claim["admin_decision"]) == (ANA, "pending")
     assert main.db.get_notifications("guard@iiitd.ac.in")
     assert "already attempted" in tap(main, f"verify:{taken}")
+
+
+@pytest.mark.parametrize("verdict, confidence, reply, decision", [
+    ("accept", 0.95, "Passed", "auto_approved"),
+    ("accept", 0.6, "A guard will decide", "pending"),
+    ("needs_more_review", 0.95, "A guard will decide", "pending"),
+    ("reject", 0.95, "Not confirmed", "pending"),
+])
+def test_bot_answers_reach_staff_and_follow_the_website_approval_rule(main, client, monkeypatch, verdict, confidence, reply, decision):
+    monkeypatch.setattr(main.vlm, "generate_verification_questions", lambda _i: ["q1", "q2"])
+    monkeypatch.setattr(main.vlm, "evaluate_claim", lambda *_: {"recommendation": verdict, "confidence": confidence, "reasoning": ""})
+    connect(main, client)
+    tap(main, f"verify:{add_item(main)}")
+    say(main, "one")
+    assert reply in say(main, "two")
+    claim, = client.get("/api/claims", headers=auth(main, "guard@iiitd.ac.in", "guard")).json()["claims"]
+    assert (claim["answers_json"], claim["recommendation"], claim["admin_decision"]) == ('["one", "two"]', verdict, decision)
+    assert len(main.db.get_notifications(ANA)) == (decision == "auto_approved")
+
+
+def test_bot_says_so_when_answers_are_not_saved(main, client, monkeypatch):
+    monkeypatch.setattr(main.vlm, "generate_verification_questions", lambda _i: ["q1"])
+    monkeypatch.setattr(main.vlm, "evaluate_claim", lambda *_: {"recommendation": "accept", "confidence": 0.95, "reasoning": ""})
+    connect(main, client)
+    tap(main, f"verify:{add_item(main)}")
+    with main.db.get_connection() as conn:
+        conn.execute("DELETE FROM claim_verifications")
+    assert "could not be saved" in say(main, "one")
 
 
 def test_website_claim_answers_cannot_be_retried(main, client, monkeypatch):

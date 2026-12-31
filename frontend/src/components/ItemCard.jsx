@@ -67,7 +67,7 @@ export default function ItemCard({ item, onClaimClick, onFoundThisClick, onDispu
 
   return (
     <>
-      <div className="card animate-slide-up" style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", height: "100%" }}>
+      <div className="card item-card animate-slide-up" style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", height: "100%" }}>
         <div>
           {/* Image Display (hidden in privacy-preserving public browse, blurred in AI search) */}
           {!hideImage && (
@@ -90,7 +90,7 @@ export default function ItemCard({ item, onClaimClick, onFoundThisClick, onDispu
                 />
               ) : null}
               {blurPreview && imageUrl && (
-                <div style={{
+                <div className="item-card-preview-tag" style={{
                   position: "absolute",
                   bottom: 8,
                   left: "50%",
@@ -128,7 +128,7 @@ export default function ItemCard({ item, onClaimClick, onFoundThisClick, onDispu
           )}
 
           {/* Content */}
-          <div className="card-body" style={{ padding: "12px 14px" }}>
+          <div className="card-body item-card-body">
             {hideImage && (
               <div className="flex items-center justify-between gap-2 mb-2">
                 <span
@@ -169,12 +169,12 @@ export default function ItemCard({ item, onClaimClick, onFoundThisClick, onDispu
             <div className="space-y-1" style={{ fontSize: "0.78rem" }}>
               <div className="info-row">
                 <span className="info-row-icon"><i className="fas fa-map-marker-alt"></i></span>
-                <span>{item.status === "lost" ? "Lost at:" : "Found at:"} <span className="info-row-value">{formatLocation(item.location)}</span></span>
+                <span className="info-row-text"><span className="info-row-label">{item.status === "lost" ? "Lost at:" : "Found at:"} </span><span className="info-row-value">{formatLocation(item.location)}</span></span>
               </div>
 
               <div className="info-row">
                 <span className="info-row-icon"><i className="fas fa-calendar"></i></span>
-                <span>Reported at: <span className="info-row-value">{displayDate}</span></span>
+                <span className="info-row-text"><span className="info-row-label">Reported at: </span><span className="info-row-value">{displayDate}</span></span>
               </div>
             </div>
 
@@ -213,7 +213,7 @@ export default function ItemCard({ item, onClaimClick, onFoundThisClick, onDispu
 
         {/* Handed over: until the item is erased, others can still claim or dispute it */}
         {handedOver && (onClaimClick || onDisputeClick) && (
-          <div style={{ padding: "0 14px 12px", display: "flex", gap: 8 }}>
+          <div className="item-card-actions item-card-actions-pair">
             {onClaimClick && (
               <button
                 type="button"
@@ -239,7 +239,7 @@ export default function ItemCard({ item, onClaimClick, onFoundThisClick, onDispu
 
         {/* Handover claims action */}
         {onClaimClick && item.status !== "claimed" && (
-          <div style={{ padding: "0 14px 12px" }}>
+          <div className="item-card-actions">
             <button
               onClick={(e) => { e.stopPropagation(); onClaimClick(item); }}
               className="btn-primary btn-full"
@@ -252,7 +252,7 @@ export default function ItemCard({ item, onClaimClick, onFoundThisClick, onDispu
 
         {/* Lost item finder connect action */}
         {onFoundThisClick && item.status === "lost" && (
-          <div style={{ padding: "0 14px 12px" }}>
+          <div className="item-card-actions">
             <button
               onClick={(e) => { e.stopPropagation(); onFoundThisClick(item); }}
               className="btn-primary btn-full"

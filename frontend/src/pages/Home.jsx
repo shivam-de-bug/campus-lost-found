@@ -543,7 +543,7 @@ export default function Home() {
                     </div>
                   </div>
                 ) : (
-                  <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(215px, 1fr))" }}>
+                  <div className="item-grid">
                     {visibleFoundItems.map((item, idx) => (
                       <div key={idx} onClick={() => setDetailItem(item)} style={{ cursor: "pointer" }}>
                         <ItemCard

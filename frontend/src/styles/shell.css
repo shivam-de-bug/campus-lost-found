@@ -21,7 +21,10 @@
 }
 
 @media (min-width: 768px) {
+  .page { padding-bottom: 0; } /* the space there is for the phone menu bar */
   .page-content { padding-top: var(--shell-top) !important; }
+  /* Fills the window below the page title (110px) and above the bottom gap (24px) */
+  .chat-workspace { height: clamp(380px, calc(100svh - 134px), 760px); }
   .admin-content { padding: 0; }
 
   /* A hidden mobile block must not push the desktop version down */
@@ -62,6 +65,36 @@
     transition: top 240ms cubic-bezier(0.22, 1, 0.36, 1);
   }
   .mobile-bars-hidden .browse-toolbar { top: 0; }
+}
+
+/* Browse: item cards */
+.item-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(215px, 1fr)); gap: 12px; }
+.item-card-body { padding: 12px 14px; }
+.item-card-actions { padding: 0 14px 12px; }
+.item-card-actions-pair { display: flex; gap: 8px; }
+.item-card-skeleton-img { height: 145px; border-radius: 0; }
+
+@media (max-width: 767px) {
+  /* The search box and the filter button are the same height */
+  .browse-toolbar { flex-wrap: nowrap; }
+  .browse-toolbar > input,
+  .browse-toolbar > .mobile-filter-btn { box-sizing: border-box; height: 42px !important; min-height: 0 !important; }
+  .browse-toolbar > .mobile-filter-btn { width: 42px; border-radius: 12px; }
+
+  /* Two compact cards in each row */
+  .item-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .item-grid .item-img-container,
+  .item-grid .item-card-skeleton-img { height: 116px !important; min-height: 0 !important; }
+  .item-grid .item-card-body { padding: 10px !important; }
+  .item-grid .item-card-body h3 { font-size: 0.84rem !important; }
+  .item-grid .info-row { min-width: 0; gap: 4px; font-size: 0.75rem; }
+  .item-grid .info-row-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item-grid .info-row-label { display: none; } /* the pin and calendar icons say it */
+  .item-grid .item-card-actions { padding: 0 10px 10px; }
+  .item-grid .item-card-actions-pair { flex-direction: column; gap: 6px; }
+  .item-grid .item-card-actions button { width: 100%; min-height: 36px; padding: 7px 4px !important; font-size: 0.75rem !important; white-space: nowrap; }
+  .item-grid .item-card-actions button i { display: none; }
+  .item-grid .item-card-preview-tag { padding: 2px 8px !important; font-size: 0.6rem !important; }
 }
 
 /* Admin: staff page */

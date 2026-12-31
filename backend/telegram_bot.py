@@ -772,7 +772,7 @@ class TelegramBotHandler:
         if blocked:
             return self._reply(chat_id, f"{html.escape(blocked)}.".replace("..", "."), inline_markup=START_INLINE)
         eval_res = self.vlm.evaluate_claim(item, questions, answers)
-        self.db.update_claim_evaluation(
+        saved = self.db.update_claim_evaluation(
             state["claim_id"],
             answers,
             eval_res["recommendation"],
@@ -780,18 +780,16 @@ class TelegramBotHandler:
             eval_res["reasoning"],
             eval_res.get("expected_answers"),
         )
+        if not saved:
+            return self._reply(chat_id, "Your answers could not be saved. Please start the claim again.", inline_markup=START_INLINE)
+        approved = claims.settle(self.db, self.notifier, state["claim_id"], item, user, eval_res)
+        if approved:  # on the website only: the reply below already says it here
+            self.db.add_notification(user["email"], "in_app", claims.APPROVED_TITLE, claims.approved_message(item), item["filename"])
         self._unsaved.set()
-        if claims.is_contested(item) and eval_res["recommendation"] != "reject":
-            claims.alert_staff_of_reclaim(self.db, self.notifier, item, user)
-        verdict_text = (
-            "AI can surely say"
-            if eval_res["recommendation"] == "accept" and float(eval_res["confidence"]) >= 0.90
-            else "AI cannot surely say"
-        )
-        return self._reply(
-            chat_id,
-            "<b>Verification Submitted!</b>\n"
-            f"AI Verification: <b>{verdict_text}</b>\n"
-            "A Security Guard will review and finalize your claim shortly.",
-            inline_markup=START_INLINE,
-        )
+        if approved:
+            result = "<b>AI check: Passed</b>\nYour claim is approved. Bring your student ID to the Security Desk to collect the item."
+        elif eval_res["recommendation"] == "reject":
+            result = "<b>AI check: Not confirmed</b>\nPlease visit the Security Desk with your student ID. A guard will check it with you in person."
+        else:
+            result = "<b>AI check: A guard will decide</b>\nA guard will review your answers. You'll get a message when it's decided."
+        return self._reply(chat_id, f"<b>Answers submitted!</b>\n\n{result}", inline_markup=START_INLINE)

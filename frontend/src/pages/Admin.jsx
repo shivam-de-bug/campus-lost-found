@@ -10,6 +10,7 @@ import StaffPanel from "../components/StaffPanel";
 import WaitingLongest from "../components/WaitingLongest";
 import ClaimAnswers from "../components/ClaimAnswers";
 import { aiVerdict, isAnswered, itemName } from "../utils/claimStatus";
+import useFreshClaims from "../utils/useFreshClaims";
 import ItemOverviewModal from "../components/ItemOverviewModal";
 import ConfirmModal from "../components/ConfirmModal";
 import {
@@ -259,6 +260,13 @@ export default function Admin() {
   };
 
   useEffect(() => { loadDashboardData(); }, []);
+
+  useFreshClaims((fresh) => {
+    setClaims(fresh);
+    // The open case is a copy, so it needs the new answers too
+    setInspectorCase((open) =>
+      open?.kind === "claim" ? { ...open, data: fresh.find((c) => c.id === open.data.id) || open.data } : open);
+  });
 
   const loadDashboardData = async () => {
     setLoading(true);

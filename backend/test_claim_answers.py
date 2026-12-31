@@ -48,6 +48,19 @@ def test_answers_that_do_not_line_up_are_dropped(main, expected):
     assert result["expected_answers"] == [] and result["recommendation"] == "reject"
 
 
+@pytest.mark.parametrize("hidden", ["", "torn corner on page nine"])
+def test_nobody_fails_because_the_ai_is_unavailable(main, monkeypatch, hidden):
+    monkeypatch.setattr(main.vlm, "_call_gemini", lambda *_a, **_k: None)
+    result = main.vlm.evaluate_claim({"filename": "", "hidden_detail": hidden}, QUESTIONS, ["x", "y"])
+    assert result["recommendation"] == "needs_more_review" and "unavailable" in result["reasoning"]
+
+
+@pytest.mark.parametrize("confidence", [None, "high"])
+def test_an_odd_confidence_does_not_lose_the_answers(main, confidence):
+    main.reply["confidence"] = confidence
+    assert main.vlm.evaluate_claim({"filename": ""}, QUESTIONS, ["x", "y"])["confidence"] == 0.5
+
+
 def test_existing_database_gets_the_new_column(main):
     with sqlite3.connect(main.db.db_path) as conn:
         conn.execute("ALTER TABLE claim_verifications DROP COLUMN expected_answers_json")

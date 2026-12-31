@@ -11,6 +11,7 @@ import ImageLightbox from "../components/ImageLightbox";
 import CampusChat from "../components/CampusChat";
 import ClaimAnswers from "../components/ClaimAnswers";
 import { aiVerdict, itemName } from "../utils/claimStatus";
+import useFreshClaims from "../utils/useFreshClaims";
 import ItemOverviewModal from "../components/ItemOverviewModal";
 import { useLanguage, LanguageToggle } from "../components/LanguageContext";
 import { BoxIcon, PlusCircleIcon, ClipboardCheckIcon, ChatIcon, GavelIcon } from "../components/Icons";
@@ -60,6 +61,8 @@ export default function Guard() {
     ].filter(Boolean);
     if (toTranslate.length > 0) translateBatch(toTranslate);
   }, [lang, items, claims, translateBatch]);
+
+  useFreshClaims(setClaims);
 
   const loadInventory = async () => {
     setLoading(true);

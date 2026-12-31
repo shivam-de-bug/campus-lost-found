@@ -1389,9 +1389,6 @@ input[type="checkbox"] {
   .nav-item .nav-label-desktop {
     display: inline !important;
   }
-  .page {
-    padding-bottom: 90px !important;
-  }
   
   /* Centered content */
   .page-content {
