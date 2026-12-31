@@ -68,7 +68,7 @@ export default function Sidebar({ activeSection, onSectionChange }) {
             width: 32,
             height: 32,
             borderRadius: "var(--radius-md)",
-            background: "linear-gradient(135deg, var(--primary), #0f766e)",
+            background: "linear-gradient(135deg, var(--primary), #047857)",
             color: "white",
             fontWeight: 700,
             fontSize: "0.85rem",

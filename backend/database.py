@@ -405,6 +405,14 @@ class DatabaseManager:
             conn.commit()
             return cursor.rowcount > 0
 
+    def update_item_details(self, filename, changes):
+        """Saves the reporter's corrections."""
+        with self.get_connection() as conn:
+            conn.execute(
+                "UPDATE items SET description = ?, location = ?, contact = ?, category = ?, time_window = ? WHERE filename = ?",
+                (changes["description"], changes["location"], changes["contact"], changes["category"], changes["time_window"], filename),
+            )
+
     def resolve_lost_requests(self, student_email):
         with self.get_connection() as conn:
             cursor = conn.cursor()
@@ -654,7 +662,7 @@ class DatabaseManager:
     def get_notifications(self, user_email):
         with self.get_connection() as conn:
             cursor = conn.cursor()
-            cursor.execute("SELECT * FROM notifications WHERE LOWER(user_email) = LOWER(?) ORDER BY created_at DESC LIMIT 50", (user_email,))
+            cursor.execute("SELECT * FROM notifications WHERE LOWER(user_email) = LOWER(?) AND channel = 'in_app' ORDER BY created_at DESC, id DESC LIMIT 50", (user_email,))
             return [dict(row) for row in cursor.fetchall()]
 
     def mark_notification_read(self, notif_id, user_email):
@@ -663,6 +671,12 @@ class DatabaseManager:
             cursor.execute("UPDATE notifications SET is_read = 1 WHERE id = ? AND user_email = ?", (notif_id, user_email))
             conn.commit()
             return cursor.rowcount > 0
+
+    def delete_notification(self, notif_id, user_email):
+        with self.get_connection() as conn:
+            return conn.execute(
+                "DELETE FROM notifications WHERE id = ? AND LOWER(user_email) = LOWER(?)", (notif_id, user_email)
+            ).rowcount > 0
 
     # --- Telegram State ---
     def get_telegram_user(self, chat_id):

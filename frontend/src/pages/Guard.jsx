@@ -210,7 +210,7 @@ export default function Guard() {
               <LanguageToggle />
               <div className="stat-card" style={{ padding: "12px 22px", textAlign: "center", minWidth: 106, background: "#f0fdf4", borderColor: "#bbf7d0" }}>
                 <span className="stat-label">{t("held")}</span>
-                <span className="stat-value" style={{ fontSize: "1.5rem", color: "#0f766e" }}>{stats.held}</span>
+                <span className="stat-value" style={{ fontSize: "1.5rem", color: "#047857" }}>{stats.held}</span>
               </div>
               <div className="stat-card" style={{ padding: "12px 22px", textAlign: "center", minWidth: 106, background: "#fefce8", borderColor: "#fde68a" }}>
                 <span className="stat-label">{t("claimed")}</span>
@@ -226,7 +226,7 @@ export default function Guard() {
             <div className="card" style={{ padding: "var(--space-5)" }}>
               <div className="flex justify-between items-center flex-wrap gap-3 mb-4">
                 <div className="section-header" style={{ margin: 0 }}>
-                  <i className="fas fa-cube" style={{ color: "#0f766e" }}></i>
+                  <i className="fas fa-cube" style={{ color: "#047857" }}></i>
                   <h3 style={{ margin: 0 }}>{t("currentInventory")} ({activeHeldItems.length})</h3>
                 </div>
               </div>
@@ -258,7 +258,7 @@ export default function Guard() {
                 <button
                   type="button"
                   className="btn-primary"
-                  style={{ marginTop: 12, padding: "8px 14px", fontSize: "0.8rem", background: "#0f766e" }}
+                  style={{ marginTop: 12, padding: "8px 14px", fontSize: "0.8rem", background: "#047857" }}
                   onClick={() => setActiveTab("intake")}
                 >
                   Log a found item
@@ -307,7 +307,7 @@ export default function Guard() {
                           </td>
                           <td><span className="badge badge-success">Held</span></td>
                           <td className="cell-side" style={{ textAlign: "right" }} onClick={(e) => e.stopPropagation()}>
-                            <button onClick={() => setSelectedItem(item)} className="btn-primary" style={{ padding: "6px 12px", fontSize: "0.75rem", background: "#0f766e" }}>
+                            <button onClick={() => setSelectedItem(item)} className="btn-primary" style={{ padding: "6px 12px", fontSize: "0.75rem", background: "#047857" }}>
                               Process Claim
                             </button>
                           </td>
@@ -488,7 +488,7 @@ export default function Guard() {
                           setSelectedItem(item);
                         }}
                         className="btn-primary"
-                        style={{ padding: "7px 14px", fontSize: "0.78rem", background: "#0f766e" }}
+                        style={{ padding: "7px 14px", fontSize: "0.78rem", background: "#047857" }}
                       >
                         <i className="fas fa-gavel mr-1"></i> {t("resolveDispute")}
                       </button>
@@ -501,7 +501,7 @@ export default function Guard() {
             {/* AI Agent Claim Verifications */}
             <div className="card" style={{ padding: "var(--space-5)" }}>
               <div className="section-header">
-                <i className="fas fa-shield-halved" style={{ color: "#0f766e" }}></i>
+                <i className="fas fa-shield-halved" style={{ color: "#047857" }}></i>
                 <h3>{t("claimVerifications")} ({claims.length})</h3>
               </div>
               {claims.length === 0 ? (
@@ -693,7 +693,7 @@ export default function Guard() {
               width: 32,
               height: 32,
               borderRadius: "var(--radius-md)",
-              background: "linear-gradient(135deg, var(--primary), #0f766e)",
+              background: "linear-gradient(135deg, var(--primary), #047857)",
               color: "white",
               fontWeight: 700,
               fontSize: "0.85rem",

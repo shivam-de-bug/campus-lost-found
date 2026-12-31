@@ -125,7 +125,7 @@ export default function QrLanding() {
                 <p style={{ margin: 0, fontSize: "0.75rem", color: "var(--text-muted)", textAlign: "center" }}>
                   Your campus identity is shared with the owner so they know who found the item.
                 </p>
-                <button type="submit" disabled={sending} className="btn-primary btn-full" style={{ background: "#0f766e", height: 44 }}>
+                <button type="submit" disabled={sending} className="btn-primary btn-full" style={{ background: "#047857", height: 44 }}>
                   {sending ? "Sending Alert..." : "Notify Owner"}
                 </button>
               </form>

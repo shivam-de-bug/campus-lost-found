@@ -33,23 +33,15 @@ export function SkeletonGrid({ count = 4 }) {
   );
 }
 
-// Mirrors ItemCard: image area, title, two info rows and the claim button.
-export function SkeletonItemCard({ showAction = true }) {
+// Mirrors ItemCard: photo, badge, title, place and date.
+function SkeletonItemCard() {
   return (
-    <div className="card item-card" style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", height: "100%", pointerEvents: "none" }}>
-      <div>
-        <div className="skeleton item-card-skeleton-img"></div>
-        <div className="item-card-body">
-          <div className="skeleton skeleton-text" style={{ width: "70%", height: 14, margin: "1px 0 10px" }}></div>
-          <div className="skeleton skeleton-text-sm" style={{ width: "80%", height: 12, margin: "0 0 14px" }}></div>
-          <div className="skeleton skeleton-text-sm" style={{ width: "60%", height: 12, margin: "0 0 5px" }}></div>
-        </div>
-      </div>
-      {showAction && (
-        <div className="item-card-actions">
-          <div className="skeleton" style={{ height: 36, borderRadius: "var(--radius-md)" }}></div>
-        </div>
-      )}
+    <div className="card item-card" aria-hidden="true">
+      <div className="skeleton item-photo"></div>
+      <div className="skeleton" style={{ width: 52, height: 20, borderRadius: 999, margin: "8px 0 6px" }}></div>
+      <div className="skeleton" style={{ width: "80%", height: 14, marginBottom: 10 }}></div>
+      <div className="skeleton" style={{ width: "55%", height: 11, marginBottom: 7 }}></div>
+      <div className="skeleton" style={{ width: "62%", height: 11 }}></div>
     </div>
   );
 }

@@ -182,7 +182,7 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
                           {extraPreviews.map((url, idx) => (
                             <img key={idx} src={url} alt="" style={{ width: 28, height: 28, borderRadius: 6, objectFit: "cover", border: "1px solid var(--border)" }} />
                           ))}
-                          <span style={{ fontSize: "0.76rem", color: extraFiles.length ? "#0f766e" : "var(--text-secondary)", fontWeight: 600 }}>
+                          <span style={{ fontSize: "0.76rem", color: extraFiles.length ? "#047857" : "var(--text-secondary)", fontWeight: 600 }}>
                             {extraFiles.length ? `${extraFiles.length} extra photo(s) selected` : "Add extra angle photos"}
                           </span>
                         </div>

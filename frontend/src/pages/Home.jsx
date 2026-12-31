@@ -1,7 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
-import { useNavigate } from "react-router-dom";
-import { itemName } from "../utils/claimStatus";
+import { useLocation, useNavigate } from "react-router-dom";
 import API from "../api/apiClient";
 import { formatLocation } from "../utils/formatLocation";
 import { useToast } from "../components/ToastContext";
@@ -10,6 +9,10 @@ import SearchBar from "../components/SearchBar";
 import ReportForm from "../components/ReportForm";
 import ItemCard from "../components/ItemCard";
 import ReportCard from "../components/ReportCard";
+import ReportStart from "../components/ReportStart";
+import EditReportModal from "../components/EditReportModal";
+import AlertsPanel from "../components/AlertsPanel";
+import CampusArt from "../components/CampusArt";
 import { SkeletonItemGrid } from "../components/Skeleton";
 import RegistryPanel from "../components/RegistryPanel";
 import ClaimVerifyModal from "../components/ClaimVerifyModal";
@@ -29,17 +32,49 @@ import {
   ExpandRightIcon,
   SlidersIcon,
   MoreHorizontalIcon,
+  ArrowRightIcon,
+  BackpackIcon,
+  BookIcon,
+  BottleIcon,
+  BoxIcon,
+  CheckCircleIcon,
+  GridIcon,
+  IdCardIcon,
+  LaptopIcon,
+  SearchIcon,
+  WatchIcon,
 } from "../components/Icons";
 import PageBanner from "../components/PageBanner";
 
 // Shown in the phone's top bar once the page title has scrolled away
-const PAGE_TITLES = { lost: "AI Search", report: "Report Item", registry: "QR Registry", alerts: "Alerts", "my-reports": "My Reports", chat: "Chat & Support" };
+const PAGE_TITLES = { lost: "AI Search", report: "Report", registry: "QR Registry", alerts: "Alerts", "my-reports": "My Reports", chat: "Chat & Support" };
+
+const CATEGORY_TILES = [
+  ["All", GridIcon], ["Electronics", LaptopIcon], ["Accessories", WatchIcon], ["Books", BookIcon],
+  ["Bags", BackpackIcon], ["Bottles", BottleIcon], ["ID Cards", IdCardIcon], ["Others", MoreHorizontalIcon],
+];
+const LIST_MODES = [
+  { value: "all", label: "Lost and Found" },
+  { value: "found", label: "Found" },
+  { value: "lost", label: "Lost" },
+  { value: "saved", label: "Saved" },
+];
+const RECENT_COUNT = 8; // how many items Browse shows before "View All"
+
+const isClosed = (item) => item.status === "claimed" || item.status === "resolved";
+
+// Bookmarks are kept in this browser, separately for each account
+const savedKey = (email) => `saved-items:${email}`;
+const readSaved = (email) => {
+  try { return JSON.parse(localStorage.getItem(savedKey(email))) || []; } catch { return []; }
+};
 
 export default function Home() {
   const navigate = useNavigate();
+  const location = useLocation();
   const toast = useToast();
-  const [activeTab, setActiveTab] = useState("home"); // home | lost (AI Search) | report | found (Browse) | registry | alerts | my-reports | chat
-  const [reportMode, setReportMode] = useState("lost");
+  const [activeTab, setActiveTab] = useState(location.state?.tab || "home"); // home | lost (AI Search) | report | found (Browse) | registry | alerts | my-reports | chat
+  const [reportMode, setReportMode] = useState(null); // null = choose | lost | found
   const [foundItems, setFoundItems] = useState([]);
   const [searchResults, setSearchResults] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -49,16 +84,15 @@ export default function Home() {
   const [tipNote, setTipNote] = useState("");
   const [tipFile, setTipFile] = useState(null);
   const [submittingTip, setSubmittingTip] = useState(false);
-  const [lostTips, setLostTips] = useState([]);
   const [notifications, setNotifications] = useState([]);
-  const [alertFilter, setAlertFilter] = useState("all");
-  const [listMode, setListMode] = useState("found"); // found | lost
+  const [listMode, setListMode] = useState("all"); // all | found | lost | saved
+  const [showAllItems, setShowAllItems] = useState(false);
+  const [editItem, setEditItem] = useState(null);
   const [sortOrder, setSortOrder] = useState("newest");
   const [locationFilter, setLocationFilter] = useState("");
   const [detailItem, setDetailItem] = useState(null);
   const [feedFilter, setFeedFilter] = useState("");
   const [feedCategory, setFeedCategory] = useState("All");
-  const [wasReranked, setWasReranked] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [showFilterSheet, setShowFilterSheet] = useState(false);
@@ -71,7 +105,8 @@ export default function Home() {
   useEffect(() => {
     setMobileBarsHidden(false);
     setShowMoreMenu(false);
-  }, [activeTab]);
+    window.scrollTo(0, 0);
+  }, [activeTab, reportMode]);
 
   useEffect(() => {
     const onScroll = () => {
@@ -81,7 +116,8 @@ export default function Home() {
       }
       const y = window.scrollY || 0;
       const diff = y - lastScrollY.current;
-      if (y <= 20) {
+      const atEnd = y + window.innerHeight >= document.documentElement.scrollHeight - 8;
+      if (y <= 20 || atEnd) {
         setMobileBarsHidden(false);
       } else if (diff > 8 && y > 48) {
         setMobileBarsHidden(true);
@@ -95,23 +131,14 @@ export default function Home() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const activeFilterCount = (locationFilter ? 1 : 0) + (feedCategory !== "All" ? 1 : 0) + (sortOrder !== "newest" ? 1 : 0);
+  useEffect(() => {
+    // The tab asked for is open now; a reload should start on Browse again
+    if (location.state) navigate("/", { replace: true, state: null });
+  }, [location.state, navigate]);
+
+  const activeFilterCount = (locationFilter ? 1 : 0) + (feedCategory !== "All" ? 1 : 0) + (sortOrder !== "newest" ? 1 : 0) + (listMode !== "all" ? 1 : 0);
 
   const currentUser = API.getCurrentUser() || { email: "anonymous", name: "Demo Student", roll_number: "2023504" };
-
-  const topHotspots = useMemo(() => {
-    const locCounts = {};
-    foundItems.forEach((item) => {
-      if (item.location) {
-        const loc = item.location.trim().toLowerCase();
-        locCounts[loc] = (locCounts[loc] || 0) + 1;
-      }
-    });
-    return Object.entries(locCounts)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 3)
-      .map(([loc]) => loc.charAt(0).toUpperCase() + loc.slice(1));
-  }, [foundItems]);
 
   const loadNotifications = () => {
     API.getNotifications().then((d) => setNotifications(d.notifications || [])).catch(() => {});
@@ -145,16 +172,8 @@ export default function Home() {
   useEffect(() => {
     if (activeTab === "alerts" || activeTab === "home") {
       loadNotifications();
-      loadLostTips();
     }
   }, [activeTab]);
-
-  const loadLostTips = async () => {
-    try {
-      const data = await API.getLostTips();
-      setLostTips(data.tips || []);
-    } catch {}
-  };
 
   const handleSubmitLostTip = async (e) => {
     e.preventDefault();
@@ -179,24 +198,10 @@ export default function Home() {
       setFoundTipTarget(null);
       setTipNote("");
       setTipFile(null);
-      loadLostTips();
     } catch (err) {
       toast.error(err.message || "Could not send found tip");
     } finally {
       setSubmittingTip(false);
-    }
-  };
-
-  const handleDecideLostTip = async (tipId, decision) => {
-    try {
-      const res = await API.decideLostTip(tipId, decision);
-      toast.success(decision === "accept" ? "Accepted! Opening Chat & Support..." : "Tip dismissed.");
-      loadLostTips();
-      if (decision === "accept" && res.chat_thread_id) {
-        setActiveTab("chat");
-      }
-    } catch (err) {
-      toast.error(err.message || "Action failed");
     }
   };
 
@@ -222,7 +227,6 @@ export default function Home() {
     try {
       const results = await API.searchLost(searchPayload);
       setSearchResults(results.matches || []);
-      setWasReranked(Boolean(results.reranked));
       if ((results.matches || []).length > 0) {
         toast.success(`Found ${results.matches.length} matching items!`);
       } else {
@@ -234,16 +238,6 @@ export default function Home() {
       setLoading(false);
       setHasSearched(true);
     }
-  };
-
-  const handleHeroSearch = (e) => {
-    e.preventDefault();
-    if (!heroQuery.trim()) {
-      setActiveTab("lost");
-      return;
-    }
-    setActiveTab("lost");
-    handleHybridSearch({ text_query: heroQuery.trim() });
   };
 
   const handleReport = async (formData, reportFile, reportType) => {
@@ -339,22 +333,30 @@ export default function Home() {
   };
 
   const currentEmail = (currentUser.email || "").trim().toLowerCase();
-  const myReportedItems = foundItems.filter(
-    (item) => currentEmail && (item.reported_by || "").trim().toLowerCase() === currentEmail
-  );
-  const myLostCount = myReportedItems.filter((i) => i.status === "lost").length;
-  const myClosedCount = myReportedItems.filter((i) => i.status === "claimed" || i.status === "resolved").length;
-  const myFoundCount = myReportedItems.filter((i) => i.status !== "lost" && i.status !== "claimed" && i.status !== "resolved").length;
-  const visibleMyReports = myReportedItems.filter((i) => {
-    if (reportFilter === "lost") return i.status === "lost";
-    if (reportFilter === "closed") return i.status === "claimed" || i.status === "resolved";
-    if (reportFilter === "found") return i.status !== "lost" && i.status !== "claimed" && i.status !== "resolved";
-    return true;
-  });
+  const myReportedItems = foundItems
+    .filter((item) => currentEmail && (item.reported_by || "").trim().toLowerCase() === currentEmail)
+    .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+  const reportGroups = {
+    all: myReportedItems,
+    lost: myReportedItems.filter((i) => i.status === "lost"),
+    found: myReportedItems.filter((i) => i.status !== "lost" && !isClosed(i)),
+    closed: myReportedItems.filter(isClosed),
+  };
+  const visibleMyReports = reportGroups[reportFilter];
+  const reportActions = { onOpen: setDetailItem, onEdit: setEditItem, onRemove: (f) => handleRemoveReport(f), onDispute: (f) => handleFlagDispute(f) };
 
-  const foundOnlyItems = foundItems.filter((i) => i.status !== "lost");
-  const lostOnlyItems = foundItems.filter((i) => i.status === "lost");
-  const activeListSource = listMode === "found" ? foundOnlyItems : lostOnlyItems;
+  const [savedItems, setSavedItems] = useState(() => readSaved(currentEmail));
+  const toggleSaved = (filename) => {
+    const next = savedItems.includes(filename) ? savedItems.filter((f) => f !== filename) : [...savedItems, filename];
+    setSavedItems(next);
+    try { localStorage.setItem(savedKey(currentEmail), JSON.stringify(next)); } catch { toast.error("This browser could not save it"); }
+  };
+
+  // The user's own closed reports are only in My Reports
+  const activeListSource = foundItems.filter((i) =>
+    i.status !== "resolved" &&
+    (listMode === "all" || (listMode === "saved" ? savedItems.includes(i.filename) : (i.status === "lost") === (listMode === "lost")))
+  );
 
   const uniqueLocations = useMemo(() => {
     // Keyed case-insensitively so "Hotel" and "hotel" are one option (the filter ignores case too).
@@ -394,10 +396,12 @@ export default function Home() {
     // the sort order is kept within each group.
     .sort((a, b) => listRank(a) - listRank(b));
 
-  const matchNotifs = notifications.filter((n) => (n.title || "").toLowerCase().includes("match"));
-  const updateNotifs = notifications.filter((n) => !(n.title || "").toLowerCase().includes("match"));
-  const visibleNotifs =
-    alertFilter === "matches" ? matchNotifs : alertFilter === "updates" ? updateNotifs : notifications;
+  const browseFiltered = Boolean(feedFilter.trim()) || activeFilterCount > 0;
+  const recentOnly = !browseFiltered && !showAllItems;
+  const shownItems = recentOnly ? visibleFoundItems.slice(0, RECENT_COUNT) : visibleFoundItems;
+  const clearFilters = () => { setFeedFilter(""); setFeedCategory("All"); setLocationFilter(""); setListMode("all"); setSortOrder("newest"); };
+
+  const listedItem = (n) => foundItems.find((i) => i.filename === n.found_filename);
 
   return (
     <div className={`page animate-fade-in ${sidebarCollapsed ? "sidebar-collapsed" : ""} ${mobileBarsHidden ? "mobile-bars-hidden" : ""}`}>
@@ -407,95 +411,45 @@ export default function Home() {
         {/* === HOME / BROWSE ITEMS (Matches 3-Column Reference) === */}
         {(activeTab === "home" || activeTab === "found") && (
           <div className="animate-slide-up">
-          <PageBanner scene="browse" as="h1" title="Find and Recover Your Belongings">
-            <div className="mobile-only-block">
-              <div className="grid gap-2" style={{ gridTemplateColumns: "1fr 1fr", paddingTop: 12 }}>
-                <button
-                  onClick={() => { setReportMode("lost"); setActiveTab("report"); }}
-                  className="btn-primary"
-                  style={{ padding: "10px 8px", fontSize: "0.78rem" }}
-                >
-                  <i className="fas fa-flag mr-1"></i> Report Lost Item
-                </button>
-                <button
-                  onClick={() => { setReportMode("found"); setActiveTab("report"); }}
-                  className="btn-secondary"
-                  style={{ padding: "10px 8px", fontSize: "0.78rem" }}
-                >
-                  <i className="fas fa-box-open mr-1"></i> Report Found Item
-                </button>
-              </div>
-            </div>
-          </PageBanner>
+          <PageBanner scene="browse" as="h1" title="Browse" />
           <div className="workspace-with-rail">
             {/* Main Column */}
-            <div className="space-y-5">
-              <div className="space-y-4">
-              {/* Segmented Tabs: Found Items | Lost Reports */}
-              <div className="underline-tabs">
-                <button
-                  type="button"
-                  onClick={() => setListMode("found")}
-                  className={`underline-tab ${listMode === "found" ? "active" : ""}`}
-                >
-                  <i className="fas fa-cube"></i>
-                  <span>Found Items</span>
-                  <span className="tab-count">{foundOnlyItems.length}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setListMode("lost")}
-                  className={`underline-tab ${listMode === "lost" ? "active" : ""}`}
-                >
-                  <i className="fas fa-flag"></i>
-                  <span>Lost Reports</span>
-                  <span className="tab-count">{lostOnlyItems.length}</span>
-                </button>
-              </div>
-
-              {/* Filter Toolbar */}
-              <div className="browse-toolbar flex flex-wrap items-center gap-2">
-                <input
-                  type="text"
-                  placeholder="Search by keywords..."
-                  value={feedFilter}
-                  onChange={(e) => setFeedFilter(e.target.value)}
-                  style={{ flex: "1 1 180px", minWidth: 0, padding: "7px 12px", fontSize: "0.8rem" }}
-                />
+            <div>
+              <div className="browse-toolbar">
+                <div className="search-field">
+                  <SearchIcon />
+                  <input
+                    type="search"
+                    aria-label="Search items"
+                    placeholder="Search items, categories or location..."
+                    value={feedFilter}
+                    onChange={(e) => setFeedFilter(e.target.value)}
+                  />
+                </div>
                 <button
                   type="button"
                   onClick={() => setShowFilterSheet(true)}
                   className={`mobile-filter-btn ${activeFilterCount > 0 ? "active" : ""}`}
                   aria-label="Open filters"
                 >
-                  <SlidersIcon size={17} />
-                  {activeFilterCount > 0 && (
-                    <span className="mobile-filter-badge">{activeFilterCount}</span>
-                  )}
+                  <SlidersIcon size={19} />
+                  {activeFilterCount > 0 && <span className="mobile-filter-badge">{activeFilterCount}</span>}
                 </button>
-                <div className="desktop-filters-only flex flex-wrap items-center gap-2">
+                <div className="desktop-filters-only flex items-center gap-2">
+                  <CustomSelect value={listMode} onChange={setListMode} minWidth={140} options={LIST_MODES} />
                   <CustomSelect
                     value={locationFilter}
                     onChange={setLocationFilter}
-                    minWidth={140}
+                    minWidth={136}
                     options={[
                       { value: "", label: "All Locations" },
                       ...uniqueLocations.map((loc) => ({ value: loc, label: formatLocation(loc) })),
                     ]}
                   />
                   <CustomSelect
-                    value={feedCategory}
-                    onChange={setFeedCategory}
-                    minWidth={146}
-                    options={["All", "Electronics", "Bottles", "ID Cards", "Bags", "Books", "Accessories", "Others"].map((c) => ({
-                      value: c,
-                      label: c === "All" ? "All Categories" : c,
-                    }))}
-                  />
-                  <CustomSelect
                     value={sortOrder}
                     onChange={setSortOrder}
-                    minWidth={132}
+                    minWidth={126}
                     options={[
                       { value: "newest", label: "Newest First" },
                       { value: "oldest", label: "Oldest First" },
@@ -504,72 +458,49 @@ export default function Home() {
                 </div>
               </div>
 
-              {/* Card Grid */}
-              <div>
-                {loading ? (
-                  <SkeletonItemGrid count={6} />
-                ) : visibleFoundItems.length === 0 ? (
-                  <div className="card" style={{ padding: "var(--space-8)", textAlign: "center" }}>
-                    <p style={{ margin: "0 0 12px", fontWeight: 600, color: "var(--text-secondary)" }}>
-                      No {listMode === "found" ? "found items" : "lost reports"} match your current filters.
-                    </p>
-                    <div className="flex gap-2 justify-center flex-wrap">
-                      {(feedFilter || feedCategory !== "All" || locationFilter) && (
-                        <button
-                          type="button"
-                          className="btn-secondary"
-                          style={{ padding: "8px 14px", fontSize: "0.8rem" }}
-                          onClick={() => { setFeedFilter(""); setFeedCategory("All"); setLocationFilter(""); }}
-                        >
-                          Clear filters
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className="btn-primary"
-                        style={{ padding: "8px 14px", fontSize: "0.8rem" }}
-                        onClick={() => { setReportMode(listMode === "found" ? "found" : "lost"); setActiveTab("report"); }}
-                      >
-                        {listMode === "found" ? "Report a found item" : "Report a lost item"}
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="item-grid">
-                    {visibleFoundItems.map((item, idx) => (
-                      <div key={idx} onClick={() => setDetailItem(item)} style={{ cursor: "pointer" }}>
-                        <ItemCard
-                          item={item}
-                          blurPreview={listMode === "found" && !isOwnReport(item)}
-                          onClaimClick={
-                            item.status !== "lost" && !(item.status === "claimed" && item.claimed_by_me) && (item.reported_by || "").trim().toLowerCase() !== currentEmail
-                              ? () => setVerifyItem(item)
-                              : undefined
-                          }
-                          onDisputeClick={item.status === "claimed" ? () => handleFlagDispute(item.filename) : undefined}
-                          onFoundThisClick={
-                            item.status === "lost" && (item.reported_by || "").trim().toLowerCase() !== currentEmail
-                              ? () => {
-                                  setFoundTipTarget(item);
-                                  setTipHandoffType("guard_desk");
-                                  setTipNote("");
-                                  setTipFile(null);
-                                }
-                              : undefined
-                          }
-                        />
-                      </div>
-                    ))}
-                  </div>
-                )}
-                <div className="card mt-3" style={{ padding: "10px 16px", fontSize: "0.75rem", color: "var(--text-muted)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <span>Showing {visibleFoundItems.length} of {activeListSource.length} items</span>
-                  <button onClick={() => setActiveTab("lost")} style={{ background: "none", border: "none", color: "var(--primary)", fontWeight: 600, cursor: "pointer", fontSize: "0.75rem" }}>
-                    Try AI Visual Search →
+              <div className="category-tiles" role="group" aria-label="Category">
+                {CATEGORY_TILES.map(([name, Icon]) => (
+                  <button key={name} type="button" aria-pressed={feedCategory === name} onClick={() => setFeedCategory(name)}>
+                    <Icon size={22} />{name}
+                  </button>
+                ))}
+              </div>
+
+              <div className="section-line">
+                <h3>{browseFiltered ? `${visibleFoundItems.length} ${visibleFoundItems.length === 1 ? "item" : "items"}` : showAllItems ? "All Items" : "Recently Reported"}</h3>
+                {browseFiltered
+                  ? <button type="button" onClick={clearFilters}>Clear filters</button>
+                  : (showAllItems || visibleFoundItems.length > RECENT_COUNT) && (
+                    <button type="button" onClick={() => setShowAllItems((all) => !all)}>
+                      {showAllItems ? "Show recent" : <>View All <ArrowRightIcon size={15} /></>}
+                    </button>
+                  )}
+              </div>
+
+              {loading && foundItems.length === 0 ? (
+                <SkeletonItemGrid count={6} />
+              ) : shownItems.length === 0 ? (
+                <div className="alerts-empty">
+                  <SearchIcon size={28} />
+                  <p>{listMode === "saved" && savedItems.length === 0 ? "Nothing saved yet. Tap the bookmark on an item to keep it here." : browseFiltered ? "Nothing matches your search" : "Nothing reported yet"}</p>
+                  <button type="button" className="btn-primary" style={{ padding: "8px 14px", fontSize: "0.8rem" }} onClick={() => { setReportMode(null); setActiveTab("report"); }}>
+                    Report an item
                   </button>
                 </div>
-              </div>
-              </div>
+              ) : (
+                <div className="item-grid">
+                  {shownItems.map((item) => (
+                    <ItemCard
+                      key={item.filename}
+                      item={item}
+                      blurPreview={item.status !== "lost" && !isOwnReport(item)}
+                      onOpen={setDetailItem}
+                      saved={savedItems.includes(item.filename)}
+                      onToggleSaved={toggleSaved}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Right Rail (hidden on mobile) */}
@@ -579,7 +510,7 @@ export default function Home() {
                 <button
                   onClick={() => { setReportMode("lost"); setActiveTab("report"); }}
                   className="btn-primary"
-                  style={{ padding: "9px 8px", fontSize: "0.75rem", background: "#0f766e", whiteSpace: "nowrap" }}
+                  style={{ padding: "9px 8px", fontSize: "0.75rem", background: "#047857", whiteSpace: "nowrap" }}
                 >
                   <i className="fas fa-flag mr-1"></i> Report Lost
                 </button>
@@ -682,49 +613,32 @@ export default function Home() {
         {/* === AI SEARCH TAB (Panel 2) === */}
         {activeTab === "lost" && (
           <div className="animate-slide-up">
-            <SearchBar
-              onImageSearch={(file) => handleHybridSearch({ file })}
-              onTextSearch={(text_query) => handleHybridSearch({ text_query })}
-              onHybridSearch={handleHybridSearch}
-              loading={loading}
-            />
-
+            <SearchBar onSearch={handleHybridSearch} loading={loading}>
             {searchResults.length > 0 && (
-              <div className="mt-6">
-                <div className="section-header">
-                  <i className="fas fa-circle-nodes text-success"></i>
-                  <h3>AI Matching Results</h3>
-                  <div className="flex gap-2" style={{ marginLeft: "auto" }}>
-                    {wasReranked && <span className="badge badge-info">VLM Re-Ranked</span>}
-                    <span className="badge badge-success">{searchResults.length} matches</span>
-                  </div>
+              <>
+                <div className="section-line">
+                  <h3>Possible matches ({searchResults.length})</h3>
                 </div>
-                <div className="grid grid-4">
-                  {searchResults.map((item, idx) => (
-                    <div key={idx} className="relative flex flex-col gap-2">
-                      <ItemCard item={item} blurPreview={item.status !== "lost" && !isOwnReport(item)} />
-                      <div className="match-badge">
-                        <span className={`badge ${
-                          String(item.confidence || "").toLowerCase() === "high" ? "badge-success"
-                            : String(item.confidence || "").toLowerCase() === "medium" ? "badge-warning"
-                            : "badge-danger"
-                        }`} style={{ fontSize: "0.6rem" }}>
+                <div className="item-grid">
+                  {searchResults.map((item) => {
+                    const sure = String(item.confidence || "").toLowerCase();
+                    return (
+                      <ItemCard key={item.filename} item={item} blurPreview={item.status !== "lost" && !isOwnReport(item)} onOpen={setDetailItem}>
+                        <span className={`badge ${sure === "high" ? "badge-success" : sure === "medium" ? "badge-warning" : "badge-danger"}`}>
                           {item.confidence} ({Math.round(item.similarity * 100)}%)
                         </span>
-                      </div>
-                      {!isOwnReport(item) && item.status !== "claimed" && (
-                        <button onClick={() => setVerifyItem(item)} className="btn-primary" style={{ fontSize: "0.75rem", padding: "6px 10px" }}>
-                          <i className="fas fa-shield-halved"></i> Claim &amp; Verify
-                        </button>
-                      )}
-                    </div>
-                  ))}
+                        {!isOwnReport(item) && item.status !== "claimed" && (
+                          <button type="button" onClick={() => setVerifyItem(item)} className="btn-primary">Claim &amp; Verify</button>
+                        )}
+                      </ItemCard>
+                    );
+                  })}
                 </div>
-              </div>
+              </>
             )}
 
             {hasSearched && !loading && (
-              <div className="card mt-6" style={{ padding: "var(--space-4)", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+              <div className="card" style={{ marginTop: 16, padding: "var(--space-4)", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
                 <div>
                   <p style={{ margin: 0, fontWeight: 700, fontSize: "0.9rem" }}>Didn't find your item yet?</p>
                   <p style={{ margin: "2px 0 0", fontSize: "0.78rem", color: "var(--text-muted)" }}>
@@ -740,266 +654,87 @@ export default function Home() {
                 </button>
               </div>
             )}
+            </SearchBar>
           </div>
         )}
 
         {/* === REPORT ITEM TAB (Panel 3) === */}
-        {activeTab === "report" && (
+        {activeTab === "report" && (reportMode ? (
           <ReportForm
             initialType={reportMode}
             onSubmit={handleReport}
             loading={loading}
-            onCancel={() => setActiveTab("home")}
+            onCancel={() => setReportMode(null)}
           />
-        )}
+        ) : (
+          <ReportStart
+            reports={myReportedItems.slice(0, 3)}
+            onChoose={setReportMode}
+            onViewAll={() => { setReportFilter("all"); setActiveTab("my-reports"); }}
+            {...reportActions}
+          />
+        ))}
 
         {/* === QR REGISTRY TAB (Panel 5) === */}
         {activeTab === "registry" && <RegistryPanel />}
 
         {/* === ALERTS TAB (Panel 6) === */}
         {activeTab === "alerts" && (
-          <div className="animate-slide-up space-y-5">
+          <div className="animate-slide-up">
             <PageBanner scene="alerts" title="Alerts" />
-
-            <div className="tab-switcher" style={{ width: "100%", maxWidth: "100%" }}>
-              <button type="button" onClick={() => setAlertFilter("all")} className={alertFilter === "all" ? "active" : ""}>
-                All ({notifications.length})
-              </button>
-              <button type="button" onClick={() => setAlertFilter("matches")} className={alertFilter === "matches" ? "active" : ""}>
-                Matches ({matchNotifs.length})
-              </button>
-              <button type="button" onClick={() => setAlertFilter("updates")} className={alertFilter === "updates" ? "active" : ""}>
-                Updates ({updateNotifs.length})
-              </button>
-            </div>
-
-            {/* Incoming Found Tips (Owner-Gated) */}
-            {lostTips.filter((t) => (t.owner_email || "").toLowerCase() === currentEmail && t.status === "pending").length > 0 && (
-              <div className="card" style={{ borderRadius: "var(--radius-xl)", borderColor: "#99f6e4", background: "#f0fdfa" }}>
-                <div className="card-body mobile-compact-card-body" style={{ padding: "var(--space-4)" }}>
-                  <div style={{ fontSize: "0.92rem", fontWeight: 700, color: "#0f766e", marginBottom: 10 }}>
-                    <i className="fas fa-hand-holding-heart mr-2"></i>
-                    Found Tips on Your Lost Items
-                  </div>
-                  <div className="space-y-3">
-                    {lostTips
-                      .filter((t) => (t.owner_email || "").toLowerCase() === currentEmail && t.status === "pending")
-                      .map((tip) => (
-                        <div key={tip.id} style={{ background: "#ffffff", borderRadius: 12, padding: 12, border: "1px solid #ccfbf1" }}>
-                          <div className="flex items-start justify-between gap-3 flex-wrap">
-                            <div style={{ flex: 1, minWidth: 200 }}>
-                              <div style={{ fontSize: "0.84rem", fontWeight: 700, color: "#0f172a" }}>
-                                {tip.handoff_type === "guard_desk"
-                                  ? "Dropped at Security Desk"
-                                  : "Finder wants to connect"}
-                              </div>
-                              <p style={{ fontSize: "0.8rem", color: "#334155", margin: "4px 0 6px" }}>
-                                {tip.note}
-                              </p>
-                              <div style={{ fontSize: "0.7rem", color: "#5f6b7a" }}>
-                                Your report: {itemName(foundItems, tip.lost_filename)}
-                              </div>
-                            </div>
-                            {tip.proof_filename && (
-                              <img
-                                src={API.getImageUrl(tip.proof_filename)}
-                                alt="Proof"
-                                style={{ width: 64, height: 64, objectFit: "cover", borderRadius: 8, border: "1px solid #e2e8f0" }}
-                              />
-                            )}
-                          </div>
-                          <div className="flex gap-2 mt-3">
-                            <button
-                              type="button"
-                              onClick={() => handleDecideLostTip(tip.id, "accept")}
-                              className="btn-primary"
-                              style={{ padding: "6px 12px", fontSize: "0.76rem", background: "#0f766e" }}
-                            >
-                              <i className="fas fa-comments mr-1"></i> Accept &amp; Chat
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDecideLostTip(tip.id, "dismiss")}
-                              className="btn-secondary"
-                              style={{ padding: "6px 12px", fontSize: "0.76rem", color: "#dc2626" }}
-                            >
-                              Dismiss
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                  </div>
-                </div>
+            <AlertsPanel
+              notifications={notifications}
+              setNotifications={setNotifications}
+              items={foundItems}
+              canOpen={(n) => Boolean(listedItem(n))}
+              onOpenItem={(n) => setDetailItem(listedItem(n))}
+              onOpenChat={() => setActiveTab("chat")}
+            >
+              <div className="flex gap-2 justify-center flex-wrap">
+                <button type="button" className="btn-primary" style={{ padding: "8px 14px", fontSize: "0.8rem" }} onClick={() => { setReportMode("lost"); setActiveTab("report"); }}>
+                  Report a lost item
+                </button>
+                <button type="button" className="btn-secondary" style={{ padding: "8px 14px", fontSize: "0.8rem" }} onClick={() => setActiveTab("registry")}>
+                  Register belongings
+                </button>
               </div>
-            )}
-
-            {visibleNotifs.length === 0 ? (
-              <div className="alerts-empty">
-                <i className="fas fa-bell" aria-hidden="true"></i>
-                <p>{alertFilter === "all" ? "No alerts yet" : "No alerts in this category yet"}</p>
-                <div className="flex gap-2 justify-center flex-wrap">
-                  <button type="button" className="btn-primary" style={{ padding: "8px 14px", fontSize: "0.8rem" }} onClick={() => { setReportMode("lost"); setActiveTab("report"); }}>
-                    Report a lost item
-                  </button>
-                  <button type="button" className="btn-secondary" style={{ padding: "8px 14px", fontSize: "0.8rem" }} onClick={() => setActiveTab("registry")}>
-                    Register belongings
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <div className="card" style={{ borderRadius: "var(--radius-xl)" }}>
-                <div className="card-body mobile-compact-card-body" style={{ padding: "var(--space-4)" }}>
-                  <div className="space-y-3">
-                    {visibleNotifs.map((n) => {
-                      const isMatch = (n.title || "").toLowerCase().includes("match");
-                      const isHandover = (n.title || "").toLowerCase().includes("handover");
-                      const pillLabel = isMatch ? "Match" : isHandover ? "Handover" : "Update";
-                      const pillBg = isMatch ? "#ecfdf5" : isHandover ? "#f0fdf4" : "#eff6ff";
-                      const pillColor = isMatch ? "#0f766e" : isHandover ? "#15803d" : "#1d4ed8";
-                      return (
-                        <div
-                          key={n.id}
-                          className="alert-item-card"
-                          style={{
-                            display: "flex", alignItems: "flex-start", gap: 12,
-                            padding: 14, borderRadius: 12, border: "1px solid var(--border)",
-                            background: n.is_read ? "#ffffff" : "#f0fdfa"
-                          }}
-                        >
-                          <div style={{
-                            width: 40, height: 40, borderRadius: 11, background: "#ecfdf5", color: "#0f766e",
-                            display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0
-                          }}>
-                            <i className={isMatch ? "fas fa-wand-magic-sparkles" : isHandover ? "fas fa-box" : "fas fa-file-lines"}></i>
-                          </div>
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            <div className="flex items-center justify-between gap-2">
-                              <div className="flex items-center gap-2" style={{ minWidth: 0 }}>
-                                <p className="truncate" style={{ margin: 0, fontWeight: 700, fontSize: "0.88rem" }}>{n.title}</p>
-                                {!n.is_read && (
-                                  <span style={{ width: 7, height: 7, borderRadius: "50%", background: "#0f766e", flexShrink: 0 }} />
-                                )}
-                              </div>
-                              <span style={{ fontSize: "0.7rem", color: "var(--text-muted)", whiteSpace: "nowrap", flexShrink: 0 }}>
-                                {n.created_at ? new Date(n.created_at * 1000).toLocaleDateString() : "Recent"}
-                              </span>
-                            </div>
-                            <p style={{ margin: "3px 0 8px", fontSize: "0.78rem", color: "var(--text-secondary)", lineHeight: 1.4 }}>{n.message}</p>
-                            <div className="flex items-center justify-between gap-2 flex-wrap">
-                              <span style={{
-                                display: "inline-block", padding: "3px 10px", borderRadius: 999,
-                                background: pillBg, color: pillColor, fontSize: "0.7rem", fontWeight: 700
-                              }}>
-                                {pillLabel}
-                              </span>
-                              {n.found_filename && (
-                                <button
-                                  onClick={() => {
-                                    const matched = foundItems.find((i) => i.filename === n.found_filename) || { filename: n.found_filename, description: n.title };
-                                    setVerifyItem(matched);
-                                  }}
-                                  className="btn-primary"
-                                  style={{ padding: "5px 12px", fontSize: "0.74rem" }}
-                                >
-                                  <i className="fas fa-hand-pointer mr-1"></i> This is mine
-                                </button>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            )}
+            </AlertsPanel>
           </div>
         )}
 
         {/* === MY REPORTS TAB === */}
         {activeTab === "my-reports" && (
-          <div className="animate-slide-up space-y-4">
+          <div className="animate-slide-up">
             <PageBanner scene="reports" title="My Reports" />
 
-            {/* Mobile Pill Filters */}
-            <div className="mobile-only-block space-y-3">
-              <div className="mobile-pill-row">
-                {[
-                  { id: "all", label: `All (${myReportedItems.length})`, icon: null },
-                  { id: "lost", label: `Lost (${myLostCount})`, icon: "fas fa-search" },
-                  { id: "found", label: `Found (${myFoundCount})`, icon: "fas fa-cube" },
-                  { id: "closed", label: `Closed (${myClosedCount})`, icon: "fas fa-circle-check" },
-                ].map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setReportFilter(tab.id)}
-                    className={`mobile-pill ${reportFilter === tab.id ? "active" : ""}`}
-                  >
-                    {tab.icon && <i className={tab.icon} style={{ fontSize: "0.72rem" }}></i>}
-                    <span>{tab.label}</span>
-                  </button>
-                ))}
+            <div className="pill-row">
+              {[["all", "All"], ["lost", "Lost", SearchIcon], ["found", "Found", BoxIcon], ["closed", "Closed", CheckCircleIcon]].map(([id, label, Icon]) => (
+                <button key={id} type="button" className="pill" aria-pressed={reportFilter === id} onClick={() => setReportFilter(id)}>
+                  {Icon && <Icon size={15} />}{label} ({reportGroups[id].length})
+                </button>
+              ))}
+            </div>
+
+            {visibleMyReports.length === 0 ? (
+              <div className="alerts-empty">
+                <FileTextIcon size={28} />
+                <p>{myReportedItems.length === 0 ? "You haven't reported anything yet" : "No reports in this category yet"}</p>
+                <button type="button" className="btn-primary" style={{ padding: "8px 14px", fontSize: "0.8rem" }} onClick={() => { setReportMode(null); setActiveTab("report"); }}>
+                  Report an item
+                </button>
               </div>
-            </div>
-
-            {/* Mobile Card List */}
-            <div className="mobile-only-block space-y-3">
-              {visibleMyReports.length === 0 ? (
-                <div className="card" style={{ borderRadius: 16, padding: "28px 16px", textAlign: "center", color: "var(--text-muted)", fontSize: "0.86rem" }}>
-                  <p style={{ margin: "0 0 12px" }}>
-                    {myReportedItems.length === 0 ? "You haven't reported anything yet." : "No reports in this category yet."}
-                  </p>
-                  <div className="flex gap-2 justify-center flex-wrap">
-                    <button type="button" className="btn-primary" style={{ padding: "8px 14px", fontSize: "0.8rem" }} onClick={() => { setReportMode("lost"); setActiveTab("report"); }}>
-                      Report lost
-                    </button>
-                    <button type="button" className="btn-secondary" style={{ padding: "8px 14px", fontSize: "0.8rem" }} onClick={() => { setReportMode("found"); setActiveTab("report"); }}>
-                      Report found
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="report-grid">
-                  {visibleMyReports.map((item) => (
-                    <ReportCard key={item.filename} item={item} onOpen={setDetailItem} onRemove={handleRemoveReport} onDispute={handleFlagDispute} />
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Desktop Card Grid */}
-            <div className="desktop-only-block space-y-4">
-              {visibleMyReports.length === 0 ? (
-                <div className="card empty-state">
-                  <div className="empty-state-icon"><i className="fas fa-file-circle-exclamation"></i></div>
-                  <p style={{ fontWeight: 600 }}>
-                    {myReportedItems.length === 0
-                      ? "You haven't reported anything yet."
-                      : "No reports match this filter."}
-                  </p>
-                  <div className="flex gap-2 justify-center flex-wrap" style={{ marginTop: 12 }}>
-                    <button type="button" className="btn-primary" style={{ padding: "8px 14px", fontSize: "0.8rem" }} onClick={() => { setReportMode("lost"); setActiveTab("report"); }}>
-                      Report lost
-                    </button>
-                    <button type="button" className="btn-secondary" style={{ padding: "8px 14px", fontSize: "0.8rem" }} onClick={() => { setReportMode("found"); setActiveTab("report"); }}>
-                      Report found
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="report-grid">
-                  {visibleMyReports.map((item) => (
-                    <ReportCard key={item.filename} item={item} onOpen={setDetailItem} onRemove={handleRemoveReport} onDispute={handleFlagDispute} />
-                  ))}
-                </div>
-              )}
-            </div>
+            ) : (
+              <div className="report-grid">
+                {visibleMyReports.map((item) => <ReportCard key={item.filename} item={item} {...reportActions} />)}
+              </div>
+            )}
           </div>
         )}
 
         {/* === CHAT & SUPPORT TAB (Panel 4) === */}
         {activeTab === "chat" && <CampusChat portalRole="student" />}
+
+        <CampusArt />
       </main>
 
       {/* Left Sidebar (Desktop) / Bottom Nav (Mobile) */}
@@ -1038,7 +773,7 @@ export default function Home() {
             <AiIcon />
             <span>AI Search</span>
           </button>
-          <button onClick={() => setActiveTab("report")} data-tooltip="Report Item" className={`nav-item ${activeTab === "report" ? "active" : ""}`}>
+          <button onClick={() => { setReportMode(null); setActiveTab("report"); }} data-tooltip="Report Item" className={`nav-item ${activeTab === "report" ? "active" : ""}`}>
             <PlusCircleIcon />
             <span className="nav-label-desktop">Report Item</span>
             <span className="nav-label-mobile">Report</span>
@@ -1061,7 +796,7 @@ export default function Home() {
                 padding: "1px 6px",
                 borderRadius: 999,
                 background: activeTab === "alerts" ? "rgba(255,255,255,0.22)" : "#f0fdfa",
-                color: activeTab === "alerts" ? "#ffffff" : "#0f766e",
+                color: activeTab === "alerts" ? "#ffffff" : "#047857",
               }}>
                 {notifications.filter((n) => !n.is_read).length}
               </span>
@@ -1211,8 +946,9 @@ export default function Home() {
                       setLocationFilter("");
                       setFeedCategory("All");
                       setSortOrder("newest");
+                      setListMode("all");
                     }}
-                    style={{ background: "none", border: "none", color: "#0f766e", fontSize: "0.8rem", fontWeight: 600, cursor: "pointer" }}
+                    style={{ background: "none", border: "none", color: "#047857", fontSize: "0.8rem", fontWeight: 600, cursor: "pointer" }}
                   >
                     Reset
                   </button>
@@ -1229,6 +965,19 @@ export default function Home() {
             </div>
 
             <div className="space-y-4">
+              <div>
+                <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--text-secondary)", marginBottom: 8 }}>
+                  Show
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {LIST_MODES.map((mode) => (
+                    <button key={mode.value} type="button" onClick={() => setListMode(mode.value)} className={`filter-chip ${listMode === mode.value ? "active" : ""}`}>
+                      {mode.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div>
                 <div style={{ fontSize: "0.78rem", fontWeight: 700, color: "var(--text-secondary)", marginBottom: 8 }}>
                   Category
@@ -1297,7 +1046,7 @@ export default function Home() {
                 type="button"
                 onClick={() => setShowFilterSheet(false)}
                 className="btn-primary btn-full"
-                style={{ marginTop: 8, padding: "11px 16px", background: "#0f766e" }}
+                style={{ marginTop: 8, padding: "11px 16px", background: "#047857" }}
               >
                 Show {visibleFoundItems.length} {visibleFoundItems.length === 1 ? "Item" : "Items"}
               </button>
@@ -1331,7 +1080,7 @@ export default function Home() {
           <div className="modal-card" style={{ maxWidth: 460 }} onClick={(e) => e.stopPropagation()}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
               <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700 }}>
-                <i className="fas fa-hand-holding-heart mr-2" style={{ color: "#0f766e" }}></i>
+                <i className="fas fa-hand-holding-heart mr-2" style={{ color: "#047857" }}></i>
                 I Found This Item
               </h3>
               <button
@@ -1353,9 +1102,9 @@ export default function Home() {
                   style={{
                     padding: "10px 8px",
                     borderRadius: 10,
-                    border: tipHandoffType === "guard_desk" ? "2px solid #0f766e" : "1px solid var(--border)",
+                    border: tipHandoffType === "guard_desk" ? "2px solid #047857" : "1px solid var(--border)",
                     background: tipHandoffType === "guard_desk" ? "#e6f4f1" : "#ffffff",
-                    color: tipHandoffType === "guard_desk" ? "#0f766e" : "#334155",
+                    color: tipHandoffType === "guard_desk" ? "#047857" : "#334155",
                     fontSize: "0.78rem",
                     fontWeight: 700,
                     cursor: "pointer",
@@ -1369,9 +1118,9 @@ export default function Home() {
                   style={{
                     padding: "10px 8px",
                     borderRadius: 10,
-                    border: tipHandoffType === "direct_connect" ? "2px solid #0f766e" : "1px solid var(--border)",
+                    border: tipHandoffType === "direct_connect" ? "2px solid #047857" : "1px solid var(--border)",
                     background: tipHandoffType === "direct_connect" ? "#e6f4f1" : "#ffffff",
-                    color: tipHandoffType === "direct_connect" ? "#0f766e" : "#334155",
+                    color: tipHandoffType === "direct_connect" ? "#047857" : "#334155",
                     fontSize: "0.78rem",
                     fontWeight: 700,
                     cursor: "pointer",
@@ -1423,7 +1172,7 @@ export default function Home() {
                   type="submit"
                   disabled={submittingTip}
                   className="btn-primary"
-                  style={{ flex: 2, background: "#0f766e" }}
+                  style={{ flex: 2, background: "#047857" }}
                 >
                   {submittingTip ? "Sending..." : "Notify Owner"}
                 </button>
@@ -1432,6 +1181,14 @@ export default function Home() {
           </div>
         </div>,
         document.body
+      )}
+
+      {editItem && (
+        <EditReportModal
+          item={editItem}
+          onClose={() => setEditItem(null)}
+          onSaved={() => { setEditItem(null); loadFoundItems(); }}
+        />
       )}
 
       {verifyItem && (

@@ -214,7 +214,7 @@ export function LanguageToggle({ compact = false }) {
           fontSize: "0.72rem",
           fontWeight: 700,
           cursor: "pointer",
-          background: lang === "en" ? "#0f766e" : "transparent",
+          background: lang === "en" ? "#047857" : "transparent",
           color: lang === "en" ? "#ffffff" : "#475569",
           transition: "all 150ms ease",
         }}
@@ -231,7 +231,7 @@ export function LanguageToggle({ compact = false }) {
           fontSize: "0.72rem",
           fontWeight: 700,
           cursor: "pointer",
-          background: lang === "hinglish" ? "#0f766e" : "transparent",
+          background: lang === "hinglish" ? "#047857" : "transparent",
           color: lang === "hinglish" ? "#ffffff" : "#475569",
           transition: "all 150ms ease",
           display: "inline-flex",

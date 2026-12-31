@@ -3,6 +3,19 @@ import API from "../api/apiClient";
 import { useToast } from "./ToastContext";
 import { useLanguage, LanguageToggle } from "./LanguageContext";
 import PageBanner from "./PageBanner";
+import {
+  ArrowLeftIcon, ChevronRightIcon, ImageIcon, InfoIcon, LockIcon, PencilIcon, PhoneIcon, QuestionIcon, SearchIcon, SmileIcon,
+} from "./Icons";
+
+// What an empty chat shows, by the start of its thread id
+const EMPTY_CHATS = [
+  { prefix: "guard_", title: "Security Support", art: "chat-security", scene: "chat-hills" },
+  { prefix: "lost_tip_", title: "Say hello", art: "chat", scene: "campus" },
+  { prefix: "", title: "Admin Support", art: "chat-admin", scene: "campus" },
+];
+// Phone numbers of the desks. The call button appears once a number is filled in.
+const DESK_PHONES = { guard_: "", admin_: "" };
+const EMOJIS = ["😀", "😂", "🙂", "😅", "😊", "😍", "🤔", "😢", "🙏", "👍", "👎", "👋", "👌", "🎉", "❤️", "✅", "❌", "📍", "🔑", "🎒", "📱", "💻", "🎧", "⌚"];
 
 export default function CampusChat({ portalRole = "" }) {
   const toast = useToast();
@@ -45,6 +58,11 @@ export default function CampusChat({ portalRole = "" }) {
     });
   };
 
+  const [showSearch, setShowSearch] = useState(false);
+  const [threadSearch, setThreadSearch] = useState("");
+  const [showInfo, setShowInfo] = useState(false);
+  const [showEmojis, setShowEmojis] = useState(false);
+  const inputRef = useRef(null);
   const messagesEndRef = useRef(null);
   const fileInputRef = useRef(null);
   const syncVersionRef = useRef(0);
@@ -120,7 +138,7 @@ export default function CampusChat({ portalRole = "" }) {
   }, [activeThread]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (chatMessages.length) messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [chatMessages.length]);
 
   useEffect(() => {
@@ -152,6 +170,10 @@ export default function CampusChat({ portalRole = "" }) {
     activeThreadRef.current = threadId;
     setActiveThread(threadId);
     setMobileChatView("chat");
+    window.scrollTo(0, 0);
+    setShowInfo(false);
+    setShowEmojis(false);
+    if (threadId !== activeThread) setChatMessages([]);
     setEditingMsg(null);
     setOpenMenuId(null);
     const tObj = chatThreads.find((t) => t.thread_id === threadId);
@@ -208,6 +230,7 @@ export default function CampusChat({ portalRole = "" }) {
   const handleSendChat = async (e) => {
     e.preventDefault();
     if (!activeThread) return;
+    setShowEmojis(false);
     syncVersionRef.current += 1;
 
     if (editingMsg) {
@@ -249,9 +272,18 @@ export default function CampusChat({ portalRole = "" }) {
   };
 
   const activeThreadObj = chatThreads.find((t) => t.thread_id === activeThread);
+  const emptyChat = EMPTY_CHATS.find((c) => (activeThread || "").startsWith(c.prefix));
+  const deskPhone = isStaff ? "" : DESK_PHONES[(activeThread || "").match(/^(guard_|admin_)/)?.[0]];
+  const shownThreads = chatThreads.filter((t) =>
+    `${formatThreadTitle(t)} ${t.last_msg}`.toLowerCase().includes(threadSearch.trim().toLowerCase()));
+
+  const startWith = (words) => {
+    setChatInput(words);
+    inputRef.current?.focus();
+  };
 
   return (
-    <div className={`animate-slide-up ${isStaff ? "max-w-4xl mx-auto" : `student-chat view-${mobileChatView}`}`}>
+    <div className={`animate-slide-up campus-chat ${isStaff ? "max-w-4xl mx-auto" : `student-chat view-${mobileChatView}`}`}>
       {!isStaff && <PageBanner scene="chat" title="Chat & Support" />}
       {isStaff && <div className="mb-4 desktop-only-block">
         <h2 className="page-title">
@@ -265,14 +297,13 @@ export default function CampusChat({ portalRole = "" }) {
       </div>}
 
       <div
-        className={`card chat-workspace view-${mobileChatView}`}
-        style={{ borderRadius: 16, overflow: "hidden", border: "1px solid #d1d7db", boxShadow: "0 8px 28px rgba(15, 23, 42, 0.08)" }}
+        className={`${isStaff ? "card " : ""}chat-workspace view-${mobileChatView}`}
         onClick={() => setOpenMenuId(null)}
       >
         {/* Left Sidebar: Thread List */}
-        <div className="chat-list-pane" style={{ background: "#ffffff", borderRight: "1px solid #e9edef" }}>
-          <div style={{ padding: "12px 16px", background: "#f0f2f5", borderBottom: "1px solid #e9edef", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-            <h3 style={{ fontSize: "1rem", fontWeight: 700, margin: 0, color: "#111b21" }}>
+        <div className="chat-list-pane">
+          <div className="chat-list-top">
+            <h3>
               {showUserPicker ? "Message User" : "Chats"}
             </h3>
             {isStaff && (
@@ -286,13 +317,30 @@ export default function CampusChat({ portalRole = "" }) {
                   }
                 }}
                 className={showUserPicker ? "btn-secondary" : "btn-primary"}
-                style={{ padding: "5px 10px", fontSize: "0.72rem", borderRadius: 999, background: showUserPicker ? undefined : "#008069" }}
+                style={{ padding: "5px 10px", fontSize: "0.72rem", borderRadius: 999, background: showUserPicker ? undefined : "#047857" }}
               >
                 <i className={`fas ${showUserPicker ? "fa-times" : "fa-plus"} mr-1`}></i>
                 {showUserPicker ? "Cancel" : "New Chat"}
               </button>
             )}
+            {!isStaff && (
+              <button
+                type="button"
+                className="chat-icon-btn"
+                aria-label={showSearch ? "Close search" : "Search chats"}
+                aria-expanded={showSearch}
+                onClick={() => { setShowSearch(!showSearch); setThreadSearch(""); }}
+              >
+                {showSearch ? <i className="fas fa-times"></i> : <SearchIcon size={20} />}
+              </button>
+            )}
           </div>
+          {showSearch && (
+            <div className="search-field">
+              <SearchIcon />
+              <input type="text" autoFocus aria-label="Search chats" placeholder="Search chats..." value={threadSearch} onChange={(e) => setThreadSearch(e.target.value)} />
+            </div>
+          )}
 
           {showUserPicker && isStaff ? (
             <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column", overflow: "hidden" }}>
@@ -325,7 +373,7 @@ export default function CampusChat({ portalRole = "" }) {
                       style={{ padding: "10px 14px", cursor: "pointer", borderBottom: "1px solid #f0f2f5" }}
                     >
                       <div style={{
-                        width: 38, height: 38, borderRadius: "50%", background: "#008069", color: "#fff",
+                        width: 38, height: 38, borderRadius: "50%", background: "#047857", color: "#fff",
                         display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: "0.85rem", flexShrink: 0
                       }}>
                         {(u.name || u.email || "U").charAt(0).toUpperCase()}
@@ -341,48 +389,27 @@ export default function CampusChat({ portalRole = "" }) {
               </div>
             </div>
           ) : (
-            <div style={{ flex: 1, overflowY: "auto" }}>
-              {chatThreads.map((t) => {
+            <div className="chat-threads">
+              {shownThreads.length === 0 && threadSearch && <p>No chats match your search</p>}
+              {shownThreads.map((t) => {
                 const active = activeThread === t.thread_id;
                 const unreadCount = active ? 0 : Math.max(0, (t.count || 0) - (seenCounts[t.thread_id] || 0));
                 return (
-                  <div
+                  <button
                     key={t.thread_id}
+                    type="button"
+                    className="chat-thread"
+                    aria-current={active || undefined}
                     onClick={() => selectThread(t.thread_id)}
-                    className="flex items-center gap-3"
-                    style={{
-                      padding: "12px 14px",
-                      background: active ? "#f0f2f5" : "transparent",
-                      cursor: "pointer",
-                      borderBottom: "1px solid #f0f2f5",
-                      transition: "background 140ms ease",
-                    }}
                   >
-                    <div style={{
-                      width: 44, height: 44, borderRadius: "50%",
-                      background: (t.thread_id || "").startsWith("admin") ? "#0f766e" : "#008069",
-                      color: "#ffffff",
-                      display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: "0.95rem", flexShrink: 0
-                    }}>
-                      {(formatThreadTitle(t) || "C").charAt(0).toUpperCase()}
-                    </div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div className="flex justify-between items-center gap-2">
-                        <span className="truncate" style={{ fontSize: "0.88rem", fontWeight: 700, color: "#111b21" }}>
-                          {formatThreadTitle(t)}
-                        </span>
-                        {unreadCount > 0 && (
-                          <span style={{
-                            fontSize: "0.65rem", fontWeight: 700, background: "#25d366", color: "#ffffff",
-                            padding: "1px 7px", borderRadius: 999, flexShrink: 0
-                          }}>
-                            {unreadCount}
-                          </span>
-                        )}
-                      </div>
-                      <p style={{ fontSize: "0.76rem", color: "#54656f", margin: "2px 0 0" }} className="truncate">{t.last_msg}</p>
-                    </div>
-                  </div>
+                    <span className="chat-avatar">{(formatThreadTitle(t) || "C").charAt(0).toUpperCase()}</span>
+                    <span className="chat-thread-text">
+                      <strong>{formatThreadTitle(t)}</strong>
+                      <span>{t.last_msg}</span>
+                    </span>
+                    {unreadCount > 0 && <span className="chat-unread" aria-label={`${unreadCount} unread`}>{unreadCount}</span>}
+                    <ChevronRightIcon />
+                  </button>
                 );
               })}
             </div>
@@ -407,8 +434,8 @@ export default function CampusChat({ portalRole = "" }) {
                 width: 64,
                 height: 64,
                 borderRadius: "50%",
-                background: "#e6f7f5",
-                color: "#008069",
+                background: "#e6f4ee",
+                color: "#047857",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -426,56 +453,59 @@ export default function CampusChat({ portalRole = "" }) {
             </div>
           ) : (
             <>
-          {/* WhatsApp Header */}
-          <div style={{ padding: "10px 16px", borderBottom: "1px solid #e9edef", display: "flex", alignItems: "center", gap: 12, background: "#f0f2f5" }}>
-            <button onClick={() => setMobileChatView("list")} className="chat-back-btn">
-              <i className="fas fa-arrow-left"></i>
+          <div className="chat-head">
+            <button type="button" onClick={() => setMobileChatView("list")} className="chat-back-btn" aria-label="Back to chats">
+              <ArrowLeftIcon size={18} />
             </button>
-            <div style={{
-              width: 38, height: 38, borderRadius: "50%", background: "#008069", color: "#ffffff",
-              display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: "0.9rem", flexShrink: 0
-            }}>
-              {(formatThreadTitle(activeThreadObj) || "C").charAt(0).toUpperCase()}
+            <span className="chat-avatar">{(formatThreadTitle(activeThreadObj) || "C").charAt(0).toUpperCase()}</span>
+            <div className="chat-head-text">
+              <strong>{formatThreadTitle(activeThreadObj).replace(" (Direct)", "")}</strong>
+              {typeof activeThreadObj?.online === "boolean" && (
+                <span className={activeThreadObj.online ? "online" : undefined}>{activeThreadObj.online ? "Online" : "Offline"}</span>
+              )}
             </div>
-            <div style={{ minWidth: 0, flex: 1 }}>
-              <span className="truncate" style={{ fontSize: "0.92rem", fontWeight: 700, color: "#111b21", display: "block" }}>
-                {formatThreadTitle(activeThreadObj)}
-              </span>
-              <span style={{ fontSize: "0.72rem", color: "#008069", fontWeight: 600 }}>● Online</span>
-            </div>
-            <LanguageToggle compact />
+            {deskPhone && <a className="chat-call" href={`tel:${deskPhone}`} aria-label="Call"><PhoneIcon size={20} /></a>}
+            {isStaff ? <LanguageToggle compact /> : (
+              <button type="button" className="chat-icon-btn" aria-label="About this chat" aria-expanded={showInfo} onClick={() => setShowInfo(!showInfo)}>
+                <InfoIcon size={20} />
+              </button>
+            )}
           </div>
 
-          {/* WhatsApp Wallpaper Body */}
-          <div
-            className="chat-messages-area no-scrollbar"
-            style={{
-              flex: 1,
-              overflowY: "auto",
-              padding: "14px 16px",
-              display: "flex",
-              flexDirection: "column",
-              gap: 4,
-              backgroundColor: "#efeae2",
-              backgroundImage: "radial-gradient(rgba(17, 27, 33, 0.055) 1px, transparent 1px)",
-              backgroundSize: "18px 18px",
-            }}
-          >
+          {showInfo && !isStaff && (
+            <div className="chat-info">
+              <p>
+                {activeThread.startsWith("lost_tip_")
+                  ? "Only you and the other person can read this chat."
+                  : activeThread.startsWith("guard_")
+                    ? "Only you and the security guards can read this chat."
+                    : "Only you and the campus admins can read this chat."}{" "}
+                If they are offline, leave a message. You get an alert when they reply.
+              </p>
+              <div><span>Language</span><LanguageToggle compact /></div>
+            </div>
+          )}
+
+          <div className={`chat-messages-area no-scrollbar ${chatMessages.length === 0 ? "is-empty" : ""}`}>
             {chatMessages.length === 0 ? (
-              <div style={{
-                margin: "auto",
-                maxWidth: 300,
-                padding: "10px 14px",
-                borderRadius: 10,
-                background: "#ffeecd",
-                color: "#54656f",
-                fontSize: "0.76rem",
-                textAlign: "center",
-                boxShadow: "0 1px 2px rgba(11, 20, 26, 0.08)",
-              }}>
-                <i className="fas fa-lock mr-1" style={{ fontSize: "0.7rem" }}></i>
-                Messages are private to this support channel. Say hello or share a photo!
-              </div>
+              isStaff ? (
+                <p className="chat-note"><LockIcon /><span>Messages are private to this support channel. Say hello or share a photo!</span></p>
+              ) : (
+                <>
+                  <div className="chat-welcome">
+                    <img src={`/banners/${emptyChat.art}.webp`} alt="" />
+                    <h3>{emptyChat.title}</h3>
+                    <p>Messages are private to this {activeThread.startsWith("lost_tip_") ? "chat" : "support channel"}.</p>
+                    <p className="chat-note"><LockIcon size={20} /><span>You can ask about lost items, found items, or report a new update here.</span></p>
+                    <div className="chat-starters">
+                      <button type="button" onClick={() => startWith("Update on my report: ")}><PencilIcon size={16} />Report update</button>
+                      <button type="button" onClick={() => fileInputRef.current?.click()}><ImageIcon size={16} />Share photo</button>
+                      <button type="button" onClick={() => startWith("I have a question about ")}><QuestionIcon size={16} />Ask a question</button>
+                    </div>
+                  </div>
+                  <img className="chat-scene" src={`/banners/${emptyChat.scene}.webp`} alt="" />
+                </>
+              )
             ) : (
               chatMessages.map((m, idx) => {
                 const sameEmail =
@@ -512,7 +542,7 @@ export default function CampusChat({ portalRole = "" }) {
                       style={{
                         position: "relative",
                         alignSelf: isMine ? "flex-end" : "flex-start",
-                        background: isMine ? "#d9fdd3" : "#ffffff",
+                        background: isMine ? "#d3f1e4" : "#ffffff",
                         color: "#111b21",
                         padding: "7px 11px 6px",
                         borderRadius: isMine ? "12px 3px 12px 12px" : "3px 12px 12px 12px",
@@ -522,7 +552,7 @@ export default function CampusChat({ portalRole = "" }) {
                     >
                       {/* Incoming Sender Name */}
                       {!isMine && (
-                        <div style={{ fontSize: "0.68rem", fontWeight: 700, color: "#008069", marginBottom: 2, paddingRight: 18 }}>
+                        <div style={{ fontSize: "0.68rem", fontWeight: 700, color: "#047857", marginBottom: 2, paddingRight: 18 }}>
                           {m.sender_name} · {m.sender_role}
                         </div>
                       )}
@@ -540,7 +570,7 @@ export default function CampusChat({ portalRole = "" }) {
                             position: "absolute",
                             top: 5,
                             right: 6,
-                            background: isMine ? "rgba(217, 253, 211, 0.9)" : "rgba(255, 255, 255, 0.9)",
+                            background: isMine ? "rgba(211, 241, 228, 0.9)" : "rgba(255, 255, 255, 0.9)",
                             border: "none",
                             borderRadius: 999,
                             color: "#54656f",
@@ -585,7 +615,7 @@ export default function CampusChat({ portalRole = "" }) {
                                 display: "flex", alignItems: "center", gap: 8,
                               }}
                             >
-                              <i className="fas fa-pen" style={{ color: "#008069", fontSize: "0.7rem" }}></i> Edit
+                              <i className="fas fa-pen" style={{ color: "#047857", fontSize: "0.7rem" }}></i> Edit
                             </button>
                           )}
                           {canDelete && (
@@ -659,7 +689,7 @@ export default function CampusChat({ portalRole = "" }) {
                               {m.edited_at && <span style={{ fontStyle: "italic" }}>edited</span>}
                               {new Date(m.created_at * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                               {isMine && (
-                                <i className="fas fa-check-double" style={{ fontSize: "0.62rem", color: "#53bdeb" }}></i>
+                                <i className="fas fa-check-double" style={{ fontSize: "0.62rem", color: "#047857" }}></i>
                               )}
                             </span>
                           </div>
@@ -677,15 +707,15 @@ export default function CampusChat({ portalRole = "" }) {
           {editingMsg && (
             <div style={{
               padding: "8px 14px",
-              background: "#f0f2f5",
-              borderTop: "1px solid #e9edef",
+              background: "#ffffff",
+              borderTop: "1px solid #e3eae8",
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
               gap: 10,
             }}>
-              <div style={{ borderLeft: "3px solid #008069", paddingLeft: 10, minWidth: 0, flex: 1 }}>
-                <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "#008069" }}>Editing message</div>
+              <div style={{ borderLeft: "3px solid #047857", paddingLeft: 10, minWidth: 0, flex: 1 }}>
+                <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "#047857" }}>Editing message</div>
                 <div className="truncate" style={{ fontSize: "0.76rem", color: "#54656f" }}>{editingMsg.body}</div>
               </div>
               <button
@@ -701,8 +731,8 @@ export default function CampusChat({ portalRole = "" }) {
           {attachedPreview && (
             <div style={{
               padding: "8px 14px",
-              background: "#f0f2f5",
-              borderTop: "1px solid #e9edef",
+              background: "#ffffff",
+              borderTop: "1px solid #e3eae8",
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
@@ -725,76 +755,34 @@ export default function CampusChat({ portalRole = "" }) {
             </div>
           )}
 
-          {/* WhatsApp Composer */}
-          <form
-            onSubmit={handleSendChat}
-            className="chat-input-bar"
-            style={{ padding: "10px 14px", borderTop: "1px solid #e9edef", display: "flex", gap: 10, background: "#f0f2f5", alignItems: "center" }}
-          >
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              onChange={handleFilePick}
-              style={{ display: "none" }}
-            />
+          {showEmojis && (
+            <div className="chat-emojis" role="group" aria-label="Emoji">
+              {EMOJIS.map((emoji) => (
+                <button key={emoji} type="button" onClick={() => { setChatInput((text) => text + emoji); inputRef.current?.focus(); }}>{emoji}</button>
+              ))}
+            </div>
+          )}
+
+          <form onSubmit={handleSendChat} className="chat-input-bar">
+            <input ref={fileInputRef} type="file" accept="image/*" onChange={handleFilePick} style={{ display: "none" }} />
             {!editingMsg && (
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                data-tooltip="Share photo"
-                aria-label="Share photo"
-                style={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: "50%",
-                  border: "none",
-                  background: "#ffffff",
-                  color: "#54656f",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  cursor: "pointer",
-                  flexShrink: 0,
-                  boxShadow: "0 1px 2px rgba(11, 20, 26, 0.08)",
-                }}
-              >
-                <i className="fas fa-image"></i>
+              <button type="button" className="chat-add" onClick={() => fileInputRef.current?.click()} data-tooltip="Share photo" aria-label="Share photo">
+                <i className="fas fa-plus"></i>
               </button>
             )}
-            <input
-              type="text"
-              placeholder={editingMsg ? "Update your message..." : attachedFile ? "Add a caption (optional)..." : t("typeMessage")}
-              autoComplete="off"
-              style={{
-                flex: 1,
-                minWidth: 0,
-                borderRadius: 999,
-                padding: "9px 16px",
-                background: "#ffffff",
-                border: "1px solid #e2e8f0",
-              }}
-              value={chatInput}
-              onChange={(e) => setChatInput(e.target.value)}
-            />
-            <button
-              type="submit"
-              disabled={sendingChat || (!chatInput.trim() && !attachedFile)}
-              style={{
-                width: 40,
-                height: 40,
-                borderRadius: "50%",
-                border: "none",
-                background: "#008069",
-                color: "#ffffff",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                cursor: "pointer",
-                flexShrink: 0,
-                opacity: sendingChat || (!chatInput.trim() && !attachedFile) ? 0.5 : 1,
-              }}
-            >
+            <div className="chat-field">
+              <input
+                ref={inputRef}
+                type="text"
+                aria-label="Message"
+                placeholder={editingMsg ? "Update your message..." : attachedFile ? "Add a caption (optional)..." : t("typeMessage")}
+                autoComplete="off"
+                value={chatInput}
+                onChange={(e) => setChatInput(e.target.value)}
+              />
+              <button type="button" aria-label="Emoji" aria-expanded={showEmojis} onClick={() => setShowEmojis(!showEmojis)}><SmileIcon size={22} /></button>
+            </div>
+            <button type="submit" className="chat-send" aria-label={editingMsg ? "Save message" : "Send"} disabled={sendingChat || (!chatInput.trim() && !attachedFile)}>
               <i className={`fas ${editingMsg ? "fa-check" : "fa-paper-plane"}`}></i>
             </button>
           </form>

@@ -65,7 +65,7 @@ export default function Profile() {
             className="badge"
             style={{
               background: "#e6f4f1",
-              color: "#0f766e",
+              color: "#047857",
               border: "1px solid #99f6e4",
               fontSize: "0.72rem",
               textTransform: "uppercase",
@@ -92,7 +92,7 @@ export default function Profile() {
                 justifyContent: "center",
                 overflow: "hidden",
                 flexShrink: 0,
-                boxShadow: "0 8px 20px rgba(15, 118, 110, 0.18)",
+                boxShadow: "0 8px 20px rgba(4, 120, 87, 0.18)",
               }}
             >
               {user.picture ? (
@@ -130,7 +130,7 @@ export default function Profile() {
                   style={{
                     fontSize: "0.74rem",
                     fontWeight: 600,
-                    color: "#0f766e",
+                    color: "#047857",
                     background: "#f0fdfa",
                     border: "1px solid #ccfbf1",
                     padding: "3px 10px",
@@ -168,7 +168,7 @@ export default function Profile() {
           </div>
           <div className="card" style={{ borderRadius: 14, padding: "12px 14px" }}>
             <div style={{ fontSize: "0.7rem", fontWeight: 600, color: "#5f6b7a" }}>QR Tags</div>
-            <div style={{ fontSize: "1.35rem", fontWeight: 800, color: "#0f766e", marginTop: 2 }}>
+            <div style={{ fontSize: "1.35rem", fontWeight: 800, color: "#047857", marginTop: 2 }}>
               {loading ? "—" : stats.qrTags}
             </div>
           </div>
@@ -199,7 +199,7 @@ export default function Profile() {
               style={{ justifyContent: "space-between", padding: "11px 14px", borderRadius: 12 }}
             >
               <span>
-                <i className="fas fa-bell mr-2" style={{ color: "#0f766e" }}></i>View Notifications
+                <i className="fas fa-bell mr-2" style={{ color: "#047857" }}></i>View Notifications
               </span>
               <i className="fas fa-chevron-right" style={{ fontSize: "0.75rem", color: "#5f6b7a" }}></i>
             </button>
@@ -211,7 +211,7 @@ export default function Profile() {
               style={{ justifyContent: "space-between", padding: "11px 14px", borderRadius: 12 }}
             >
               <span>
-                <i className="fas fa-compass mr-2" style={{ color: "#0f766e" }}></i>Open Main Dashboard
+                <i className="fas fa-compass mr-2" style={{ color: "#047857" }}></i>Open Main Dashboard
               </span>
               <i className="fas fa-chevron-right" style={{ fontSize: "0.75rem", color: "#5f6b7a" }}></i>
             </button>

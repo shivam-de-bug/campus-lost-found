@@ -96,6 +96,17 @@ class NotificationService:
 
     def notify_user(self, user_email: str, title: str, message: str, found_filename=None, lost_filename=None, match_score=None):
         """Sends in-app notification and dispatches Email / Telegram if configured."""
+        self._notify_in_app(user_email, title, message, found_filename, lost_filename, match_score)
+        self.run_later(self._deliver, user_email, title, message, found_filename, lost_filename, match_score)
+
+    def notify_new_message(self, user_email: str, message: str):
+        """In the app only, and not again while the last one like it is unread."""
+        for n in self.db.get_notifications(user_email):
+            if n["title"] == "New message" and n["message"] == message and not n["is_read"]:
+                return
+        self._notify_in_app(user_email, "New message", message)
+
+    def _notify_in_app(self, user_email, title, message, found_filename=None, lost_filename=None, match_score=None):
         if user_email and user_email != "anonymous":
             notif_id = self.db.add_notification(
                 user_email=user_email,
@@ -118,7 +129,6 @@ class NotificationService:
                 "is_read": 0,
                 "created_at": int(time.time()),
             })
-        self.run_later(self._deliver, user_email, title, message, found_filename, lost_filename, match_score)
 
     def _deliver(self, user_email, title, message, found_filename, lost_filename, match_score):
         """Email and Telegram copies of an alert."""

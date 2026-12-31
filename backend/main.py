@@ -1,11 +1,11 @@
 from fastapi import BackgroundTasks, FastAPI, UploadFile, File, Form, Depends, HTTPException, Request
-from typing import Optional, List
+from typing import List, Literal, Optional
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, RedirectResponse, StreamingResponse
 import asyncio
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 import shutil, os, sys, time, logging, io, uuid
 from urllib.parse import urlencode, urlsplit
 import uvicorn
@@ -175,7 +175,13 @@ def get_current_user(credentials: Optional[HTTPAuthorizationCredentials] = Depen
     user = signed_in_user(credentials.credentials) if credentials else None
     if not user:
         raise HTTPException(status_code=401, detail="Session expired or invalid token")
+    last_active[user["email"].lower()] = (user["role"], time.time())
     return user
+
+
+# When each person last used the app, for "Online" in chats. Starts empty after a restart.
+last_active: dict[str, tuple[str, float]] = {}
+ONLINE_SECONDS = 5 * 60
 
 
 def signed_in_user(token: str) -> dict | None:
@@ -258,6 +264,14 @@ class StatusRequest(BaseModel):
     status: str
     claimed_by: Optional[str] = None
     claimed_by_name: Optional[str] = None
+
+
+class EditReportRequest(BaseModel):
+    description: str = Field(min_length=1, max_length=1000)
+    location: str = Field(min_length=1, max_length=200)
+    contact: str = Field(min_length=1, max_length=200)
+    category: Literal["Electronics", "Bottles", "ID Cards", "Bags", "Books", "Accessories", "Others"]
+    time_window: str = Field(default="", max_length=200)
 
 
 class DisputeRequest(BaseModel):
@@ -850,6 +864,32 @@ def raise_item_dispute(filename: str, req: Optional[DisputeRequest] = None, user
     return {"status": "success", "filename": filename, "new_status": "disputed"}
 
 
+@app.put("/api/items/{filename}")
+def edit_report(filename: str, req: EditReportRequest, user: dict = Depends(get_current_user)):
+    """Lets the reporter correct the words of their own open report. The photo stays as it is."""
+    changes = {k: v.strip() for k, v in req.model_dump().items()}
+    if not all(changes[k] for k in ("description", "location", "contact")):
+        raise HTTPException(status_code=400, detail="Fill in the description, location and contact")
+    with matcher.lock:
+        item = next((i for i in matcher.metadata if i["filename"] == filename), None)
+        if not item:
+            raise HTTPException(status_code=404, detail="Report not found")
+        if (item.get("reported_by") or "").strip().lower() != user["email"].strip().lower():
+            raise HTTPException(status_code=403, detail="Only the person who made this report can edit it")
+        if item.get("status", "held") not in ("held", "lost"):
+            raise HTTPException(status_code=409, detail="This report can no longer be edited")
+        # A report without a photo is found by its words, so the search index must learn the new ones
+        reindex = filename.startswith("no_image_") and any(
+            changes[k] != (item.get(k) or "") for k in ("description", "category"))
+        db.update_item_details(filename, changes)
+        item.update(changes)
+        if reindex:
+            matcher.rebuild_index(BASE_DIR)
+            matcher.save(path=BASE_DIR)
+    storage.upload_data(BASE_DIR)
+    return {"status": "success"}
+
+
 @app.delete("/api/items/{filename}")
 def delete_item(filename: str, user: dict = Depends(get_current_user)):
     idx_to_remove = -1
@@ -1430,6 +1470,13 @@ def mark_notification_read(notif_id: int, user: dict = Depends(get_current_user)
     return {"status": "success"}
 
 
+@app.delete("/api/notifications/{notif_id}")
+def dismiss_notification(notif_id: int, user: dict = Depends(get_current_user)):
+    if not db.delete_notification(notif_id, user["email"]):
+        raise HTTPException(status_code=404, detail="Alert not found")
+    return {"status": "success"}
+
+
 @app.post("/api/telegram/webhook")
 async def telegram_webhook(request: Request):
     # Telegram cannot sign in; it proves itself with the secret we gave it in secure_webhook()
@@ -1509,6 +1556,33 @@ def _can_access_thread(thread_id: str, user: dict) -> bool:
         except Exception:
             return False
     return thread_id in (f"guard_{email}", f"admin_{email}", f"support_{email}")
+
+
+def _is_online(thread_id: str, viewer: dict) -> Optional[bool]:
+    """Whether somebody on the other side of the chat is using the app. None for a shared desk."""
+    now = time.time()
+    active = {email: role for email, (role, at) in list(last_active.items()) if now - at < ONLINE_SECONDS}
+    if thread_id.startswith("lost_tip_"):
+        tip = db.get_lost_tip(int(thread_id[len("lost_tip_"):])) or {}
+        others = {(tip.get(k) or "").lower() for k in ("owner_email", "finder_email")} - {viewer["email"].lower()}
+        return any(email in active for email in others)
+    prefix, _, student = thread_id.partition("_")
+    if viewer["role"] in ("guard", "admin"):
+        return None if thread_id in ("gate_desk", "admin_desk") else student.lower() in active
+    return ("guard" if prefix == "guard" else "admin") in active.values()
+
+
+def _alert_new_message(thread_id: str, sender: dict):
+    """Tells the students in a chat that somebody wrote to them. Staff see their chats on their own page."""
+    if thread_id.startswith("lost_tip_"):
+        tip = db.get_lost_tip(int(thread_id[len("lost_tip_"):])) or {}
+        students = {tip.get("owner_email"), tip.get("finder_email")}
+    else:
+        prefix, _, email = thread_id.partition("_")
+        students = {email} if prefix in ("guard", "admin", "support") else set()
+    who = {"guard": "Security", "admin": "Campus Admin"}.get(sender.get("role"), sender.get("name") or "Someone")
+    for email in students - {sender["email"], None, ""}:
+        notifier.notify_new_message(email, f"{who} sent you a message.")
 
 
 def _format_thread_label(tid: str) -> str:
@@ -1673,7 +1747,7 @@ def get_chat_threads(user: dict = Depends(get_current_user)):
                 last_msg = lm["body"]
         else:
             last_msg = default_msg
-        threads.append({"thread_id": tid, "name": _format_thread_label(tid), "last_msg": last_msg, "count": len(msgs)})
+        threads.append({"thread_id": tid, "name": _format_thread_label(tid), "last_msg": last_msg, "count": len(msgs), "online": _is_online(tid, user)})
     return {"threads": threads}
 
 
@@ -1696,6 +1770,7 @@ def post_thread_message(thread_id: str, req: ChatMessageRequest, user: dict = De
     if not body:
         raise HTTPException(status_code=400, detail="Message cannot be empty")
     msg_id = db.add_chat_message(thread_id, user["email"], user["name"], user["role"], body)
+    _alert_new_message(thread_id, user)
     storage.upload_data(BASE_DIR)
     return {"status": "success", "id": msg_id}
 
@@ -1718,6 +1793,7 @@ def upload_chat_media(
     with open(save_path, "wb") as buf:
         shutil.copyfileobj(file.file, buf)
     msg_id = db.add_chat_message(thread_id, user["email"], user["name"], user["role"], (body or "").strip(), image_filename=fname)
+    _alert_new_message(thread_id, user)
     storage.upload_data(BASE_DIR)
     return {"status": "success", "id": msg_id, "image_filename": fname}
 

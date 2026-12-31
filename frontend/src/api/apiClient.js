@@ -253,6 +253,18 @@ const API = {
     }
   },
 
+  async editReport(filename, details) {
+    const response = await authFetch(`${this.baseURL}/api/items/${encodeURIComponent(filename)}`, {
+      method: "PUT",
+      headers: this.getHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(details),
+    });
+    if (!response.ok) {
+      const { detail } = await response.json().catch(() => ({}));
+      throw new Error(typeof detail === "string" ? detail : "Could not save the changes");
+    }
+  },
+
   // The photo's address, or null when there is no photo this user can load.
   getPhotoUrl(filename) {
     return photoLinks.has(filename) ? `${this.baseURL}${photoLinks.get(filename)}` : null;
@@ -481,6 +493,14 @@ const API = {
       method: "POST",
       headers: this.getHeaders(),
     });
+  },
+
+  async dismissNotification(notifId) {
+    const response = await authFetch(`${this.baseURL}/api/notifications/${notifId}`, {
+      method: "DELETE",
+      headers: this.getHeaders(),
+    });
+    if (!response.ok && response.status !== 404) throw new Error("Could not dismiss the alert");
   },
 
   async getAnalytics() {

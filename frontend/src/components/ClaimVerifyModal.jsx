@@ -122,7 +122,7 @@ export default function ClaimVerifyModal({ item, onClose, onSubmitted }) {
                   <div style={{
                     width: total ? `${(answeredCount / total) * 100}%` : "0%",
                     height: "100%",
-                    background: "#0f766e",
+                    background: "#047857",
                     transition: "width 200ms ease",
                   }} />
                 </div>
@@ -165,7 +165,7 @@ export default function ClaimVerifyModal({ item, onClose, onSubmitted }) {
               <p style={{ fontSize: "0.85rem", color: "var(--text-secondary)", margin: 0 }}>
                 <strong>Next step:</strong> go to the {HANDOVER_POINT} with your student ID. A guard will hand it over.
               </p>
-              <button onClick={onClose} className="btn-primary btn-full" style={{ background: "#0f766e" }}>Close</button>
+              <button onClick={onClose} className="btn-primary btn-full" style={{ background: "#047857" }}>Close</button>
             </div>
           )}
 
@@ -208,7 +208,7 @@ export default function ClaimVerifyModal({ item, onClose, onSubmitted }) {
                   : <>a guard will review your answers. You'll get a notification when it's decided.</>}
               </div>
 
-              <button onClick={onClose} className="btn-primary btn-full" style={{ background: "#0f766e" }}>
+              <button onClick={onClose} className="btn-primary btn-full" style={{ background: "#047857" }}>
                 {verified ? "Got it" : "Done"}
               </button>
             </div>

@@ -71,7 +71,7 @@ export default function Admin() {
       const cat = (it.category || "Others").trim();
       counts[cat] = (counts[cat] || 0) + 1;
     });
-    const colors = ["#0f766e", "#14b8a6", "#0d9488", "#2dd4bf", "#5f6b7a", "#94a3b8"];
+    const colors = ["#047857", "#14b8a6", "#0d9488", "#2dd4bf", "#5f6b7a", "#94a3b8"];
     const total = items.length || 1;
     let offset = 0;
     return Object.entries(counts)
@@ -436,7 +436,7 @@ export default function Admin() {
             <div>
               <h1 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.2rem", margin: 0, display: "flex", alignItems: "center", gap: "var(--space-2)" }}>
                 <span style={{
-                  background: "linear-gradient(135deg, var(--primary), #0f766e)",
+                  background: "linear-gradient(135deg, var(--primary), #047857)",
                   color: "white",
                   width: 32,
                   height: 32,
@@ -498,8 +498,8 @@ export default function Admin() {
               {/* 4 KPI Cards */}
               <div className="grid grid-4 staff-stats">
                 {[
-                  { label: "Total Items", value: stats.total, Icon: BoxIcon, color: "var(--primary-subtle)", iconColor: "#0f766e", meta: `${stats.held} active held` },
-                  { label: "Active Users", value: stats.activeUsers, Icon: UsersIcon, color: "var(--info-subtle)", iconColor: "#0f766e", meta: "Registered members" },
+                  { label: "Total Items", value: stats.total, Icon: BoxIcon, color: "var(--primary-subtle)", iconColor: "#047857", meta: `${stats.held} active held` },
+                  { label: "Active Users", value: stats.activeUsers, Icon: UsersIcon, color: "var(--info-subtle)", iconColor: "#047857", meta: "Registered members" },
                   { label: "Open Disputes", value: stats.disputed, Icon: GavelIcon, color: "var(--danger-subtle)", iconColor: "var(--danger)", meta: "Requires review" },
                   { label: "Recovery Rate", value: `${stats.total > 0 ? Math.round((stats.claimed / stats.total) * 100) : 0}%`, Icon: CheckCircleIcon, color: "var(--success-subtle)", iconColor: "var(--success)", meta: `${stats.claimed} handed over` },
                 ].map((s, i) => {
@@ -526,11 +526,11 @@ export default function Admin() {
                 <div className="card" style={{ padding: "var(--space-5)", gridColumn: "span 1" }}>
                   <div className="flex justify-between items-center flex-wrap gap-2 mb-4">
                     <h3 style={{ margin: 0, fontSize: "1rem", fontWeight: 700 }}>
-                      <i className="fas fa-chart-line mr-2" style={{ color: "#0f766e" }}></i>
+                      <i className="fas fa-chart-line mr-2" style={{ color: "#047857" }}></i>
                       Items Reported vs Recovered
                     </h3>
                     <div className="flex items-center gap-3" style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>
-                      <span><span style={{ display: "inline-block", width: 8, height: 8, borderRadius: "50%", background: "#0f766e", marginRight: 5 }} />Reported</span>
+                      <span><span style={{ display: "inline-block", width: 8, height: 8, borderRadius: "50%", background: "#047857", marginRight: 5 }} />Reported</span>
                       <span><span style={{ display: "inline-block", width: 8, height: 8, borderRadius: "50%", background: "#2dd4bf", marginRight: 5 }} />Recovered</span>
                     </div>
                   </div>
@@ -548,8 +548,8 @@ export default function Admin() {
                       <svg viewBox={`0 0 ${w} ${h + 22}`} style={{ width: "100%", height: "auto", display: "block" }}>
                         <defs>
                           <linearGradient id="dashAreaTeal" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#0f766e" stopOpacity="0.22" />
-                            <stop offset="100%" stopColor="#0f766e" stopOpacity="0.01" />
+                            <stop offset="0%" stopColor="#047857" stopOpacity="0.22" />
+                            <stop offset="100%" stopColor="#047857" stopOpacity="0.01" />
                           </linearGradient>
                         </defs>
                         {[0, 0.5, 1].map((t, idx) => {
@@ -562,7 +562,7 @@ export default function Admin() {
                           );
                         })}
                         <polygon points={areaRep} fill="url(#dashAreaTeal)" />
-                        <polyline fill="none" stroke="#0f766e" strokeWidth="2.4" points={ptsRep} />
+                        <polyline fill="none" stroke="#047857" strokeWidth="2.4" points={ptsRep} />
                         <polyline fill="none" stroke="#2dd4bf" strokeWidth="2.2" points={ptsRec} />
                         {trendSeries.map((d, i) => {
                           const cx = padX + i * stepX;
@@ -570,7 +570,7 @@ export default function Admin() {
                           const cyRec = h - padY - (d.recovered / maxVal) * (h - padY * 2);
                           return (
                             <g key={i}>
-                              <circle cx={cx} cy={cyRep} r="3.5" fill="#ffffff" stroke="#0f766e" strokeWidth="2" />
+                              <circle cx={cx} cy={cyRep} r="3.5" fill="#ffffff" stroke="#047857" strokeWidth="2" />
                               <circle cx={cx} cy={cyRec} r="3.2" fill="#ffffff" stroke="#2dd4bf" strokeWidth="2" />
                               <text x={cx} y={h + 8} textAnchor="middle" fontSize="10" fill="#5f6b7a">{d.label}</text>
                             </g>
@@ -584,9 +584,9 @@ export default function Admin() {
                 <div className="card" style={{ padding: "var(--space-5)" }}>
                   <div className="flex justify-between items-center mb-4">
                     <h3 style={{ margin: 0, fontSize: "1rem", fontWeight: 700 }}>
-                      <i className="fas fa-clock mr-2" style={{ color: "#0f766e" }}></i>Recent Activity
+                      <i className="fas fa-clock mr-2" style={{ color: "#047857" }}></i>Recent Activity
                     </h3>
-                    <button onClick={() => setActiveSection("items")} style={{ background: "none", border: "none", color: "#0f766e", fontSize: "0.78rem", fontWeight: 600, cursor: "pointer" }}>
+                    <button onClick={() => setActiveSection("items")} style={{ background: "none", border: "none", color: "#047857", fontSize: "0.78rem", fontWeight: 600, cursor: "pointer" }}>
                       View All →
                     </button>
                   </div>
@@ -628,7 +628,7 @@ export default function Admin() {
               {/* Quick Actions */}
               <div className="card" style={{ padding: "var(--space-5)" }}>
                 <h3 style={{ margin: "0 0 12px", fontSize: "0.95rem", fontWeight: 700 }}>
-                  <i className="fas fa-bolt mr-2" style={{ color: "#0f766e" }}></i>Quick Actions
+                  <i className="fas fa-bolt mr-2" style={{ color: "#047857" }}></i>Quick Actions
                 </h3>
                 <div className="grid gap-3 staff-actions" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))" }}>
                   {[
@@ -648,7 +648,7 @@ export default function Admin() {
                       }}
                     >
                       <div className="flex items-center gap-3">
-                        <div style={{ width: 38, height: 38, borderRadius: 10, background: "#f0fdfa", color: "#0f766e", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                        <div style={{ width: 38, height: 38, borderRadius: 10, background: "#f0fdfa", color: "#047857", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                           <i className={`fas ${qa.icon}`}></i>
                         </div>
                         <span style={{ fontWeight: 700, fontSize: "0.86rem", color: "var(--text-primary)" }}>{qa.title}</span>
@@ -704,9 +704,9 @@ export default function Admin() {
 
               <div className="grid grid-4 staff-stats">
                 {[
-                  { label: "Total Items", value: stats.total, icon: "fa-box", color: "var(--primary-subtle)", iconColor: "#0f766e", meta: "All logged records" },
+                  { label: "Total Items", value: stats.total, icon: "fa-box", color: "var(--primary-subtle)", iconColor: "#047857", meta: "All logged records" },
                   { label: "Found Items", value: foundCount, icon: "fa-inbox", color: "var(--success-subtle)", iconColor: "var(--success)", meta: `${stats.total > 0 ? Math.round((foundCount / stats.total) * 100) : 0}% of total` },
-                  { label: "Lost Reports", value: lostCount, icon: "fa-search", color: "var(--info-subtle)", iconColor: "#0f766e", meta: `${stats.total > 0 ? Math.round((lostCount / stats.total) * 100) : 0}% of total` },
+                  { label: "Lost Reports", value: lostCount, icon: "fa-search", color: "var(--info-subtle)", iconColor: "#047857", meta: `${stats.total > 0 ? Math.round((lostCount / stats.total) * 100) : 0}% of total` },
                   { label: "Resolved", value: stats.claimed, icon: "fa-circle-check", color: "var(--success-subtle)", iconColor: "var(--success)", meta: `${stats.total > 0 ? Math.round((stats.claimed / stats.total) * 100) : 0}% recovery rate` },
                 ].map((s, i) => (
                   <div key={i} className="stat-card">
@@ -910,7 +910,7 @@ export default function Admin() {
 
               <div className="grid grid-4 staff-stats">
                 {[
-                  { label: "Open Cases", value: disputedItems.length + claims.filter(c => c.admin_decision === "pending" && isAnswered(c)).length, icon: "fa-folder-open", color: "var(--primary-subtle)", iconColor: "#0f766e", meta: "Awaiting action" },
+                  { label: "Open Cases", value: disputedItems.length + claims.filter(c => c.admin_decision === "pending" && isAnswered(c)).length, icon: "fa-folder-open", color: "var(--primary-subtle)", iconColor: "#047857", meta: "Awaiting action" },
                   { label: "Under Review", value: claims.filter(c => c.admin_decision === "pending" && isAnswered(c)).length, icon: "fa-hourglass-half", color: "var(--warning-subtle)", iconColor: "var(--warning)", meta: "AI claim checks" },
                   { label: "Resolved", value: claims.filter(c => c.admin_decision !== "pending").length + stats.claimed, icon: "fa-circle-check", color: "var(--success-subtle)", iconColor: "var(--success)", meta: "Verified & closed" },
                   { label: "Flagged Disputes", value: disputedItems.length, icon: "fa-triangle-exclamation", color: "var(--danger-subtle)", iconColor: "var(--danger)", meta: "Requires admin decision" },
@@ -968,7 +968,7 @@ export default function Admin() {
                           style={{
                             padding: 12,
                             borderRadius: 12,
-                            border: inspectorCase?.data?.filename === item.filename ? "1.5px solid #0f766e" : "1px solid var(--border)",
+                            border: inspectorCase?.data?.filename === item.filename ? "1.5px solid #047857" : "1px solid var(--border)",
                             background: inspectorCase?.data?.filename === item.filename ? "#f0fdfa" : "var(--bg-surface)",
                             cursor: "pointer",
                           }}
@@ -997,7 +997,7 @@ export default function Admin() {
                           style={{
                             padding: 12,
                             borderRadius: 12,
-                            border: inspectorCase?.kind === "claim" && inspectorCase?.data?.id === c.id ? "1.5px solid #0f766e" : "1px solid var(--border)",
+                            border: inspectorCase?.kind === "claim" && inspectorCase?.data?.id === c.id ? "1.5px solid #047857" : "1px solid var(--border)",
                             background: inspectorCase?.kind === "claim" && inspectorCase?.data?.id === c.id ? "#f0fdfa" : "var(--bg-surface)",
                             cursor: "pointer",
                           }}
@@ -1063,9 +1063,9 @@ export default function Admin() {
 
               <div className="grid grid-4 staff-stats">
                 {[
-                  { label: "Total Reports", value: stats.total, icon: "fa-box", color: "var(--primary-subtle)", iconColor: "#0f766e" },
+                  { label: "Total Reports", value: stats.total, icon: "fa-box", color: "var(--primary-subtle)", iconColor: "#047857" },
                   { label: "Items Recovered", value: stats.claimed, icon: "fa-circle-check", color: "var(--success-subtle)", iconColor: "var(--success)" },
-                  { label: "QR Registry Items", value: analyticsData?.summary?.registered_belongings ?? 0, icon: "fa-qrcode", color: "var(--info-subtle)", iconColor: "#0f766e" },
+                  { label: "QR Registry Items", value: analyticsData?.summary?.registered_belongings ?? 0, icon: "fa-qrcode", color: "var(--info-subtle)", iconColor: "#047857" },
                   { label: "Active Users", value: stats.activeUsers, icon: "fa-users", color: "var(--warning-subtle)", iconColor: "var(--warning)" },
                 ].map((s, i) => (
                   <div key={i} className="stat-card">
@@ -1087,11 +1087,11 @@ export default function Admin() {
                 <div className="card" style={{ padding: "var(--space-6)" }}>
                   <div className="flex justify-between items-center flex-wrap gap-2 mb-4">
                     <h3 style={{ margin: 0, fontSize: "1rem", fontWeight: 700 }}>
-                      <i className="fas fa-chart-line mr-2" style={{ color: "#0f766e" }}></i>
+                      <i className="fas fa-chart-line mr-2" style={{ color: "#047857" }}></i>
                       Reports &amp; Recoveries Over Time
                     </h3>
                     <div className="flex items-center gap-3" style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>
-                      <span><span style={{ display: "inline-block", width: 8, height: 8, borderRadius: "50%", background: "#0f766e", marginRight: 5 }} />Reports</span>
+                      <span><span style={{ display: "inline-block", width: 8, height: 8, borderRadius: "50%", background: "#047857", marginRight: 5 }} />Reports</span>
                       <span><span style={{ display: "inline-block", width: 8, height: 8, borderRadius: "50%", background: "#2dd4bf", marginRight: 5 }} />Recovered</span>
                     </div>
                   </div>
@@ -1109,8 +1109,8 @@ export default function Admin() {
                       <svg viewBox={`0 0 ${w} ${h + 22}`} style={{ width: "100%", height: "auto", display: "block" }}>
                         <defs>
                           <linearGradient id="trendsAreaTeal" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#0f766e" stopOpacity="0.22" />
-                            <stop offset="100%" stopColor="#0f766e" stopOpacity="0.01" />
+                            <stop offset="0%" stopColor="#047857" stopOpacity="0.22" />
+                            <stop offset="100%" stopColor="#047857" stopOpacity="0.01" />
                           </linearGradient>
                         </defs>
                         {[0, 0.5, 1].map((t, idx) => {
@@ -1123,7 +1123,7 @@ export default function Admin() {
                           );
                         })}
                         <polygon points={areaRep} fill="url(#trendsAreaTeal)" />
-                        <polyline fill="none" stroke="#0f766e" strokeWidth="2.4" points={ptsRep} />
+                        <polyline fill="none" stroke="#047857" strokeWidth="2.4" points={ptsRep} />
                         <polyline fill="none" stroke="#2dd4bf" strokeWidth="2.2" points={ptsRec} />
                         {trendSeries.map((d, i) => {
                           const cx = padX + i * stepX;
@@ -1131,7 +1131,7 @@ export default function Admin() {
                           const cyRec = h - padY - (d.recovered / maxVal) * (h - padY * 2);
                           return (
                             <g key={i}>
-                              <circle cx={cx} cy={cyRep} r="3.5" fill="#ffffff" stroke="#0f766e" strokeWidth="2" />
+                              <circle cx={cx} cy={cyRep} r="3.5" fill="#ffffff" stroke="#047857" strokeWidth="2" />
                               <circle cx={cx} cy={cyRec} r="3.2" fill="#ffffff" stroke="#2dd4bf" strokeWidth="2" />
                               <text x={cx} y={h + 8} textAnchor="middle" fontSize="10" fill="#5f6b7a">{d.label}</text>
                             </g>
@@ -1210,7 +1210,7 @@ export default function Admin() {
                               <div style={{
                                 width: `${h.percentage}%`,
                                 height: "100%",
-                                background: "linear-gradient(90deg, #0f766e, #2dd4bf)",
+                                background: "linear-gradient(90deg, #047857, #2dd4bf)",
                                 borderRadius: "var(--radius-full)"
                               }}></div>
                             </div>
@@ -1240,9 +1240,9 @@ export default function Admin() {
 
               <div className="grid grid-4 staff-stats">
                 {[
-                  { label: "Total Items", value: stats.total, icon: "fa-box", color: "var(--primary-subtle)", iconColor: "#0f766e" },
+                  { label: "Total Items", value: stats.total, icon: "fa-box", color: "var(--primary-subtle)", iconColor: "#047857" },
                   { label: "Recovered Items", value: stats.claimed, icon: "fa-circle-check", color: "var(--success-subtle)", iconColor: "var(--success)" },
-                  { label: "Lost Reports", value: lostCount, icon: "fa-flag", color: "var(--info-subtle)", iconColor: "#0f766e" },
+                  { label: "Lost Reports", value: lostCount, icon: "fa-flag", color: "var(--info-subtle)", iconColor: "#047857" },
                   { label: "Active Users", value: stats.activeUsers, icon: "fa-users", color: "var(--warning-subtle)", iconColor: "var(--warning)" },
                 ].map((s, i) => (
                   <div key={i} className="stat-card">
@@ -1305,7 +1305,7 @@ export default function Admin() {
                       handleDownloadSystemReport(newRep.name);
                     }}
                     className="btn-primary"
-                    style={{ height: 44, background: "#0f766e", whiteSpace: "nowrap" }}
+                    style={{ height: 44, background: "#047857", whiteSpace: "nowrap" }}
                   >
                     <i className="fas fa-play mr-2"></i>Generate Report
                   </button>
@@ -1321,7 +1321,7 @@ export default function Admin() {
                     {generatedReports.map((rep) => (
                       <div key={rep.id} className="flex items-center justify-between gap-3 flex-wrap" style={{ padding: "12px 14px", borderRadius: 12, border: "1px solid var(--border)", background: "var(--bg-surface)" }}>
                         <div className="flex items-center gap-3">
-                          <i className="far fa-file-lines" style={{ color: "#0f766e", fontSize: "1.1rem" }}></i>
+                          <i className="far fa-file-lines" style={{ color: "#047857", fontSize: "1.1rem" }}></i>
                           <div>
                             <div style={{ fontWeight: 700, fontSize: "0.86rem" }}>{rep.name}</div>
                             <div style={{ fontSize: "0.72rem", color: "var(--text-muted)" }}>{rep.type} · {rep.range} · {rep.by}</div>
@@ -1345,7 +1345,7 @@ export default function Admin() {
 
                 <div className="card" style={{ padding: "var(--space-5)" }}>
                   <h3 style={{ margin: "0 0 14px", fontSize: "1rem", fontWeight: 700 }}>
-                    <i className="fas fa-download mr-2" style={{ color: "#0f766e" }}></i>Recent Exports
+                    <i className="fas fa-download mr-2" style={{ color: "#047857" }}></i>Recent Exports
                   </h3>
                   <div className="space-y-3">
                     {generatedReports.slice(0, 4).map((rep) => (

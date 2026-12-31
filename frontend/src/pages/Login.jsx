@@ -127,7 +127,7 @@ export default function Login() {
         display: "grid",
         gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
         padding: 0,
-        boxShadow: "0 20px 50px rgba(15, 23, 42, 0.1), 0 4px 14px rgba(15, 118, 110, 0.06)",
+        boxShadow: "0 20px 50px rgba(15, 23, 42, 0.1), 0 4px 14px rgba(4, 120, 87, 0.06)",
         border: "1px solid #e2e8f0",
       }}>
         {/* Left Campus Image Panel */}
@@ -140,7 +140,7 @@ export default function Login() {
           <div style={{
             position: "absolute",
             inset: 0,
-            background: "linear-gradient(180deg, rgba(15, 118, 110, 0.04) 0%, rgba(15, 23, 42, 0.25) 100%)",
+            background: "linear-gradient(180deg, rgba(4, 120, 87, 0.04) 0%, rgba(15, 23, 42, 0.25) 100%)",
             pointerEvents: "none",
           }} />
         </div>
