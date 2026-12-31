@@ -2833,3 +2833,142 @@ input:focus, select:focus, textarea:focus {
     font-size: 0.62rem;
   }
 }
+
+/* ============================================================
+   Premium polish layer
+   Refines surfaces, depth, type and interaction on top of the
+   base system. Layout and behaviour are unchanged.
+   ============================================================ */
+
+:root {
+  --premium-ink: #0f172a;
+  --premium-ring: 0 0 0 4px rgba(15, 118, 110, 0.14);
+  --premium-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --premium-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 28px -14px rgba(15, 23, 42, 0.14);
+  --premium-shadow-hover: 0 2px 4px rgba(15, 23, 42, 0.05), 0 22px 44px -18px rgba(15, 118, 110, 0.22);
+  --premium-border: rgba(15, 23, 42, 0.07);
+}
+
+/* Page: a soft teal glow over the neutral base, so the surface has depth */
+body {
+  background:
+    radial-gradient(1100px 520px at 0% -8%, rgba(15, 118, 110, 0.08), transparent 60%),
+    radial-gradient(900px 480px at 100% 0%, rgba(42, 157, 143, 0.06), transparent 55%),
+    var(--bg-base) !important;
+  color: var(--text-primary);
+}
+
+/* Headings: tighter, heavier display type */
+h1, h2 {
+  letter-spacing: -0.03em;
+  color: var(--premium-ink);
+}
+h1 { font-weight: 800; }
+
+/* Cards: hairline border, layered shadow, gentle lift on hover */
+.card {
+  border: 1px solid var(--premium-border) !important;
+  border-radius: 18px !important;
+  box-shadow: var(--premium-shadow) !important;
+  background: #ffffff !important;
+}
+.card:hover {
+  box-shadow: var(--premium-shadow-hover) !important;
+  border-color: rgba(15, 118, 110, 0.18) !important;
+}
+.card-body { color: var(--text-primary); }
+
+/* Item image areas: no more flat white voids behind blurred previews */
+.item-img-container {
+  background:
+    radial-gradient(120px 80px at 50% 40%, rgba(15, 118, 110, 0.07), transparent 70%),
+    linear-gradient(180deg, #f8fafc, #f1f5f9) !important;
+  border-bottom: 1px solid var(--premium-border) !important;
+}
+
+/* Buttons: richer teal, inner highlight, a tinted shadow that reads as depth */
+.btn-primary {
+  background: linear-gradient(180deg, #14897f 0%, #0f766e 55%, #0c5f58 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 8px 18px -8px rgba(15, 118, 110, 0.6) !important;
+  letter-spacing: -0.005em;
+}
+.btn-primary:hover:not(:disabled) {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 12px 24px -10px rgba(15, 118, 110, 0.7) !important;
+  transform: translateY(-1px);
+}
+.btn-secondary {
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0 !important;
+  box-shadow: var(--premium-shadow-sm);
+}
+.btn-secondary:hover:not(:disabled) {
+  background: #f8fafc !important;
+  border-color: #cbd5e1 !important;
+}
+.btn-primary:active:not(:disabled),
+.btn-secondary:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
+}
+
+/* Inputs: softer edge, clear teal focus ring */
+input[type="text"],
+input[type="email"],
+input[type="tel"],
+input[type="password"],
+textarea,
+select {
+  border-color: #e2e8f0 !important;
+  border-radius: 12px !important;
+  background: #ffffff !important;
+  box-shadow: inset 0 1px 1px rgba(15, 23, 42, 0.02);
+}
+input:focus, textarea:focus, select:focus {
+  border-color: var(--primary) !important;
+  box-shadow: var(--premium-ring) !important;
+}
+
+/* Header: frosted glass */
+.app-header {
+  background: rgba(255, 255, 255, 0.82) !important;
+  backdrop-filter: saturate(160%) blur(14px) !important;
+  -webkit-backdrop-filter: saturate(160%) blur(14px) !important;
+  border-bottom: 1px solid var(--premium-border) !important;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.6) inset, 0 6px 20px -16px rgba(15, 23, 42, 0.25);
+}
+
+/* Desktop sidebar: softer active pill instead of a solid block */
+@media (min-width: 768px) {
+  .bottom-nav .sidebar-nav-links .nav-item.active {
+    background: linear-gradient(90deg, rgba(15, 118, 110, 0.14), rgba(15, 118, 110, 0.04)) !important;
+    color: var(--primary) !important;
+    border: none !important;
+    outline: none !important;
+    box-shadow: inset 3px 0 0 var(--primary) !important;
+  }
+  .bottom-nav .sidebar-nav-links .nav-item.active::before {
+    display: none !important;
+  }
+  .bottom-nav .sidebar-nav-links .nav-item:not(.active):hover {
+    background: rgba(15, 23, 42, 0.04) !important;
+  }
+}
+
+/* Badges: quieter, more refined */
+.badge {
+  letter-spacing: 0.01em;
+  font-weight: 700;
+}
+
+/* Skeletons: calmer shimmer */
+.skeleton {
+  background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%) !important;
+  background-size: 200% 100% !important;
+}
+
+/* Selection colour in brand teal */
+::selection { background: rgba(15, 118, 110, 0.18); color: var(--premium-ink); }
+
+/* Respect reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .card, .btn-primary, .btn-secondary { transition: none !important; }
+}
