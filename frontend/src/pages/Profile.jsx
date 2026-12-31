@@ -118,17 +118,7 @@ export default function Profile() {
       <Header title="Profile" alerts={alerts} setAlerts={setAlerts} />
 
       <main className={laptop ? "page-content" : "profile-phone"}>
-        <PageBanner scene="profile" title="Profile" />
-        <div className="profile-columns">
-        <div>
-        {!laptop && <div className="flex items-center justify-between mb-3">
-          <button
-            type="button"
-            onClick={() => navigate(dashboardPath)}
-            className="btn-secondary"
-          >
-            <i className="fas fa-arrow-left mr-1"></i>Back to Dashboard
-          </button>
+        <PageBanner scene="profile" title="Profile" onBack={!laptop && (() => navigate(dashboardPath))} backLabel="Back to Dashboard" beside={!laptop && (
           <span
             className="badge"
             style={{
@@ -141,8 +131,9 @@ export default function Profile() {
           >
             {user.role || "student"}
           </span>
-        </div>}
-
+        )} />
+        <div className="profile-columns">
+        <div>
         {/* Profile Identity Card */}
         <div className="card mb-3" style={{ borderRadius: 18, padding: "18px" }}>
           <div className="flex items-center gap-4 flex-wrap">

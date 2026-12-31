@@ -38,7 +38,7 @@ export default function KeptAt({ value, places, onSave }) {
       <PlacePicks places={places} value={draft} onPick={setDraft} />
       <div>
         <button type="button" className="line-btn" onClick={() => setDraft(null)}>Cancel</button>
-        <button type="submit" className="btn-primary" disabled={saving}>{saving ? "Saving..." : "Save"}</button>
+        <button type="submit" className="btn-primary" disabled={saving || draft.trim() === (value || "")}>{saving ? "Saving..." : "Save"}</button>
       </div>
     </form>
   );

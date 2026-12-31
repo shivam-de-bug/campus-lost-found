@@ -1,7 +1,6 @@
 /* Staff pages: the mint student look, with plain lists instead of cards */
 .page-banner-action { display: flex; flex-shrink: 0; align-items: center; gap: 12px; align-self: center; }
 .staff-page .page-content { padding-bottom: 28px; }
-.phone-only { display: none; }
 .is-danger { border-color: #f1c8c3; color: #b42318; }
 .is-danger:hover { background: #fdf1f0; }
 .nav-count { min-width: 20px; margin-left: auto; padding: 1px 6px; border-radius: 999px; background: #dff2ea; color: #04684b; font-size: 0.72rem; font-weight: 700; text-align: center; }
@@ -90,7 +89,6 @@
 .case-card strong { color: #0f172a; font-size: 0.9rem; font-weight: 600; }
 .case-state { font-weight: 600; }
 .case-state .is-dispute { color: #b42318; }
-.case-open .back-link { display: none; }
 .case-item { display: flex; align-items: center; gap: 14px; }
 .case-item > button { flex-shrink: 0; width: 72px; height: 72px; padding: 0; overflow: hidden; border: none; border-radius: 14px; background: #eaf3f0; cursor: zoom-in; }
 .case-item img { width: 100%; height: 100%; object-fit: cover; }
@@ -118,7 +116,6 @@
   .case-open { position: sticky; top: 16px; }
 }
 @media (max-width: 767px) {
-  .phone-only { display: inline-flex; }
   .page-banner-action .desk-add { display: none; }
   .desk-add-phone { display: block; margin-bottom: 14px; }
   .desk-add-phone .desk-add { width: 100%; min-height: 50px; border-radius: 14px !important; font-size: 0.95rem; }
@@ -151,7 +148,6 @@
   .case-open { display: none; }
   .has-chosen .case-list { display: none; }
   .has-chosen .case-open { display: block; }
-  .case-open .back-link { display: inline-flex; margin-top: -6px; }
   .case-buttons button { flex: 1 1 130px; min-height: 48px; padding: 0 10px; }
   .staff-page .nav-item { position: relative; }
   .nav-count { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 17px; margin: 0; padding: 0 4px; background: #047857; color: #ffffff; font-size: 0.64rem; line-height: 17px; }
@@ -176,6 +172,7 @@
   .guard-page .page-banner-row:has(.page-banner-action) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; row-gap: 8px; }
   .guard-page .page-banner-row:has(.page-banner-action) .page-banner-text { align-self: end; }
   .guard-page .page-banner-action { grid-area: 2 / 1; align-self: start; margin: 0 0 0 14px; }
+  .guard-page .has-back .page-banner-action { margin-left: 0; }
   .guard-page .page-banner-action + .page-banner-art { grid-area: 1 / 2 / 3; align-self: end; }
   .is-handover .page-banner-art { height: 76px; }
 }

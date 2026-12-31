@@ -4,7 +4,8 @@ import ClaimAnswers from "../ClaimAnswers";
 import ImageLightbox from "../ImageLightbox";
 import PageBanner from "../PageBanner";
 import { LanguageToggle, useLanguage } from "../LanguageContext";
-import { ArrowLeftIcon, GavelIcon, MessageIcon, ShieldCheckIcon } from "../Icons";
+import useWide from "../../utils/useWide";
+import { GavelIcon, MessageIcon, ShieldCheckIcon } from "../Icons";
 import { aiVerdict, isAnswered, isPending, itemName, VERDICT_KEYS } from "../../utils/claimStatus";
 import { formatLocation } from "../../utils/formatLocation";
 
@@ -17,6 +18,7 @@ export default function Claims({ items, claims, busy, only, initialTab = "waitin
   const [tab, setTab] = useState(initialTab);
   const [openId, setOpenId] = useState(null);
   const [lightbox, setLightbox] = useState(null);
+  const phone = !useWide(); // an open case takes the list's place
   const itemOf = (filename) => items.find((i) => i.filename === filename);
 
   const claimCase = (c) => ({ id: `claim-${c.id}`, claim: c, item: itemOf(c.item_filename), filename: c.item_filename });
@@ -29,6 +31,7 @@ export default function Claims({ items, claims, busy, only, initialTab = "waitin
   const shown = groups[tab].filter((c) => !only || c.filename === only);
   const chosen = shown.find((c) => c.id === openId);
   const open = chosen || shown[0]; // laptops always have a case open beside the list
+  const back = phone && chosen ? { onBack: () => setOpenId(null), backLabel: t("back") } : {};
 
   const verdict = (c) => <span style={{ color: aiVerdict(c).color }}>{t(isAnswered(c) ? VERDICT_KEYS[c.recommendation] : "notAnswered")}</span>;
   const decision = (c) => t({ rejected: "rejected", not_collected: "notCollected" }[c.admin_decision] || "approved");
@@ -36,8 +39,8 @@ export default function Claims({ items, claims, busy, only, initialTab = "waitin
   return (
     <div className="animate-slide-up">
       {viewOnly
-        ? <PageBanner scene="admin-claims" title="Claims" />
-        : <PageBanner scene="guard-claims" title={t("claims")} line={t("claimsLine")} action={<LanguageToggle />} />}
+        ? <PageBanner scene="admin-claims" title="Claims" {...back} />
+        : <PageBanner scene="guard-claims" title={t("claims")} line={t("claimsLine")} action={<LanguageToggle />} {...back} />}
       <div className={`cases ${chosen ? "has-chosen" : ""}`}>
         <div className="case-list">
           <div className="pill-row">
@@ -75,7 +78,6 @@ export default function Claims({ items, claims, busy, only, initialTab = "waitin
 
         {open && (
           <section key={open.id} className="card case-open">
-            <button type="button" className="back-link" onClick={() => setOpenId(null)}><ArrowLeftIcon size={17} />{t("claims")}</button>
             <div className="case-item">
               <button type="button" aria-label={t("enlargePhoto")} onClick={() => setLightbox(API.getImageUrl(open.filename))}>
                 <img src={API.getImageUrl(open.filename)} alt="" onError={photoFailed} />

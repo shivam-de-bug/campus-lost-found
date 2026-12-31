@@ -4,10 +4,10 @@ import HandOverChecks from "./HandOverChecks";
 import useWide from "../../utils/useWide";
 import ImageLightbox from "../ImageLightbox";
 import PageBanner from "../PageBanner";
-import Form, { FieldNote } from "../Form";
+import Form, { FieldNote, SubmitButton } from "../Form";
 import { useLanguage } from "../LanguageContext";
 import ConfirmModal from "../ConfirmModal";
-import { ArrowLeftIcon, CheckCircleIcon, PinIcon } from "../Icons";
+import { CheckCircleIcon, PinIcon } from "../Icons";
 import { closeSmoothly } from "../../utils/motion";
 import { formatLocation } from "../../utils/formatLocation";
 
@@ -45,8 +45,7 @@ export default function HandOver({ item, claims, busy, onBack, onConfirm, onPutB
 
   return (
     <div className="animate-slide-up">
-      <PageBanner scene="guard-handover" title={waiting ? t("giveItem") : item.status === "disputed" ? t("resolveDispute") : t("handOver")} line={t(byCode ? "giveItemLine" : "handOverLine")} />
-      <button type="button" className="back-link" onClick={onBack}><ArrowLeftIcon size={17} />{t("back")}</button>
+      <PageBanner scene="guard-handover" title={waiting ? t("giveItem") : item.status === "disputed" ? t("resolveDispute") : t("handOver")} line={t(byCode ? "giveItemLine" : "handOverLine")} onBack={onBack} backLabel={t("back")} />
       <div className={`handover ${roomy ? "with-checks" : ""}`}>
         <div className={`card handover-item ${waiting ? "is-waiting" : ""}`}>
           <button type="button" aria-label={t("enlargePhoto")} onClick={() => setEnlarged(true)}>
@@ -82,9 +81,9 @@ export default function HandOver({ item, claims, busy, onBack, onConfirm, onPutB
           </label>
           <FieldNote name="id_checked">{t("idCheckedNote")}</FieldNote>
           </>}
-          <button type="submit" className="btn-primary" disabled={busy}>
+          <SubmitButton className="btn-primary" disabled={busy}>
             {busy ? <i className="fas fa-circle-notch fa-spin"></i> : <CheckCircleIcon size={19} />}{t("confirmHandover")}
-          </button>
+          </SubmitButton>
           {waiting && (
             <div className="handover-more">
               <button type="button" className="line-btn" onClick={() => setByCode(!byCode)}>{t(byCode ? "noCode" : "useCode")}</button>

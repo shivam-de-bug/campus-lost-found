@@ -18,7 +18,6 @@ export default function SearchBar({ onSearch, loading, children }) {
   const [text, setText] = useState("");
   const [location, setLocation] = useState("");
   const [category, setCategory] = useState("");
-  const [showMissing, setShowMissing] = useState(false);
 
   const pickPhoto = (file) => {
     if (!file) return; // the picker was closed without choosing: keep the current photo
@@ -34,12 +33,10 @@ export default function SearchBar({ onSearch, loading, children }) {
   };
 
   const ready = Boolean(photo || text.trim());
-  const missing = showMissing && !ready;
 
   const submit = (e) => {
     e.preventDefault();
     if (ready) onSearch({ file: photo, text_query: text.trim(), location: location.trim(), category });
-    else setShowMissing(true);
   };
 
   return (
@@ -63,7 +60,6 @@ export default function SearchBar({ onSearch, loading, children }) {
           <input
             type="text"
             aria-label="Describe the item"
-            aria-invalid={missing}
             placeholder={photo ? "Add details (optional)" : 'Describe the item (e.g., "black laptop")'}
             value={text}
             onChange={(e) => setText(e.target.value)}
@@ -81,9 +77,7 @@ export default function SearchBar({ onSearch, loading, children }) {
           </div>
         </details>
 
-        {missing && <p role="alert">Add a photo or describe your item to search.</p>}
-
-        <button type="submit" disabled={loading} className="btn-primary ai-search-go">
+        <button type="submit" disabled={loading || !ready} className="btn-primary ai-search-go">
           {loading ? <i className="fas fa-circle-notch fa-spin"></i> : <SparklesIcon size={20} />}
           {loading ? "Searching..." : "Search with AI"}
         </button>

@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import API from "../api/apiClient";
 import { formatLocation } from "../utils/formatLocation";
 import { useToast } from "../components/ToastContext";
-import Form, { FieldNote } from "../components/Form";
+import Form, { FieldNote, SubmitButton } from "../components/Form";
 import Header from "../components/Header";
 import SearchBar from "../components/SearchBar";
 import ReportForm from "../components/ReportForm";
@@ -1051,13 +1051,12 @@ export default function Home() {
                 >
                   Cancel
                 </button>
-                <button
-                  type="submit"
+                <SubmitButton
                   disabled={submittingTip}
                   className="btn-primary"
                 >
                   {submittingTip ? "Sending..." : "Notify Owner"}
-                </button>
+                </SubmitButton>
               </div>
             </Form>
           </div>

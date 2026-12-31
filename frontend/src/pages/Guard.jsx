@@ -20,7 +20,7 @@ import { closeSmoothly } from "../utils/motion";
 import { NO_FILTERS } from "../utils/deskFilters";
 import ItemOverviewModal from "../components/ItemOverviewModal";
 import { useLanguage } from "../components/LanguageContext";
-import { ArrowLeftIcon } from "../components/Icons";
+import useWide from "../utils/useWide";
 import { countWaiting, guardLinks } from "../utils/staffLinks";
 
 export default function Guard() {
@@ -33,6 +33,7 @@ export default function Guard() {
   const [claims, setClaims] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const phone = !useWide();
   const [activeTab, setActiveTab] = useState(asked?.tab || "desk");
   const [handOverItem, setHandOverItem] = useState(null); // its form covers the open tab
   const [claimsFor, setClaimsFor] = useState(null); // show only this item's claims
@@ -233,8 +234,7 @@ export default function Guard() {
         )}
         {showing === "add" && (
           <div className="add-item animate-slide-up">
-            <PageBanner scene="guard-add" title={t("addItem")} line={t("addItemLine")} />
-            <button type="button" className="back-link phone-only" onClick={() => go("desk")}><ArrowLeftIcon size={17} />{t("desk")}</button>
+            <PageBanner scene="guard-add" title={t("addItem")} line={t("addItemLine")} onBack={phone && (() => go("desk"))} backLabel={t("back")} />
             <ReportForm hideHeader keptPlaces={keptPlaces} onSubmit={handleReportIntake} loading={loading} onCancel={() => go("desk")} />
           </div>
         )}

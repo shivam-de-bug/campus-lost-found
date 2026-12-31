@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import API from "../api/apiClient";
-import Form, { FieldNote } from "./Form";
+import Form, { FieldNote, SubmitButton } from "./Form";
 import PageBanner from "./PageBanner";
 import { PlacePicks } from "./KeptAt";
 
@@ -95,7 +95,7 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
     <div className="animate-slide-up">
       {!hideHeader ? (
         <>
-          <PageBanner scene={reportType} title={reportType === "lost" ? "Report Lost Item" : "Report Found Item"} />
+          <PageBanner scene={reportType} title={reportType === "lost" ? "Report Lost Item" : "Report Found Item"} onBack={onCancel} />
           <div className="tab-switcher report-mode-switcher mb-5">
             <button type="button" onClick={() => setReportType("lost")} className={reportType === "lost" ? "active" : ""}>
               <span className="desktop-only-block">Report Lost</span>
@@ -311,12 +311,34 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
                   <PlacePicks places={keptPlaces} value={formData.kept_at} onPick={(kept_at) => setFormData((prev) => ({ ...prev, kept_at }))} />
                 </div>
               )}
+            </div>
 
-              <div className={`flex gap-2 report-buttons ${keptPlaces && reportType === "found" ? "own-row" : ""}`}>
-                <button type="submit" disabled={loading} className="btn-primary flex-1" style={{ height: 44, whiteSpace: "nowrap", padding: "0 16px" }}>
+            <p style={{ margin: "12px 0 0", fontSize: "0.8rem", color: "var(--text-secondary)" }}>
+              Only report items lost or found on campus, and describe them accurately.
+            </p>
+
+            <div className="report-end">
+              <div>
+                <label className="flex items-start gap-2" style={{ fontSize: "0.74rem", color: "var(--text-muted)", cursor: "pointer" }}>
+                  <input
+                    name="consent"
+                    type="checkbox"
+                    required
+                    checked={consentAccepted}
+                    onChange={(e) => setConsentAccepted(e.target.checked)}
+                    style={{ width: "auto", marginTop: 2 }}
+                  />
+                  <span>
+                    I consent to storing this report for campus lost-and-found recovery (30-day retention). Faces and visible ID numbers are blurred automatically.
+                  </span>
+                </label>
+                <FieldNote name="consent">Tick this box to submit your report</FieldNote>
+              </div>
+              <div className="flex gap-2 report-buttons">
+                <SubmitButton disabled={loading} className="btn-primary flex-1" style={{ height: 44, whiteSpace: "nowrap", padding: "0 16px" }}>
                   <i className={loading ? "fas fa-circle-notch fa-spin" : "fas fa-paper-plane"}></i>
                   <span>{loading ? "Submitting..." : "Submit Report"}</span>
-                </button>
+                </SubmitButton>
                 {onCancel && (
                   <button type="button" onClick={onCancel} className="btn-secondary" style={{ height: 44, whiteSpace: "nowrap", padding: "0 14px" }}>
                     Cancel
@@ -324,25 +346,6 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
                 )}
               </div>
             </div>
-
-            <p style={{ margin: "12px 0 0", fontSize: "0.8rem", color: "var(--text-secondary)" }}>
-              Only report items lost or found on campus, and describe them accurately.
-            </p>
-
-            <label className="flex items-start gap-2" style={{ fontSize: "0.74rem", color: "var(--text-muted)", cursor: "pointer" }}>
-              <input
-                name="consent"
-                type="checkbox"
-                required
-                checked={consentAccepted}
-                onChange={(e) => setConsentAccepted(e.target.checked)}
-                style={{ width: "auto", marginTop: 2 }}
-              />
-              <span>
-                I consent to storing this report for campus lost-and-found recovery (30-day retention). Faces and visible ID numbers are blurred automatically.
-              </span>
-            </label>
-            <FieldNote name="consent">Tick this box to submit your report</FieldNote>
           </Form>
         </div>
       </div>

@@ -66,7 +66,7 @@
 .photo-check { animation: rise 360ms var(--ease-out) backwards; }
 
 /* Changing a choice glides instead of switching */
-.category-tiles button, .pill, .filter-chip, .idea-row button, .soft-btn, .line-btn, .share-btn, .chat-starters button, .chat-send, .chat-add, .chat-icon-btn, .chat-back-btn, .chat-thread, .item-save {
+.category-tiles button, .pill, .filter-chip, .idea-row button, .soft-btn, .line-btn, .share-btn, .chat-starters button, .chat-send, .chat-add, .chat-icon-btn, .chat-back-btn, .page-back, .chat-thread, .item-save {
   transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease, box-shadow 200ms ease, opacity 200ms ease, transform 160ms var(--ease-out);
 }
 .chat-thread strong, .chat-thread .chat-avatar, .chat-thread-text span { transition: color 200ms ease, background-color 200ms ease; }
@@ -75,7 +75,7 @@
 .choice-card:hover .round-arrow, .soft-btn:hover svg:last-child, .section-line button:hover svg { transform: translateX(3px); }
 
 /* Pressing gives a little */
-.category-tiles button:active, .pill:active, .filter-chip:active, .idea-row button:active, .soft-btn:active, .line-btn:active, .share-btn:active, .chat-starters button:active, .chat-send:active, .chat-add:active, .chat-icon-btn:active, .chat-back-btn:active, .item-save:active { transform: scale(0.94); }
+.category-tiles button:active, .pill:active, .filter-chip:active, .idea-row button:active, .soft-btn:active, .line-btn:active, .share-btn:active, .chat-starters button:active, .chat-send:active, .chat-add:active, .chat-icon-btn:active, .chat-back-btn:active, .page-back:active, .item-save:active { transform: scale(0.94); }
 .item-card:has(.item-open:active), .choice-card:active, .link-row:active, .chat-thread:active { transform: scale(0.98); }
 .item-save[aria-pressed="true"] svg { animation: pop 320ms var(--ease-out); }
 

@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import API from "../api/apiClient";
 import { useToast } from "./ToastContext";
-import Form, { FieldNote } from "./Form";
+import Form, { FieldNote, SubmitButton } from "./Form";
 import PageBanner from "./PageBanner";
 import ConfirmModal from "./ConfirmModal";
 import PhotoChoice from "./PhotoChoice";
@@ -11,7 +11,7 @@ import PhotoWays from "./PhotoWays";
 import QrSlides from "./QrSlides";
 import useWide from "../utils/useWide";
 import {
-  ArrowLeftIcon, ArrowRightIcon, ChevronRightIcon, DownloadIcon, LayersIcon, QrIcon, ScanIcon, ShareIcon, TagIcon, TrashIcon,
+  ArrowRightIcon, ChevronRightIcon, DownloadIcon, LayersIcon, QrIcon, ScanIcon, ShareIcon, TagIcon, TrashIcon,
 } from "./Icons";
 import { closeSmoothly } from "../utils/motion";
 
@@ -364,11 +364,7 @@ export default function RegistryPanel() {
 
   return (
     <div className="animate-slide-up">
-      <PageBanner scene="registry" title="QR Registry" />
-
-      {view !== "home" && (
-        <button type="button" className="back-link boxed" onClick={() => goTo("home")}><ArrowLeftIcon size={18} />Back to QR Registry</button>
-      )}
+      <PageBanner scene="registry" title="QR Registry" onBack={view !== "home" && (() => goTo("home"))} backLabel="Back to QR Registry" />
 
       {view === "home" && (
         <>
@@ -471,9 +467,9 @@ export default function RegistryPanel() {
             <input type="text" placeholder="Model, colour or sticker" value={notes} onChange={(e) => setNotes(e.target.value)} />
           </label>
           <PhotoChoice file={file} onChange={setFile} />
-          <button type="submit" disabled={submitting} className="btn-primary">
+          <SubmitButton disabled={submitting} className="btn-primary">
             <QrIcon />{submitting ? "Generating QR..." : "Register & Generate QR"}
-          </button>
+          </SubmitButton>
         </Form>
       )}
 
@@ -639,7 +635,7 @@ export default function RegistryPanel() {
                   onChange={(e) => setManualToken(e.target.value)}
                   style={{ flex: 1, minWidth: 0, borderRadius: 10 }}
                 />
-                <button type="submit" className="btn-primary" style={{ padding: "0 18px", flexShrink: 0 }}>
+                <button type="submit" className="btn-primary" disabled={!manualToken.trim()} style={{ padding: "0 18px", flexShrink: 0 }}>
                   Open
                 </button>
               </form>

@@ -52,6 +52,12 @@
 .page-banner .page-title { position: relative; padding-left: 14px; color: #0f172a; }
 .page-banner .page-title::before { content: ""; position: absolute; top: 4px; bottom: -11px; left: 0; width: 4px; border-radius: 4px; background: #047857; }
 .page-banner-text > p { margin: 2px 0 0; padding-left: 14px; font-size: 0.84rem; line-height: 1.35; color: #4b5b6b; text-wrap: balance; }
+/* Pages opened from another one: an arrow before the title, in place of the green bar */
+.page-back { display: grid; flex-shrink: 0; place-items: center; width: 40px; height: 40px; margin-right: 4px; padding: 0; border: none; border-radius: 13px; background: #ffffff; color: #047857; box-shadow: var(--soft-shadow); cursor: pointer; }
+.page-back:hover { background: #f0f8f5; }
+.has-back .page-title { padding-left: 0 !important; }
+.has-back .page-title::before { display: none; }
+.has-back .page-banner-text > p { margin-top: 6px; padding-left: 0; }
 .page-banner-art { display: block; flex-shrink: 0; width: auto; height: 100px; margin-right: -4px; }
 
 @media (max-width: 767px) {
@@ -189,7 +195,6 @@
 .photo-field { position: relative; }
 .photo-field > button { position: absolute; top: 8px; right: 8px; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 1px solid #dfe8e5; border-radius: 50%; background: #ffffff; color: #475569; cursor: pointer; }
 .ai-search .search-field { border-radius: 16px; }
-.ai-search > p { margin: -4px 2px 0; color: #b91c1c; font-size: 0.8125rem; font-weight: 600; }
 .ai-search-go { min-height: 48px; border-radius: 16px !important; background: linear-gradient(100deg, #048a66, #046c59) !important; font-size: 0.95rem; }
 .search-more summary { width: fit-content; padding: 2px; color: #047857; font-size: 0.8rem; font-weight: 600; cursor: pointer; }
 .search-more > div { display: flex; gap: 10px; margin-top: 8px; }
@@ -232,9 +237,6 @@
 .how-steps .icon-tile { width: 58px; height: 46px; }
 .how-steps strong { margin: 8px 0 2px; color: #0f172a; font-size: 0.8125rem; }
 .how-steps .how-arrow { position: absolute; top: 15px; left: -12px; color: #64748b; }
-.back-link { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 8px; padding: 8px 0; border: none; background: none; color: #047857; font: inherit; font-size: 0.8125rem; font-weight: 600; cursor: pointer; }
-.back-link.boxed { min-height: 42px; margin-bottom: 14px; padding: 0 16px 0 12px; border: 1px solid #a9d5c5; border-radius: 12px; background: #ffffff; font-size: 0.875rem; box-shadow: 0 2px 8px rgba(4, 120, 87, 0.08); }
-.back-link.boxed:hover { background: #e6f4ee; }
 /* Camera or gallery, and the photo that was chosen */
 .photo-choice { display: grid; gap: 8px; }
 .photo-choice > span { color: #334155; font-size: 0.78rem; font-weight: 600; }
@@ -622,10 +624,6 @@
 @media (min-width: 768px) { body:has(.chat-workspace) .toast-spot { bottom: 104px; } } /* clear of the box for typing */
 
 /* What is missing in a form (Form.jsx) */
-.report-buttons { align-items: center; }
-@media (min-width: 768px) { .report-buttons { padding-top: calc(0.75rem * 1.6 + 6px); } } /* level with the fields, below their labels */
-.report-buttons.own-row { grid-column: 1 / -1; padding-top: 0; }
-@media (min-width: 768px) { .report-buttons.own-row { justify-content: flex-end; } .report-buttons.own-row button { flex: 0 0 auto; min-width: 150px; } }
 .field-note { display: block; margin-top: 5px; color: #b42318; font-size: 0.75rem; font-weight: 500; line-height: 1.35; }
 label > .field-note { margin-top: 0; }
 .staff-form .field-note { margin-top: 5px; }
@@ -641,7 +639,6 @@ a:is(.btn-primary, .btn-secondary), .pick-btn { display: inline-flex; align-item
 .pick-btn { flex-shrink: 0; min-height: 38px; padding: 0 14px; font-size: 0.8rem; }
 .tab-switcher button { min-height: 38px; font-size: 0.82rem; }
 .section-line button { min-height: 36px; }
-.back-link { min-height: 40px; }
 .staff-remove { min-height: 38px; }
 .search-more summary { display: flex; align-items: center; min-height: 36px; }
 .panel-head > button, .case-link { min-height: 36px; }
@@ -746,3 +743,15 @@ a:is(.btn-primary, .btn-secondary), .pick-btn { display: inline-flex; align-item
   @keyframes progress-drop { from { opacity: 0; } }
   @keyframes progress-run { from { opacity: 0.4; transform: translateX(75%); } 50% { opacity: 1; transform: translateX(75%); } to { opacity: 0.4; transform: translateX(75%); } }
 }
+
+/* The end of the report form: the consent, then its buttons, beside each other on laptops */
+.report-end { display: grid; gap: 14px; }
+@media (min-width: 768px) {
+  .report-end { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 24px; }
+  .report-buttons button { min-width: 150px; }
+}
+@media (max-width: 767px) { .has-back .page-banner-art { height: 80px; } }
+
+/* Tells a form that the browser filled a field in by itself (see Form.jsx) */
+@keyframes autofilled { from { opacity: 1; } }
+input:autofill { animation: autofilled 1ms; }

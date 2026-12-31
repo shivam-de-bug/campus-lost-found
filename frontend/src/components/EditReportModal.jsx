@@ -2,7 +2,7 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import API from "../api/apiClient";
 import { useToast } from "./ToastContext";
-import Form, { FieldNote } from "./Form";
+import Form, { FieldNote, SubmitButton } from "./Form";
 
 const CATEGORIES = ["Electronics", "Bottles", "ID Cards", "Bags", "Books", "Accessories", "Others"];
 
@@ -66,7 +66,7 @@ export default function EditReportModal({ item, onClose, onSaved }) {
         <p>To change the photo, remove this report and make a new one.</p>
         <div className="edit-report-buttons">
           <button type="button" className="btn-secondary" onClick={onClose}>Cancel</button>
-          <button type="submit" className="btn-primary" disabled={saving}>{saving ? "Saving..." : "Save changes"}</button>
+          <SubmitButton className="btn-primary" disabled={saving}>{saving ? "Saving..." : "Save changes"}</SubmitButton>
         </div>
       </Form>
     </div>,

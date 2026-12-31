@@ -4,7 +4,7 @@ import API from "../api/apiClient";
 import { closeSmoothly } from "../utils/motion";
 import ConfirmModal from "./ConfirmModal";
 import { useToast } from "./ToastContext";
-import Form, { FieldNote } from "./Form";
+import Form, { FieldNote, SubmitButton } from "./Form";
 
 const EMPTY = { name: "", email: "", role: "guard" };
 const ROLE_LABEL = { guard: "Guard", admin: "Admin" };
@@ -91,9 +91,9 @@ export default function StaffPanel() {
             <option value="admin">Admin</option>
           </select>
         </label>
-        <button type="submit" className="btn-primary" disabled={busy}>
+        <SubmitButton className="btn-primary" disabled={busy}>
           Add {ROLE_LABEL[form.role].toLowerCase()}
-        </button>
+        </SubmitButton>
         {formError && <p role="alert" className="staff-error">{formError}</p>}
       </Form>
 

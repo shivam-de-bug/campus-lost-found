@@ -1,7 +1,7 @@
 import { useState } from "react";
 import API from "../api/apiClient";
 import { useToast } from "./ToastContext";
-import Form, { FieldNote } from "./Form";
+import Form, { FieldNote, SubmitButton } from "./Form";
 import PickupCode from "./PickupCode";
 import { CheckCircleIcon, SearchIcon } from "./Icons";
 import { fadeInPhoto } from "../utils/motion";
@@ -225,9 +225,9 @@ export default function ClaimVerifyModal({ item, onClose, onSubmitted, onChat, o
                   <FieldNote name={`answer-${idx}`}>Answer this question</FieldNote>
                 </div>
               ))}
-              <button type="submit" disabled={loading} className="btn-primary btn-full">
+              <SubmitButton disabled={loading} className="btn-primary btn-full">
                 {loading ? "Checking your answers…" : "Submit answers"}
-              </button>
+              </SubmitButton>
             </Form>
           )}
 

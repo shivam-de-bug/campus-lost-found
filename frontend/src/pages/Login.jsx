@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
+import Form, { FieldNote, SubmitButton } from "../components/Form";
 import API, { clearReturnPath, getReturnPath } from "../api/apiClient";
 import { useToast } from "../components/ToastContext";
 
@@ -202,17 +203,19 @@ export default function Login() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          <Form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 600, marginBottom: 6 }}>Email Address</label>
               <input
                 type="email"
+                name="email"
                 placeholder="name@iiitd.ac.in"
                 value={email}
                 onChange={(e) => { setEmail(e.target.value); setFormError(""); }}
                 autoComplete="username"
                 required
               />
+              <FieldNote name="email">Enter your full email address</FieldNote>
             </div>
 
             <div>
@@ -220,6 +223,7 @@ export default function Login() {
               <div style={{ position: "relative" }}>
                 <input
                   id="login-password"
+                  name="password"
                   type={showPassword ? "text" : "password"}
                   placeholder="••••••••"
                   value={password}
@@ -256,7 +260,7 @@ export default function Login() {
               </div>
             )}
 
-            <button type="submit" disabled={loading} className="btn-primary btn-full" style={{ height: 44, marginTop: 8 }}>
+            <SubmitButton disabled={loading} className="btn-primary btn-full" style={{ height: 44, marginTop: 8 }}>
               {loading ? (
                 <>
                   <i className="fas fa-circle-notch fa-spin"></i>
@@ -268,8 +272,8 @@ export default function Login() {
                   <span>Sign In</span>
                 </>
               )}
-            </button>
-          </form>
+            </SubmitButton>
+          </Form>
         </div>
       </div>
     </div>
