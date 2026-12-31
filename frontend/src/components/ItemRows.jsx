@@ -1,0 +1,28 @@
+import { useState } from "react";
+import API from "../api/apiClient";
+
+function RowPhoto({ item }) {
+  const url = item && API.getPhotoUrl(item.filename);
+  const [failed, setFailed] = useState(null);
+  return url && url !== failed
+    ? <img src={url} alt="" onError={() => setFailed(url)} />
+    : <span className="row-photo"><i className="fas fa-cube"></i></span>;
+}
+
+// A short list with small photos, used beside the main part of a laptop page.
+// `rows` is [{ id, item, title, text, side, onOpen }].
+export default function ItemRows({ rows }) {
+  return (
+    <ul className="item-rows">
+      {rows.map(({ id, item, title, text, side, onOpen }) => (
+        <li key={id}>
+          <button type="button" onClick={onOpen}>
+            <RowPhoto item={item} />
+            <span><strong>{title}</strong><span>{text}</span></span>
+            {side && <time>{side}</time>}
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}

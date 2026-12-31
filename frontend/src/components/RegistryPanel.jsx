@@ -6,18 +6,23 @@ import { useToast } from "./ToastContext";
 import Form, { FieldNote } from "./Form";
 import PageBanner from "./PageBanner";
 import ConfirmModal from "./ConfirmModal";
+import PhotoChoice from "./PhotoChoice";
+import PhotoWays from "./PhotoWays";
+import QrSlides from "./QrSlides";
 import {
-  ArrowLeftIcon, ArrowRightIcon, ChevronRightIcon, DownloadIcon, ImageIcon, LayersIcon, QrIcon, ScanIcon, ShareIcon, TagIcon, TrashIcon,
+  ArrowLeftIcon, ArrowRightIcon, ChevronRightIcon, DownloadIcon, LayersIcon, QrIcon, ScanIcon, ShareIcon, TagIcon, TrashIcon,
 } from "./Icons";
+import { closeSmoothly } from "../utils/motion";
 
-// The item's QR code with the logo in the middle; the code still scans with that part covered.
+const STICKER_SIZES = [[20, "Keys / Buds", "fa-key"], [25, "Bottle / Card", "fa-bottle-water"], [40, "Laptop / Bag", "fa-laptop"]];
+
+// The item's QR code, the same as on the sticker that is saved.
 function QrPicture({ reg }) {
   const [failed, setFailed] = useState(false);
   if (failed) return <span className="qr-picture empty"><QrIcon size={64} /></span>;
   return (
     <span className="qr-picture">
       <img src={API.getQrPngUrl(reg.qr_token)} alt={`QR code for ${reg.item_name}`} onError={() => setFailed(true)} />
-      <img className="qr-logo" src="/logo.png" alt="" />
     </span>
   );
 }
@@ -36,7 +41,6 @@ export default function RegistryPanel() {
   const [items, setItems] = useState([]);
   const [allScans, setAllScans] = useState([]);
   const [view, setView] = useState("home"); // home | new | items
-  const [chosenQr, setChosenQr] = useState(null); // the item whose QR is on the first screen
   const [loading, setLoading] = useState(false);
   const [itemName, setItemName] = useState("");
   const [category, setCategory] = useState("Electronics");
@@ -50,6 +54,8 @@ export default function RegistryPanel() {
   const [stickerHeightMm, setStickerHeightMm] = useState(25);
   const [lockAspect, setLockAspect] = useState(true);
   const [includeLabel, setIncludeLabel] = useState(true);
+
+  const closeSticker = () => closeSmoothly(".modal-overlay", () => setStickerItem(null));
 
   // Checked when leaving the box, not while the number is still being typed
   const inRange = (val) => Math.max(15, Math.min(120, Number(val) || 25));
@@ -121,6 +127,29 @@ export default function RegistryPanel() {
     return match ? match[1] : "";
   };
 
+  // Any other QR code, such as a payment one, is ignored
+  const openTag = (codes) => {
+    const raw = codes.map((c) => c.rawValue).find((v) => v.includes("/qr/"));
+    const token = raw && extractToken(raw);
+    if (!token) return false;
+    stopCamera();
+    setScannerOpen(false);
+    navigate(`/qr/${token}`);
+    return true;
+  };
+
+  const scanPicture = async (picture) => {
+    setCameraError("");
+    try {
+      const image = await createImageBitmap(picture);
+      const codes = await new window.BarcodeDetector({ formats: ["qr_code"] }).detect(image);
+      image.close();
+      if (!openTag(codes)) setCameraError("No 404 Found tag in that picture. Try a closer, sharper one.");
+    } catch {
+      setCameraError("That picture could not be read. Try another one.");
+    }
+  };
+
   const openScanner = async () => {
     setScannerOpen(true);
     setCameraError("");
@@ -132,7 +161,7 @@ export default function RegistryPanel() {
     }
     try {
       if (!navigator.mediaDevices?.getUserMedia) {
-        setCameraError("No camera here. Paste the tag's link below.");
+        setCameraError("No camera here. Choose a picture of the tag, or paste its link.");
         return;
       }
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
@@ -151,14 +180,7 @@ export default function RegistryPanel() {
           if (!streamRef.current || !videoRef.current) return;
           try {
             const codes = await detector.detect(videoRef.current);
-            // Any other QR code, such as a payment one, is ignored
-            const token = codes[0]?.rawValue.includes("/qr/") && extractToken(codes[0].rawValue);
-            if (token) {
-              stopCamera();
-              setScannerOpen(false);
-              navigate(`/qr/${token}`);
-              return;
-            }
+            if (!streamRef.current || openTag(codes)) return;
           } catch {}
           requestAnimationFrame(tick);
         };
@@ -167,7 +189,7 @@ export default function RegistryPanel() {
         setCameraError("Live auto-decode is supported on Chrome/Android/Edge. You can also enter the QR code token below.");
       }
     } catch {
-      setCameraError("The camera is blocked or not available. Allow it in your browser, or paste the tag's link below.");
+      setCameraError("The camera is blocked or not available. Allow it in your browser, choose a picture from your gallery, or paste the tag's link.");
     }
   };
 
@@ -188,7 +210,6 @@ export default function RegistryPanel() {
       setFile(null);
       loadRegistry();
       if (res?.qr_token) {
-        setChosenQr(res.qr_token);
         goTo("home");
         setStickerItem({ qr_token: res.qr_token, item_name: registeredName, category });
       }
@@ -239,10 +260,14 @@ export default function RegistryPanel() {
 
       if (includeLabel) {
         ctx.fillStyle = "#0f172a";
-        ctx.font = `700 ${Math.max(16, Math.round(labelH * 0.45))}px Inter, sans-serif`;
+        const font = (size) => `700 ${size}px Inter, sans-serif`;
+        const size = Math.max(16, Math.round(labelH * 0.45));
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         const label = `${stickerItem.item_name || "404 Found"}`.slice(0, 28);
+        ctx.font = font(size);
+        const room = (canvas.width * 0.92) / ctx.measureText(label).width; // a long name gets smaller letters
+        if (room < 1) ctx.font = font(Math.floor(size * room));
         ctx.fillText(label, canvas.width / 2, heightPx + labelH * 0.45);
       }
 
@@ -254,6 +279,7 @@ export default function RegistryPanel() {
     } catch {
       window.open(API.getQrPngUrl(stickerItem.qr_token), "_blank");
     }
+    closeSticker();
   };
 
   const printSizedSticker = () => {
@@ -290,7 +316,7 @@ export default function RegistryPanel() {
               justify-content: center;
             }
             .sticker img { width: 100%; max-height: ${Math.max(12, hMm - 3)}mm; object-fit: contain; display: block; image-rendering: pixelated; }
-            .label { font-size: ${Math.max(6, Math.round(Math.min(wMm, hMm) * 0.22))}pt; font-weight: 700; color: #0f172a; margin-top: 1mm; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+            .label { font-size: ${Math.max(6, Math.round(Math.min(wMm, hMm) * 0.22))}pt; font-weight: 700; color: #0f172a; margin-top: 1mm; overflow-wrap: anywhere; max-width: 100%; }
           </style>
         </head>
         <body>
@@ -303,6 +329,7 @@ export default function RegistryPanel() {
       </html>
     `);
     win.document.close();
+    closeSticker();
   };
 
   const handleDelete = async (qrToken) => {
@@ -316,7 +343,6 @@ export default function RegistryPanel() {
     }
   };
 
-  const current = items.find((i) => i.qr_token === chosenQr) || items[0]; // newest first
   const scansOf = (token) => allScans.filter((s) => s.qr_token === token);
   const goTo = (next) => { setView(next); window.scrollTo(0, 0); };
 
@@ -339,41 +365,39 @@ export default function RegistryPanel() {
       <PageBanner scene="registry" title="QR Registry" />
 
       {view !== "home" && (
-        <button type="button" className="back-link" onClick={() => goTo("home")}><ArrowLeftIcon size={16} />QR Registry</button>
+        <button type="button" className="back-link boxed" onClick={() => goTo("home")}><ArrowLeftIcon size={18} />Back to QR Registry</button>
       )}
 
       {view === "home" && (
         <>
           <div className="registry-top">
-            <div className="card qr-card">
-              {current ? (
-                <>
-                  <QrPicture key={current.qr_token} reg={current} />
-                  <div>
-                    <h3>Your Registration QR</h3>
-                    {items.length > 1 ? (
-                      <select aria-label="Show the QR for" value={current.qr_token} onChange={(e) => setChosenQr(e.target.value)}>
-                        {items.map((i) => <option key={i.qr_token} value={i.qr_token}>{i.item_name}</option>)}
-                      </select>
-                    ) : <strong className="truncate">{current.item_name}</strong>}
-                    <p>Whoever finds it can scan this to message you.</p>
-                    <div className="qr-buttons">
-                      <button type="button" className="btn-primary" onClick={() => setStickerItem(current)}><DownloadIcon />Download QR</button>
-                      <button type="button" className="share-btn" aria-label="Share the link to this tag" onClick={() => shareQr(current)}><ShareIcon size={18} /></button>
+            {items.length > 0 ? (
+              <QrSlides items={items} paused={Boolean(stickerItem) || scannerOpen}>
+                {(reg) => (
+                  <>
+                    <QrPicture reg={reg} />
+                    <div>
+                      <h3>Your Registration QR</h3>
+                      <strong>{reg.item_name}</strong>
+                      <p>Whoever finds it can scan this to message you.</p>
+                      <div className="qr-buttons">
+                        <button type="button" className="btn-primary" onClick={() => setStickerItem(reg)}><DownloadIcon />Download QR</button>
+                        <button type="button" className="share-btn" aria-label="Share the link to this tag" onClick={() => shareQr(reg)}><ShareIcon size={18} /></button>
+                      </div>
                     </div>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <span className="qr-picture empty"><QrIcon size={64} /></span>
-                  <div>
-                    <h3>Your Registration QR</h3>
-                    <p>{loading ? "Loading..." : "Register your first item to get a QR tag for it."}</p>
-                    {!loading && <div className="qr-buttons"><button type="button" className="btn-primary" onClick={() => goTo("new")}>Register an item</button></div>}
-                  </div>
-                </>
-              )}
-            </div>
+                  </>
+                )}
+              </QrSlides>
+            ) : (
+              <div className="card qr-card">
+                <span className="qr-picture empty"><QrIcon size={64} /></span>
+                <div>
+                  <h3>Your Registration QR</h3>
+                  <p>{loading ? "Loading..." : "Register your first item to get a QR tag for it."}</p>
+                  {!loading && <div className="qr-buttons"><button type="button" className="btn-primary" onClick={() => goTo("new")}>Register an item</button></div>}
+                </div>
+              </div>
+            )}
 
             <div className="link-rows">
               <LinkRow Icon={QrIcon} title="Register a New Item" text="Add an item and generate a QR tag" onOpen={() => goTo("new")} />
@@ -415,11 +439,7 @@ export default function RegistryPanel() {
           <label>Notes (optional)
             <input type="text" placeholder="Model, colour or sticker" value={notes} onChange={(e) => setNotes(e.target.value)} />
           </label>
-          <label className="photo-pick">
-            <input type="file" accept="image/*" onChange={(e) => setFile(e.target.files?.[0] || null)} />
-            <ImageIcon size={24} />
-            <strong>{file ? "Photo added. Tap to change" : "Add a photo (optional)"}</strong>
-          </label>
+          <PhotoChoice file={file} onChange={setFile} />
           <button type="submit" disabled={submitting} className="btn-primary">
             <QrIcon />{submitting ? "Generating QR..." : "Register & Generate QR"}
           </button>
@@ -489,88 +509,23 @@ export default function RegistryPanel() {
               overflow: "hidden",
             }}
           >
-            {/* Header */}
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                padding: "16px 20px",
-                borderBottom: "1px solid #f1f5f9",
-              }}
-            >
-              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                <div
-                  style={{
-                    width: 38,
-                    height: 38,
-                    borderRadius: 10,
-                    background: "#e6f7f5",
-                    color: "#047857",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    fontSize: "1.05rem",
-                  }}
-                >
-                  <i className="fas fa-qrcode"></i>
-                </div>
-                <div>
-                  <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 800, color: "#0f172a" }}>Scan QR Tag</h3>
-                  <p style={{ margin: "2px 0 0", fontSize: "0.75rem", color: "#5f6b7a" }}>Align the QR sticker inside the frame</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                aria-label="Close"
-                onClick={() => { stopCamera(); setScannerOpen(false); }}
-                style={{
-                  width: 38,
-                  height: 38,
-                  flexShrink: 0,
-                  borderRadius: 8,
-                  border: "1px solid #e2e8f0",
-                  background: "#ffffff",
-                  color: "#5f6b7a",
-                  cursor: "pointer",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <i className="fas fa-times"></i>
-              </button>
+            <div className="edit-report-top scan-top">
+              <div><h3>Scan QR Tag</h3><p>Align the QR sticker inside the frame</p></div>
+              <button type="button" className="details-close" aria-label="Close" onClick={() => { stopCamera(); setScannerOpen(false); }}><i className="fas fa-times"></i></button>
             </div>
 
             {/* Teal Gradient Viewfinder Stage */}
             <div
               style={{
                 background: "linear-gradient(155deg, #f0fdfa 0%, #e6f7f5 55%, #f8fafc 100%)",
-                padding: "22px 24px",
+                padding: "14px 24px",
                 display: "flex",
                 flexDirection: "column",
                 alignItems: "center",
                 gap: 16,
               }}
             >
-              <span
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: 6,
-                  padding: "5px 12px",
-                  borderRadius: 999,
-                  background: "rgba(255, 255, 255, 0.9)",
-                  border: "1px solid #ccfbf1",
-                  color: "#047857",
-                  fontSize: "0.75rem",
-                  fontWeight: 600,
-                }}
-              >
-                <i className="fas fa-camera"></i> Live Camera Scanner
-              </span>
-
-              <div style={{ position: "relative", padding: 14, width: "100%", maxWidth: 270 }}>
+              <div style={{ position: "relative", padding: 14, width: "100%", maxWidth: "min(270px, 35vh)" }}>
                 <span style={{ position: "absolute", top: 0, left: 0, width: 16, height: 16, borderTop: "2px solid #99f6e4", borderLeft: "2px solid #99f6e4", borderTopLeftRadius: 6 }} />
                 <span style={{ position: "absolute", top: 0, right: 0, width: 16, height: 16, borderTop: "2px solid #99f6e4", borderRight: "2px solid #99f6e4", borderTopRightRadius: 6 }} />
                 <span style={{ position: "absolute", bottom: 0, left: 0, width: 16, height: 16, borderBottom: "2px solid #99f6e4", borderLeft: "2px solid #99f6e4", borderBottomLeftRadius: 6 }} />
@@ -630,6 +585,7 @@ export default function RegistryPanel() {
                   {cameraError}
                 </p>
               )}
+              {"BarcodeDetector" in window && <PhotoWays camera={false} gallery="Scan a picture from gallery" onPick={scanPicture} />}
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -664,394 +620,56 @@ export default function RegistryPanel() {
 
       {/* Download / Print Sized QR Sticker Modal */}
       {stickerItem && createPortal(
-        <div
-          className="modal-overlay"
-          style={{ background: "rgba(15, 23, 42, 0.48)", backdropFilter: "blur(3px)" }}
-          onClick={() => setStickerItem(null)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              width: "100%",
-              maxWidth: 780,
-              maxHeight: "92vh",
-              background: "#ffffff",
-              borderRadius: 20,
-              border: "1px solid #e2e8f0",
-              boxShadow: "0 24px 60px rgba(15, 23, 42, 0.18)",
-              overflow: "hidden",
-              display: "flex",
-              flexDirection: "column",
-            }}
-          >
-            <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
-                overflowY: "auto",
-              }}
-            >
-              {/* Left Preview Column */}
-              <div
-                style={{
-                  background: "linear-gradient(155deg, #f0fdfa 0%, #e6f7f5 55%, #f8fafc 100%)",
-                  padding: "28px 24px",
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 20,
-                  borderRight: "1px solid #e2e8f0",
-                }}
-              >
-                <span
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 6,
-                    padding: "5px 12px",
-                    borderRadius: 999,
-                    background: "rgba(255, 255, 255, 0.85)",
-                    border: "1px solid #ccfbf1",
-                    color: "#047857",
-                    fontSize: "0.76rem",
-                    fontWeight: 600,
-                  }}
-                >
-                  <i className="fas fa-eye"></i> Sticker Preview
-                </span>
+        <div className="modal-overlay" onClick={closeSticker}>
+          <div className="sticker-modal" role="dialog" aria-modal="true" aria-label="Download QR sticker" onClick={(e) => e.stopPropagation()}>
+            <div className="edit-report-top">
+              <h3>Download QR Sticker</h3>
+              <button type="button" className="details-close" onClick={closeSticker} aria-label="Close"><i className="fas fa-times"></i></button>
+            </div>
 
-                {/* Corner-bracketed preview stage */}
-                <div style={{ position: "relative", padding: 18 }}>
-                  {/* 4 Corner Crop Marks */}
-                  <span style={{ position: "absolute", top: 0, left: 0, width: 16, height: 16, borderTop: "2px solid #99f6e4", borderLeft: "2px solid #99f6e4", borderTopLeftRadius: 6 }} />
-                  <span style={{ position: "absolute", top: 0, right: 0, width: 16, height: 16, borderTop: "2px solid #99f6e4", borderRight: "2px solid #99f6e4", borderTopRightRadius: 6 }} />
-                  <span style={{ position: "absolute", bottom: 0, left: 0, width: 16, height: 16, borderBottom: "2px solid #99f6e4", borderLeft: "2px solid #99f6e4", borderBottomLeftRadius: 6 }} />
-                  <span style={{ position: "absolute", bottom: 0, right: 0, width: 16, height: 16, borderBottom: "2px solid #99f6e4", borderRight: "2px solid #99f6e4", borderBottomRightRadius: 6 }} />
+            <div className="sticker-preview">
+              <div>
+                <img src={API.getQrPngUrl(stickerItem.qr_token)} alt="Preview of the sticker" />
+                {includeLabel && <span>{stickerItem.item_name || "404 Found"}</span>}
+              </div>
+              <p><strong>{stickerMm} × {lockAspect ? stickerMm : stickerHeightMm} mm</strong>Size when printed</p>
+            </div>
 
-                  <div
-                    style={{
-                      padding: 14,
-                      background: "#ffffff",
-                      borderRadius: 16,
-                      boxShadow: "0 14px 30px rgba(4, 120, 87, 0.1)",
-                      border: "1px solid #e2e8f0",
-                      textAlign: "center",
-                      width: Math.min(200, Math.max(124, stickerMm * 3.8)),
-                    }}
-                  >
-                    <img
-                      src={API.getQrPngUrl(stickerItem.qr_token)}
-                      alt="QR Sticker Preview"
-                      style={{ width: "100%", aspectRatio: "1 / 1", display: "block", imageRendering: "pixelated" }}
-                    />
-                    {includeLabel && (
-                      <div
-                        className="truncate"
-                        style={{ fontSize: "0.86rem", fontWeight: 700, color: "#0f172a", marginTop: 8 }}
-                      >
-                        {stickerItem.item_name || "404 Found"}
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div style={{ textAlign: "center" }}>
-                  <span
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 6,
-                      padding: "5px 14px",
-                      borderRadius: 999,
-                      background: "#ffffff",
-                      border: "1px solid #e2e8f0",
-                      fontSize: "0.78rem",
-                      fontWeight: 600,
-                      color: "#0f172a",
-                    }}
-                  >
-                    <i className="fas fa-ruler-combined" style={{ color: "#047857", fontSize: "0.75rem" }}></i>
-                    {stickerMm} × {lockAspect ? stickerMm : stickerHeightMm} mm
-                  </span>
-                  <div style={{ fontSize: "0.7rem", color: "#5f6b7a", marginTop: 6 }}>
-                    Actual print size ({(stickerMm / 10).toFixed(1)} × {((lockAspect ? stickerMm : stickerHeightMm) / 10).toFixed(1)} cm)
-                  </div>
-                </div>
+            <div className="sticker-options">
+              <div className="sticker-sizes">
+                {STICKER_SIZES.map(([mm, use, icon]) => (
+                  <button key={mm} type="button" aria-pressed={Number(stickerMm) === mm && (lockAspect || Number(stickerHeightMm) === mm)}
+                    onClick={() => { setStickerMm(mm); setStickerHeightMm(mm); }}>
+                    <i className={`fas ${icon}`}></i>
+                    <strong>{mm} mm</strong>
+                    <span>{use}</span>
+                  </button>
+                ))}
               </div>
 
-              {/* Right Customization Column */}
-              <div style={{ padding: "24px 24px 20px", display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 20 }}>
-                <div className="space-y-5">
-                  {/* Title + Close */}
-                  <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                      <div
-                        style={{
-                          width: 42,
-                          height: 42,
-                          borderRadius: 12,
-                          background: "#e6f7f5",
-                          color: "#047857",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          fontSize: "1.15rem",
-                          flexShrink: 0,
-                        }}
-                      >
-                        <i className="fas fa-qrcode"></i>
-                      </div>
-                      <div>
-                        <h3 style={{ margin: 0, fontSize: "1.15rem", fontWeight: 800, color: "#0f172a" }}>
-                          Download QR Sticker
-                        </h3>
-                        <p style={{ margin: "2px 0 0", fontSize: "0.78rem", color: "#5f6b7a" }}>
-                          Customize your sticker before downloading or printing.
-                        </p>
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      aria-label="Close"
-                      onClick={() => setStickerItem(null)}
-                      style={{
-                        width: 38,
-                        height: 38,
-                        flexShrink: 0,
-                        borderRadius: 8,
-                        border: "1px solid #e2e8f0",
-                        background: "#ffffff",
-                        color: "#5f6b7a",
-                        cursor: "pointer",
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <i className="fas fa-times"></i>
-                    </button>
-                  </div>
+              <div className="sticker-custom">
+                <label>Width (mm)
+                  <input type="number" min="15" max="120" value={stickerMm}
+                    onChange={(e) => updateWidthMm(e.target.value)} onBlur={(e) => updateWidthMm(inRange(e.target.value))} />
+                </label>
+                <button type="button" className="share-btn" aria-pressed={lockAspect} aria-label="Same width and height" title="Same width and height"
+                  onClick={() => { if (!lockAspect) setStickerHeightMm(stickerMm); setLockAspect(!lockAspect); }}>
+                  <i className={`fas ${lockAspect ? "fa-lock" : "fa-lock-open"}`}></i>
+                </button>
+                <label>Height (mm)
+                  <input type="number" min="15" max="120" value={lockAspect ? stickerMm : stickerHeightMm}
+                    onChange={(e) => updateHeightMm(e.target.value)} onBlur={(e) => updateHeightMm(inRange(e.target.value))} />
+                </label>
+              </div>
 
-                  {/* Select Sticker Size */}
-                  <div>
-                    <div style={{ display: "flex", alignItems: "center", gap: 7, fontSize: "0.82rem", fontWeight: 700, color: "#0f172a", marginBottom: 10 }}>
-                      <i className="fas fa-expand-arrows-alt" style={{ color: "#047857" }}></i>
-                      Select Sticker Size
-                    </div>
-                    <div className="grid gap-2.5" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
-                      {[
-                        { mm: 20, label: "20 mm", sub: "Keys / Buds", icon: "fa-key" },
-                        { mm: 25, label: "25 mm", sub: "Bottle / Card", icon: "fa-bottle-water" },
-                        { mm: 40, label: "40 mm", sub: "Laptop / Bag", icon: "fa-laptop" },
-                      ].map((preset) => {
-                        const active = stickerMm === preset.mm && (!lockAspect ? stickerHeightMm === preset.mm : true);
-                        return (
-                          <button
-                            key={preset.mm}
-                            type="button"
-                            onClick={() => {
-                              setStickerMm(preset.mm);
-                              setStickerHeightMm(preset.mm);
-                            }}
-                            style={{
-                              position: "relative",
-                              padding: "12px 8px",
-                              borderRadius: 12,
-                              border: active ? "1.5px solid #047857" : "1px solid #e2e8f0",
-                              background: active ? "#f0fdfa" : "#ffffff",
-                              color: "#0f172a",
-                              display: "flex",
-                              flexDirection: "column",
-                              alignItems: "center",
-                              gap: 4,
-                              cursor: "pointer",
-                            }}
-                          >
-                            {active && (
-                              <span
-                                style={{
-                                  position: "absolute",
-                                  top: 6,
-                                  right: 6,
-                                  width: 16,
-                                  height: 16,
-                                  borderRadius: "50%",
-                                  background: "#047857",
-                                  color: "#ffffff",
-                                  fontSize: "0.55rem",
-                                  display: "flex",
-                                  alignItems: "center",
-                                  justifyContent: "center",
-                                }}
-                              >
-                                <i className="fas fa-check"></i>
-                              </span>
-                            )}
-                            <i className={`fas ${preset.icon}`} style={{ color: active ? "#047857" : "#5f6b7a", fontSize: "0.95rem", marginBottom: 2 }}></i>
-                            <span style={{ fontSize: "0.82rem", fontWeight: 700 }}>{preset.label}</span>
-                            <span style={{ fontSize: "0.68rem", color: "#5f6b7a" }}>{preset.sub}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
+              <div className="sticker-label">
+                <span id="sticker-label">Item name below the QR</span>
+                <button type="button" role="switch" aria-checked={includeLabel} aria-labelledby="sticker-label" onClick={() => setIncludeLabel((v) => !v)}></button>
+              </div>
 
-                  {/* Custom Dimensions */}
-                  <div>
-                    <div style={{ display: "flex", alignItems: "center", gap: 7, fontSize: "0.82rem", fontWeight: 700, color: "#0f172a", marginBottom: 8 }}>
-                      <i className="fas fa-up-right-and-down-left-from-center" style={{ color: "#047857" }}></i>
-                      Custom Dimensions
-                    </div>
-                    <div style={{ display: "flex", alignItems: "flex-end", gap: 10 }}>
-                      <div style={{ flex: 1 }}>
-                        <label style={{ display: "block", fontSize: "0.7rem", color: "#5f6b7a", marginBottom: 4 }}>
-                          Width (mm)
-                        </label>
-                        <input
-                          type="number"
-                          min="15"
-                          max="120"
-                          value={stickerMm}
-                          onChange={(e) => updateWidthMm(e.target.value)}
-                          onBlur={(e) => updateWidthMm(inRange(e.target.value))}
-                          style={{ borderRadius: 10, padding: "8px 10px" }}
-                        />
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const next = !lockAspect;
-                          setLockAspect(next);
-                          if (next) setStickerHeightMm(stickerMm);
-                        }}
-                        title={lockAspect ? "Aspect ratio locked" : "Aspect ratio unlocked"}
-                        style={{
-                          width: 40,
-                          height: 40,
-                          borderRadius: 10,
-                          border: "none",
-                          background: lockAspect ? "#ccfbf1" : "#f1f5f9",
-                          color: lockAspect ? "#047857" : "#5f6b7a",
-                          cursor: "pointer",
-                          display: "flex",
-                          alignItems: "center",
-                          justifyContent: "center",
-                          flexShrink: 0,
-                        }}
-                      >
-                        <i className={`fas ${lockAspect ? "fa-lock" : "fa-lock-open"}`} style={{ fontSize: "0.8rem" }}></i>
-                      </button>
-
-                      <div style={{ flex: 1 }}>
-                        <label style={{ display: "block", fontSize: "0.7rem", color: "#5f6b7a", marginBottom: 4 }}>
-                          Height (mm)
-                        </label>
-                        <input
-                          type="number"
-                          min="15"
-                          max="120"
-                          value={lockAspect ? stickerMm : stickerHeightMm}
-                          onChange={(e) => updateHeightMm(e.target.value)}
-                          onBlur={(e) => updateHeightMm(inRange(e.target.value))}
-                          style={{ borderRadius: 10, padding: "8px 10px" }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Include Sticker Label Toggle */}
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      gap: 12,
-                      paddingTop: 6,
-                    }}
-                  >
-                    <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
-                      <i className="fas fa-tag" style={{ color: "#047857", marginTop: 3 }}></i>
-                      <div>
-                        <div style={{ fontSize: "0.84rem", fontWeight: 700, color: "#0f172a" }}>
-                          Include Sticker Label
-                        </div>
-                        <div style={{ fontSize: "0.72rem", color: "#5f6b7a" }}>
-                          Show item name below the QR code.
-                        </div>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={includeLabel}
-                      onClick={() => setIncludeLabel((v) => !v)}
-                      style={{
-                        width: 44,
-                        height: 24,
-                        borderRadius: 999,
-                        border: "none",
-                        background: includeLabel ? "#047857" : "#cbd5e1",
-                        position: "relative",
-                        cursor: "pointer",
-                        transition: "background 0.2s ease",
-                        flexShrink: 0,
-                      }}
-                    >
-                      <span
-                        style={{
-                          position: "absolute",
-                          top: 3,
-                          left: includeLabel ? 23 : 3,
-                          width: 18,
-                          height: 18,
-                          borderRadius: "50%",
-                          background: "#ffffff",
-                          boxShadow: "0 1px 3px rgba(0,0,0,0.2)",
-                          transition: "left 0.2s ease",
-                        }}
-                      />
-                    </button>
-                  </div>
-                </div>
-
-                {/* Footer Bar */}
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: 10,
-                    paddingTop: 14,
-                    borderTop: "1px solid #f1f5f9",
-                    flexWrap: "wrap",
-                  }}
-                >
-                  <span style={{ fontSize: "0.72rem", color: "#5f6b7a", display: "flex", alignItems: "center", gap: 6 }}>
-                    <i className="fas fa-info-circle"></i>
-                    High-resolution PNG · Print-ready
-                  </span>
-                  <div style={{ display: "flex", gap: 8 }}>
-                    <button
-                      type="button"
-                      onClick={printSizedSticker}
-                      className="btn-secondary"
-                      style={{ padding: "0 16px" }}
-                    >
-                      <i className="fas fa-print mr-1"></i> Print
-                    </button>
-                    <button
-                      type="button"
-                      onClick={downloadSizedSticker}
-                      className="btn-primary"
-                      style={{ padding: "0 16px" }}
-                    >
-                      <i className="fas fa-download mr-1"></i> Download PNG
-                    </button>
-                  </div>
-                </div>
+              <div className="edit-report-buttons">
+                <button type="button" className="btn-secondary" onClick={printSizedSticker}><i className="fas fa-print mr-1"></i> Print</button>
+                <button type="button" className="btn-primary" onClick={downloadSizedSticker}><i className="fas fa-download mr-1"></i> Download</button>
               </div>
             </div>
           </div>

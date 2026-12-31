@@ -303,6 +303,13 @@ export const HeadphonesIcon = (p) => (
   </Icon>
 );
 
+export const CameraIcon = (p) => (
+  <Icon {...p}>
+    <path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z" />
+    <circle cx="12" cy="13" r="4" />
+  </Icon>
+);
+
 export const ImageIcon = (p) => (
   <Icon {...p}>
     <rect x="3" y="3" width="18" height="18" rx="2" />

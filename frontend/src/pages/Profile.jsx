@@ -6,6 +6,37 @@ import TelegramConnect from "../components/TelegramConnect";
 import PageBanner from "../components/PageBanner";
 import useAlerts from "../utils/useAlerts";
 import useInstall from "../utils/useInstall";
+import useWide from "../utils/useWide";
+import { readSaved } from "../utils/savedItems";
+import { adminLinks, countWaiting, guardLinks } from "../utils/staffLinks";
+import { formatLocation } from "../utils/formatLocation";
+import { itemName } from "../utils/claimStatus";
+import { EnglishOnly, useLanguage } from "../components/LanguageContext";
+import StudentMenu from "../components/StudentMenu";
+import Sidebar from "../components/Sidebar";
+import ItemRows from "../components/ItemRows";
+import CampusArt from "../components/CampusArt";
+
+const SAVED_SHOWN = 4;
+const ACTIVITY_SHOWN = 4;
+const STATUS = { lost: "Lost", ready: "Being collected", claimed: "Handed over", disputed: "Disputed" };
+
+const dayOf = (seconds) => {
+  const date = new Date(seconds * 1000);
+  return date.toDateString() === new Date().toDateString()
+    ? date.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })
+    : date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+};
+
+function RowsLoading() {
+  return (
+    <ul className="item-rows" aria-hidden="true">
+      {[1, 2, 3].map((i) => (
+        <li key={i}><div><span className="row-photo skeleton"></span><span><span className="skeleton skeleton-text"></span><span className="skeleton skeleton-text-sm"></span></span></div></li>
+      ))}
+    </ul>
+  );
+}
 
 export default function Profile() {
   const navigate = useNavigate();
@@ -14,6 +45,13 @@ export default function Profile() {
   const [loading, setLoading] = useState(true);
   const [alerts, setAlerts, unreadAlerts] = useAlerts();
   const [install, showAppleSteps] = useInstall();
+  const laptop = useWide(); // the menu is at the side, and saved items and activity are beside the account
+  const { t } = useLanguage();
+  const [items, setItems] = useState([]);
+  const [claims, setClaims] = useState([]);
+  const [collapsed, setCollapsed] = useState(false);
+  const email = (user.email || "").trim().toLowerCase();
+  const isStudent = user.role !== "admin" && user.role !== "guard";
 
   const dashboardPath =
     user.role === "admin" ? "/admin" : user.role === "guard" ? "/guard" : "/";
@@ -23,11 +61,14 @@ export default function Profile() {
     const loadStats = async () => {
       try {
         const emailLower = (user.email || "").trim().toLowerCase();
-        const [foundRes, regRes] = await Promise.all([
+        const [foundRes, regRes, claimsRes] = await Promise.all([
           API.getAllFound().catch(() => ({ items: [] })),
           API.getRegistry().catch(() => ({ items: [] })),
+          isStudent ? {} : API.getClaims().catch(() => ({})),
         ]);
         if (!mounted) return;
+        setItems(foundRes.items || []);
+        setClaims(claimsRes.claims || []);
         const myReports = (foundRes.items || []).filter(
           (i) => emailLower && (i.reported_by || "").trim().toLowerCase() === emailLower
         ).length;
@@ -41,20 +82,46 @@ export default function Profile() {
     return () => {
       mounted = false;
     };
-  }, [user.email]);
+  }, [user.email, isStudent]);
 
   const handleLogout = () => {
     API.logout();
     navigate("/login");
   };
 
+  const openTab = (tab, more) => navigate(dashboardPath, { state: { tab, ...more } });
+
+  const savedNames = laptop && isStudent ? readSaved(email) : [];
+  const saved = items.filter((i) => savedNames.includes(i.filename) && i.status !== "resolved");
+
+  // Alerts and the user's own reports in one list, newest first
+  const activity = [
+    ...alerts.map((n) => {
+      const item = items.find((i) => i.filename === (n.found_filename || n.lost_filename));
+      return { id: `alert-${n.id}`, at: n.created_at, item, title: n.title, text: item ? itemName(items, item.filename) : n.message, onOpen: () => openTab("alerts") };
+    }),
+    ...items.filter((i) => email && (i.reported_by || "").trim().toLowerCase() === email).map((i) => ({
+      id: `report-${i.filename}`, at: i.timestamp, item: i, title: `You reported a ${i.status === "lost" || i.status === "resolved" ? "lost" : "found"} item`, text: itemName(items, i.filename),
+      onOpen: () => (isStudent ? openTab("my-reports") : openTab(user.role === "admin" ? "items" : "desk")),
+    })),
+  ].filter((a) => a.at).sort((a, b) => b.at - a.at).slice(0, ACTIVITY_SHOWN).map((a) => ({ ...a, side: dayOf(a.at) }));
+
+  const waiting = countWaiting(claims, items);
+  const menu = isStudent
+    ? <StudentMenu active="" onGo={openTab} unread={unreadAlerts} collapsed={collapsed} onCollapse={() => setCollapsed((c) => !c)} />
+    : user.role === "admin"
+      ? <EnglishOnly><Sidebar links={adminLinks(waiting, unreadAlerts)} active="" onGo={openTab} /></EnglishOnly>
+      : <Sidebar links={guardLinks(t, waiting, unreadAlerts)} active="" onGo={openTab} />;
+
   return (
-    <div className="page page-standalone animate-fade-in">
+    <div className={`page page-standalone animate-fade-in ${collapsed ? "sidebar-collapsed" : ""}`}>
       <Header title="Profile" alerts={alerts} setAlerts={setAlerts} />
 
-      <main style={{ maxWidth: 680, margin: "0 auto", padding: "14px 14px 24px", width: "100%" }}>
+      <main className={laptop ? "page-content" : "profile-phone"}>
         <PageBanner scene="profile" title="Profile" />
-        <div className="flex items-center justify-between mb-3">
+        <div className="profile-columns">
+        <div>
+        {!laptop && <div className="flex items-center justify-between mb-3">
           <button
             type="button"
             onClick={() => navigate(dashboardPath)}
@@ -74,7 +141,7 @@ export default function Profile() {
           >
             {user.role || "student"}
           </span>
-        </div>
+        </div>}
 
         {/* Profile Identity Card */}
         <div className="card mb-3" style={{ borderRadius: 18, padding: "18px" }}>
@@ -126,6 +193,7 @@ export default function Profile() {
               <p style={{ margin: "4px 0 0", fontSize: "0.86rem", color: "#475569", overflowWrap: "anywhere" }}>
                 {user.email || "No email"}
               </p>
+              {laptop && <span className="profile-role">{user.role || "student"}</span>}
             </div>
           </div>
         </div>
@@ -161,9 +229,10 @@ export default function Profile() {
         {/* Account Actions */}
         <div className="card" style={{ borderRadius: 16, padding: "14px 16px" }}>
           <h3 style={{ margin: "0 0 12px", fontSize: "0.95rem", fontWeight: 700, color: "#0f172a" }}>
-            Account &amp; Quick Links
+            {laptop ? "Account" : <>Account &amp; Quick Links</>}
           </h3>
           <div className="space-y-3">
+            {!laptop && <>
             <button
               type="button"
               onClick={() => navigate("/notifications")}
@@ -187,6 +256,7 @@ export default function Profile() {
               </span>
               <i className="fas fa-chevron-right" style={{ fontSize: "0.75rem", color: "#5f6b7a" }}></i>
             </button>
+            </>}
 
             {install && (
               <button type="button" onClick={install} className="btn-secondary btn-full" style={{ justifyContent: "space-between", minHeight: 46, padding: "0 14px" }}>
@@ -213,7 +283,47 @@ export default function Profile() {
             </button>
           </div>
         </div>
+        </div>
+
+        {laptop && (
+          <div>
+            {isStudent && (
+              <section className="card panel">
+                <div className="panel-head">
+                  <h3>Saved items</h3>
+                  {saved.length > SAVED_SHOWN && <button type="button" onClick={() => openTab("home", { list: "saved" })}>View all ({saved.length})</button>}
+                </div>
+                {loading ? <RowsLoading /> : saved.length ? (
+                  <ItemRows rows={saved.slice(0, SAVED_SHOWN).map((i) => ({
+                    id: i.filename, item: i, title: itemName(items, i.filename), text: formatLocation(i.location) || "Campus", side: STATUS[i.status] || "Found",
+                    onOpen: () => openTab("home", { item: i.filename }),
+                  }))} />
+                ) : (
+                  <div className="panel-next">
+                    <p>Nothing saved yet. Tap the bookmark on an item to keep it here.</p>
+                    <button type="button" className="soft-btn" onClick={() => openTab("home")}>Browse items</button>
+                  </div>
+                )}
+              </section>
+            )}
+            <section className="card panel">
+              <div className="panel-head">
+                <h3>Latest activity</h3>
+                {alerts.length > 0 && <button type="button" onClick={() => openTab("alerts")}>View alerts</button>}
+              </div>
+              {loading ? <RowsLoading /> : activity.length ? <ItemRows rows={activity} /> : (
+                <div className="panel-next">
+                  <p>{isStudent ? "Your reports and alerts will show up here." : "New claims, disputes and messages will show up here."}</p>
+                  {isStudent && <button type="button" className="soft-btn" onClick={() => openTab("report")}>Report an item</button>}
+                </div>
+              )}
+            </section>
+          </div>
+        )}
+        </div>
+        {laptop && <CampusArt />}
       </main>
+      {laptop && menu}
     </div>
   );
 }

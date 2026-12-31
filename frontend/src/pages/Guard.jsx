@@ -20,7 +20,8 @@ import { closeSmoothly } from "../utils/motion";
 import { NO_FILTERS } from "../utils/deskFilters";
 import ItemOverviewModal from "../components/ItemOverviewModal";
 import { useLanguage } from "../components/LanguageContext";
-import { ArrowLeftIcon, BellIcon, BoxIcon, PlusCircleIcon, ClipboardCheckIcon, ChatIcon, ShieldCheckIcon } from "../components/Icons";
+import { ArrowLeftIcon } from "../components/Icons";
+import { countWaiting, guardLinks } from "../utils/staffLinks";
 
 export default function Guard() {
   const toast = useToast();
@@ -200,18 +201,10 @@ export default function Guard() {
 
   const locations = Array.from(new Set(items.map((i) => (i.location || "").trim()).filter(Boolean)));
   const toDecide = claims.filter((c) => isPending(c) && isAnswered(c));
-  const waiting = toDecide.length + items.filter((i) => i.status === "disputed").length;
   const showing = handOverItem ? "handover" : activeTab;
   const titles = { desk: t("desk"), add: t("addItem"), claims: t("claims"), given: t("handedOver"), chat: t("chat"), alerts: t("alerts"), handover: t(handOverItem?.status === "ready" ? "giveItem" : "handOver") };
 
-  const links = [
-    { id: "desk", label: titles.desk, Icon: BoxIcon },
-    { id: "add", label: titles.add, Icon: PlusCircleIcon, inMore: true },
-    { id: "claims", label: titles.claims, Icon: ShieldCheckIcon, count: waiting },
-    { id: "given", label: titles.given, Icon: ClipboardCheckIcon },
-    { id: "chat", label: titles.chat, Icon: ChatIcon },
-    { id: "alerts", label: titles.alerts, Icon: BellIcon, count: unreadAlerts, inHeader: true },
-  ];
+  const links = guardLinks(t, countWaiting(claims, items), unreadAlerts);
 
   return (
     <div className={`page staff-page guard-page animate-fade-in ${handOverItem ? "is-handover" : ""}`}>

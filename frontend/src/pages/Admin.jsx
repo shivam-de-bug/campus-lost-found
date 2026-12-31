@@ -16,8 +16,7 @@ import Items from "../components/admin/Items";
 import Trends from "../components/admin/Trends";
 import Reports from "../components/admin/Reports";
 import ResetData from "../components/admin/ResetData";
-import { BellIcon, BoxIcon, ChatIcon, DashboardIcon, FileTextIcon, ShieldCheckIcon, TrendingUpIcon, UsersIcon } from "../components/Icons";
-import { isAnswered, isPending } from "../utils/claimStatus";
+import { adminLinks, countWaiting } from "../utils/staffLinks";
 import { downloadCsv, reportRows } from "../utils/csvReports";
 import { closeSmoothly } from "../utils/motion";
 import useFreshClaims from "../utils/useFreshClaims";
@@ -85,7 +84,7 @@ export default function Admin() {
     return [...items, ...erased.filter((i) => !known.has(i.filename)).map((i) => ({ ...i, status: i.status === "unclaimed" ? "unclaimed (removed)" : "claimed" }))];
   }, [items, erased]);
   const locations = useMemo(() => Array.from(new Set(items.map((i) => (i.location || "").trim()).filter(Boolean))), [items]);
-  const waiting = claims.filter((c) => isPending(c) && isAnswered(c)).length + items.filter((i) => i.status === "disputed").length;
+  const waiting = countWaiting(claims, items);
 
   const go = (id) => { setSection(id); setItemsTab("all"); setClaimsTab("waiting"); setChatWith(null); };
 
@@ -153,16 +152,7 @@ export default function Admin() {
     } finally { setBusy(""); }
   };
 
-  const links = [
-    { id: "dashboard", label: "Dashboard", Icon: DashboardIcon },
-    { id: "items", label: "Items", Icon: BoxIcon },
-    { id: "claims", label: "Claims", Icon: ShieldCheckIcon, count: waiting },
-    { id: "trends", label: "Trends", Icon: TrendingUpIcon, inMore: true },
-    { id: "reports", label: "Reports", Icon: FileTextIcon, inMore: true },
-    { id: "chat", label: "Chat", Icon: ChatIcon },
-    { id: "staff", label: "Staff", Icon: UsersIcon, inMore: true },
-    { id: "alerts", label: "Alerts", Icon: BellIcon, count: unreadAlerts, inHeader: true },
-  ];
+  const links = adminLinks(waiting, unreadAlerts);
 
   return (
     <div className="page staff-page admin-page animate-fade-in">

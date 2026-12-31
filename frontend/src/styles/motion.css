@@ -28,7 +28,8 @@
 
 .page:has(.page-banner) .animate-slide-up > :not(.page-banner, .workspace-with-rail, .item-grid, .report-grid, .alert-group, .chat-workspace),
 .workspace-with-rail > div > :not(.item-grid),
-.page-standalone:has(.page-banner) main > :not(.page-banner, .alert-group),
+.page:has(.page-banner) :is(.search-split, .profile-columns > div, .handed-in) > :not(.item-grid),
+.alert-open,
 .alert-group > *,
 .page:has(.page-banner) :is(.item-grid, .report-grid) > * { animation: rise 420ms var(--ease-out) backwards; }
 

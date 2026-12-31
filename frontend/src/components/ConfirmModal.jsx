@@ -10,31 +10,16 @@ export default function ConfirmModal({
 }) {
   return createPortal(
     <div className="modal-overlay" style={{ zIndex: 1250 }} onClick={onCancel}>
-      <div className="modal-card" style={{ maxWidth: 420 }} onClick={(e) => e.stopPropagation()} role="alertdialog" aria-modal="true">
-        <div className="modal-header">
-          <div>
-            <h3>{title}</h3>
-            {message && <p>{message}</p>}
-          </div>
-          <button type="button" className="modal-close" onClick={onCancel} aria-label="Close">
-            <i className="fas fa-times"></i>
-          </button>
+      <div className="edit-report confirm" role="alertdialog" aria-modal="true" aria-label={title}
+        onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === "Escape") onCancel(); }}>
+        <div className="edit-report-top">
+          <h3>{title}</h3>
+          <button type="button" className="details-close" onClick={onCancel} aria-label="Close"><i className="fas fa-times"></i></button>
         </div>
-        <div className="modal-body">
-          <div className="flex gap-2 pt-2">
-            <button type="button" onClick={onCancel} className="btn-secondary" style={{ flex: 1 }}>
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={onConfirm}
-              className={danger ? "btn-danger" : "btn-primary"}
-              style={{ flex: 1 }}
-              autoFocus
-            >
-              {confirmLabel}
-            </button>
-          </div>
+        {message && <p>{message}</p>}
+        <div className="edit-report-buttons">
+          <button type="button" className="btn-secondary" onClick={onCancel}>Cancel</button>
+          <button type="button" className={danger ? "btn-danger" : "btn-primary"} onClick={onConfirm} autoFocus>{confirmLabel}</button>
         </div>
       </div>
     </div>,

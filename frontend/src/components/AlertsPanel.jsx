@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import API from "../api/apiClient";
 import { itemName } from "../utils/claimStatus";
+import { formatLocation } from "../utils/formatLocation";
+import useWide from "../utils/useWide";
 import PickupCode from "./PickupCode";
 import ConfirmModal from "./ConfirmModal";
 import { closeSmoothly } from "../utils/motion";
@@ -26,14 +28,35 @@ const dayOf = (seconds) => {
 const timeOf = (seconds) => new Date(seconds * 1000).toLocaleString("en-US",
   dayOf(seconds) === "Today" ? { hour: "2-digit", minute: "2-digit" } : { month: "short", day: "numeric" });
 
-// The alerts themselves. canOpen says whether an alert's item can still be opened. onStillMissing
+// The item an alert is about, for the open alert on laptops
+function AlertItem({ item, hidePhoto }) {
+  const url = API.getPhotoUrl(item.filename);
+  const [failed, setFailed] = useState(null);
+  return (
+    <div className="alert-item">
+      {url && url !== failed && (
+        <div className="item-photo"><img src={url} alt="" className={hidePhoto && !API.isBlurredCopy(url) ? "is-blurred" : undefined} onError={() => setFailed(url)} /></div>
+      )}
+      <div>
+        <strong>{item.description || item.category || "Unnamed item"}</strong>
+        <p><b>Location:</b> {formatLocation(item.location) || "Campus"}</p>
+        {item.timestamp && <p><b>Date:</b> {new Date(item.timestamp * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</p>}
+      </div>
+    </div>
+  );
+}
+
+// The alerts themselves: cards on phones, a list with the chosen alert beside it on laptops. canOpen says whether an alert's item can still be opened. onStillMissing
 // and onThank answer the alerts that ask something.
 export default function AlertsPanel({ notifications, setNotifications, items = [], canOpen, onOpenItem, onOpenChat, onStillMissing, onThank, children }) {
   const toast = useToast();
   const [filter, setFilter] = useState("all");
   const [tips, setTips] = useState([]);
   const [clearing, setClearing] = useState(false); // asking whether to clear all
-  const me = (API.getCurrentUser()?.email || "").trim().toLowerCase();
+  const [chosenId, setChosenId] = useState(null);
+  const beside = useWide(1000); // room for the open alert next to the list
+  const user = API.getCurrentUser() || {};
+  const me = (user.email || "").trim().toLowerCase();
 
   const loadTips = () => API.getLostTips().then((d) => setTips(d.tips || [])).catch(() => {});
   useEffect(() => { loadTips(); }, []);
@@ -82,8 +105,62 @@ export default function AlertsPanel({ notifications, setNotifications, items = [
     }
   };
 
+  const itemOf = (n) => items.find((i) => i.filename === (n.found_filename || n.lost_filename));
+
+  const message = (n) => {
+    const pickup = ["Ready to collect", "Reminder: collect your item"].includes(n.title) && itemOf(n)?.pickup;
+    if (!pickup) return <p>{n.message}</p>;
+    return (
+      <>
+        <p>{n.title === "Ready to collect" ? `Your claim for ${itemName(items, n.found_filename)} was approved.` : `${itemName(items, n.found_filename)} is still waiting for you.`}</p>
+        <PickupCode pickup={pickup} onChat={onOpenChat} />
+      </>
+    );
+  };
+
+  const actions = (n) => {
+    const item = itemOf(n);
+    return (
+      <div className="alert-actions">
+        {n.title === "Still missing?" && item?.asked_at && onStillMissing && (
+          <>
+            <button type="button" className="soft-btn" onClick={() => onStillMissing(item, true)}>Yes, still missing</button>
+            <button type="button" className="line-btn" onClick={() => onStillMissing(item, false)}>I found it</button>
+          </>
+        )}
+        {n.title === "Item collected" && item?.can_thank && onThank && (
+          <button type="button" className="soft-btn" onClick={() => onThank(item)}>Thank the finder</button>
+        )}
+        {n.found_filename && canOpen(n) && (
+          <button type="button" className="soft-btn" onClick={() => onOpenItem(n)}>
+            {kindOf(n) === "matches" ? "View Match" : "View Item"} <ArrowRightIcon size={15} />
+          </button>
+        )}
+        {isChat(n) && onOpenChat && (
+          <button type="button" className="soft-btn" onClick={onOpenChat}>Open Chat <ArrowRightIcon size={15} /></button>
+        )}
+        <button type="button" className="line-btn" onClick={(e) => { e.stopPropagation(); dismiss(n); }}>Dismiss</button>
+      </div>
+    );
+  };
+
+  const icon = (n) => {
+    const CardIcon = CARD_ICONS[kindOf(n)];
+    return (
+      <span className="icon-tile">
+        <CardIcon size={22} />
+        {!n.is_read && <span className="unread-dot" role="img" aria-label="Unread"></span>}
+      </span>
+    );
+  };
+
+  const split = beside && visible.length > 0;
+  const open = split && (visible.find((n) => n.id === chosenId) || visible[0]);
+  const openItem = open && itemOf(open);
+
   return (
-    <>
+    <div className={split ? "alerts-split" : undefined}>
+      <div className="alerts-list">
       <div className="pill-row">
         {FILTERS.map(([id, label, Icon]) => (
           <button key={id} type="button" className="pill" aria-pressed={filter === id} onClick={() => setFilter(id)}>
@@ -130,56 +207,50 @@ export default function AlertsPanel({ notifications, setNotifications, items = [
                 </div>
               )}
             </div>
-            {group.map((n) => {
-              const kind = kindOf(n);
-              const CardIcon = CARD_ICONS[kind];
-              const item = items.find((i) => i.filename === (n.found_filename || n.lost_filename));
-              const pickup = ["Ready to collect", "Reminder: collect your item"].includes(n.title) && item?.pickup;
-              const asks = n.title === "Still missing?" && item?.asked_at && onStillMissing;
-              return (
-                <article key={n.id} className="card alert-card" onClick={() => markRead([n])}>
-                  <span className="icon-tile">
-                    <CardIcon size={22} />
-                    {!n.is_read && <span className="unread-dot" role="img" aria-label="Unread"></span>}
-                  </span>
-                  <div>
-                    <div className="alert-head">
-                      <strong>{n.title}</strong>
-                      {n.created_at && <time>{timeOf(n.created_at)}</time>}
-                    </div>
-                    {pickup ? <><p>{n.title === "Ready to collect" ? `Your claim for ${itemName(items, n.found_filename)} was approved.` : `${itemName(items, n.found_filename)} is still waiting for you.`}</p><PickupCode pickup={pickup} onChat={onOpenChat} /></> : <p>{n.message}</p>}
-                    <div className="alert-actions">
-                      {asks && (
-                        <>
-                          <button type="button" className="soft-btn" onClick={() => onStillMissing(item, true)}>Yes, still missing</button>
-                          <button type="button" className="line-btn" onClick={() => onStillMissing(item, false)}>I found it</button>
-                        </>
-                      )}
-                      {n.title === "Item collected" && item?.can_thank && onThank && (
-                        <button type="button" className="soft-btn" onClick={() => onThank(item)}>Thank the finder</button>
-                      )}
-                      {n.found_filename && canOpen(n) && (
-                        <button type="button" className="soft-btn" onClick={() => onOpenItem(n)}>
-                          {kind === "matches" ? "View Match" : "View Item"} <ArrowRightIcon size={15} />
-                        </button>
-                      )}
-                      {isChat(n) && onOpenChat && (
-                        <button type="button" className="soft-btn" onClick={onOpenChat}>Open Chat <ArrowRightIcon size={15} /></button>
-                      )}
-                      <button type="button" className="line-btn" onClick={(e) => { e.stopPropagation(); dismiss(n); }}>Dismiss</button>
-                    </div>
+            {group.map((n) => (split ? (
+              <button key={n.id} type="button" className="card alert-row" aria-current={n === open || undefined} onClick={() => { setChosenId(n.id); markRead([n]); }}>
+                {icon(n)}
+                <span>
+                  <strong>{n.title}</strong>
+                  <span>{itemOf(n) ? itemName(items, itemOf(n).filename) : n.message}</span>
+                </span>
+                {n.created_at && <time>{timeOf(n.created_at)}</time>}
+              </button>
+            ) : (
+              <article key={n.id} className="card alert-card" onClick={() => markRead([n])}>
+                {icon(n)}
+                <div>
+                  <div className="alert-head">
+                    <strong>{n.title}</strong>
+                    {n.created_at && <time>{timeOf(n.created_at)}</time>}
                   </div>
-                </article>
-              );
-            })}
+                  {message(n)}
+                  {actions(n)}
+                </div>
+              </article>
+            )))}
           </section>
         );
       })}
+
+      </div>
+
+      {open && (
+        <article key={open.id} className="card alert-open" onClick={() => markRead([open])}>
+          <div className="alert-head">
+            <strong>{open.title}</strong>
+            {open.created_at && <time>{timeOf(open.created_at)}</time>}
+          </div>
+          {openItem && <AlertItem item={openItem} hidePhoto={user.role === "student" && openItem.status !== "lost" && (openItem.reported_by || "").trim().toLowerCase() !== me} />}
+          {message(open)}
+          {actions(open)}
+        </article>
+      )}
 
       {clearing && (
         <ConfirmModal title="Clear all alerts?" message="They are deleted from your list. Your items and reports stay as they are." confirmLabel="Clear all"
           onCancel={() => closeSmoothly(".modal-overlay", () => setClearing(false))} onConfirm={clearAll} />
       )}
-    </>
+    </div>
   );
 }

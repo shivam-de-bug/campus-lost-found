@@ -11,7 +11,7 @@ const IDEAS = [
 const CATEGORIES = ["Electronics", "Bottles", "ID Cards", "Bags", "Books", "Accessories", "Others"];
 
 // AI Search: one form for a photo, words or both; the server matches on whatever is given.
-// Then "children" (the results), then ideas.
+// Then "children" (the results, on the right on laptops), then ideas.
 export default function SearchBar({ onSearch, loading, children }) {
   const [photo, setPhoto] = useState(null);
   const [preview, setPreview] = useState(null);
@@ -46,6 +46,7 @@ export default function SearchBar({ onSearch, loading, children }) {
     <div className="animate-slide-up">
       <PageBanner scene="search" title="AI Search" />
 
+      <div className="search-split">
       <form onSubmit={submit} className="card ai-search">
         <div className="photo-field">
           <label className="photo-pick">
@@ -88,8 +89,9 @@ export default function SearchBar({ onSearch, loading, children }) {
         </button>
       </form>
 
-      {children}
+      <div className="search-results">{children}</div>
 
+      <div>
       <div className="section-line"><h3>Try searching for</h3></div>
       <div className="idea-row">
         {IDEAS.map(([label, Icon]) => (
@@ -106,6 +108,8 @@ export default function SearchBar({ onSearch, loading, children }) {
             <Icon />{label}
           </button>
         ))}
+      </div>
+      </div>
       </div>
     </div>
   );

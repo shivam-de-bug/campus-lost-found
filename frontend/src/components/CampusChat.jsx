@@ -1,8 +1,10 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import API from "../api/apiClient";
 import { useToast } from "./ToastContext";
 import { useLanguage, LanguageToggle } from "./LanguageContext";
 import PageBanner from "./PageBanner";
+import ItemRows from "./ItemRows";
+import useWide from "../utils/useWide";
 import {
   ArrowLeftIcon, ChevronRightIcon, ImageIcon, InfoIcon, LockIcon, PencilIcon, PhoneIcon, QuestionIcon, SearchIcon, SmileIcon,
 } from "./Icons";
@@ -25,6 +27,7 @@ const loadedFor = (account) => {
 };
 const rememberThreads = (threads) => { loaded.threads = threads; };
 const PRELOAD_CHATS = 6;
+const COMMON_QUESTIONS = ["Where do I collect my item?", "Has my item been found?", "My claim was not approved"];
 
 const newDraft = (threadId, body, user, role) => ({
   id: `sending-${Date.now()}-${Math.random()}`,
@@ -33,7 +36,8 @@ const newDraft = (threadId, body, user, role) => ({
 });
 
 // `openWith` is { email, name } of someone to write to straight away (staff only).
-export default function CampusChat({ portalRole = "", openWith = null }) {
+// `openItems` is [[item, its status in words]] that a student may ask about, shown on laptops.
+export default function CampusChat({ portalRole = "", openWith = null, openItems = [] }) {
   const toast = useToast();
   const { lang, t, tx, translateBatch } = useLanguage();
   const currentUser = API.getCurrentUser() || { email: "anonymous" };
@@ -67,6 +71,10 @@ export default function CampusChat({ portalRole = "", openWith = null }) {
       return {};
     }
   });
+
+  const laptop = useWide(); // the list and the open chat are side by side
+  const lastChatKey = `chat_last_${currentUser.email}`;
+  const openedLast = useRef(false);
 
   const markThreadSeen = (tid, count) => {
     if (!tid) return;
@@ -218,6 +226,7 @@ export default function CampusChat({ portalRole = "", openWith = null }) {
     }
     activeThreadRef.current = threadId;
     setActiveThread(threadId);
+    if (!isStaff) try { localStorage.setItem(lastChatKey, threadId); } catch { /* the first chat opens next time */ }
     setMobileChatView("chat");
     window.scrollTo(0, 0);
     setShowInfo(false);
@@ -237,6 +246,18 @@ export default function CampusChat({ portalRole = "", openWith = null }) {
       markThreadSeen(threadId, Math.max(tObj?.count || 0, list.length));
     } catch {}
   };
+
+  // Students on laptops: the last chat opens by itself, instead of an empty space beside the list
+  useLayoutEffect(() => {
+    if (isStaff || !laptop || !threadsReady || openedLast.current || activeThreadRef.current) return;
+    openedLast.current = true;
+    let last = null;
+    try { last = localStorage.getItem(lastChatKey); } catch { /* then the first one */ }
+    const usedThreads = chatThreads.filter((t) => t.count > 0);
+    const thread = usedThreads.find((t) => t.thread_id === last) || usedThreads[0];
+    if (thread) selectThread(thread.thread_id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the list has arrived
+  }, [laptop, threadsReady]);
 
   // Closes the chat too, so that new messages in it count as unread
   const backToList = () => {
@@ -369,6 +390,17 @@ export default function CampusChat({ portalRole = "", openWith = null }) {
     inputRef.current?.focus();
   };
 
+  // Opens the chat with security, unless a desk's chat is open already, with the question ready to send
+  const askSecurity = (words) => {
+    if (!/^(guard|admin)_/.test(activeThread || "")) {
+      const desk = chatThreads.find((t) => t.thread_id.startsWith("guard_"));
+      if (!desk) return;
+      selectThread(desk.thread_id);
+    }
+    setChatInput(words);
+    setTimeout(() => inputRef.current?.focus(), 0); // the box may only just have appeared
+  };
+
   return (
     <div className={`animate-slide-up campus-chat ${isStaff ? "max-w-4xl mx-auto" : `student-chat view-${mobileChatView}`}`}>
       {!isStaff && <PageBanner scene="chat" title="Chat & Support" />}
@@ -499,11 +531,35 @@ export default function CampusChat({ portalRole = "", openWith = null }) {
               })}
             </div>
           )}
+          {!isStaff && laptop && openItems.length > 0 && !threadSearch && (
+            <div className="chat-items">
+              <h3>Ask about your items</h3>
+              <ItemRows rows={openItems.map(([item, status]) => {
+                const name = item.description || item.category || "Unnamed item";
+                return { id: item.filename, item, title: name, text: status, onOpen: () => askSecurity(`About "${name}": `) };
+              })} />
+            </div>
+          )}
         </div>
 
         {/* Right Window: Active Chat */}
         <div className="chat-window-pane">
-          {!activeThread ? (
+          {!activeThread && !isStaff ? (
+            <div className="chat-start">
+              {threadsReady && (
+                <>
+                  <img src="/banners/chat-security.webp" alt="" />
+                  <h3>What do you need help with?</h3>
+                  <p>Pick a question to ask security, or choose a chat on the left.</p>
+                  <div>
+                    {COMMON_QUESTIONS.map((q) => (
+                      <button key={q} type="button" onClick={() => askSecurity(q)}>{q}<ChevronRightIcon /></button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
+          ) : !activeThread ? (
             <div style={{
               flex: 1,
               display: "flex",
@@ -533,7 +589,7 @@ export default function CampusChat({ portalRole = "", openWith = null }) {
                 Select a conversation
               </h3>
               <p style={{ margin: 0, fontSize: "0.82rem", maxWidth: 280 }}>
-                Choose a chat from the left list{isStaff ? " or click New Chat" : ""} to start messaging.
+                Choose a chat from the left list or click New Chat to start messaging.
               </p>
             </div>
           ) : (

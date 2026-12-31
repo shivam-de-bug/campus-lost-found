@@ -16,23 +16,17 @@ import EditReportModal from "../components/EditReportModal";
 import AlertsPanel from "../components/AlertsPanel";
 import CampusArt from "../components/CampusArt";
 import { SkeletonItemGrid } from "../components/Skeleton";
+import StudentMenu from "../components/StudentMenu";
 import RegistryPanel from "../components/RegistryPanel";
 import ClaimVerifyModal from "../components/ClaimVerifyModal";
 import ItemOverviewModal from "../components/ItemOverviewModal";
 import CampusChat from "../components/CampusChat";
 import CustomSelect from "../components/CustomSelect";
 import ConfirmModal from "../components/ConfirmModal";
+import PhotoChoice from "../components/PhotoChoice";
 import ThankFinderModal from "../components/ThankFinderModal";
 import {
-  HomeIcon,
-  AiIcon,
-  PlusCircleIcon,
-  ChatIcon,
-  QrIcon,
-  BellIcon,
   FileTextIcon,
-  CollapseLeftIcon,
-  ExpandRightIcon,
   SlidersIcon,
   MoreHorizontalIcon,
   ArrowRightIcon,
@@ -41,7 +35,6 @@ import {
   BottleIcon,
   BoxIcon,
   CheckCircleIcon,
-  DownloadIcon,
   GridIcon,
   IdCardIcon,
   LaptopIcon,
@@ -50,7 +43,8 @@ import {
 } from "../components/Icons";
 import PageBanner from "../components/PageBanner";
 import { closeSmoothly } from "../utils/motion";
-import useInstall from "../utils/useInstall";
+import { readSaved, writeSaved } from "../utils/savedItems";
+import useWide from "../utils/useWide";
 import useReportFound from "../utils/useReportFound";
 import useStillMissing from "../utils/useStillMissing";
 
@@ -71,12 +65,6 @@ const RECENT_COUNT = 8; // how many items Browse shows before "View All"
 
 const isClosed = (item) => item.status === "claimed" || item.status === "resolved";
 
-// Bookmarks are kept in this browser, separately for each account
-const savedKey = (email) => `saved-items:${email}`;
-const readSaved = (email) => {
-  try { return JSON.parse(localStorage.getItem(savedKey(email))) || []; } catch { return []; }
-};
-
 export default function Home() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -93,7 +81,7 @@ export default function Home() {
   const [tipFile, setTipFile] = useState(null);
   const [submittingTip, setSubmittingTip] = useState(false);
   const [notifications, setNotifications] = useState([]);
-  const [listMode, setListMode] = useState("all"); // all | found | lost | saved
+  const [listMode, setListMode] = useState(location.state?.list || "all"); // all | found | lost | saved
   const [showAllItems, setShowAllItems] = useState(false);
   const [editItem, setEditItem] = useState(null);
   const [sortOrder, setSortOrder] = useState("newest");
@@ -102,6 +90,7 @@ export default function Home() {
   const [feedFilter, setFeedFilter] = useState("");
   const [feedCategory, setFeedCategory] = useState("All");
   const [hasSearched, setHasSearched] = useState(false);
+  const [searching, setSearching] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [showFilterSheet, setShowFilterSheet] = useState(false);
   const [reportFilter, setReportFilter] = useState("all");
@@ -110,6 +99,8 @@ export default function Home() {
   const [confirmState, setConfirmState] = useState(null);
   const lastScrollY = useRef(0);
   const opened = useRef(false);
+  const itemToOpen = useRef(location.state?.item); // chosen on the Profile page
+  const laptop = useWide();
 
   useEffect(() => {
     setMobileBarsHidden(false);
@@ -219,6 +210,10 @@ export default function Home() {
     try {
       const data = await API.getAllFound();
       setFoundItems(data.items || []);
+      if (itemToOpen.current) {
+        setDetailItem((data.items || []).find((i) => i.filename === itemToOpen.current) || null);
+        itemToOpen.current = null;
+      }
     } catch (error) {
       console.error("Error loading items:", error);
       if (!quietly) toast.failed("Could not load the items", error, () => loadFoundItems());
@@ -230,6 +225,7 @@ export default function Home() {
   const handleHybridSearch = async (searchPayload) => {
     toast.clear();
     setLoading(true);
+    setSearching(true);
     setHasSearched(false);
     try {
       const results = await API.searchLost(searchPayload);
@@ -239,13 +235,13 @@ export default function Home() {
       toast.failed("Could not search", error);
     } finally {
       setLoading(false);
+      setSearching(false);
     }
   };
 
   const [sendFound, sameItemModal] = useReportFound(setLoading);
   const answerStillMissing = useStillMissing(() => loadFoundItems(true));
   const [thankFor, setThankFor] = useState(null); // the collected item whose finder is being thanked
-  const [install] = useInstall();
 
   // Returns whether it was sent, so the form keeps what was typed if not
   const handleReport = async (formData, reportFile, reportType) => {
@@ -361,7 +357,7 @@ export default function Home() {
   const toggleSaved = (filename) => {
     const next = savedItems.includes(filename) ? savedItems.filter((f) => f !== filename) : [...savedItems, filename];
     setSavedItems(next);
-    try { localStorage.setItem(savedKey(currentEmail), JSON.stringify(next)); } catch { toast.error("Could not save the item in this browser"); }
+    try { writeSaved(currentEmail, next); } catch { toast.error("Could not save the item in this browser"); }
   };
 
   // The user's own closed reports are only in My Reports
@@ -445,7 +441,45 @@ export default function Home() {
   const clearFilters = () => { setFeedFilter(""); setFeedCategory("All"); setLocationFilter(""); setListMode("all"); setSortOrder("newest"); };
 
   const closeFilters = () => closeSmoothly(".mobile-filter-sheet-backdrop", () => setShowFilterSheet(false));
-  const closeMore = () => closeSmoothly(".mobile-more-popover", () => setShowMoreMenu(false));
+
+  const goTo = (tab) => { if (tab === "report") setReportMode(null); setActiveTab(tab); };
+
+  // Laptops only: fills the space beside a search, or an empty Alerts page, with what others handed in
+  const handedIn = foundItems
+    .filter((i) => (i.status || "held") === "held" && !isOwnReport(i))
+    .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+  const handedInLately = (count) => laptop && (
+    <section className="handed-in">
+      <div className="section-line">
+        <h3>Handed in lately</h3>
+        {handedIn.length > 0 && (
+          <button type="button" onClick={() => { clearFilters(); setListMode("found"); setActiveTab("home"); }}>View All <ArrowRightIcon size={15} /></button>
+        )}
+      </div>
+      {loading && foundItems.length === 0 ? <SkeletonItemGrid count={count} /> : handedIn.length === 0 ? (
+        <div className="alerts-empty">
+          <BoxIcon size={28} />
+          <p>Nothing is waiting at the desk right now</p>
+          <button type="button" className="btn-primary" onClick={() => { setReportMode("lost"); setActiveTab("report"); }}>Report a lost item</button>
+        </div>
+      ) : (
+        <div className="item-grid">
+          {handedIn.slice(0, count).map((item) => (
+            <ItemCard key={item.filename} item={item} blurPreview onOpen={setDetailItem} saved={savedItems.includes(item.filename)} onToggleSaved={toggleSaved}>
+              {cardActions(item)}
+            </ItemCard>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+
+  // What the chat page offers to ask about: items to collect first, then open reports
+  const chatItems = [
+    ...foundItems.filter((i) => i.pickup).map((i) => [i, "Ready to collect"]),
+    ...myReportedItems.filter((i) => i.status === "lost").map((i) => [i, "Still lost"]),
+    ...myReportedItems.filter((i) => (i.status || "held") === "held").map((i) => [i, "Waiting for its owner"]),
+  ].slice(0, 3);
 
   const listedItem = (n) => foundItems.find((i) => i.filename === n.found_filename);
 
@@ -654,7 +688,8 @@ export default function Home() {
         {activeTab === "lost" && (
           <div className="animate-slide-up">
             <SearchBar onSearch={handleHybridSearch} loading={loading}>
-            {searchResults.length > 0 && (
+            {laptop && searching && <><div className="section-line"><h3>Looking for matches</h3></div><SkeletonItemGrid count={6} /></>}
+            {searchResults.length > 0 && !(laptop && searching) && (
               <>
                 <div className="section-line">
                   <h3>Possible matches ({searchResults.length})</h3>
@@ -691,6 +726,7 @@ export default function Home() {
                 </button>
               </div>
             )}
+            {!searching && !(hasSearched && searchResults.length > 0) && handedInLately(3)}
             </SearchBar>
           </div>
         )}
@@ -738,6 +774,7 @@ export default function Home() {
                 </button>
               </div>
             </AlertsPanel>
+            {notifications.length === 0 && handedInLately(5)}
           </div>
         )}
 
@@ -771,192 +808,21 @@ export default function Home() {
         )}
 
         {/* === CHAT & SUPPORT TAB (Panel 4) === */}
-        {activeTab === "chat" && <CampusChat portalRole="student" />}
+        {activeTab === "chat" && <CampusChat portalRole="student" openItems={chatItems} />}
 
         <CampusArt />
       </main>
 
       {/* Left Sidebar (Desktop) / Bottom Nav (Mobile) */}
-      <nav className={`bottom-nav ${sidebarCollapsed ? "collapsed" : ""}`}>
-        <div className="sidebar-brand" style={{ alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-          <div className="flex items-center gap-2">
-            <img src="/logo.png" alt="404 Found" style={{ width: 32, height: 32, borderRadius: 8, objectFit: "contain", flexShrink: 0 }} />
-            <div className="sidebar-brand-text">
-              <h1 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.02rem", fontWeight: 800, margin: 0, color: "#0f172a" }}>
-                404 Found
-              </h1>
-              <span style={{ fontSize: "0.66rem", color: "var(--text-muted)", display: "block" }}>IIITD Lost &amp; Found</span>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setSidebarCollapsed((c) => !c)}
-            title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-            style={{
-              width: 36, height: 36, borderRadius: 10, border: "1px solid var(--border)",
-              background: "#f8fafc", color: "var(--text-secondary)", cursor: "pointer",
-              display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0
-            }}
-          >
-            {sidebarCollapsed ? <ExpandRightIcon /> : <CollapseLeftIcon />}
-          </button>
-        </div>
-
-        <div className="sidebar-nav-links">
-          <button onClick={() => setActiveTab("home")} data-tooltip="Browse Items" className={`nav-item ${activeTab === "home" || activeTab === "found" ? "active" : ""}`}>
-            <HomeIcon />
-            <span className="nav-label-desktop">Browse Items</span>
-            <span className="nav-label-mobile">Browse</span>
-          </button>
-          <button onClick={() => setActiveTab("lost")} data-tooltip="AI Search" className={`nav-item ${activeTab === "lost" ? "active" : ""}`}>
-            <AiIcon />
-            <span>AI Search</span>
-          </button>
-          <button onClick={() => { setReportMode(null); setActiveTab("report"); }} data-tooltip="Report Item" className={`nav-item ${activeTab === "report" ? "active" : ""}`}>
-            <PlusCircleIcon />
-            <span className="nav-label-desktop">Report Item</span>
-            <span className="nav-label-mobile">Report</span>
-          </button>
-          <button onClick={() => setActiveTab("chat")} data-tooltip="Chat & Support" className={`nav-item ${activeTab === "chat" ? "active" : ""}`}>
-            <ChatIcon />
-            <span className="nav-label-desktop">Chat &amp; Support</span>
-            <span className="nav-label-mobile">Chat</span>
-          </button>
-          <button onClick={() => setActiveTab("registry")} data-tooltip="QR Registry" className={`nav-item nav-desktop-only ${activeTab === "registry" ? "active" : ""}`}>
-            <QrIcon /><span>QR Registry</span>
-          </button>
-          <button onClick={() => setActiveTab("alerts")} data-tooltip="Alerts" className={`nav-item nav-desktop-only ${activeTab === "alerts" ? "active" : ""}`} style={{ position: "relative" }}>
-            <BellIcon /><span>Alerts</span>
-            {notifications.some((n) => !n.is_read) && (
-              <span style={{
-                marginLeft: "auto",
-                fontSize: "0.65rem",
-                fontWeight: 700,
-                padding: "1px 6px",
-                borderRadius: 999,
-                background: "#f0fdfa",
-                color: "#047857",
-              }}>
-                {notifications.filter((n) => !n.is_read).length}
-              </span>
-            )}
-          </button>
-          <button onClick={() => setActiveTab("my-reports")} data-tooltip="My Reports" className={`nav-item nav-desktop-only ${activeTab === "my-reports" ? "active" : ""}`}>
-            <FileTextIcon /><span>My Reports</span>
-          </button>
-
-          {/* Mobile "More" button */}
-          <button
-            type="button"
-            onClick={() => (showMoreMenu ? closeMore() : setShowMoreMenu(true))}
-            aria-label="More options"
-            className={`nav-item nav-mobile-only ${showMoreMenu || ["registry", "my-reports"].includes(activeTab) ? "active" : ""}`}
-            style={{ position: "relative" }}
-          >
-            <MoreHorizontalIcon />
-            <span>More</span>
-          </button>
-        </div>
-
-        {/* Mobile "More" Popover Menu */}
-        {showMoreMenu && (
-          <>
-            <div className="mobile-more-backdrop" onClick={closeMore} />
-            <div className="mobile-more-popover" role="menu">
-              <button
-                type="button"
-                onClick={() => { setActiveTab("registry"); setShowMoreMenu(false); }}
-                className={`mobile-more-item ${activeTab === "registry" ? "active" : ""}`}
-              >
-                <QrIcon />
-                <span>QR Registry</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => { setActiveTab("my-reports"); setShowMoreMenu(false); }}
-                className={`mobile-more-item ${activeTab === "my-reports" ? "active" : ""}`}
-              >
-                <FileTextIcon />
-                <span>My Reports</span>
-              </button>
-              {install && (
-                <button type="button" className="mobile-more-item" onClick={() => { setShowMoreMenu(false); install(); }}>
-                  <DownloadIcon />
-                  <span>Install app</span>
-                </button>
-              )}
-            </div>
-          </>
-        )}
-
-        <div className="sidebar-user">
-          <div style={{ padding: "4px 6px" }}>
-            <img
-              src="/campus-sketch.png"
-              alt="IIIT Delhi Campus"
-              style={{ width: "100%", height: "auto", objectFit: "contain", marginBottom: 6, opacity: 0.92 }}
-            />
-            <div style={{ fontSize: "0.76rem", fontWeight: 700, color: "var(--text-primary)" }}>IIIT Delhi</div>
-            <div style={{ fontSize: "0.66rem", color: "var(--text-muted)", marginBottom: 10 }}>Campus Lost &amp; Found</div>
-          </div>
-
-          <div style={{
-            display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8,
-            paddingTop: 10, borderTop: "1px solid var(--border)"
-          }}>
-            <div
-              className="flex items-center gap-2"
-              style={{ minWidth: 0, cursor: "pointer" }}
-              onClick={() => navigate("/profile")}
-              data-tooltip="View Profile"
-            >
-              <div style={{
-                width: 30, height: 30, borderRadius: 8,
-                background: "linear-gradient(135deg, var(--primary), var(--accent))",
-                color: "#ffffff", fontWeight: 700, fontSize: "0.78rem",
-                display: "flex", alignItems: "center", justifyContent: "center",
-                flexShrink: 0, overflow: "hidden"
-              }}>
-                {currentUser.picture ? (
-                  <img
-                    src={currentUser.picture}
-                    alt={currentUser.name || "User"}
-                    referrerPolicy="no-referrer"
-                    style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                    onError={(e) => {
-                      e.target.style.display = "none";
-                    }}
-                  />
-                ) : (
-                  (currentUser.name || "U").charAt(0).toUpperCase()
-                )}
-              </div>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: "0.76rem", fontWeight: 700, color: "var(--text-primary)" }} className="truncate">
-                  {currentUser.name || "Student"}
-                </div>
-                <div style={{ fontSize: "0.64rem", color: "var(--text-muted)" }}>
-                  {currentUser.roll_number || "IIITD"}
-                </div>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => { API.logout(); window.location.href = "/login"; }}
-              data-tooltip="Sign Out"
-              aria-label="Sign Out"
-              style={{
-                width: 36, height: 36, borderRadius: 10,
-                border: "1px solid var(--border)", background: "#fff",
-                color: "var(--danger)", cursor: "pointer",
-                display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0
-              }}
-            >
-              <i className="fas fa-sign-out-alt" style={{ fontSize: "0.75rem" }}></i>
-            </button>
-          </div>
-        </div>
-      </nav>
+      <StudentMenu
+        active={activeTab}
+        onGo={goTo}
+        unread={notifications.filter((n) => !n.is_read).length}
+        collapsed={sidebarCollapsed}
+        onCollapse={() => setSidebarCollapsed((c) => !c)}
+        showMore={showMoreMenu}
+        onMore={setShowMoreMenu}
+      />
 
       {/* Mobile Filter Sheet */}
       {showFilterSheet && (
@@ -1102,23 +968,13 @@ export default function Home() {
 
       {/* I Found This Modal */}
       {foundTipTarget && createPortal(
-        <div className="modal-overlay" onClick={() => setFoundTipTarget(null)}>
-          <div className="modal-card" style={{ maxWidth: 460, padding: 20 }} onClick={(e) => e.stopPropagation()}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-              <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700 }}>
-                <i className="fas fa-hand-holding-heart mr-2" style={{ color: "#047857" }}></i>
-                I Found This Item
-              </h3>
-              <button
-                type="button"
-                aria-label="Close"
-                onClick={() => setFoundTipTarget(null)}
-                style={{ margin: "-10px -10px -10px 0", width: 40, height: 40, background: "none", border: "none", fontSize: "1rem", color: "#5f6b7a", cursor: "pointer" }}
-              >
-                <i className="fas fa-times"></i>
-              </button>
+        <div className="modal-overlay" onClick={() => closeSmoothly(".modal-overlay", () => setFoundTipTarget(null))}>
+          <div className="edit-report" role="dialog" aria-modal="true" aria-label="I found this item" onClick={(e) => e.stopPropagation()}>
+            <div className="edit-report-top">
+              <h3>I found this item</h3>
+              <button type="button" className="details-close" aria-label="Close" onClick={() => closeSmoothly(".modal-overlay", () => setFoundTipTarget(null))}><i className="fas fa-times"></i></button>
             </div>
-            <p style={{ fontSize: "0.8rem", color: "var(--text-muted)", marginBottom: 14 }}>
+            <p>
               Help return <b>{foundTipTarget.description || "this item"}</b> safely. The owner&apos;s contact stays private until they accept.
             </p>
             <Form onSubmit={handleSubmitLostTip} className="space-y-3">
@@ -1137,7 +993,7 @@ export default function Home() {
                     cursor: "pointer",
                   }}
                 >
-                  <i className="fas fa-shield-halved mr-1"></i> Dropped at Guard Desk
+                  At the guard desk
                 </button>
                 <button
                   type="button"
@@ -1153,7 +1009,7 @@ export default function Home() {
                     cursor: "pointer",
                   }}
                 >
-                  <i className="fas fa-comments mr-1"></i> Connect with Owner
+                  Connect with owner
                 </button>
               </div>
 
@@ -1177,23 +1033,13 @@ export default function Home() {
                 <FieldNote name="tip_note">Write a short note, at least 3 letters</FieldNote>
               </div>
 
-              <div>
-                <label style={{ display: "block", fontSize: "0.78rem", fontWeight: 700, marginBottom: 6 }}>
-                  Photo proof (optional)
-                </label>
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => setTipFile(e.target.files?.[0] || null)}
-                />
-              </div>
+              <PhotoChoice file={tipFile} onChange={setTipFile} label="Photo proof (optional)" />
 
-              <div className="flex gap-2 pt-2">
+              <div className="edit-report-buttons">
                 <button
                   type="button"
-                  onClick={() => setFoundTipTarget(null)}
+                  onClick={() => closeSmoothly(".modal-overlay", () => setFoundTipTarget(null))}
                   className="btn-secondary"
-                  style={{ flex: 1 }}
                 >
                   Cancel
                 </button>
@@ -1201,7 +1047,6 @@ export default function Home() {
                   type="submit"
                   disabled={submittingTip}
                   className="btn-primary"
-                  style={{ flex: 2, background: "#047857" }}
                 >
                   {submittingTip ? "Sending..." : "Notify Owner"}
                 </button>
