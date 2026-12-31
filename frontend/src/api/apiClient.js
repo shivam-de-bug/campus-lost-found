@@ -439,6 +439,20 @@ const API = {
     return await response.json();
   },
 
+  async staffRequest(method, path = "", body) {
+    const response = await authFetch(`${this.baseURL}/api/staff${path}`, {
+      method,
+      headers: this.getHeaders({ "Content-Type": "application/json" }),
+      body: body && JSON.stringify(body),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "That didn't work. Please try again.");
+    return data;
+  },
+  getStaff() { return this.staffRequest("GET"); },
+  addStaff(person) { return this.staffRequest("POST", "", person); },
+  removeStaff(id) { return this.staffRequest("DELETE", `/${id}`); },
+
   async telegramLink(method) {
     const response = await authFetch(`${this.baseURL}/api/telegram/link`, { method, headers: this.getHeaders() });
     const data = await response.json().catch(() => ({}));

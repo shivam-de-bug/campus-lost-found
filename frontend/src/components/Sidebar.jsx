@@ -7,6 +7,7 @@ import {
   TrendingUpIcon,
   FileTextIcon,
   ChatIcon,
+  UsersIcon,
 } from "./Icons";
 
 export default function Sidebar({ activeSection, onSectionChange }) {
@@ -20,6 +21,7 @@ export default function Sidebar({ activeSection, onSectionChange }) {
     { id: "analytics", Icon: TrendingUpIcon, title: "Trends" },
     { id: "reports", Icon: FileTextIcon, title: "Reports" },
     { id: "chat", Icon: ChatIcon, title: "Chat" },
+    { id: "staff", Icon: UsersIcon, title: "Staff" },
   ];
 
   const handleLogout = () => {

@@ -13,6 +13,7 @@ import hashlib
 import hmac
 import base64
 import json
+import re
 import httpx
 import qrcode
 
@@ -87,6 +88,7 @@ if not SECRET_KEY:
     # Never fall back to a key that is in the repository: anyone could sign themselves in as a guard.
     SECRET_KEY = os.urandom(32).hex()
     print("SECURITY: JWT_SECRET_KEY is not set. Using a temporary key, so everyone is signed out on restart.")
+STAFF_ROLES = ("guard", "admin")
 ALLOWED_EMAIL_DOMAIN = os.environ.get("ALLOWED_EMAIL_DOMAIN", "iiitd.ac.in").strip().lower()
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
 GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
@@ -170,10 +172,18 @@ def ensure_default_users():
 
 
 def get_current_user(credentials: Optional[HTTPAuthorizationCredentials] = Depends(security)) -> dict:
-    payload = verify_token(credentials.credentials) if credentials else None
-    if not payload:
+    user = signed_in_user(credentials.credentials) if credentials else None
+    if not user:
         raise HTTPException(status_code=401, detail="Session expired or invalid token")
-    return payload
+    return user
+
+
+def signed_in_user(token: str) -> dict | None:
+    """The account behind a token, with its role as it is now. A removed account is signed out
+    at once instead of when its token expires."""
+    payload = verify_token(token)
+    account = db.get_user_by_email(payload["email"]) if payload and payload.get("email") else None
+    return {**payload, "role": account["role"]} if account else None
 
 
 # ======================================================================
@@ -221,6 +231,12 @@ class RegisterRequest(BaseModel):
     name: str
     roll_number: str = "N/A"
     role: str = "student"
+
+
+class StaffRequest(BaseModel):
+    name: str
+    email: str
+    role: str
 
 
 class LoginRequest(BaseModel):
@@ -434,13 +450,37 @@ def login(req: LoginRequest):
     }
 
 
-def _upsert_google_user(email: str, name: str, picture: str = "") -> dict:
-    """Enforces campus email domain and creates/fetches the user record."""
-    clean_email = (email or "").strip().lower()
-    if not clean_email.endswith(f"@{ALLOWED_EMAIL_DOMAIN}"):
-        raise HTTPException(status_code=403, detail=f"Only @{ALLOWED_EMAIL_DOMAIN} accounts are permitted")
+def _same_mailbox(email: str) -> str:
+    """Gmail ignores dots and +tags, so j.doe@gmail.com and jdoe@gmail.com are one person."""
+    name, _, domain = email.strip().lower().partition("@")
+    if domain in ("gmail.com", "googlemail.com"):
+        return name.split("+")[0].replace(".", "") + "@gmail.com"
+    return f"{name}@{domain}"
 
-    user = db.get_user_by_email(clean_email)
+
+def _find_staff(email: str) -> dict | None:
+    key = _same_mailbox(email)
+    return next((u for u in db.get_users() if u["role"] in STAFF_ROLES and _same_mailbox(u["email"]) == key), None)
+
+
+def _upsert_google_user(info: dict) -> dict:
+    """Account for a Google profile: anyone on the campus domain, plus staff an admin has added
+    with any other address, such as Gmail."""
+    clean_email = (info.get("email") or "").strip().lower()
+    name, picture = info.get("name", ""), info.get("picture", "")
+    if str(info.get("email_verified")).lower() != "true":
+        raise HTTPException(status_code=403, detail="Google has not verified this email address")
+
+    user = _find_staff(clean_email)
+    if not user and not clean_email.endswith(f"@{ALLOWED_EMAIL_DOMAIN}"):
+        raise HTTPException(
+            status_code=403,
+            detail=f"Use your @{ALLOWED_EMAIL_DOMAIN} account. Staff can use the address an admin has added.",
+        )
+    if user:
+        clean_email = user["email"]
+    else:
+        user = db.get_user_by_email(clean_email)
     if not user:
         pw_hash, salt = hash_password(uuid.uuid4().hex)
         user = {
@@ -566,7 +606,7 @@ def google_oauth_callback(
                 raise HTTPException(status_code=401, detail="Failed to fetch Google user profile")
             info = user_resp.json()
 
-        user = _upsert_google_user(info.get("email", ""), info.get("name", ""), info.get("picture", ""))
+        user = _upsert_google_user(info)
         jwt_token = generate_token(user)
         return RedirectResponse(f"{target_fe}/login?{urlencode({'oauth_token': jwt_token})}")
     except HTTPException as he:
@@ -577,7 +617,7 @@ def google_oauth_callback(
 
 @app.post("/api/auth/google")
 def google_oauth_login(req: GoogleAuthRequest):
-    """Verifies Google ID token and restricts access to @iiitd.ac.in accounts."""
+    """Verifies Google ID token and restricts access to campus accounts and staff."""
     if not GOOGLE_CLIENT_ID:
         raise HTTPException(status_code=503, detail="Google sign-in is not configured on the server")
     try:
@@ -594,7 +634,7 @@ def google_oauth_login(req: GoogleAuthRequest):
     if info.get("aud") != GOOGLE_CLIENT_ID:
         raise HTTPException(status_code=401, detail="Google token audience mismatch")
 
-    user = _upsert_google_user(info.get("email", ""), info.get("name", ""), info.get("picture", ""))
+    user = _upsert_google_user(info)
 
     token = generate_token(user)
     return {
@@ -612,6 +652,64 @@ def google_oauth_login(req: GoogleAuthRequest):
 @app.get("/api/auth/me")
 def get_me(user: dict = Depends(get_current_user)):
     return {"user": user}
+
+
+def _require_admin(user: dict):
+    if user["role"] != "admin":
+        raise HTTPException(status_code=403, detail="Only administrators can manage staff")
+
+
+def _staff_view(u: dict) -> dict:
+    return {k: u.get(k) for k in ("id", "name", "email", "role", "created_at")}
+
+
+@app.get("/api/staff")
+def list_staff(user: dict = Depends(get_current_user)):
+    _require_admin(user)
+    return {"staff": [_staff_view(u) for u in db.get_users() if u["role"] in STAFF_ROLES]}
+
+
+@app.post("/api/staff")
+def add_staff(req: StaffRequest, user: dict = Depends(get_current_user)):
+    """Adds a guard or admin by email. They sign in with that Google account, so no password is set."""
+    _require_admin(user)
+    name, email = req.name.strip(), req.email.strip().lower()
+    if req.role not in STAFF_ROLES:
+        raise HTTPException(status_code=400, detail="Choose guard or admin")
+    if not name or len(name) > 80:
+        raise HTTPException(status_code=400, detail="Enter their name")
+    if len(email) > 254 or not re.fullmatch(r"[^@\s<>\"',;]+@[a-z0-9-]+(\.[a-z0-9-]+)+", email):
+        raise HTTPException(status_code=400, detail="Enter a valid email address")
+    existing = _find_staff(email)
+    if existing:
+        raise HTTPException(status_code=400, detail=f"{existing['email']} is already {'an admin' if existing['role'] == 'admin' else 'a guard'}")
+
+    pw_hash, salt = hash_password(uuid.uuid4().hex)
+    if db.get_user_by_email(email):
+        db.make_staff(email, req.role, pw_hash, salt)
+    else:
+        db.add_user({
+            "name": name, "email": email, "password_hash": pw_hash, "salt": salt,
+            "role": req.role, "roll_number": "N/A", "created_at": int(time.time()),
+        })
+    storage.upload_data(BASE_DIR)
+    return {"staff": _staff_view(db.get_user_by_email(email))}
+
+
+@app.delete("/api/staff/{user_id}")
+def remove_staff(user_id: int, user: dict = Depends(get_current_user)):
+    """Deletes the account, which also signs it out everywhere. Their reports stay."""
+    _require_admin(user)
+    target = next((u for u in db.get_users() if u["id"] == user_id and u["role"] in STAFF_ROLES), None)
+    if not target:
+        raise HTTPException(status_code=404, detail="Staff member not found")
+    if target["email"] == user["email"]:
+        raise HTTPException(status_code=400, detail="You cannot remove your own account. Ask another admin.")
+    if not db.remove_staff(user_id):
+        raise HTTPException(status_code=400, detail="At least one admin must remain")
+    db.unlink_telegram_email(target["email"])
+    storage.upload_data(BASE_DIR)
+    return {"status": "success"}
 
 
 @app.get("/api/users")
@@ -1274,8 +1372,8 @@ async def stream_notifications(request: Request, token: Optional[str] = None):
     """Server-Sent Events (SSE) stream for real-time in-app alerts."""
     if not token:
         raise HTTPException(status_code=401, detail="Missing token")
-    payload = verify_token(token)
-    if not payload or not payload.get("email"):
+    payload = signed_in_user(token)
+    if not payload:
         raise HTTPException(status_code=401, detail="Invalid token")
 
     user_email = payload["email"]

@@ -6,6 +6,7 @@ import { formatLocation } from "../utils/formatLocation";
 import { useToast } from "../components/ToastContext";
 import Sidebar from "../components/Sidebar";
 import CampusChat from "../components/CampusChat";
+import StaffPanel from "../components/StaffPanel";
 import ItemOverviewModal from "../components/ItemOverviewModal";
 import ConfirmModal from "../components/ConfirmModal";
 import {
@@ -1391,6 +1392,9 @@ export default function Admin() {
 
           {/* === CHAT === */}
           {activeSection === "chat" && <CampusChat portalRole="admin" />}
+
+          {/* === STAFF === */}
+          {activeSection === "staff" && <StaffPanel />}
         </div>
       </main>
 

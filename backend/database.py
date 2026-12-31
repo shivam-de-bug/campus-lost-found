@@ -322,6 +322,27 @@ class DatabaseManager:
             cursor.execute("UPDATE users SET picture = ? WHERE email = ?", (picture, email))
             conn.commit()
 
+    # --- Staff (guards and admins) ---
+    def make_staff(self, email, role, password_hash, salt):
+        """Turns an existing account into staff. Its old password is replaced: anyone could once
+        register any address, so only the owner's Google sign-in may be trusted from here on."""
+        with self.get_connection() as conn:
+            conn.execute(
+                "UPDATE users SET role = ?, password_hash = ?, salt = ? WHERE email = ?",
+                (role, password_hash, salt, email),
+            )
+            conn.commit()
+
+    def remove_staff(self, user_id):
+        """Deletes a guard or admin account. Returns False if there is none, or it is the last admin."""
+        with self.get_connection() as conn:
+            cursor = conn.execute("""
+                DELETE FROM users WHERE id = ? AND role IN ('guard', 'admin')
+                AND (role != 'admin' OR (SELECT COUNT(*) FROM users WHERE role = 'admin') > 1)
+            """, (user_id,))
+            conn.commit()
+            return cursor.rowcount > 0
+
     # --- Item operations ---
     def get_items(self):
         with self.get_connection() as conn:

@@ -52,4 +52,11 @@ def load_app(root):
 
 
 def auth(main, email, role="student"):
+    """Header for a signed-in user; the account is created, or given this role, if needed."""
+    with main.db.get_connection() as conn:
+        conn.execute(
+            "INSERT INTO users (name, email, password_hash, salt, role, roll_number, created_at) VALUES (?, ?, '', '', ?, 'N/A', 1) "
+            "ON CONFLICT(email) DO UPDATE SET role = excluded.role",
+            (email, email, role),
+        )
     return {"Authorization": "Bearer " + main.generate_token({"email": email, "role": role, "name": email})}
