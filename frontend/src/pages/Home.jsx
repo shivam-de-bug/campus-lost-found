@@ -13,6 +13,7 @@ import ClaimVerifyModal from "../components/ClaimVerifyModal";
 import ItemOverviewModal from "../components/ItemOverviewModal";
 import CampusChat from "../components/CampusChat";
 import CustomSelect from "../components/CustomSelect";
+import ConfirmModal from "../components/ConfirmModal";
 import {
   HomeIcon,
   SparklesIcon,
@@ -57,6 +58,7 @@ export default function Home() {
   const [reportFilter, setReportFilter] = useState("all");
   const [mobileBarsHidden, setMobileBarsHidden] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
+  const [confirmState, setConfirmState] = useState(null);
   const lastScrollY = useRef(0);
 
   useEffect(() => {
@@ -282,8 +284,17 @@ export default function Home() {
     }
   };
 
-  const handleFlagDispute = async (filename) => {
-    if (!confirm("Are you sure you want to raise a dispute for this item?")) return;
+  const handleFlagDispute = (filename) => {
+    setConfirmState({
+      title: "Raise a dispute?",
+      message: "Administrators will review this item's claim.",
+      confirmLabel: "Raise Dispute",
+      danger: true,
+      onConfirm: () => performFlagDispute(filename),
+    });
+  };
+
+  const performFlagDispute = async (filename) => {
     setLoading(true);
     try {
       await API.raiseDispute(filename);
@@ -296,8 +307,17 @@ export default function Home() {
     }
   };
 
-  const handleRemoveReport = async (filename) => {
-    if (!confirm("Remove this report permanently?")) return;
+  const handleRemoveReport = (filename) => {
+    setConfirmState({
+      title: "Remove this report?",
+      message: "This permanently deletes the report. It cannot be undone.",
+      confirmLabel: "Remove Report",
+      danger: true,
+      onConfirm: () => performRemoveReport(filename),
+    });
+  };
+
+  const performRemoveReport = async (filename) => {
     setLoading(true);
     try {
       await API.deleteItem(filename);
@@ -492,7 +512,7 @@ export default function Home() {
                       <div key={idx} onClick={() => setDetailItem(item)} style={{ cursor: "pointer" }}>
                         <ItemCard
                           item={item}
-                          hideImage={listMode === "found"}
+                          blurPreview={listMode === "found"}
                           onClaimClick={
                             item.status !== "lost" && item.status !== "claimed" && (item.reported_by || "").trim().toLowerCase() !== currentEmail
                               ? () => setVerifyItem(item)
@@ -1469,6 +1489,21 @@ export default function Home() {
           item={verifyItem}
           onClose={() => setVerifyItem(null)}
           onSubmitted={loadFoundItems}
+        />
+      )}
+
+      {confirmState && (
+        <ConfirmModal
+          title={confirmState.title}
+          message={confirmState.message}
+          confirmLabel={confirmState.confirmLabel}
+          danger={confirmState.danger}
+          onCancel={() => setConfirmState(null)}
+          onConfirm={() => {
+            const run = confirmState.onConfirm;
+            setConfirmState(null);
+            run();
+          }}
         />
       )}
     </div>

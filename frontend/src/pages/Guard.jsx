@@ -596,10 +596,16 @@ export default function Guard() {
               <form onSubmit={handleProcessClaim} className="space-y-4">
                 {/* Item preview */}
                 <div className="flex gap-4" style={{ padding: "var(--space-3)", background: "var(--bg-surface)", borderRadius: "var(--radius-xl)", border: "1px solid var(--border-subtle)" }}>
-                  <div style={{ width: 56, height: 56, borderRadius: "var(--radius-md)", background: "var(--bg-elevated)", border: "1px solid var(--border)", overflow: "hidden", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <button
+                    type="button"
+                    onClick={() => setLightboxImg(API.getImageUrl(selectedItem.filename))}
+                    title="Click to enlarge"
+                    aria-label="Enlarge item photo"
+                    style={{ width: 96, height: 96, borderRadius: "var(--radius-md)", background: "var(--bg-elevated)", border: "1px solid var(--border)", overflow: "hidden", flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", padding: 0, cursor: "zoom-in" }}
+                  >
                     <img src={API.getImageUrl(selectedItem.filename)} alt="" style={{ width: "100%", height: "100%", objectFit: "contain", padding: 2 }}
                       onError={(e) => { e.target.src = "/placeholder.svg"; }} />
-                  </div>
+                  </button>
                   <div>
                     <span className="badge badge-primary mb-1">{selectedItem.category}</span>
                     <p style={{ fontWeight: 700, color: "var(--text-primary)", fontSize: "0.9rem" }} className="line-clamp-1">{selectedItem.description}</p>

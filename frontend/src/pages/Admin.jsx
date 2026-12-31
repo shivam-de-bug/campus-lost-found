@@ -6,6 +6,7 @@ import { useToast } from "../components/ToastContext";
 import Sidebar from "../components/Sidebar";
 import CampusChat from "../components/CampusChat";
 import ItemOverviewModal from "../components/ItemOverviewModal";
+import ConfirmModal from "../components/ConfirmModal";
 import {
   BoxIcon,
   UsersIcon,
@@ -45,6 +46,8 @@ export default function Admin() {
   const [resolutionClaimant, setResolutionClaimant] = useState("");
   const [resolutionRoll, setResolutionRoll] = useState("");
   const [actionLoading, setActionLoading] = useState(false);
+  const [confirmState, setConfirmState] = useState(null);
+  const [resetPhrase, setResetPhrase] = useState("");
 
   const [reportType, setReportType] = useState("Inventory Report");
   const [reportCat, setReportCat] = useState("All");
@@ -74,21 +77,36 @@ export default function Admin() {
       });
   }, [items]);
 
+  // Trend series follows the dashboard date-range selector.
+  // Up to 14 days: one point per day. Longer ranges: one point per week.
   const trendSeries = useMemo(() => {
-    const days = [];
-    const now = new Date();
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date(now);
-      d.setDate(now.getDate() - i);
-      const label = d.toLocaleDateString([], { month: "short", day: "numeric" });
-      const dayStart = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() / 1000;
-      const dayEnd = dayStart + 86400;
-      const reported = items.filter((it) => (it.timestamp || 0) >= dayStart && (it.timestamp || 0) < dayEnd).length;
-      const recovered = items.filter((it) => it.status === "claimed" && (it.timestamp || 0) >= dayStart && (it.timestamp || 0) < dayEnd).length;
-      days.push({ label, reported, recovered });
+    const today = new Date();
+    const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const dayAt = (offset) => new Date(todayStart.getFullYear(), todayStart.getMonth(), todayStart.getDate() + offset);
+
+    let days = Number(dateRangeDays) || 30;
+    if (dateRangeDays === "all") {
+      const earliest = items.reduce((min, it) => (it.timestamp && it.timestamp < min ? it.timestamp : min), Infinity);
+      days = Number.isFinite(earliest)
+        ? Math.min(365, Math.max(7, Math.ceil((todayStart.getTime() / 1000 - earliest) / 86400) + 1))
+        : 7;
     }
-    return days;
-  }, [items]);
+
+    const bucket = days <= 14 ? 1 : 7;
+    const points = Math.ceil(days / bucket);
+    const series = [];
+    for (let i = 0; i < points; i++) {
+      const startOffset = -(days - 1) + i * bucket;
+      const startSec = dayAt(startOffset).getTime() / 1000;
+      const endSec = dayAt(startOffset + bucket).getTime() / 1000;
+      const label = dayAt(startOffset).toLocaleDateString([], { month: "short", day: "numeric" });
+      const inBucket = (it) => (it.timestamp || 0) >= startSec && (it.timestamp || 0) < endSec;
+      const reported = items.filter(inBucket).length;
+      const recovered = items.filter((it) => it.status === "claimed" && inBucket(it)).length;
+      series.push({ label, reported, recovered });
+    }
+    return series;
+  }, [items, dateRangeDays]);
 
   const exportCsv = (filename, rows) => {
     const csv = rows.map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
@@ -218,11 +236,11 @@ export default function Admin() {
   }, [items]);
 
   const handleResetSiteData = async () => {
-    if (!confirm("Clear ALL items, claims, disputes, chats, notifications, and QR registry data? User accounts will be preserved.")) return;
     setActionLoading(true);
     try {
       await API.resetSiteData();
       toast.success("All site data cleared! Fresh start ready.");
+      setResetPhrase("");
       loadDashboardData();
     } catch (err) {
       toast.error(err.message);
@@ -258,7 +276,7 @@ export default function Admin() {
         held: allItems.filter(i => i.status === "held" || !i.status).length,
         claimed: allItems.filter(i => i.status === "claimed").length,
         disputed: allItems.filter(i => i.status === "disputed").length,
-        activeUsers: usersList.length || 3,
+        activeUsers: usersList.length,
         matchRate: 92,
       });
     } catch (error) { console.error("Error loading admin dashboard:", error); }
@@ -275,8 +293,17 @@ export default function Admin() {
     finally { setActionLoading(false); }
   };
 
-  const handleDeleteItem = async (filename) => {
-    if (!confirm("Permanently delete this item? AI vector index will be rebuilt.")) return;
+  const handleDeleteItem = (filename) => {
+    setConfirmState({
+      title: "Delete this item?",
+      message: "This permanently deletes the item and rebuilds the AI index. It cannot be undone.",
+      confirmLabel: "Delete Item",
+      danger: true,
+      onConfirm: () => performDeleteItem(filename),
+    });
+  };
+
+  const performDeleteItem = async (filename) => {
     setActionLoading(true);
     try {
       await API.deleteItem(filename);
@@ -404,16 +431,6 @@ export default function Admin() {
                     <option value="90">Last 90 Days</option>
                     <option value="all">All Time</option>
                   </select>
-                  <button
-                    type="button"
-                    onClick={handleResetSiteData}
-                    className="btn-danger"
-                    style={{ padding: "7px 12px", fontSize: "0.78rem" }}
-                    data-tooltip="Clear all items, claims, chats, notifications, and QR tags"
-                    aria-label="Clear all items, claims, chats, notifications, and QR tags"
-                  >
-                    <i className="fas fa-rotate-left mr-1"></i> Reset Data
-                  </button>
                 </div>
               </div>
 
@@ -581,6 +598,35 @@ export default function Admin() {
                       <i className="fas fa-arrow-right" style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}></i>
                     </button>
                   ))}
+                </div>
+              </div>
+
+              {/* Danger Zone: full site reset, gated behind typing RESET */}
+              <div className="card" style={{ padding: "var(--space-5)", borderColor: "#fecaca" }}>
+                <h3 style={{ margin: "0 0 4px", fontSize: "1rem", fontWeight: 700, color: "var(--danger)" }}>
+                  <i className="fas fa-triangle-exclamation mr-2"></i>Danger Zone
+                </h3>
+                <p style={{ margin: "0 0 12px", fontSize: "0.8rem", color: "var(--text-muted)" }}>
+                  Clears all items, claims, disputes, chats, notifications and QR registry data. User accounts are kept. This cannot be undone.
+                </p>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <input
+                    type="text"
+                    placeholder='Type RESET to confirm'
+                    value={resetPhrase}
+                    onChange={(e) => setResetPhrase(e.target.value)}
+                    aria-label="Type RESET to confirm"
+                    style={{ flex: "1 1 220px", minWidth: 0 }}
+                  />
+                  <button
+                    type="button"
+                    onClick={handleResetSiteData}
+                    disabled={resetPhrase !== "RESET" || actionLoading}
+                    className="btn-danger"
+                    style={{ padding: "8px 14px", fontSize: "0.8rem" }}
+                  >
+                    <i className="fas fa-rotate-left mr-1"></i> Reset All Data
+                  </button>
                 </div>
               </div>
             </div>
@@ -1395,6 +1441,21 @@ export default function Admin() {
           onClose={() => setDetailItem(null)}
           role="admin"
           onAdminDelete={(it) => handleDeleteItem(it.filename)}
+        />
+      )}
+
+      {confirmState && (
+        <ConfirmModal
+          title={confirmState.title}
+          message={confirmState.message}
+          confirmLabel={confirmState.confirmLabel}
+          danger={confirmState.danger}
+          onCancel={() => setConfirmState(null)}
+          onConfirm={() => {
+            const run = confirmState.onConfirm;
+            setConfirmState(null);
+            run();
+          }}
         />
       )}
     </div>

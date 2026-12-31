@@ -186,7 +186,7 @@ export default function Profile() {
           <h3 style={{ margin: "0 0 12px", fontSize: "0.95rem", fontWeight: 700, color: "#0f172a" }}>
             Account &amp; Quick Links
           </h3>
-          <div className="space-y-2">
+          <div className="space-y-3">
             <button
               type="button"
               onClick={() => navigate("/notifications")}
@@ -215,7 +215,7 @@ export default function Profile() {
               type="button"
               onClick={handleLogout}
               className="btn-danger btn-full"
-              style={{ justifyContent: "center", padding: "11px 14px", borderRadius: 12, marginTop: 8 }}
+              style={{ justifyContent: "center", padding: "11px 14px", borderRadius: 12 }}
             >
               <i className="fas fa-sign-out-alt mr-2"></i>Sign Out
             </button>
