@@ -499,3 +499,10 @@
   .case-inline { margin-top: 12px; padding-top: 12px; border-top: 1px solid #cfe9e4; cursor: default; }
   .case-inline > div > .flex:first-child { display: none; } /* the row above already shows the photo and name */
 }
+
+/* Small phones: a smaller code leaves room for both buttons */
+@media (min-width: 360px) and (max-width: 389px) {
+  .qr-card { gap: 12px; padding: 12px !important; }
+  .qr-card > div { padding-left: 12px; }
+  .qr-picture { width: 118px; height: 118px; }
+}
