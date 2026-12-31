@@ -290,8 +290,7 @@ export default function RegistryPanel() {
       <div className="flex justify-between items-start flex-wrap gap-3 relative">
         <div>
           <div className="flex items-center gap-2">
-            <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "clamp(1.2rem, 4vw, 1.55rem)", margin: 0, display: "flex", alignItems: "center", gap: 8 }}>
-              <i className="fas fa-qrcode" style={{ color: "var(--primary)" }}></i>
+            <h2 className="page-title">
               <span>Belongings Registry &amp; QR</span>
             </h2>
             <div className="relative">

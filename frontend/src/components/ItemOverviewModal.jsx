@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import API from "../api/apiClient";
 import { formatLocation } from "../utils/formatLocation";
@@ -17,8 +17,24 @@ export default function ItemOverviewModal({
   onAdminFlagDisputed,
   onAdminDelete,
 }) {
-  const [descExpanded, setDescExpanded] = useState(false);
-  const [showAllImages, setShowAllImages] = useState(false);
+  const [activeImage, setActiveImage] = useState(0);
+  const closeRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  useEffect(() => { onCloseRef.current = onClose; });
+
+  // Move focus into the panel, close on Escape, and give focus back to the tile afterwards.
+  useEffect(() => {
+    const opener = document.activeElement;
+    closeRef.current?.focus();
+    const onKey = (e) => {
+      if (e.key === "Escape" && !document.querySelector('[role="alertdialog"]')) onCloseRef.current();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      opener?.focus?.();
+    };
+  }, []);
 
   if (!item) return null;
 
@@ -27,13 +43,8 @@ export default function ItemOverviewModal({
   const canViewImages = isAdminOrGuard || item.status === "lost" || isOwner;
 
   const statusRaw = (item.status || "held").toLowerCase();
-  const statusStyles = {
-    claimed: { bg: "#ecfdf5", color: "#059669", dot: "#10b981", label: "Claimed" },
-    lost: { bg: "#fffbeb", color: "#d97706", dot: "#f59e0b", label: "Lost" },
-    disputed: { bg: "#fef2f2", color: "#dc2626", dot: "#ef4444", label: "Disputed" },
-    held: { bg: "#ecfdf5", color: "#0f766e", dot: "#14b8a6", label: "Held" },
-  };
-  const badge = statusStyles[statusRaw] || statusStyles.held;
+  const statusLabel =
+    { claimed: "Claimed", resolved: "Resolved", lost: "Lost", disputed: "Disputed" }[statusRaw] || "Held at security";
 
   const shortRef = (item.filename || item.id || "ITEM")
     .replace(/\.[^.]+$/, "")
@@ -51,351 +62,85 @@ export default function ItemOverviewModal({
     : "Recently";
 
   const description = item.description || "No description provided.";
-  const isLongDesc = description.length > 150;
-  const shownDesc =
-    isLongDesc && !descExpanded ? `${description.slice(0, 150).trim()}...` : description;
+  // Short descriptions already serve as the title, so they are not repeated below it.
+  const title = item.item_name || (description.length > 80 ? `${description.slice(0, 80).trim()}...` : description);
 
   const allImages = [
     ...(item.filename ? [item.filename] : []),
     ...(Array.isArray(item.extra_filenames) ? item.extra_filenames : []),
+  ].filter((f) => f && f !== "text_only" && !f.startsWith("text_"));
+
+  const facts = [
+    ["Location", formatLocation(item.location) || "Campus"],
+    ["Reported", formattedDate],
+    ["Category", item.category || "Others"],
+    item.time_window && ["Time window", item.time_window],
+    isAdminOrGuard && ["Reported by", item.reported_by || "anonymous"],
+    isAdminOrGuard && ["Contact", item.contact || "Not provided"],
+    (isAdminOrGuard || isOwner) && item.claimed_by_name && ["Claimed by", `${item.claimed_by_name} (${item.claimed_by || "N/A"})`],
+    (isAdminOrGuard || isOwner) && item.hidden_detail && ["Private detail", item.hidden_detail],
+    (isAdminOrGuard || isOwner) && ["Reference", shortRef],
   ].filter(Boolean);
-  const visibleImages = showAllImages ? allImages : allImages.slice(0, 6);
 
   return createPortal(
-    <div
-      className="modal-overlay"
-      style={{ background: "rgba(15, 23, 42, 0.45)", backdropFilter: "blur(3px)" }}
-      onClick={onClose}
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        style={{
-          width: "100%",
-          maxWidth: 480,
-          maxHeight: "90vh",
-          background: "#ffffff",
-          borderRadius: 18,
-          border: "1px solid #e2e8f0",
-          boxShadow: "0 24px 48px rgba(15, 23, 42, 0.16)",
-          display: "flex",
-          flexDirection: "column",
-          overflow: "hidden",
-        }}
-      >
-        {/* Top Bar */}
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            padding: "12px 18px",
-            borderBottom: "1px solid #f1f5f9",
-          }}
-        >
-          <span style={{ fontSize: "1.02rem", fontWeight: 700, color: "#0f172a" }}>
-            Item Overview
-          </span>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            style={{
-              width: 32,
-              height: 32,
-              borderRadius: 8,
-              border: "1px solid #e2e8f0",
-              background: "#ffffff",
-              color: "#5f6b7a",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              cursor: "pointer",
-            }}
-          >
-            <i className="fas fa-times" style={{ fontSize: "0.85rem" }}></i>
+    <div className="details-overlay" onClick={onClose}>
+      <div className="details-panel" role="dialog" aria-modal="true" aria-label="Item details" onClick={(e) => e.stopPropagation()}>
+        <div className="details-top">
+          <span>Item details</span>
+          <button ref={closeRef} type="button" className="details-close" onClick={onClose} aria-label="Close">
+            <i className="fas fa-times"></i>
           </button>
         </div>
 
-        {/* Scrollable Content */}
-        <div style={{ padding: "14px 18px", overflowY: "auto", flex: 1 }} className="no-scrollbar space-y-3.5">
-          {/* Identity Header */}
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0, flex: 1 }}>
-              <div
-                style={{
-                  width: 48,
-                  height: 48,
-                  borderRadius: 10,
-                  border: "1px solid #e2e8f0",
-                  background: "#f8fafc",
-                  overflow: "hidden",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  flexShrink: 0,
-                }}
-              >
-                {canViewImages && item.filename ? (
-                  <img
-                    src={API.getImageUrl(item.filename)}
-                    alt={item.description || "Item"}
-                    style={{ width: "100%", height: "100%", objectFit: "cover" }}
-                    onError={(e) => {
-                      e.target.style.display = "none";
-                    }}
-                  />
-                ) : (
-                  <i className="fas fa-shield-halved" style={{ color: "#0f766e", fontSize: "1.1rem" }}></i>
-                )}
+        <div className="details-body">
+          {allImages.length > 0 && (
+            <>
+              <div className="photo-frame">
+                <img
+                  key={activeImage}
+                  src={API.getImageUrl(allImages[canViewImages ? activeImage : 0])}
+                  alt={canViewImages ? title : "Blurred photo of the item"}
+                  className={canViewImages ? undefined : "is-blurred"}
+                  onError={(e) => { e.target.style.display = "none"; }}
+                />
               </div>
-              <div style={{ minWidth: 0 }}>
-                <div
-                  className="truncate"
-                  style={{ fontSize: "1rem", fontWeight: 700, color: "#0f172a" }}
-                  title={description}
-                >
-                  {item.item_name || description}
-                </div>
-                {(isAdminOrGuard || isOwner) && (
-                  <div style={{ fontSize: "0.76rem", color: "#5f6b7a", fontFamily: "monospace", marginTop: 2 }}>
-                    REF-{shortRef}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <span
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 6,
-                padding: "4px 10px",
-                borderRadius: 999,
-                background: badge.bg,
-                color: badge.color,
-                fontSize: "0.75rem",
-                fontWeight: 700,
-                flexShrink: 0,
-              }}
-            >
-              <span
-                style={{
-                  width: 6,
-                  height: 6,
-                  borderRadius: "50%",
-                  background: badge.dot,
-                }}
-              />
-              {badge.label}
-            </span>
-          </div>
-
-          {/* 3-Column Metadata Strip */}
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "1.2fr 1fr 1fr",
-              borderTop: "1px solid #f1f5f9",
-              borderBottom: "1px solid #f1f5f9",
-              padding: "9px 0",
-            }}
-          >
-            <div style={{ paddingRight: 10, borderRight: "1px solid #e2e8f0" }}>
-              <div style={{ fontSize: "0.72rem", color: "#5f6b7a", marginBottom: 3 }}>Last Updated</div>
-              <div style={{ fontSize: "0.8rem", fontWeight: 600, color: "#0f172a" }}>{formattedDate}</div>
-            </div>
-            <div style={{ padding: "0 10px", borderRight: "1px solid #e2e8f0" }}>
-              <div style={{ fontSize: "0.72rem", color: "#5f6b7a", marginBottom: 3 }}>Category</div>
-              <div style={{ fontSize: "0.8rem", fontWeight: 600, color: "#0f172a" }}>
-                {item.category || "Others"}
-              </div>
-            </div>
-            <div style={{ paddingLeft: 10 }}>
-              <div style={{ fontSize: "0.72rem", color: "#5f6b7a", marginBottom: 3 }}>Location</div>
-              <div className="truncate" style={{ fontSize: "0.8rem", fontWeight: 600, color: "#0f172a" }}>
-                {formatLocation(item.location) || "Campus"}
-              </div>
-            </div>
-          </div>
-
-          {/* Description */}
-          <div>
-            <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "#0f172a", marginBottom: 4 }}>
-              Description
-            </div>
-            <p style={{ margin: 0, fontSize: "0.82rem", lineHeight: 1.45, color: "#475569" }}>
-              {shownDesc}
-            </p>
-            {isLongDesc && (
-              <button
-                type="button"
-                onClick={() => setDescExpanded((v) => !v)}
-                style={{
-                  background: "none",
-                  border: "none",
-                  padding: 0,
-                  marginTop: 6,
-                  fontSize: "0.78rem",
-                  fontWeight: 600,
-                  color: "#0f172a",
-                  textDecoration: "underline",
-                  cursor: "pointer",
-                }}
-              >
-                {descExpanded ? "Show Less" : "Read More"}
-              </button>
-            )}
-          </div>
-
-          {/* Images (only shown when viewer is allowed to see photos) */}
-          {canViewImages && visibleImages.length > 0 && (
-            <div>
-              <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "#0f172a", marginBottom: 6 }}>
-                Images
-              </div>
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(4, 1fr)",
-                  gap: 8,
-                }}
-              >
-                {visibleImages.map((fname, idx) => (
-                  <div
-                    key={idx}
-                    style={{
-                      height: 76,
-                      borderRadius: 10,
-                      border: "1px solid #e2e8f0",
-                      background: "#f8fafc",
-                      padding: 4,
-                      overflow: "hidden",
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <img
-                      src={API.getImageUrl(fname)}
-                      alt={`Item view ${idx + 1}`}
-                      style={{ width: "100%", height: "100%", objectFit: "contain", borderRadius: 6 }}
-                      onError={(e) => {
-                        e.target.src = "/placeholder.svg";
-                      }}
-                    />
-                  </div>
-                ))}
-              </div>
-              {allImages.length > 6 && (
-                <button
-                  type="button"
-                  onClick={() => setShowAllImages((v) => !v)}
-                  style={{
-                    background: "none",
-                    border: "none",
-                    padding: 0,
-                    marginTop: 8,
-                    fontSize: "0.78rem",
-                    fontWeight: 600,
-                    color: "#0f172a",
-                    textDecoration: "underline",
-                    cursor: "pointer",
-                  }}
-                >
-                  {showAllImages ? "Show Fewer" : `View More (${allImages.length})`}
-                </button>
+              {!canViewImages && (
+                <p className="details-caption">The photo stays blurred. To claim this item, you answer questions about it.</p>
               )}
-            </div>
+              {canViewImages && allImages.length > 1 && (
+                <div className="details-thumbs">
+                  {allImages.map((fname, idx) => (
+                    <button
+                      key={fname}
+                      type="button"
+                      className={idx === activeImage ? "active" : ""}
+                      aria-label={`Show photo ${idx + 1}`}
+                      onClick={() => setActiveImage(idx)}
+                    >
+                      <img src={API.getImageUrl(fname)} alt="" />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </>
           )}
 
-          {/* Tracking & Custody (only shown when there are relevant details) */}
-          {(item.time_window || isAdminOrGuard || ((isAdminOrGuard || isOwner) && (item.claimed_by_name || item.hidden_detail))) && (
-            <div>
-              <div style={{ fontSize: "0.82rem", fontWeight: 700, color: "#0f172a", marginBottom: 6 }}>
-                {isAdminOrGuard ? "Tracking & Custody" : "Details"}
+          <h2 className="details-title">{title}</h2>
+          <p className={`details-status ${statusRaw}`}>{statusLabel}</p>
+          {title !== description && <p className="details-text">{description}</p>}
+
+          <dl className="details-facts">
+            {facts.map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
               </div>
-              <div className="space-y-1.5" style={{ fontSize: "0.8rem" }}>
-                {item.time_window && (
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <span style={{ color: "#5f6b7a", display: "flex", alignItems: "center", gap: 8 }}>
-                      <i className="fas fa-clock" style={{ width: 14, textAlign: "center" }}></i>
-                      Time Window
-                    </span>
-                    <strong style={{ color: "#0f172a" }}>{item.time_window}</strong>
-                  </div>
-                )}
-
-                {isAdminOrGuard && (
-                  <>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-                      <span style={{ color: "#5f6b7a", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-                        <i className="fas fa-user" style={{ width: 14, textAlign: "center" }}></i>
-                        Reported By
-                      </span>
-                      <strong style={{ color: "#0f172a", wordBreak: "break-all", textAlign: "right" }}>
-                        {item.reported_by || "anonymous"}
-                      </strong>
-                    </div>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-                      <span style={{ color: "#5f6b7a", display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
-                        <i className="fas fa-phone" style={{ width: 14, textAlign: "center" }}></i>
-                        Contact
-                      </span>
-                      <strong style={{ color: "#0f172a", wordBreak: "break-all", textAlign: "right" }}>
-                        {item.contact || "Not provided"}
-                      </strong>
-                    </div>
-                  </>
-                )}
-
-                {(isAdminOrGuard || isOwner) && item.claimed_by_name && (
-                  <div
-                    style={{
-                      marginTop: 6,
-                      padding: "10px 12px",
-                      borderRadius: 10,
-                      background: "#ecfdf5",
-                      border: "1px solid #a7f3d0",
-                      fontSize: "0.8rem",
-                      color: "#065f46",
-                    }}
-                  >
-                    <strong>Claimed By:</strong> {item.claimed_by_name} ({item.claimed_by || "N/A"})
-                  </div>
-                )}
-
-                {(isAdminOrGuard || isOwner) && item.hidden_detail && (
-                  <div
-                    style={{
-                      marginTop: 6,
-                      padding: "10px 12px",
-                      borderRadius: 10,
-                      background: "#fefce8",
-                      border: "1px solid #fde68a",
-                      fontSize: "0.8rem",
-                    }}
-                  >
-                    <strong style={{ display: "block", color: "#92400e", fontSize: "0.7rem", textTransform: "uppercase" }}>
-                      Private Verification Detail
-                    </strong>
-                    <span style={{ color: "#78350f" }}>{item.hidden_detail}</span>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
+            ))}
+          </dl>
         </div>
 
-        {/* Bottom Action Bar */}
-        <div
-          style={{
-            padding: "12px 18px",
-            borderTop: "1px solid #f1f5f9",
-            background: "#ffffff",
-            display: "flex",
-            gap: 10,
-          }}
-        >
+        {/* Actions */}
+        <div className="details-actions">
           {role === "student" && (
             <>
               {item.status === "lost" && !isOwner && onFoundThisClick && (
@@ -405,10 +150,9 @@ export default function ItemOverviewModal({
                     onFoundThisClick(item);
                     onClose();
                   }}
-                  className="btn-primary"
-                  style={{ flex: 1, background: "#0f766e", borderRadius: 10, padding: "10px 14px" }}
+                  className="flat-btn primary"
                 >
-                  <i className="fas fa-hand-holding-heart mr-1"></i> I Found This
+                  I found this
                 </button>
               )}
               {item.status !== "lost" && item.status !== "claimed" && !isOwner && onClaimClick && (
@@ -418,59 +162,37 @@ export default function ItemOverviewModal({
                     onClaimClick(item);
                     onClose();
                   }}
-                  className="btn-primary"
-                  style={{ flex: 1, background: "#0f766e", borderRadius: 10, padding: "10px 14px" }}
+                  className="flat-btn primary"
                 >
-                  <i className="fas fa-shield-check mr-1"></i> Verify &amp; Claim Item
+                  Claim this item
                 </button>
               )}
               {isOwner && item.status !== "claimed" && onRemoveReport && (
                 <button
                   type="button"
+                  className="flat-btn danger"
                   onClick={() => onRemoveReport(item.filename)}
-                  style={{
-                    flex: 1,
-                    background: "#ffffff",
-                    color: "#dc2626",
-                    border: "1px solid #fecaca",
-                    borderRadius: 10,
-                    padding: "10px 14px",
-                    fontWeight: 600,
-                    fontSize: "0.85rem",
-                    cursor: "pointer",
-                  }}
                 >
-                  <i className="fas fa-trash-can mr-1"></i> Remove Report
+                  Remove report
                 </button>
               )}
               {item.status !== "disputed" && (item.status === "claimed" || item.status === "held" || !item.status) && onRaiseDispute && (
                 <button
                   type="button"
+                  className="flat-btn danger"
                   onClick={() => {
                     onRaiseDispute(item);
                     onClose();
                   }}
-                  style={{
-                    flex: 1,
-                    background: "#ffffff",
-                    color: "#dc2626",
-                    border: "1px solid #fecaca",
-                    borderRadius: 10,
-                    padding: "10px 14px",
-                    fontWeight: 600,
-                    fontSize: "0.85rem",
-                    cursor: "pointer",
-                  }}
                 >
-                  <i className="fas fa-triangle-exclamation mr-1"></i> Raise Dispute
+                  Raise dispute
                 </button>
               )}
               {item.status === "disputed" && (
                 <button
                   type="button"
                   onClick={onClose}
-                  className="btn-secondary"
-                  style={{ flex: 1, borderRadius: 10, padding: "10px 14px" }}
+                  className="flat-btn"
                 >
                   Close
                 </button>
@@ -487,18 +209,15 @@ export default function ItemOverviewModal({
                     onGuardHandover(item);
                     onClose();
                   }}
-                  className="btn-primary"
-                  style={{ flex: 1, background: "#0f766e", borderRadius: 10, padding: "10px 14px" }}
+                  className="flat-btn primary"
                 >
-                  <i className={`fas ${item.status === "disputed" ? "fa-gavel" : "fa-hand-holding-hand"} mr-1`}></i>
-                  {item.status === "disputed" ? "Resolve Dispute" : "Process Claim Handover"}
+                  {item.status === "disputed" ? "Resolve dispute" : "Process claim"}
                 </button>
               ) : (
                 <button
                   type="button"
                   onClick={onClose}
-                  className="btn-secondary"
-                  style={{ flex: 1, borderRadius: 10, padding: "10px 14px" }}
+                  className="flat-btn"
                 >
                   Close
                 </button>
@@ -511,67 +230,37 @@ export default function ItemOverviewModal({
               {item.status !== "claimed" && onAdminMarkClaimed && (
                 <button
                   type="button"
+                  className="flat-btn"
                   onClick={() => {
                     onAdminMarkClaimed(item);
                     onClose();
                   }}
-                  style={{
-                    flex: 1,
-                    background: "#ffffff",
-                    color: "#0f172a",
-                    border: "1px solid #e2e8f0",
-                    borderRadius: 10,
-                    padding: "10px 12px",
-                    fontWeight: 600,
-                    fontSize: "0.82rem",
-                    cursor: "pointer",
-                  }}
                 >
-                  <i className="fas fa-check-circle mr-1" style={{ color: "#0f766e" }}></i> Mark Claimed
+                  Mark claimed
                 </button>
               )}
               {(item.status === "held" || !item.status) && onAdminFlagDisputed && (
                 <button
                   type="button"
+                  className="flat-btn"
                   onClick={() => {
                     onAdminFlagDisputed(item);
                     onClose();
                   }}
-                  style={{
-                    flex: 1,
-                    background: "#ffffff",
-                    color: "#d97706",
-                    border: "1px solid #fde68a",
-                    borderRadius: 10,
-                    padding: "10px 12px",
-                    fontWeight: 600,
-                    fontSize: "0.82rem",
-                    cursor: "pointer",
-                  }}
                 >
-                  <i className="fas fa-flag mr-1"></i> Disputed
+                  Flag dispute
                 </button>
               )}
               {onAdminDelete && (
                 <button
                   type="button"
+                  className="flat-btn danger"
                   onClick={() => {
                     onAdminDelete(item);
                     onClose();
                   }}
-                  style={{
-                    flex: 1,
-                    background: "#ffffff",
-                    color: "#dc2626",
-                    border: "1px solid #fecaca",
-                    borderRadius: 10,
-                    padding: "10px 12px",
-                    fontWeight: 600,
-                    fontSize: "0.82rem",
-                    cursor: "pointer",
-                  }}
                 >
-                  <i className="fas fa-trash-can mr-1"></i> Delete Item
+                  Delete
                 </button>
               )}
             </>

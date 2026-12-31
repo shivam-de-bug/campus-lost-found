@@ -409,14 +409,14 @@ export default function Admin() {
         )}
 
         {/* Content */}
-        <div style={{ flex: 1, padding: "var(--space-6) var(--space-4)", overflowY: "auto", maxWidth: 1200, margin: "0 auto", width: "100%" }}>
+        <div className="admin-content">
 
           {/* === DASHBOARD === */}
           {activeSection === "dashboard" && (
             <div className="space-y-6 animate-slide-up">
               <div className="flex justify-between items-center flex-wrap gap-3">
                 <div>
-                  <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.6rem", margin: 0 }}>Dashboard</h2>
+                  <h2 className="page-title">Dashboard</h2>
                   <p style={{ color: "var(--text-muted)", fontSize: "0.84rem", margin: "4px 0 0" }}>
                     Overview of lost &amp; found activity across campus
                   </p>
@@ -637,8 +637,7 @@ export default function Admin() {
           {activeSection === "items" && (
             <div className="space-y-6 animate-slide-up">
               <div>
-                <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.6rem", margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
-                  <i className="fas fa-cube" style={{ color: "#0f766e" }}></i>
+                <h2 className="page-title">
                   Inventory Management
                 </h2>
                 <p style={{ color: "var(--text-muted)", fontSize: "0.84rem", margin: "4px 0 0" }}>
@@ -855,8 +854,7 @@ export default function Admin() {
           {activeSection === "disputes" && (
             <div className="space-y-6 animate-slide-up">
               <div>
-                <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.6rem", margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
-                  <i className="fas fa-gavel" style={{ color: "#0f766e" }}></i>
+                <h2 className="page-title">
                   Disputes &amp; Claim Verifications
                 </h2>
                 <p style={{ color: "var(--text-muted)", fontSize: "0.84rem", margin: "4px 0 0" }}>
@@ -1043,8 +1041,7 @@ export default function Admin() {
             <div className="space-y-6 animate-slide-up">
               <div className="flex justify-between items-center flex-wrap gap-3">
                 <div>
-                  <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.6rem", margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
-                    <i className="fas fa-chart-line" style={{ color: "#0f766e" }}></i>
+                  <h2 className="page-title">
                     Trends &amp; Analytics
                   </h2>
                   <p style={{ color: "var(--text-muted)", fontSize: "0.84rem", margin: "4px 0 0" }}>
@@ -1244,8 +1241,7 @@ export default function Admin() {
           {activeSection === "reports" && (
             <div className="space-y-6 animate-slide-up">
               <div>
-                <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.6rem", margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
-                  <i className="fas fa-file-invoice" style={{ color: "#0f766e" }}></i>
+                <h2 className="page-title">
                   Reports
                 </h2>
                 <p style={{ color: "var(--text-muted)", fontSize: "0.84rem", margin: "4px 0 0" }}>

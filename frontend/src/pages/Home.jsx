@@ -8,7 +8,7 @@ import Header from "../components/Header";
 import SearchBar from "../components/SearchBar";
 import ReportForm from "../components/ReportForm";
 import ItemCard from "../components/ItemCard";
-import { SkeletonItemGrid } from "../components/Skeleton";
+import PhotoTile, { PhotoGridSkeleton } from "../components/PhotoTile";
 import RegistryPanel from "../components/RegistryPanel";
 import ClaimVerifyModal from "../components/ClaimVerifyModal";
 import ItemOverviewModal from "../components/ItemOverviewModal";
@@ -351,9 +351,13 @@ export default function Home() {
   const activeListSource = listMode === "found" ? foundOnlyItems : lostOnlyItems;
 
   const uniqueLocations = useMemo(() => {
-    const set = new Set();
-    foundItems.forEach((i) => i.location && set.add(i.location.trim()));
-    return Array.from(set);
+    // Keyed case-insensitively so "Hotel" and "hotel" are one option (the filter ignores case too).
+    const byKey = new Map();
+    foundItems.forEach((i) => {
+      const loc = (i.location || "").trim();
+      if (loc && !byKey.has(loc.toLowerCase())) byKey.set(loc.toLowerCase(), loc);
+    });
+    return Array.from(byKey.values());
   }, [foundItems]);
 
   const isOwnReport = (item) => currentEmail && (item.reported_by || "").trim().toLowerCase() === currentEmail;
@@ -387,79 +391,41 @@ export default function Home() {
     alertFilter === "matches" ? matchNotifs : alertFilter === "updates" ? updateNotifs : notifications;
 
   return (
-    <div className={`page animate-fade-in ${sidebarCollapsed ? "sidebar-collapsed" : ""} ${mobileBarsHidden ? "mobile-bars-hidden" : ""}`}>
+    <div className={`page animate-fade-in ${activeTab === "home" || activeTab === "found" ? "page-browse" : ""} ${sidebarCollapsed ? "sidebar-collapsed" : ""} ${mobileBarsHidden ? "mobile-bars-hidden" : ""}`}>
       <Header />
 
       <main className="page-content">
-        {/* === HOME / BROWSE ITEMS (Matches 3-Column Reference) === */}
+        {/* === BROWSE === */}
         {(activeTab === "home" || activeTab === "found") && (
-          <div className="workspace-with-rail animate-slide-up">
-            {/* Main Column */}
-            <div className="space-y-5">
-              {/* Mobile-Only Campus Hero Banner */}
-              <div className="mobile-hero-banner">
-                <h1 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.65rem", fontWeight: 800, margin: "0 0 14px", color: "#1f2937", lineHeight: 1.15 }}>
-                  Find and Recover Your Belongings
-                </h1>
-                <div className="grid gap-2" style={{ gridTemplateColumns: "1fr 1fr" }}>
-                  <button
-                    onClick={() => { setReportMode("lost"); setActiveTab("report"); }}
-                    className="btn-primary"
-                    style={{ padding: "10px 8px", fontSize: "0.78rem" }}
-                  >
-                    <i className="fas fa-flag mr-1"></i> Report Lost Item
-                  </button>
-                  <button
-                    onClick={() => { setReportMode("found"); setActiveTab("report"); }}
-                    className="btn-secondary"
-                    style={{ padding: "10px 8px", fontSize: "0.78rem" }}
-                  >
-                    <i className="fas fa-box-open mr-1"></i> Report Found Item
-                  </button>
-                </div>
-              </div>
-
-              {/* Desktop-Only Header */}
-              <div className="desktop-hero-only" style={{ paddingTop: 6, marginBottom: 18 }}>
-                <h1 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "clamp(1.55rem, 3vw, 1.95rem)", fontWeight: 800, margin: 0, lineHeight: 1.2 }}>
-                  Find and Recover Your Belongings
-                </h1>
-                <p style={{ margin: "6px 0 0", fontSize: "0.88rem", color: "var(--text-muted)", lineHeight: 1.45 }}>
-                  Browse items held at campus security or help return lost belongings to their owners.
-                </p>
-              </div>
-
-              <div className="mobile-sheet-body space-y-4">
-              {/* Segmented Tabs: Found Items | Lost Reports */}
-              <div className="underline-tabs">
-                <button
-                  type="button"
-                  onClick={() => setListMode("found")}
-                  className={`underline-tab ${listMode === "found" ? "active" : ""}`}
-                >
-                  <i className="fas fa-cube"></i>
-                  <span>Found Items</span>
-                  <span className="tab-count">{foundOnlyItems.length}</span>
+          <div>
+            <header className="browse-head">
+              <h1 className="page-title">{listMode === "found" ? "Found on campus" : "Reported lost"}</h1>
+              <div className="browse-actions">
+                <button type="button" className="flat-btn" onClick={() => { setReportMode("found"); setActiveTab("report"); }}>
+                  I found something
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setListMode("lost")}
-                  className={`underline-tab ${listMode === "lost" ? "active" : ""}`}
-                >
-                  <i className="fas fa-flag"></i>
-                  <span>Lost Reports</span>
-                  <span className="tab-count">{lostOnlyItems.length}</span>
+                <button type="button" className="flat-btn primary" onClick={() => { setReportMode("lost"); setActiveTab("report"); }}>
+                  I lost something
                 </button>
               </div>
+            </header>
 
-              {/* Filter Toolbar */}
-              <div className="flex flex-wrap items-center gap-2">
+            <div className="browse-bar">
+              <div className="browse-tabs">
+                <button type="button" aria-pressed={listMode === "found"} onClick={() => setListMode("found")} className={`browse-tab ${listMode === "found" ? "active" : ""}`}>
+                  Found<span className="count">{foundOnlyItems.length}</span>
+                </button>
+                <button type="button" aria-pressed={listMode === "lost"} onClick={() => setListMode("lost")} className={`browse-tab ${listMode === "lost" ? "active" : ""}`}>
+                  Lost<span className="count">{lostOnlyItems.length}</span>
+                </button>
+              </div>
+              <div className="browse-filters">
                 <input
                   type="text"
-                  placeholder="Search by keywords..."
+                  aria-label="Search items"
+                  placeholder="Search items"
                   value={feedFilter}
                   onChange={(e) => setFeedFilter(e.target.value)}
-                  style={{ flex: "1 1 180px", minWidth: 0, padding: "7px 12px", fontSize: "0.8rem" }}
                 />
                 <button
                   type="button"
@@ -468,213 +434,82 @@ export default function Home() {
                   aria-label="Open filters"
                 >
                   <SlidersIcon size={17} />
-                  {activeFilterCount > 0 && (
-                    <span className="mobile-filter-badge">{activeFilterCount}</span>
-                  )}
+                  {activeFilterCount > 0 && <span className="mobile-filter-badge">{activeFilterCount}</span>}
                 </button>
-                <div className="desktop-filters-only flex flex-wrap items-center gap-2">
+                <div className="desktop-filters-only flex items-center">
                   <CustomSelect
                     value={locationFilter}
                     onChange={setLocationFilter}
-                    minWidth={140}
+                    minWidth={0}
                     options={[
-                      { value: "", label: "All Locations" },
-                      ...uniqueLocations.map((loc) => ({ value: loc, label: loc })),
+                      { value: "", label: "Any location" },
+                      ...uniqueLocations.map((loc) => ({ value: loc, label: formatLocation(loc) })),
                     ]}
                   />
                   <CustomSelect
                     value={feedCategory}
                     onChange={setFeedCategory}
-                    minWidth={146}
+                    minWidth={0}
                     options={["All", "Electronics", "Bottles", "ID Cards", "Bags", "Books", "Accessories", "Others"].map((c) => ({
                       value: c,
-                      label: c === "All" ? "All Categories" : c,
+                      label: c === "All" ? "Any category" : c,
                     }))}
                   />
                   <CustomSelect
                     value={sortOrder}
                     onChange={setSortOrder}
-                    minWidth={132}
+                    minWidth={0}
                     options={[
-                      { value: "newest", label: "Newest First" },
-                      { value: "oldest", label: "Oldest First" },
+                      { value: "newest", label: "Newest" },
+                      { value: "oldest", label: "Oldest" },
                     ]}
                   />
                 </div>
               </div>
-
-              {/* Card Grid */}
-              <div>
-                {loading ? (
-                  <SkeletonItemGrid count={6} />
-                ) : visibleFoundItems.length === 0 ? (
-                  <div className="card" style={{ padding: "var(--space-8)", textAlign: "center" }}>
-                    <p style={{ margin: "0 0 12px", fontWeight: 600, color: "var(--text-secondary)" }}>
-                      No {listMode === "found" ? "found items" : "lost reports"} match your current filters.
-                    </p>
-                    <div className="flex gap-2 justify-center flex-wrap">
-                      {(feedFilter || feedCategory !== "All" || locationFilter) && (
-                        <button
-                          type="button"
-                          className="btn-secondary"
-                          style={{ padding: "8px 14px", fontSize: "0.8rem" }}
-                          onClick={() => { setFeedFilter(""); setFeedCategory("All"); setLocationFilter(""); }}
-                        >
-                          Clear filters
-                        </button>
-                      )}
-                      <button
-                        type="button"
-                        className="btn-primary"
-                        style={{ padding: "8px 14px", fontSize: "0.8rem" }}
-                        onClick={() => { setReportMode(listMode === "found" ? "found" : "lost"); setActiveTab("report"); }}
-                      >
-                        {listMode === "found" ? "Report a found item" : "Report a lost item"}
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(215px, 1fr))" }}>
-                    {visibleFoundItems.map((item, idx) => (
-                      <div key={idx} onClick={() => setDetailItem(item)} style={{ cursor: "pointer" }}>
-                        <ItemCard
-                          item={item}
-                          blurPreview={listMode === "found"}
-                          onClaimClick={
-                            item.status !== "lost" && item.status !== "claimed" && (item.reported_by || "").trim().toLowerCase() !== currentEmail
-                              ? () => setVerifyItem(item)
-                              : undefined
-                          }
-                          onFoundThisClick={
-                            item.status === "lost" && (item.reported_by || "").trim().toLowerCase() !== currentEmail
-                              ? () => {
-                                  setFoundTipTarget(item);
-                                  setTipHandoffType("guard_desk");
-                                  setTipNote("");
-                                  setTipFile(null);
-                                }
-                              : undefined
-                          }
-                        />
-                      </div>
-                    ))}
-                  </div>
-                )}
-                <div className="card mt-3" style={{ padding: "10px 16px", fontSize: "0.75rem", color: "var(--text-muted)", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                  <span>Showing {visibleFoundItems.length} of {activeListSource.length} items</span>
-                  <button onClick={() => setActiveTab("lost")} style={{ background: "none", border: "none", color: "var(--primary)", fontWeight: 600, cursor: "pointer", fontSize: "0.75rem" }}>
-                    Try AI Visual Search →
-                  </button>
-                </div>
-              </div>
-              </div>
             </div>
 
-            {/* Right Rail (hidden on mobile) */}
-            <div className="space-y-4 mobile-hide-rail">
-              {/* Top-Right Blended Campus Header Visual */}
-              <div className="desktop-only-block desktop-campus-blend" aria-hidden="true" />
-
-              {/* Compact Report Actions above My Alerts */}
-              <div className="grid gap-2" style={{ gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)" }}>
-                <button
-                  onClick={() => { setReportMode("lost"); setActiveTab("report"); }}
-                  className="btn-primary"
-                  style={{ padding: "9px 8px", fontSize: "0.75rem", background: "#0f766e", whiteSpace: "nowrap" }}
-                >
-                  <i className="fas fa-flag mr-1"></i> Report Lost
-                </button>
-                <button
-                  onClick={() => { setReportMode("found"); setActiveTab("report"); }}
-                  className="btn-secondary"
-                  style={{ padding: "9px 8px", fontSize: "0.75rem", whiteSpace: "nowrap" }}
-                >
-                  <i className="fas fa-box-open mr-1"></i> Report Found
-                </button>
-              </div>
-
-              {/* My Alerts */}
-              <div className="card" style={{ padding: "var(--space-4)" }}>
-                <div className="flex justify-between items-center mb-3">
-                  <h3 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 700 }}>
-                    <i className="fas fa-bell mr-2" style={{ color: "var(--primary)" }}></i>My Alerts
-                  </h3>
-                  <button onClick={() => setActiveTab("alerts")} style={{ background: "none", border: "none", color: "var(--primary)", fontSize: "0.75rem", fontWeight: 600, cursor: "pointer" }}>
-                    View All &gt;
-                  </button>
-                </div>
-                {notifications.length === 0 ? (
-                  <div>
-                    <p style={{ fontSize: "0.78rem", color: "var(--text-muted)", margin: "0 0 8px" }}>No alerts yet. Alerts appear when a matching item is found.</p>
-                    <button
-                      type="button"
-                      onClick={() => { setReportMode("lost"); setActiveTab("report"); }}
-                      className="btn-secondary"
-                      style={{ padding: "5px 10px", fontSize: "0.72rem" }}
-                    >
-                      Report a lost item
+            {loading ? (
+              <PhotoGridSkeleton count={8} />
+            ) : visibleFoundItems.length === 0 ? (
+              <div className="browse-empty">
+                <p>
+                  {activeListSource.length === 0
+                    ? (listMode === "found" ? "No found items yet." : "No lost reports yet.")
+                    : "Nothing matches your search or filters."}
+                </p>
+                <div>
+                  {(feedFilter || feedCategory !== "All" || locationFilter) && (
+                    <button type="button" className="flat-btn" onClick={() => { setFeedFilter(""); setFeedCategory("All"); setLocationFilter(""); }}>
+                      Clear filters
                     </button>
-                  </div>
-                ) : (
-                  <div className="space-y-2">
-                    {notifications.slice(0, 3).map((n) => (
-                      <div key={n.id} style={{ padding: 10, borderRadius: 10, background: n.is_read ? "#f8fafc" : "#f0fdfa", border: "1px solid var(--border)" }}>
-                        <p style={{ margin: 0, fontSize: "0.78rem", fontWeight: 700 }}>{n.title}</p>
-                        <p style={{ margin: "2px 0 0", fontSize: "0.72rem", color: "var(--text-muted)" }} className="line-clamp-2">{n.message}</p>
-                        {n.found_filename && (
-                          <button
-                            onClick={() => {
-                              const matched = foundItems.find((i) => i.filename === n.found_filename) || { filename: n.found_filename, description: n.title };
-                              setVerifyItem(matched);
-                            }}
-                            className="btn-primary"
-                            style={{ marginTop: 6, padding: "4px 10px", fontSize: "0.7rem" }}
-                          >
-                            <i className="fas fa-hand-pointer mr-1"></i> This is mine
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Quick Actions */}
-              <div className="card" style={{ padding: "var(--space-4)" }}>
-                <h3 style={{ margin: "0 0 12px", fontSize: "0.95rem", fontWeight: 700 }}>
-                  <i className="fas fa-bolt mr-2" style={{ color: "var(--primary)" }}></i>Quick Actions
-                </h3>
-                <div className="grid gap-2" style={{ gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)" }}>
-                  <button
-                    onClick={() => setActiveTab("registry")}
-                    className="quick-action-btn"
-                  >
-                    <i className="fas fa-qrcode"></i>
-                    <span className="qa-title">Register Belonging</span>
-                    <span className="qa-sub">Get a QR sticker</span>
-                  </button>
-                  <button
-                    onClick={() => setActiveTab("chat")}
-                    className="quick-action-btn"
-                  >
-                    <i className="fas fa-users"></i>
-                    <span className="qa-title">Contact Security</span>
-                    <span className="qa-sub">Chat with Desk</span>
+                  )}
+                  <button type="button" className="flat-btn primary" onClick={() => { setReportMode("lost"); setActiveTab("report"); }}>
+                    Report a lost item
                   </button>
                 </div>
               </div>
+            ) : (
+              <>
+                {listMode === "found" && (
+                  <p className="browse-note">Photos stay blurred to protect owners. Open an item to claim it.</p>
+                )}
+                <div className="photo-grid">
+                  {visibleFoundItems.map((item, idx) => (
+                    <PhotoTile
+                      key={item.filename || idx}
+                      item={item}
+                      blurred={listMode === "found"}
+                      isOwn={Boolean(isOwnReport(item))}
+                      onOpen={setDetailItem}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
 
-              {/* Campus Guidelines */}
-              <div className="card" style={{ padding: "var(--space-4)" }}>
-                <h3 style={{ margin: "0 0 10px", fontSize: "0.95rem", fontWeight: 700 }}>
-                  <i className="fas fa-book-open mr-2" style={{ color: "var(--primary)" }}></i>Campus Guidelines
-                </h3>
-                <ul style={{ margin: 0, paddingLeft: 18, fontSize: "0.76rem", color: "var(--text-secondary)", lineHeight: 1.6 }}>
-                  <li>Do not upload items that are not found on campus.</li>
-                  <li>Provide accurate and honest descriptions.</li>
-                  <li>Claim items only if you can verify ownership.</li>
-                </ul>
-              </div>
+            <div className="browse-foot">
+              <span>{visibleFoundItems.length} of {activeListSource.length} items</span>
+              <button type="button" className="text-btn" onClick={() => setActiveTab("lost")}>Search with a photo</button>
             </div>
           </div>
         )}
@@ -760,8 +595,7 @@ export default function Home() {
         {activeTab === "alerts" && (
           <div className="animate-slide-up space-y-5">
             <div>
-              <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.6rem", margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
-                <i className="fas fa-bell" style={{ color: "var(--primary)" }}></i>
+              <h2 className="page-title">
                 Alerts
               </h2>
               <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", marginTop: 4 }}>
@@ -931,8 +765,7 @@ export default function Home() {
             {/* Mobile Header + Pill Filters */}
             <div className="mobile-only-block space-y-3">
               <div>
-                <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.55rem", margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
-                  <i className="fas fa-clipboard-list" style={{ color: "var(--primary)" }}></i>
+                <h2 className="page-title">
                   My Reports
                 </h2>
                 <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", marginTop: 4 }}>
@@ -1062,10 +895,7 @@ export default function Home() {
 
             {/* Desktop Card Grid */}
             <div className="desktop-only-block space-y-4">
-              <div className="section-header">
-                <i className="fas fa-clipboard-list"></i>
-                <h3>My Reports Registry</h3>
-              </div>
+              <h2 className="page-title">My Reports</h2>
               {visibleMyReports.length === 0 ? (
                 <div className="card empty-state">
                   <div className="empty-state-icon"><i className="fas fa-file-circle-exclamation"></i></div>
@@ -1381,7 +1211,7 @@ export default function Home() {
                       onClick={() => setLocationFilter(loc)}
                       className={`filter-chip ${locationFilter === loc ? "active" : ""}`}
                     >
-                      {loc}
+                      {formatLocation(loc)}
                     </button>
                   ))}
                 </div>

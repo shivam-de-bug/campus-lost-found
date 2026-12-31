@@ -1,3 +1,5 @@
+import { createPortal } from "react-dom";
+
 export default function ConfirmModal({
   title,
   message,
@@ -6,8 +8,8 @@ export default function ConfirmModal({
   onConfirm,
   onCancel,
 }) {
-  return (
-    <div className="modal-overlay" style={{ zIndex: 200 }} onClick={onCancel}>
+  return createPortal(
+    <div className="modal-overlay" style={{ zIndex: 1250 }} onClick={onCancel}>
       <div className="modal-card" style={{ maxWidth: 420 }} onClick={(e) => e.stopPropagation()} role="alertdialog" aria-modal="true">
         <div className="modal-header">
           <div>
@@ -35,6 +37,7 @@ export default function ConfirmModal({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

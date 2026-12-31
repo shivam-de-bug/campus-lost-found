@@ -93,8 +93,7 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
       {!hideHeader ? (
         <div className="flex justify-between items-center flex-wrap gap-3 mb-5">
           <div>
-            <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.6rem", margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
-              <i className={`fas ${reportType === "lost" ? "fa-flag" : "fa-box-open"}`} style={{ color: "var(--primary)" }}></i>
+            <h2 className="page-title">
               {reportType === "lost" ? "Report Lost Item" : "Report Found Item"}
             </h2>
             <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", marginTop: 4 }}>
@@ -307,6 +306,10 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
                 )}
               </div>
             </div>
+
+            <p style={{ margin: 0, fontSize: "0.8rem", color: "var(--text-secondary)" }}>
+              Only report items lost or found on campus, and describe them accurately.
+            </p>
 
             <label className="flex items-start gap-2" style={{ fontSize: "0.74rem", color: "var(--text-muted)", cursor: "pointer" }}>
               <input

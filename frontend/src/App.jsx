@@ -11,6 +11,8 @@ import Profile from "./pages/Profile";
 import Notifications from "./pages/Notifications";
 import ProtectedRoute from "./components/ProtectedRoute";
 import "./App.css";
+import "./styles/shell.css";
+import "./styles/browse.css";
 
 function App() {
   return (

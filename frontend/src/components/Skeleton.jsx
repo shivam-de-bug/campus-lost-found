@@ -32,34 +32,3 @@ export function SkeletonGrid({ count = 4 }) {
     </div>
   );
 }
-
-// Mirrors ItemCard: 145px image area, title, two info rows and the claim button.
-export function SkeletonItemCard({ showAction = true }) {
-  return (
-    <div className="card" style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", height: "100%", pointerEvents: "none" }}>
-      <div>
-        <div className="skeleton" style={{ height: 145, borderRadius: 0 }}></div>
-        <div style={{ padding: "12px 14px" }}>
-          <div className="skeleton skeleton-text" style={{ width: "70%", height: 13, marginBottom: 10 }}></div>
-          <div className="skeleton skeleton-text-sm" style={{ width: "80%", height: 10, marginBottom: 8 }}></div>
-          <div className="skeleton skeleton-text-sm" style={{ width: "60%", height: 10 }}></div>
-        </div>
-      </div>
-      {showAction && (
-        <div style={{ padding: "0 14px 12px" }}>
-          <div className="skeleton" style={{ height: 34, borderRadius: "var(--radius-md)" }}></div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-export function SkeletonItemGrid({ count = 6 }) {
-  return (
-    <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(215px, 1fr))" }}>
-      {Array.from({ length: count }).map((_, i) => (
-        <SkeletonItemCard key={i} />
-      ))}
-    </div>
-  );
-}

@@ -252,8 +252,7 @@ export default function CampusChat({ portalRole = "" }) {
   return (
     <div className="animate-slide-up max-w-4xl mx-auto">
       <div className="mb-4 desktop-only-block">
-        <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.6rem", margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
-          <i className="fas fa-comments" style={{ color: "#008069" }}></i>
+        <h2 className="page-title">
           Chat &amp; Support
         </h2>
         <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", marginTop: 4 }}>

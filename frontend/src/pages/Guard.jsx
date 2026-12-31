@@ -11,7 +11,7 @@ import ImageLightbox from "../components/ImageLightbox";
 import CampusChat from "../components/CampusChat";
 import ItemOverviewModal from "../components/ItemOverviewModal";
 import { useLanguage, LanguageToggle } from "../components/LanguageContext";
-import { BoxIcon, PlusCircleIcon, ClipboardCheckIcon, ChatIcon, ShieldCheckIcon, GavelIcon } from "../components/Icons";
+import { BoxIcon, PlusCircleIcon, ClipboardCheckIcon, ChatIcon, GavelIcon } from "../components/Icons";
 
 export default function Guard() {
   const navigate = useNavigate();
@@ -194,10 +194,7 @@ export default function Guard() {
         {activeTab === "inventory" && (
           <div className="flex justify-between items-start flex-wrap gap-4 mb-6 animate-slide-up">
             <div>
-              <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "clamp(1.3rem, 4vw, 1.8rem)", margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
-                <span style={{ width: 38, height: 38, borderRadius: 10, background: "#f0fdfa", color: "#0f766e", display: "inline-flex", alignItems: "center", justifyContent: "center", border: "1px solid #ccfbf1" }}>
-                  <ShieldCheckIcon size={20} />
-                </span>
+              <h2 className="page-title">
                 {t("guardTitle")}
               </h2>
               <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", marginTop: 6 }}>
@@ -320,10 +317,7 @@ export default function Guard() {
         {activeTab === "intake" && (
           <div className="space-y-4 animate-slide-up">
             <div>
-              <h3 style={{ margin: 0, fontSize: "1.25rem", fontWeight: 700, display: "flex", alignItems: "center", gap: 8 }}>
-                <i className="fas fa-plus-circle" style={{ color: "#0f766e" }}></i>
-                Report Item Intake
-              </h3>
+              <h2 className="page-title">Report Item Intake</h2>
               <p style={{ margin: "4px 0 0", fontSize: "0.84rem", color: "var(--text-muted)" }}>
                 Register a newly found or lost item at the gate.
               </p>
@@ -340,13 +334,9 @@ export default function Guard() {
         {/* Handover Logs Tab */}
         {activeTab === "logs" && (
           <div className="space-y-4 animate-slide-up">
-            <div className="card" style={{ padding: "var(--space-5)" }}>
-              <div className="flex justify-between items-center flex-wrap gap-3 mb-4">
+            <div className="flex justify-between items-center flex-wrap gap-3">
                 <div>
-                  <div className="section-header" style={{ margin: 0 }}>
-                    <i className="fas fa-history" style={{ color: "#0f766e" }}></i>
-                    <h3 style={{ margin: 0 }}>Verified Claim Logs</h3>
-                  </div>
+                  <h2 className="page-title">Verified Claim Logs</h2>
                   <p style={{ margin: "4px 0 0", fontSize: "0.82rem", color: "var(--text-muted)" }}>
                     Record of items that were successfully handed over to their owners.
                   </p>
@@ -361,7 +351,8 @@ export default function Guard() {
                   <option value="90">Last 90 Days</option>
                   <option value="all">All Time</option>
                 </select>
-              </div>
+            </div>
+            <div className="card" style={{ padding: "var(--space-5)" }}>
               <div className="flex flex-wrap gap-3">
                 <div className="input-icon-wrapper" style={{ flex: "1 1 220px" }}>
                   <span className="input-icon"><i className="fas fa-search"></i></span>
@@ -441,8 +432,7 @@ export default function Guard() {
         {activeTab === "disputes" && (
           <div className="space-y-6 animate-slide-up">
             <div>
-              <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.6rem", margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
-                <GavelIcon size={22} />
+              <h2 className="page-title">
                 {t("claimsDisputesTitle")}
               </h2>
               <p style={{ color: "var(--text-muted)", fontSize: "0.84rem", margin: "4px 0 0" }}>

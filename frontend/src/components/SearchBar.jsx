@@ -48,8 +48,7 @@ export default function SearchBar({ onImageSearch, onTextSearch, onHybridSearch,
   return (
     <div className="animate-slide-up">
       <div className="mb-5">
-        <h2 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.6rem", margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
-          <i className="fas fa-wand-magic-sparkles" style={{ color: "var(--primary)" }}></i>
+        <h2 className="page-title">
           AI Search
         </h2>
         <p style={{ color: "var(--text-muted)", fontSize: "0.85rem", marginTop: 4 }}>
