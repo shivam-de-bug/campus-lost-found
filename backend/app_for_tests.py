@@ -4,6 +4,7 @@ import glob
 import os
 import shutil
 import sys
+import threading
 import types
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -11,6 +12,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 class StubMatcher:
     def __init__(self):
+        self.lock = threading.RLock()
         self.metadata = []
         self.index = types.SimpleNamespace(ntotal=0)
 
@@ -48,6 +50,7 @@ def load_app(root):
     import main as app_main
 
     assert app_main.BASE_DIR == str(backend)
+    app_main.notifier.run_later = lambda job, *args: job(*args)
     return app_main
 
 

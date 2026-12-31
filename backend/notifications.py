@@ -4,6 +4,7 @@ import json
 import time
 import asyncio
 import smtplib
+from concurrent.futures import ThreadPoolExecutor
 from email.message import EmailMessage
 import httpx
 
@@ -22,7 +23,9 @@ class NotificationService:
         self.smtp_port = int(os.environ.get("SMTP_PORT", "587"))
         self.smtp_user = os.environ.get("SMTP_USER", "").strip()
         self.smtp_pass = os.environ.get("SMTP_PASS", "").strip()
-        self.tg_token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+        self.telegram = None  # the bot sets itself here
+        # Email and Telegram can take many seconds, so nobody waits for them
+        self.run_later = ThreadPoolExecutor(4, thread_name_prefix="notify").submit
         self._subscribers: dict[str, list[tuple[asyncio.AbstractEventLoop, asyncio.Queue]]] = {}
 
     def subscribe(self, user_email: str, loop: asyncio.AbstractEventLoop) -> asyncio.Queue:
@@ -87,20 +90,9 @@ class NotificationService:
         return False
 
     def send_telegram(self, chat_id: str, text: str) -> bool:
-        if not self.tg_token or not chat_id:
+        if not self.telegram or not chat_id:
             return False
-        try:
-            url = f"https://api.telegram.org/bot{self.tg_token}/sendMessage"
-            transport = httpx.HTTPTransport(local_address="0.0.0.0", retries=1)
-            with httpx.Client(timeout=20.0, transport=transport) as client:
-                resp = client.post(url, json={"chat_id": str(chat_id), "text": text, "parse_mode": "HTML"})
-                if resp.status_code != 200:
-                    print(f"TG_SEND_ERR: {resp.status_code} {resp.text[:200]}")
-                    return False
-                return True
-        except Exception as e:
-            print(f"TG_WARN: {e}")
-            return False
+        return self.telegram._tg_api("sendMessage", {"chat_id": str(chat_id), "text": text, "parse_mode": "HTML"})
 
     def notify_user(self, user_email: str, title: str, message: str, found_filename=None, lost_filename=None, match_score=None):
         """Sends in-app notification and dispatches Email / Telegram if configured."""
@@ -126,7 +118,15 @@ class NotificationService:
                 "is_read": 0,
                 "created_at": int(time.time()),
             })
-            self.send_email(user_email, f"[404 Found] {title}", message)
+        self.run_later(self._deliver, user_email, title, message, found_filename, lost_filename, match_score)
+
+    def _deliver(self, user_email, title, message, found_filename, lost_filename, match_score):
+        """Email and Telegram copies of an alert."""
+        if user_email and user_email != "anonymous":
+            try:
+                self.send_email(user_email, f"[404 Found] {title}", message)
+            except Exception as e:
+                print(f"EMAIL_WARN: {type(e).__name__}")
 
         # Only the chat this account has connected itself; it may have changed since the report
         tg_chat = self.db.get_chat_id_by_email(user_email) if user_email else None

@@ -1,15 +1,23 @@
 import os
+import asyncio
 import html
 import hashlib
 import json
 import time
 import shutil
 import threading
-from collections import deque
+import uuid
+from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor
 import httpx
 
 import claims
 
+
+# Telegram waits about a minute for our answer to a webhook call, so a reply that is ready by
+# then goes back in that answer. Later ones need a connection of our own.
+INLINE_REPLY_SECONDS = 45
+SECURE_RETRY_SECONDS = 30
 
 NOT_CONNECTED = (
     "<b>Connect your campus account first</b>\n\n"
@@ -77,115 +85,160 @@ class TelegramBotHandler:
         self.vlm = vlm
         self.privacy = privacy
         self.notifier = notifier
+        notifier.telegram = self
         self.base_dir = base_dir
         self._persist = persist or (lambda: None)
         self._bot_username = os.environ.get("TELEGRAM_BOT_USERNAME", "").strip().lstrip("@")
         self.token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
         # Sent by Telegram with every webhook call, so nobody else can pose as Telegram
         self.webhook_secret = hashlib.sha256(f"webhook:{self.token}".encode()).hexdigest() if self.token else ""
-        self._seen_updates = deque(maxlen=500)
-        self._seen_lock = threading.Lock()
+        self._updates = OrderedDict()  # update_id -> the task that handles it
+        self._sent_separately = set()
+        self._workers = ThreadPoolExecutor(8, thread_name_prefix="tg")
+        self._side_jobs = ThreadPoolExecutor(3, thread_name_prefix="tg-side")
+        self._saver = ThreadPoolExecutor(1, thread_name_prefix="tg-save")
+        self._http = None
+        self.webhook_secured = False
+        self.last_error = ""
         self._unsaved = threading.Event()
 
-    def _is_duplicate_update(self, update: dict) -> bool:
-        uid = update.get("update_id")
-        if uid is None:
-            return False
-        with self._seen_lock:
-            if uid in self._seen_updates:
-                return True
-            self._seen_updates.append(uid)
-            return False
+    def _clients(self) -> list:
+        """Two kept-open clients: the normal one, and one that only uses IPv4, because connections
+        from some hosts to Telegram hang on IPv6. The one that worked last is tried first."""
+        if self._http is None:
+            limits = httpx.Timeout(15.0, connect=5.0)
+            self._http = [
+                httpx.Client(timeout=limits),
+                httpx.Client(timeout=limits, transport=httpx.HTTPTransport(local_address="0.0.0.0")),
+            ]
+        return self._http
 
-    def _tg_api(self, method: str, payload: dict, timeout: float = 12.0) -> bool:
+    def _request(self, path: str, payload: dict = None, tries: int = 4):
+        """Calls Telegram. Retries when it could not connect or Telegram is busy, but not after a
+        lost answer, because the message may have been delivered. Returns None if it failed."""
+        what = path.rsplit("/", 1)[-1]
+        clients = self._clients()
+        for n in range(tries):
+            client = clients[n % 2]
+            try:
+                url = f"https://api.telegram.org/{path}"
+                resp = client.get(url) if payload is None else client.post(url, json=payload)
+            except (httpx.ConnectError, httpx.ConnectTimeout) as e:
+                self.last_error = f"{what}: {type(e).__name__}"
+            except httpx.HTTPError as e:
+                self.last_error = f"{what}: {type(e).__name__}"
+                break
+            else:
+                if resp.status_code != 429 and resp.status_code < 500:
+                    if n % 2:
+                        self._http = clients[::-1]
+                    return resp
+                self.last_error = f"{what}: Telegram answered {resp.status_code}"
+            if n + 1 < tries:
+                time.sleep(min(n, 2))
+        print(f"TELEGRAM: {self.last_error}")
+        return None
+
+    def _tg_api(self, method: str, payload: dict, tries: int = 4) -> bool:
         if not self.token:
             return False
-        try:
-            with httpx.Client(timeout=timeout) as client:
-                r = client.post(f"https://api.telegram.org/bot{self.token}/{method}", json=payload)
-                if r.status_code != 200:
-                    print(f"TG_API_ERR ({method}): {r.status_code} {r.text[:200]}")
-                    return False
-                return True
-        except Exception as e:
-            print(f"TG_API_EXC ({method}): {e}")
-            return False
+        resp = self._request(f"bot{self.token}/{method}", payload, tries)
+        if resp is not None and resp.status_code != 200:
+            self.last_error = f"{method}: {resp.status_code} {resp.text[:150]}"
+            print(f"TELEGRAM: {self.last_error}")
+        return resp is not None and resp.status_code == 200
 
     def bot_username(self) -> str:
         """The bot's @name, for the t.me link. Asked from Telegram once unless TELEGRAM_BOT_USERNAME is set."""
         if not self._bot_username and self.token:
             try:
-                with httpx.Client(timeout=5.0) as client:
-                    info = client.get(f"https://api.telegram.org/bot{self.token}/getMe").json()
-                self._bot_username = (info.get("result") or {}).get("username") or ""
+                resp = self._request(f"bot{self.token}/getMe", tries=2)
+                self._bot_username = (resp.json().get("result") or {}).get("username") or "" if resp else ""
             except Exception as e:
                 print(f"TELEGRAM: could not read the bot name: {type(e).__name__}")
         return self._bot_username
 
-    def secure_webhook(self):
+    def secure_webhook(self) -> bool:
         """Registers the current webhook address again, this time with our secret. The webhook
         refuses calls without it."""
-        if not self.token:
+        resp = self._request(f"bot{self.token}/getWebhookInfo")
+        url = (resp.json().get("result") or {}).get("url") or "" if resp is not None and resp.status_code == 200 else ""
+        if resp is not None and not url:
+            self.last_error = "No webhook address is registered with Telegram, or the bot token is wrong"
+        self.webhook_secured = bool(url) and self._tg_api("setWebhook", {"url": url, "secret_token": self.webhook_secret})
+        return self.webhook_secured
+
+    async def keep_securing_webhook(self):
+        """Until this succeeds the bot has to refuse every message, so it keeps trying."""
+        wait = SECURE_RETRY_SECONDS
+        while self.token:
+            try:
+                if await asyncio.to_thread(self.secure_webhook):
+                    print("TELEGRAM: webhook secured")
+                    return
+            except Exception as e:
+                self.last_error = f"setWebhook: {type(e).__name__}"
+            print(f"TELEGRAM: webhook NOT secured ({self.last_error}), so bot messages are refused. Trying again in {wait}s.")
+            await asyncio.sleep(wait)
+            wait = min(wait * 2, 600)
+
+    async def answer_update(self, update: dict) -> dict:
+        """Handles an update and returns the reply, for the webhook to give as its answer. That
+        needs no connection from here to Telegram, which is slow or blocked on some hosts."""
+        uid = update.get("update_id")
+        # Telegram repeats an update it got no answer to: wait for the same work, don't redo it
+        task = self._updates.get(uid) if uid is not None else None
+        if task is None:
+            loop = asyncio.get_running_loop()
+            task = asyncio.ensure_future(loop.run_in_executor(self._workers, self.process_update, update))
+            if uid is not None:
+                self._updates[uid] = task
+                while len(self._updates) > 500:
+                    self._sent_separately.discard(self._updates.popitem(last=False)[0])
+        if uid in self._sent_separately:
+            return {"ok": True}
+        done, _ = await asyncio.wait({task}, timeout=INLINE_REPLY_SECONDS)
+        if done:
+            return task.result() or {"ok": True}
+        if uid not in self._sent_separately:
+            self._sent_separately.add(uid)
+            task.add_done_callback(lambda t: self._workers.submit(self._send_reply, t.result()))
+        return {"ok": True}
+
+    def _send_reply(self, reply: dict | None):
+        if not reply:
             return
-        url = ""
-        try:
-            with httpx.Client(timeout=12.0) as client:
-                info = client.get(f"https://api.telegram.org/bot{self.token}/getWebhookInfo").json()
-            url = (info.get("result") or {}).get("url") or ""
-        except Exception as e:
-            print(f"TELEGRAM: could not read the webhook address: {type(e).__name__}")
-        if url and self._tg_api("setWebhook", {"url": url, "secret_token": self.webhook_secret}):
-            print("TELEGRAM: webhook secured")
-        else:
-            print("TELEGRAM: webhook NOT secured, so bot messages will be refused. Call setWebhook with "
-                  "secret_token = sha256('webhook:' + bot token), then restart.")
+        body = {k: v for k, v in reply.items() if k != "method"}
+        if not self._tg_api("sendMessage", body) and "400" in self.last_error:
+            # Malformed formatting: send it as plain text
+            body.pop("parse_mode", None)
+            self._tg_api("sendMessage", body)
 
-    def _send_typing(self, chat_id: str):
-        self._tg_api("sendChatAction", {"chat_id": chat_id, "action": "typing"}, timeout=5.0)
-
-    def _answer_callback(self, callback_id: str):
-        if callback_id:
-            self._tg_api("answerCallbackQuery", {"callback_query_id": callback_id}, timeout=5.0)
-
-    def process_update_background(self, update: dict):
-        """Runs in a background thread so the webhook returns 200 OK immediately."""
-        if self._is_duplicate_update(update):
-            return
-
+    def process_update(self, update: dict) -> dict | None:
+        """Does the work for one update and returns the sendMessage reply, if there is one."""
         callback = update.get("callback_query")
-        chat_id = None
-        if callback:
-            self._answer_callback(callback.get("id"))
-            chat_id = str(callback.get("message", {}).get("chat", {}).get("id", "")) or None
-        else:
-            msg = update.get("message") or update.get("edited_message")
-            if msg:
-                chat_id = str(msg.get("chat", {}).get("id", "")) or None
+        message = (callback or {}).get("message") or update.get("message") or update.get("edited_message") or {}
+        chat_id = str((message.get("chat") or {}).get("id") or "")
 
-        if chat_id:
-            self._send_typing(chat_id)
+        # Cosmetic (typing dots, button spinner), so the reply never waits for these
+        if callback and callback.get("id"):
+            self._side_jobs.submit(self._tg_api, "answerCallbackQuery", {"callback_query_id": callback["id"]}, 1)
+        elif chat_id:
+            self._side_jobs.submit(self._tg_api, "sendChatAction", {"chat_id": chat_id, "action": "typing"}, 1)
 
         try:
-            reply_payload = self.handle_update(update)
-            if isinstance(reply_payload, dict) and reply_payload.get("method") == "sendMessage":
-                body = {k: v for k, v in reply_payload.items() if k != "method"}
-                if not self._tg_api("sendMessage", body):
-                    # Retry without parse_mode in case of malformed HTML entities
-                    body.pop("parse_mode", None)
-                    self._tg_api("sendMessage", body)
-            if self._unsaved.is_set():
-                self._unsaved.clear()
-                self._persist()
+            reply = self.handle_update(update)
         except Exception as e:
             print(f"TG_HANDLE_EXC: {e}")
             import traceback
             traceback.print_exc()
-            if chat_id:
-                self._tg_api("sendMessage", {
-                    "chat_id": chat_id,
-                    "text": "Something went wrong while processing that. Please try again or tap ❌ Cancel.",
-                    "reply_markup": MAIN_KEYBOARD,
-                })
+            reply = self._reply(
+                chat_id, "Something went wrong while processing that. Please try again or tap ❌ Cancel."
+            ) if chat_id else None
+        if self._unsaved.is_set():
+            self._unsaved.clear()
+            self._saver.submit(self._persist)
+        return reply if reply and reply.get("method") else None
 
     def _reply(self, chat_id: str, text: str, inline_markup: dict = None) -> dict:
         payload = {
@@ -202,17 +255,15 @@ class TelegramBotHandler:
             return False
         try:
             os.makedirs(os.path.dirname(dest_path), exist_ok=True)
-            with httpx.Client(timeout=20.0) as client:
-                r = client.get(f"https://api.telegram.org/bot{self.token}/getFile", params={"file_id": file_id})
-                if r.status_code != 200:
-                    return False
-                file_path = r.json()["result"]["file_path"]
-                img_resp = client.get(f"https://api.telegram.org/file/bot{self.token}/{file_path}")
-                if img_resp.status_code != 200:
-                    return False
-                with open(dest_path, "wb") as f:
-                    f.write(img_resp.content)
-                return True
+            resp = self._request(f"bot{self.token}/getFile", {"file_id": file_id})
+            if resp is None or resp.status_code != 200:
+                return False
+            image = self._request(f"file/bot{self.token}/{resp.json()['result']['file_path']}")
+            if image is None or image.status_code != 200:
+                return False
+            with open(dest_path, "wb") as f:
+                f.write(image.content)
+            return True
         except Exception as e:
             print(f"TG_DOWNLOAD_ERR: {e}")
             return False
@@ -381,7 +432,7 @@ class TelegramBotHandler:
                 "answers": [],
                 "q_idx": 0,
             })
-            return self._reply(chat_id, f"<b>Ownership Verification Started</b>\n\nQuestion 1/{len(questions)}:\n{questions[0]}")
+            return self._reply(chat_id, f"<b>Ownership Verification Started</b>\n\nQuestion 1/{len(questions)}:\n{html.escape(questions[0])}")
 
         mode = state.get("mode")
         if mode == "found":
@@ -411,7 +462,7 @@ class TelegramBotHandler:
         if step == "photo":
             if not photo_id:
                 return self._reply(chat_id, "Please send a <b>photo</b> of the found item (or tap ❌ Cancel).")
-            fn = f"tg_{ts}.jpg"
+            fn = f"tg_{ts}_{uuid.uuid4().hex[:6]}.jpg"
             raw_dir = os.path.join(self.base_dir, "found_items_raw")
             found_dir = os.path.join(self.base_dir, "found_items")
             os.makedirs(raw_dir, exist_ok=True)
@@ -453,7 +504,7 @@ class TelegramBotHandler:
             sug = tags.get("suggested_category", "Others")
             return self._reply(
                 chat_id,
-                f"<b>Step 3/6:</b> Tap a <b>Category</b> (AI suggests: <b>{sug}</b>):",
+                f"<b>Step 3/6:</b> Tap a <b>Category</b> (AI suggests: <b>{html.escape(str(sug))}</b>):",
                 inline_markup=CATEGORY_INLINE,
             )
 
@@ -487,18 +538,19 @@ class TelegramBotHandler:
             if blur_info.get("blurred"):
                 data["privacy_blurred"] = 1
 
-            self.matcher.add_found_item(save_path, data["location"], data["contact"], data["description"], data["category"])
-            meta = self.matcher.metadata[-1]
-            meta["status"] = "held"
-            meta["timestamp"] = data["timestamp"]
-            meta["reported_by"] = linked_email
-            meta["vlm_tags"] = json.dumps(data.get("vlm_tags", {}))
-            meta["hidden_detail"] = hidden
-            meta["privacy_blurred"] = data.get("privacy_blurred", 0)
+            with self.matcher.lock:
+                self.matcher.add_found_item(save_path, data["location"], data["contact"], data["description"], data["category"])
+                meta = self.matcher.metadata[-1]
+                meta["status"] = "held"
+                meta["timestamp"] = data["timestamp"]
+                meta["reported_by"] = linked_email
+                meta["vlm_tags"] = json.dumps(data.get("vlm_tags", {}))
+                meta["hidden_detail"] = hidden
+                meta["privacy_blurred"] = data.get("privacy_blurred", 0)
 
-            self.db.add_item(meta)
-            self._unsaved.set()
-            self.matcher.save(path=self.base_dir)
+                self.db.add_item(meta)
+                self._unsaved.set()
+                self.matcher.save(path=self.base_dir)
             alerts = self.notifier.check_found_against_lost_and_registry(meta, self.matcher, self.base_dir)
             self.db.set_telegram_state(chat_id, {})
 
@@ -523,7 +575,7 @@ class TelegramBotHandler:
         if step == "photo":
             save_path = None
             if photo_id:
-                fn = f"tg_lost_{ts}.jpg"
+                fn = f"tg_lost_{ts}_{uuid.uuid4().hex[:6]}.jpg"
                 candidate_path = os.path.join(self.base_dir, "lost_items", fn)
                 if self._download_telegram_file(photo_id, candidate_path):
                     self.privacy.blur_sensitive_regions(candidate_path)
@@ -571,18 +623,19 @@ class TelegramBotHandler:
         if step == "contact":
             contact = text or linked_email
             save_path = data.get("save_path")
-            self.matcher.add_found_item(save_path, data["location"], contact, data["description"], data["category"])
-            meta = self.matcher.metadata[-1]
-            if not save_path:
-                meta["filename"] = f"tg_lost_{ts}.png"
-            meta["status"] = "lost"
-            meta["timestamp"] = ts
-            meta["reported_by"] = linked_email
-            meta["time_window"] = data.get("time_window", "")
+            with self.matcher.lock:
+                self.matcher.add_found_item(save_path, data["location"], contact, data["description"], data["category"])
+                meta = self.matcher.metadata[-1]
+                if not save_path:
+                    meta["filename"] = f"tg_lost_{ts}_{uuid.uuid4().hex[:6]}.png"
+                meta["status"] = "lost"
+                meta["timestamp"] = ts
+                meta["reported_by"] = linked_email
+                meta["time_window"] = data.get("time_window", "")
 
-            self.db.add_item(meta)
-            self._unsaved.set()
-            self.matcher.save(path=self.base_dir)
+                self.db.add_item(meta)
+                self._unsaved.set()
+                self.matcher.save(path=self.base_dir)
             immediate = self.notifier.check_lost_against_found(meta, self.matcher, self.base_dir)
             self.db.set_telegram_state(chat_id, {})
 
@@ -611,7 +664,7 @@ class TelegramBotHandler:
         if step == "query":
             img_path = None
             if photo_id:
-                candidate = os.path.join(self.base_dir, "lost_items", f"tg_search_{ts}.jpg")
+                candidate = os.path.join(self.base_dir, "lost_items", f"tg_search_{ts}_{uuid.uuid4().hex[:6]}.jpg")
                 if self._download_telegram_file(photo_id, candidate):
                     self.privacy.blur_sensitive_regions(candidate)
                     img_path = candidate
@@ -687,7 +740,7 @@ class TelegramBotHandler:
             state["answers"] = answers
             state["q_idx"] = next_idx
             self.db.set_telegram_state(chat_id, state)
-            return self._reply(chat_id, f"Question {next_idx + 1}/{len(questions)}:\n{questions[next_idx]}")
+            return self._reply(chat_id, f"Question {next_idx + 1}/{len(questions)}:\n{html.escape(questions[next_idx])}")
 
         self.db.set_telegram_state(chat_id, {})
         item = self.db.get_item_by_filename(state["item_filename"])

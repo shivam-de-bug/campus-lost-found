@@ -21,6 +21,8 @@ class VLMService:
         self.api_key = os.environ.get("GEMINI_API_KEY", "").strip()
         self.model = os.environ.get("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
         self.timeout = float(os.environ.get("VLM_TIMEOUT_SEC", "15"))
+        # For all models together; after this callers use their own fallback
+        self.total_timeout = float(os.environ.get("VLM_TOTAL_SEC", "25"))
 
     def is_configured(self) -> bool:
         return bool(self.api_key)
@@ -81,11 +83,16 @@ class VLMService:
                 "responseMimeType": "application/json",
             },
         }
+        give_up_at = time.monotonic() + self.total_timeout
         for attempt_phase in range(2):
             for model_name in models_to_try:
+                left = give_up_at - time.monotonic()
+                if left < 1:
+                    print("VLM_WARN: Gemini took too long, continuing without it")
+                    return None
                 url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={self.api_key}"
                 try:
-                    with httpx.Client(timeout=self.timeout) as client:
+                    with httpx.Client(timeout=min(self.timeout, left)) as client:
                         resp = client.post(url, json=payload)
                         if resp.status_code != 200:
                             print(f"VLM_WARN: Gemini ({model_name}) returned {resp.status_code}: {resp.text[:200]}")

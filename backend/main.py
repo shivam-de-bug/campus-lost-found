@@ -333,9 +333,10 @@ def run_erase_job():
     erased = set(erase_handed_over_items())
     if erased:
         print(f"Erased {len(erased)} item(s) handed over more than two weeks ago")
-        matcher.metadata = [i for i in matcher.metadata if i["filename"] not in erased]
-        matcher.rebuild_index(BASE_DIR)
-        matcher.save(path=BASE_DIR)
+        with matcher.lock:
+            matcher.metadata = [i for i in matcher.metadata if i["filename"] not in erased]
+            matcher.rebuild_index(BASE_DIR)
+            matcher.save(path=BASE_DIR)
         storage.upload_data(BASE_DIR)
 
 
@@ -363,7 +364,7 @@ async def startup_event():
     # Items handed over more than two weeks ago; checked again every hour while running
     pruned = bool(erase_handed_over_items())
     app.state.erase_task = asyncio.create_task(erase_loop())
-    app.state.webhook_task = asyncio.create_task(asyncio.to_thread(tg_handler.secure_webhook))
+    app.state.webhook_task = asyncio.create_task(tg_handler.keep_securing_webhook())
 
     # Auto-cleanup of other items older than 30 days (handed-over and disputed items follow the rule above)
     now = int(time.time())
@@ -732,7 +733,7 @@ def get_users(user: dict = Depends(get_current_user)):
 # VLM Auto-Tagging & Privacy Endpoint
 # ======================================================================
 @app.post("/api/vlm/auto-tag")
-async def vlm_auto_tag(
+def vlm_auto_tag(
     file: UploadFile = File(...),
     category: str = Form(""),
     user: dict = Depends(get_current_user),
@@ -846,9 +847,11 @@ def delete_item(filename: str, user: dict = Depends(get_current_user)):
         raise HTTPException(status_code=503, detail="The stored photos could not be deleted. Please try again.")
 
     db.delete_item(filename)
-    matcher.metadata.pop(idx_to_remove)
-    matcher.rebuild_index(BASE_DIR)
-    matcher.save(path=BASE_DIR)
+    with matcher.lock:
+        # By name: the position may have changed since it was looked up
+        matcher.metadata = [i for i in matcher.metadata if i["filename"] != filename]
+        matcher.rebuild_index(BASE_DIR)
+        matcher.save(path=BASE_DIR)
     storage.upload_data(BASE_DIR)
     return {"status": "success", "message": f"Item {filename} deleted successfully"}
 
@@ -857,7 +860,7 @@ def delete_item(filename: str, user: dict = Depends(get_current_user)):
 # Core Lost & Found Operations
 # ======================================================================
 @app.post("/report-found")
-async def report_found(
+def report_found(
     file: UploadFile = File(...),
     location: str = Form(...),
     contact: str = Form(...),
@@ -915,21 +918,22 @@ async def report_found(
         if not category.strip() and parsed_tags.get("suggested_category"):
             category = parsed_tags["suggested_category"]
 
-        matcher.add_found_item(save_path, location, contact, description, category, extra_img_paths=extra_paths)
+        with matcher.lock:
+            matcher.add_found_item(save_path, location, contact, description, category, extra_img_paths=extra_paths)
 
-        item_meta = matcher.metadata[-1]
-        item_meta["status"] = "held"
-        item_meta["timestamp"] = timestamp
-        item_meta["reported_by"] = reported_by
-        item_meta["claimed_by"] = None
-        item_meta["claimed_by_name"] = None
-        item_meta["vlm_tags"] = json.dumps(parsed_tags)
-        item_meta["hidden_detail"] = hidden_detail.strip()
-        item_meta["extra_photos"] = json.dumps(extra_names)
-        item_meta["privacy_blurred"] = 1 if blur_info.get("blurred") else 0
+            item_meta = matcher.metadata[-1]
+            item_meta["status"] = "held"
+            item_meta["timestamp"] = timestamp
+            item_meta["reported_by"] = reported_by
+            item_meta["claimed_by"] = None
+            item_meta["claimed_by_name"] = None
+            item_meta["vlm_tags"] = json.dumps(parsed_tags)
+            item_meta["hidden_detail"] = hidden_detail.strip()
+            item_meta["extra_photos"] = json.dumps(extra_names)
+            item_meta["privacy_blurred"] = 1 if blur_info.get("blurred") else 0
 
-        db.add_item(item_meta)
-        matcher.save(path=BASE_DIR)
+            db.add_item(item_meta)
+            matcher.save(path=BASE_DIR)
 
         # Proactive Matching against open lost reports + QR registry
         proactive_alerts = notifier.check_found_against_lost_and_registry(item_meta, matcher, BASE_DIR)
@@ -950,7 +954,7 @@ async def report_found(
 
 
 @app.post("/report-lost")
-async def report_lost(
+def report_lost(
     location: str = Form(...),
     contact: str = Form(...),
     description: str = Form(""),
@@ -973,17 +977,18 @@ async def report_lost(
                 shutil.copyfileobj(file.file, f)
             privacy.blur_sensitive_regions(save_path, category=category)
 
-        matcher.add_found_item(save_path, location, contact, description, category)
-        item_meta = matcher.metadata[-1]
-        item_meta["status"] = "lost"
-        item_meta["timestamp"] = timestamp
-        item_meta["reported_by"] = reported_by
-        item_meta["claimed_by"] = None
-        item_meta["claimed_by_name"] = None
-        item_meta["time_window"] = time_window
+        with matcher.lock:
+            matcher.add_found_item(save_path, location, contact, description, category)
+            item_meta = matcher.metadata[-1]
+            item_meta["status"] = "lost"
+            item_meta["timestamp"] = timestamp
+            item_meta["reported_by"] = reported_by
+            item_meta["claimed_by"] = None
+            item_meta["claimed_by_name"] = None
+            item_meta["time_window"] = time_window
 
-        db.add_item(item_meta)
-        matcher.save(path=BASE_DIR)
+            db.add_item(item_meta)
+            matcher.save(path=BASE_DIR)
 
         # Immediately check against existing found items
         immediate_matches = notifier.check_lost_against_found(item_meta, matcher, BASE_DIR)
@@ -1002,7 +1007,7 @@ async def report_lost(
 
 
 @app.post("/search-lost")
-async def search_lost(
+def search_lost(
     file: UploadFile = File(None),
     text_query: str = Form(""),
     location: str = Form(""),
@@ -1231,7 +1236,7 @@ def decide_claim(claim_id: int, req: ClaimDecisionRequest, user: dict = Depends(
 # Belongings Registry & QR Tags Endpoints (Section 4.6)
 # ======================================================================
 @app.post("/api/registry")
-async def register_belonging(
+def register_belonging(
     item_name: str = Form(...),
     category: str = Form("Others"),
     notes: str = Form(""),
@@ -1414,8 +1419,7 @@ async def telegram_webhook(request: Request):
     if not tg_handler.token or not hmac.compare_digest(given.encode(), tg_handler.webhook_secret.encode()):
         raise HTTPException(status_code=401, detail="Not a Telegram request")
     update = await request.json()
-    asyncio.create_task(asyncio.to_thread(tg_handler.process_update_background, update))
-    return {"ok": True}
+    return await tg_handler.answer_update(update)
 
 
 TELEGRAM_CODE_SECONDS = 10 * 60
@@ -1457,6 +1461,8 @@ def telegram_status(user: dict = Depends(get_current_user)):
     return {
         "configured": bool(tg_handler.token),
         "valid_format": ":" in tg_handler.token,
+        "webhook_secured": tg_handler.webhook_secured,
+        "last_error": tg_handler.last_error,
     }
 
 
@@ -1506,7 +1512,7 @@ class LostTipDecisionRequest(BaseModel):
 
 
 @app.post("/api/lost-tips")
-async def create_lost_tip(
+def create_lost_tip(
     lost_filename: str = Form(...),
     handoff_type: str = Form("direct_connect"),
     note: str = Form(...),
@@ -1674,7 +1680,7 @@ def post_thread_message(thread_id: str, req: ChatMessageRequest, user: dict = De
 
 
 @app.post("/api/chat/threads/{thread_id}/upload")
-async def upload_chat_media(
+def upload_chat_media(
     thread_id: str,
     file: UploadFile = File(...),
     body: str = Form(""),
@@ -1748,10 +1754,11 @@ def reset_site_data(user: dict = Depends(get_current_user)):
                     except OSError:
                         pass
 
-    matcher.metadata = []
-    if hasattr(matcher, "index") and matcher.index is not None:
-        matcher.index.reset()
-    matcher.save(path=BASE_DIR)
+    with matcher.lock:
+        matcher.metadata = []
+        if hasattr(matcher, "index") and matcher.index is not None:
+            matcher.index.reset()
+        matcher.save(path=BASE_DIR)
     storage.upload_data(BASE_DIR)
     return {"status": "success", "message": "All site data cleared (user accounts preserved)."}
 

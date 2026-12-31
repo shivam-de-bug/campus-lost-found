@@ -86,8 +86,8 @@ def test_telegram_webhook_needs_the_shared_secret(main, client, monkeypatch):
     seen = []
     monkeypatch.setattr(main.tg_handler, "token", "1:abc")
     monkeypatch.setattr(main.tg_handler, "webhook_secret", "s3cret")
-    monkeypatch.setattr(main.tg_handler, "process_update_background", seen.append)
-    monkeypatch.setattr(main.tg_handler, "secure_webhook", lambda: None)
+    monkeypatch.setattr(main.tg_handler, "process_update", seen.append)
+    monkeypatch.setattr(main.tg_handler, "secure_webhook", lambda: True)
     head = "X-Telegram-Bot-Api-Secret-Token"
     assert client.post("/api/telegram/webhook", json={}, headers={head: "wrong"}).status_code == 401
     with TestClient(main.app) as live:

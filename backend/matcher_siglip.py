@@ -1,6 +1,8 @@
+import functools
 import math
 import os
 import json
+import threading
 import time
 import faiss
 import numpy as np
@@ -29,8 +31,18 @@ CAMPUS_ZONES = {
 }
 
 
+def _locked(method):
+    """metadata[i] describes vector i of the index, so nobody may read them while they change."""
+    @functools.wraps(method)
+    def run(self, *args, **kwargs):
+        with self.lock:
+            return method(self, *args, **kwargs)
+    return run
+
+
 class LostAndFoundMatcher:
     def __init__(self):
+        self.lock = threading.RLock()  # requests run in several threads
         print("Loading SigLIP 2 model...")
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
         self.processor = SiglipProcessor.from_pretrained("google/siglip2-base-patch16-224")
@@ -213,6 +225,7 @@ class LostAndFoundMatcher:
             print(f"Category classify warning: {e}")
             return "Others"
 
+    @_locked
     def add_found_item(self, img_path, location, contact, description="", category="", extra_img_paths=None):
         if img_path:
             all_paths = [img_path] + (extra_img_paths or [])
@@ -276,6 +289,7 @@ class LostAndFoundMatcher:
             base_dir=base_dir,
         )
 
+    @_locked
     def hybrid_search(
         self,
         text_query: str = "",
@@ -442,6 +456,7 @@ class LostAndFoundMatcher:
     # ------------------------------------------------------------------
     # Persistence
     # ------------------------------------------------------------------
+    @_locked
     def save(self, path="./"):
         faiss.write_index(self.index, os.path.join(path, "found_items.index"))
         print("Saved index!")
@@ -451,6 +466,7 @@ class LostAndFoundMatcher:
             self.index = faiss.read_index(os.path.join(path, "found_items.index"))
             print(f"Loaded index with {self.index.ntotal} items")
 
+    @_locked
     def rebuild_index(self, base_dir):
         """Rebuilds FAISS index to ensure it perfectly matches the metadata array"""
         self.index = faiss.IndexFlatIP(768)
