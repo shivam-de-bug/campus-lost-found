@@ -24,8 +24,8 @@ export default function Items({ items, loading, tab, onTab, onOpen, onDelete }) 
     all: ["All", () => true],
     found: ["Found", (i) => !["lost", "claimed"].includes(statusOf(i))],
     lost: ["Lost", (i) => statusOf(i) === "lost"],
-    claimed: ["Handed over", (i) => statusOf(i) === "claimed"],
-    leaving: ["Removed soon", (i) => daysLeft(i) !== null],
+    claimed: ["Returned", (i) => statusOf(i) === "claimed"],
+    leaving: ["Expiring", (i) => daysLeft(i) !== null],
   };
   const locations = Array.from(new Set(items.map((i) => (i.location || "").trim()).filter(Boolean)));
   const shown = items

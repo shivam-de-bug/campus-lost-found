@@ -56,7 +56,7 @@
 .handover-form .btn-primary { min-height: 50px; font-size: 0.95rem; }
 
 /* Claims */
-.staff-page .pill-row { gap: 6px; flex-wrap: wrap; overflow: visible; }
+@media (min-width: 768px) { .staff-page .pill-row { gap: 6px; flex-wrap: wrap; overflow: visible; } }
 .cases .section-line { margin-top: 10px; }
 .cases { display: grid; grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr); align-items: start; gap: 18px; }
 .case-list ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }

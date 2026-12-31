@@ -354,8 +354,10 @@
   .page-content:has(> .campus-art) { min-height: calc(100svh - 125px); } /* the top bar and the menu */
   .page-content > .campus-art { width: calc(100% + 24px); max-width: none; margin-inline: -12px; padding-top: 0; -webkit-mask-image: none; mask-image: none; }
   .page:has(.campus-art) { padding-bottom: 60px !important; } /* the drawing runs down to the menu's rounded corners */
-  .pill-row { gap: 6px; margin-inline: -12px; padding-inline: 12px; }
-  .pill { gap: 4px; padding: 0 10px; font-size: 0.72rem; }
+  /* All filters share one line; they wrap only if big numbers leave no room */
+  .pill-row { flex-wrap: wrap; gap: 5px; overflow: visible; }
+  .pill { flex: 1 0 auto; justify-content: center; gap: 4px; padding: 0 6px; font-size: 0.7rem; }
+  .pill svg { display: none; }
   /* Menu: a white bar with rounded corners that floats over the page */
   .page:has(.page-banner) .bottom-nav { right: 6px !important; bottom: 6px !important; left: 6px !important; width: auto !important; border: none !important; border-radius: 20px !important; }
   .page:has(.page-banner).mobile-bars-hidden .bottom-nav { transform: translateY(calc(100% + 12px)) !important; }
