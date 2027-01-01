@@ -62,6 +62,15 @@ class NotificationService:
             except Exception:
                 pass
 
+    def email_setup(self) -> str:
+        """For the log when the server starts: how emails go out, or what is missing. No secrets."""
+        missing = " and ".join(name for name, value in (("SMTP_USER", self.smtp_user), ("SMTP_PASS", self.smtp_pass)) if not value)
+        if not missing:
+            return f"EMAIL: set up, sending with Gmail{' through the website' if self.email_relay_url else ''}"
+        if self.resend_key:
+            return f"EMAIL: {missing} not set, sending with Resend only"
+        return f"EMAIL: {missing} not set, so no emails are sent"
+
     def send_email(self, to_email: str, subject: str, body: str) -> bool:
         """Tries each way that is set up, and tries a way again if it could not connect."""
         if not to_email or "@" not in to_email or to_email == "anonymous":

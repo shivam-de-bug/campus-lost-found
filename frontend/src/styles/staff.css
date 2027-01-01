@@ -210,7 +210,7 @@
 .numbers-card { margin: 16px 0; padding: 14px 18px !important; }
 .numbers { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; margin: 0; }
 .numbers-card .qr-dots { display: none; }
-.numbers > div { display: flex; flex-direction: column-reverse; }
+.numbers > div { display: flex; flex-direction: column-reverse; text-align: center; }
 .numbers dd { margin: 0; color: var(--c-ink); font-size: 1.4rem; font-weight: 700; line-height: 1.25; }
 .numbers dt { color: var(--c-ink-muted); font-size: 0.8rem; }
 

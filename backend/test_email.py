@@ -168,3 +168,23 @@ def test_telegram_does_not_wait_for_slow_emails(main, monkeypatch):
         service.notify_user(ANA, "t", "m")
     assert all(told.acquire(timeout=5) for _ in range(20)) and time.monotonic() - started < 5
     free.set()
+
+
+def test_opening_a_tag_sends_nothing_but_the_message_is_emailed_to_its_owner(notifier, main):
+    from fastapi.testclient import TestClient
+    from app_for_tests import auth
+    site = TestClient(main.app)
+    main.db.add_registry_item(dict(qr_token="tag", owner_email=ANA, owner_name="Ana", item_name="Bottle", category="Bottles", filename=None))
+    finder = auth(main, "ravi@iiitd.ac.in")
+    assert site.get("/api/qr/tag", headers=finder).status_code == 200 and Gmail.mails == []
+    assert site.post("/api/qr/tag/notify", json={"location": "Library"}, headers=finder).status_code == 200
+    [mail] = Gmail.mails
+    assert f"To: {ANA}" in mail and "QR Tag Scanned: Bottle" in mail and "Library" in mail
+
+
+def test_the_log_says_at_the_start_what_is_missing_without_the_password(notifier):
+    assert notifier.email_setup() == "EMAIL: set up, sending with Gmail through the website"
+    notifier.smtp_pass = ""
+    assert "SMTP_PASS not set" in notifier.email_setup() and USER not in notifier.email_setup()
+    notifier.resend_key = "k"
+    assert "Resend only" in notifier.email_setup()

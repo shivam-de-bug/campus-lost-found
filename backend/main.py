@@ -17,6 +17,10 @@ import re
 import httpx
 import qrcode
 
+# Show each log line at once; Python holds them back when the log is not a terminal
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(line_buffering=True)
+
 # Use the current directory as base
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 FRONTEND_DIR = os.path.join(os.path.dirname(BASE_DIR), "frontend")
@@ -77,6 +81,7 @@ matcher.load(path=BASE_DIR)
 privacy = PrivacyProtector()
 vlm = VLMService(db=db)
 notifier = NotificationService(db=db)
+print(notifier.email_setup())
 tg_handler = TelegramBotHandler(db, matcher, vlm, privacy, notifier, BASE_DIR, persist=lambda: storage.upload_data(BASE_DIR))
 
 # Mount Static Directories

@@ -82,7 +82,7 @@ export default function QrLanding() {
                   <img
                     src={API.getRegistryImageUrl(item.filename)}
                     alt={item.item_name}
-                    style={{ width: "100%", maxHeight: 180, objectFit: "cover", borderRadius: "var(--radius-md)", marginBottom: 12 }}
+                    style={{ width: "100%", maxHeight: 220, objectFit: "contain", borderRadius: "var(--radius-md)", marginBottom: 12 }}
                   />
                 )}
                 <p style={{ margin: 0, fontWeight: 700, fontSize: "1.05rem" }}>{item.item_name}</p>
@@ -128,7 +128,7 @@ export default function QrLanding() {
                     type="text"
                     value={contact}
                     onChange={(e) => setContact(e.target.value)}
-                    placeholder="Phone or email if you want them to reach back"
+                    placeholder="Phone number or email"
                   />
                 </div>
                 <p style={{ margin: 0, fontSize: "0.75rem", color: "var(--text-muted)", textAlign: "center" }}>
