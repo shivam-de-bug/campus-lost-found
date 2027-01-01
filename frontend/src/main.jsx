@@ -5,6 +5,7 @@ import './index.css'
 import './utils/theme'
 import './utils/useInstall' // early, or the browser's install offer is missed
 import App from './App.jsx'
+import './utils/newVersion'
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

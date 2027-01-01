@@ -65,6 +65,12 @@ export function useBackCloses(close, isOpen = true) {
 }
 
 const lastPlaces = new Map(); // the place somebody was at on each address, for coming back to it
+export const getPlace = () => lastPlaces.get(window.location.pathname);
+try { // utils/newVersion.js reloaded the page
+  const [pathname, place] = JSON.parse(sessionStorage.getItem("place-after-reload")) || [];
+  if (place) lastPlaces.set(pathname, place);
+  sessionStorage.removeItem("place-after-reload");
+} catch { /* it opens as usual */ }
 
 // Back returns to the earlier values of `place` (a text). Going to one that is already behind you
 // shortens the way instead of making it longer. `isPage`: for the page itself, not a part of it,
