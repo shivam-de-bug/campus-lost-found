@@ -1,4 +1,5 @@
-// The game on the 3D map: somebody walks or rides about the campus, finds its places, and runs errands.
+// The game on the 3D map: somebody walks or rides about the campus and finds its places. Errands are
+// only for those who ask for one.
 // Everything in it is made up: no real item, report or person, and nothing is sent to the server.
 import { farFrom, placeNear } from "./here";
 import { stepOn } from "./gait";
@@ -187,6 +188,7 @@ const save = ({ found, errands }) => { try { localStorage.setItem(SAVED, JSON.st
 const NEAR = 65, LEAVES = 90, HOLDS = 14, PROUD = 24; // metres, metres, seconds, seconds
 function moodOf(mood, { errand }, me) {
   if (!me.step) return "menu"; // nobody has moved yet
+  if (!errand) return "explore";
   if (errand.kind !== "lost" || errand.has) return "roam"; // on the way to a known place
   return apart(me.at, errand.at) < (mood === "search" ? LEAVES : NEAR) ? "search" : "explore";
 }
@@ -194,8 +196,8 @@ function moodOf(mood, { errand }, me) {
 export function newGame() {
   const at = freeNear(placeById.get("gate-1").at, 1.3), me = { at, turn: 0, speed: 0, step: 0, high: surfaceAt(at), tip: 0, lean: 0, phase: 0, gait: 0, nod: 0, jolt: 0, act: null };
   const listeners = new Set();
-  let push = [0, 0], floorAt = null, looked = 0, to = null, field = null, work = null;
-  let view = { ride: "foot", errand: newErrand(at), metres: null, note: null, mood: "menu", ...load() };
+  let push = [0, 0], last = null, floorAt = null, looked = 0, to = null, field = null, work = null;
+  let view = { ride: "foot", errand: null, metres: null, note: null, mood: "menu", ...load() };
   let hear = null, held = 0, bumped = 0, honked = 0; // seconds that the music still stays as it is, and since the last bump
   const set = (more) => { view = { ...view, ...more }; listeners.forEach((f) => f()); };
   const say = (title, text) => ({ note: { key: (view.note?.key || 0) + 1, title, text } });
@@ -211,11 +213,13 @@ export function newGame() {
       me.speed = 0;
       set({ ride });
     },
-    another: () => { me.act = null; set({ errand: newErrand(me.at, view.errand) }); looked = 0; },
+    // Without an errand one just explores. `last`: the one before, so that the next is another kind.
+    startErrand: () => { last = { ...newErrand(me.at, last), before: last?.thing }; me.act = null; game.aim = null; set({ errand: last, metres: null }); looked = 0; },
+    endErrand: () => { me.act = null; game.aim = null; set({ errand: null, metres: null }); },
     think: () => { // once for every picture, and never long
       const end = performance.now() + 4;
       if (!readGround(end)) return false;
-      if (to !== view.errand) { const own = view.errand; to = own; field = null; work = waysTo((p) => isThere(own, p)); }
+      if (to !== view.errand) { const own = view.errand; to = own; field = null; work = own && waysTo((p) => isThere(own, p)); }
       while (work && performance.now() < end) { const { done, value } = work.next(); if (done) { work = null; field = value; } }
       return !work;
     },
@@ -286,12 +290,13 @@ export function newGame() {
         hear?.(found.length === places.length ? "done" : "found");
       }
       const { errand } = view;
-      if (isThere(errand, me.at)) {
+      if (errand && isThere(errand, me.at)) {
         if (!errand.has) { me.act = { takes: true, thing: errand.thing, t: 0, at: errand.at, high: levelAt(errand.at) + 1 }; hear?.("collect"); set({ errand: taken(errand, me.at), ...say("Now in your bag", errand.kind === "lost" ? "Found things go to a collection point" : "Now to the building") }); }
         else {
           const to = placeById.get(errand.to), door = (to.entrances || []).map((e) => e.at).sort((a, b) => apart(a, me.at) - apart(b, me.at))[0], [x, y] = door && apart(door, me.at) < 9 ? door : to.ring ? onRing(me.at, to.ring).at : to.at;
           me.act = { takes: false, thing: errand.thing, t: 0, at: [x, y], high: Math.max(me.high, surfaceAt([x, y])) + 1 };
-          set({ errands: view.errands + 1, errand: { ...newErrand(me.at, errand), before: errand.thing }, ...(errand.kind === "lost" ? say("Handed in", "The owner could now collect it there") : say("Parcel delivered", "Well done")), mood: "home" });
+          set({ errands: view.errands + 1, errand: null, metres: null, ...(errand.kind === "lost" ? say("Handed in", "The owner could now collect it there") : say("Parcel delivered", "Well done")), mood: "home" });
+          game.aim = null;
           held = PROUD;
           save(view);
           hear?.("done");
@@ -299,7 +304,7 @@ export function newGame() {
       }
       const mood = moodOf(view.mood, view, me);
       if (mood !== view.mood && (held <= 0 || view.mood === "menu")) { held = HOLDS; set({ mood }); }
-      if (!field || to !== view.errand) return;
+      if (!field || !view.errand || to !== view.errand) return;
       const way = lead(me.at, field), metres = Math.max(5, Math.round(way.metres / 5) * 5);
       game.aim = way.aim;
       if (metres !== view.metres) set({ metres });

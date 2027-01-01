@@ -95,12 +95,12 @@ export default function Explorer({ game, colours }) {
       const way = Math.atan2(aim[1] - at[1], aim[0] - at[0]), off = ride === "foot" ? 2 : ride === "car" ? 3.6 : 2.8;
       points.current.position.set(at[0] + Math.cos(way) * off, high + 0.35, -(at[1] + Math.sin(way) * off)); points.current.rotation.y = way;
     }
-    const to = errand.has ? placeById.get(errand.to) : null, spot = to ? to.entrances?.[0]?.at || to.at : errand.at;
-    goal.current.visible = !to && !act;
-    if (!to) goal.current.position.set(spot[0], levelAt(spot) + 0.6, -spot[1]);
+    const to = errand?.has ? placeById.get(errand.to) : null, spot = to ? to.entrances?.[0]?.at || to.at : errand?.at;
+    goal.current.visible = Boolean(errand) && !to && !act;
+    if (errand && !to) goal.current.position.set(spot[0], levelAt(spot) + 0.6, -spot[1]);
     for (const [name, el] of Object.entries(things.current)) if (el) {
       const opening = bagAt[ride] || [0, 1.5], size = ride === "foot" ? SIZE.foot : SIZE.other, isMoved = act?.thing === name;
-      el.visible = isMoved || (name === errand.thing && (!errand.has || Boolean(bagAt[ride]))); // in a car the bag is not seen
+      el.visible = isMoved || (name === errand?.thing && (!errand.has || Boolean(bagAt[ride]))); // in a car the bag is not seen
       if (!el.visible) continue;
       const bag = [at[0] + Math.cos(turn) * opening[0] * size, high + opening[1] * size, -(at[1] + Math.sin(turn) * opening[0] * size)];
       el.rotation.set(0, time.current * 1.2, 0);

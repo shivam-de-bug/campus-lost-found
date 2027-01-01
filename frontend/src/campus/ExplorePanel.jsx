@@ -16,7 +16,7 @@ const KEYS = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRig
 const REACH = 40; // px that the stick goes from its middle
 const QUARTER = Math.PI / 4;
 
-// What lies on the map while somebody plays: the errand, the places found, what to ride, and the field to steer on
+// What lies on the map while somebody plays: the errand if they want one, the places found, what to ride, and the field to steer on
 export default function ExplorePanel({ game, onLeave }) {
   const { ride, errand, metres, note, found, errands } = useSyncExternalStore(game.subscribe, () => game.view);
   const [stick, setStick] = useState(null); // where the finger went down and how far it has moved
@@ -69,7 +69,7 @@ export default function ExplorePanel({ game, onLeave }) {
     if (far > 6) { game.steer((x * k) / REACH, (-y * k) / REACH); setHint(false); } else game.steer(0, 0);
   };
   const up = (e) => { if (stick?.id === e.pointerId) { setStick(null); game.steer(0, 0); } };
-  const told = note && note.key !== gone ? note : hint ? { key: "hint", title: "Drag anywhere to move", text: "Or use the arrow keys. The blue arrow shows the way. Nothing here is a real report." } : null;
+  const told = note && note.key !== gone ? note : hint ? { key: "hint", title: "Drag anywhere to move", text: "Or use the arrow keys. Errands are only for fun, and nothing here is a real report." } : null;
 
   return (
     <>
@@ -78,13 +78,19 @@ export default function ExplorePanel({ game, onLeave }) {
       </div>
       <section className="cm-game-card" aria-label="Explore game">
         <div className="cm-game-now">
-          <div><strong>{errand.title}</strong><p>{errand.text}{metres !== null && <> · <b>{metres} m</b></>}</p></div>
+          {errand ? <div><strong>{errand.title}</strong><p>{errand.text}{metres !== null && <> · <b>{metres} m</b></>}</p></div>
+            : <div><strong>Explore freely</strong><p>Walk or ride anywhere you like{errands > 0 && ` · ${errands} ${errands === 1 ? "errand" : "errands"} done`}</p></div>}
           <CloseButton onClick={onLeave} />
         </div>
-        <p className={`cm-game-bag${errand.has ? " is-full" : ""}`}><Icon d="M6 21h12a1 1 0 0 0 1-1v-8a7 7 0 0 0-14 0v8a1 1 0 0 0 1 1zM9.5 5.5V4a1.5 1.5 0 0 1 1.5-1h2a1.5 1.5 0 0 1 1.5 1v1.5M8.5 21v-6h7v6M8.5 11h7" />{errand.has ? <>In your bag: <b>{errand.kind === "parcel" ? "parcel" : LOST[errand.thing]}</b></> : "Your bag is empty"}</p>
+        {errand && <p className={`cm-game-bag${errand.has ? " is-full" : ""}`}><Icon d="M6 21h12a1 1 0 0 0 1-1v-8a7 7 0 0 0-14 0v8a1 1 0 0 0 1 1zM9.5 5.5V4a1.5 1.5 0 0 1 1.5-1h2a1.5 1.5 0 0 1 1.5 1v1.5M8.5 21v-6h7v6M8.5 11h7" />{errand.has ? <>In your bag: <b>{errand.kind === "parcel" ? "parcel" : LOST[errand.thing]}</b></> : "Your bag is empty"}</p>}
         <div className="cm-game-row">
-          <button type="button" aria-expanded={listOpen} onClick={() => { playSound("click"); setLoudOpen(false); setListOpen(!listOpen); }}>{found.length} of {places.length} places · {errands} {errands === 1 ? "errand" : "errands"}<Icon d="M6 9l6 6 6-6" /></button>
-          <button type="button" onClick={() => { playSound("click"); game.another(); }}>Skip errand</button>
+          <button type="button" aria-expanded={listOpen} onClick={() => { playSound("click"); setLoudOpen(false); setListOpen(!listOpen); }}>{found.length} of {places.length} places<Icon d="M6 9l6 6 6-6" /></button>
+          {errand ? (
+            <span>
+              <button type="button" onClick={() => { playSound("click"); game.startErrand(); }}>Another</button>
+              <button type="button" onClick={() => { playSound("click"); game.endErrand(); }}>End errand</button>
+            </span>
+          ) : <button type="button" className="cm-game-go" onClick={() => { playSound("click"); game.startErrand(); }}>Start an errand</button>}
         </div>
         <div className="cm-game-bar"><i style={{ width: `${(found.length / places.length) * 100}%` }} /></div>
         {listOpen && <ul className="cm-game-places">{places.map((p) => <li key={p.id} className={found.includes(p.id) ? "is-found" : ""}><Icon d="M4 12l5 5L20 6" />{p.name}</li>)}</ul>}

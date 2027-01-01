@@ -283,7 +283,8 @@
 .cm-game-bag { display: flex; align-items: center; gap: 7px; margin: 0 14px 8px; font-size: 13px; line-height: 1.4; color: var(--c-ink-muted); } .cm-game-bag svg { flex: none; width: 17px; height: 17px; } .cm-game-bag.is-full { color: var(--c-ink); } .cm-game-bag.is-full svg, .cm-game-bag b { color: var(--c-green); } .cm-game-bag b { font-weight: 600; }
 .cm-game-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 6px 6px 8px; }
 .cm-game-row button { min-height: 34px; padding: 0 8px; border: 0; border-radius: 10px; background: none; color: var(--c-ink-soft); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
-.cm-game-row button:hover { background: var(--c-mint-soft); } .cm-game-row button:first-child { display: flex; align-items: center; gap: 6px; } .cm-game-row svg { transition: transform 0.2s; } .cm-game-row [aria-expanded="true"] svg { transform: rotate(180deg); }
+.cm-game-row button:hover { background: var(--c-mint-soft); } .cm-game-row > button:first-child { display: flex; align-items: center; gap: 6px; } .cm-game-row svg { transition: transform 0.2s; } .cm-game-row [aria-expanded="true"] svg { transform: rotate(180deg); }
+.cm-game-row span { display: flex; flex: none; } .cm-game-row .cm-game-go { color: var(--c-green); }
 .cm-game-bar { height: 3px; flex: none; background: var(--c-grey); } .cm-game-bar i { display: block; height: 100%; background: #0f8c66; transition: width 0.5s ease-out; }
 .cm-game-places { margin: 0; padding: 8px 14px 12px; list-style: none; overflow-y: auto; font-size: 13px; line-height: 1.4; }
 .cm-game-places li { display: flex; align-items: center; gap: 8px; padding: 4px 0; color: var(--c-ink-muted); } .cm-game-places li.is-found { color: var(--c-ink); font-weight: 600; }
