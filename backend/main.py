@@ -1,4 +1,4 @@
-from fastapi import BackgroundTasks, FastAPI, UploadFile, File, Form, Depends, HTTPException, Query, Request
+from fastapi import BackgroundTasks, FastAPI, UploadFile, File, Form, Depends, HTTPException, Query, Request, WebSocket
 from typing import List, Literal, Optional
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, RedirectResponse, StreamingResponse
@@ -39,6 +39,7 @@ import reminders
 import photos
 import places
 import push
+from live_map import LiveMap
 
 # No public API docs: they would list every endpoint to visitors who are not signed in
 app = FastAPI(title="404 Found - Smart Campus Lost & Found API", docs_url=None, redoc_url=None, openapi_url=None)
@@ -201,6 +202,15 @@ def signed_in_user(token: str) -> dict | None:
     payload = verify_token(token)
     account = db.get_user_by_email(payload["email"]) if payload and payload.get("email") else None
     return {**payload, "role": account["role"]} if account else None
+
+
+# Players of the explore game on the campus map. Asks for the sign-in itself, as its first message.
+live_map = LiveMap(signed_in_user)
+
+
+@app.websocket("/ws/map")
+async def live_map_socket(ws: WebSocket):
+    await live_map.serve(ws)
 
 
 # ======================================================================
@@ -2511,4 +2521,4 @@ def serve_spa(catchall: str):
 
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="0.0.0.0", port=7860)
+    uvicorn.run(app, host="0.0.0.0", port=7860, ws_max_size=16384)

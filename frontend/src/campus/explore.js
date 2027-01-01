@@ -195,7 +195,7 @@ function moodOf(mood, { errand }, me) {
 }
 
 export function newGame() {
-  const at = freeNear(placeById.get("gate-1").at, 1.3), me = { at, turn: 0, speed: 0, step: 0, high: surfaceAt(at), tip: 0, lean: 0, phase: 0, gait: 0, nod: 0, jolt: 0, act: null };
+  const gate = placeById.get("gate-1").at, at = freeNear([gate[0] + (Math.random() - 0.5) * 7, gate[1] + (Math.random() - 0.5) * 7], 1.3), me = { at, turn: 0, speed: 0, step: 0, high: surfaceAt(at), tip: 0, lean: 0, phase: 0, gait: 0, nod: 0, jolt: 0, act: null };
   const listeners = new Set();
   let push = [0, 0], last = null, floorAt = null, looked = 0, to = null, field = null, work = null;
   let view = { ride: "foot", errand: null, metres: null, note: null, mood: "menu", ...load() };
@@ -209,6 +209,7 @@ export function newGame() {
     steer: (x, y) => { const long = Math.hypot(x, y); push = long > 1 ? [x / long, y / long] : [x, y]; }, // right and up on the screen
     spinBy: (by) => { game.spin += by; }, spin: -0.6,
     setFloor: (f) => { floorAt = f; },
+    highAt: (p) => Math.max(floorAt?.(p) ?? -99, surfaceAt(p)),
     choose: (ride) => {
       if (!isFree(me.at, RIDES[ride].wide)) me.at = freeNear(me.at, RIDES[ride].wide);
       me.speed = 0;
@@ -271,7 +272,7 @@ export function newGame() {
       if (isOnFoot) stepOn(me, apart(me.at, was), dt, SIZE.foot);
       me.lean += ((isOnFoot || view.ride === "auto" || view.ride === "car" ? -lean * 0.14 * !isOnFoot : lean) - me.lean) * (1 - Math.exp(-dt * 7)); // two wheels lean into a bend
       const c = Math.cos(me.turn) * 1.2, s = Math.sin(me.turn) * 1.2;
-      const high = Math.max(floorAt?.(me.at) ?? -99, surfaceAt(me.at)), tip = isOnFoot ? 0 : Math.atan2(levelAt([me.at[0] + c, me.at[1] + s]) - levelAt([me.at[0] - c, me.at[1] - s]), 2.4);
+      const high = game.highAt(me.at), tip = isOnFoot ? 0 : Math.atan2(levelAt([me.at[0] + c, me.at[1] + s]) - levelAt([me.at[0] - c, me.at[1] - s]), 2.4);
       me.high += (high - me.high) * Math.min(1, dt * 14);
       me.tip += (tip - me.tip) * Math.min(1, dt * 8);
       Object.assign(player, { at: me.at, size: 1 });

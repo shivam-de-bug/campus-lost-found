@@ -6,6 +6,7 @@ import re
 import pytest
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
+from starlette.routing import WebSocketRoute
 
 from app_for_tests import auth, load_app
 
@@ -36,6 +37,9 @@ def test_every_endpoint_refuses_visitors(main, client):
     checked = 0
     for route in main.app.routes:
         if getattr(route, "path", "") in OPEN:
+            continue
+        if isinstance(route, WebSocketRoute):
+            assert route.path == "/ws/map", f"unexpected live connection {route.path}"  # refuses visitors: test_live_map.py
             continue
         if not isinstance(route, APIRoute):
             assert route.path in ("/static", "/assets"), f"unexpected open route {route.path}"

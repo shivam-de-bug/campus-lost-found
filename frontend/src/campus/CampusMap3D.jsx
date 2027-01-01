@@ -21,6 +21,7 @@ import Animals from "./Animals";
 import { tintWhite } from "./gait";
 import { TILT as GAME_TILT } from "./explore";
 import Explorer from "./Explorer";
+import Others from "./Others";
 import Movers from "./Movers";
 import { keepNear, nearCopies, nearTriangles } from "./near";
 import { cutHole } from "./seeThrough";
@@ -534,6 +535,7 @@ export default function CampusMap3D({ ref: control, room, homeTurn, selectedId, 
           {!calm && <Movers colours={colours} moves={moves || Boolean(game)} />}
           {!calm && <Animals colours={colours} treeMeshes={treeMeshes} moves={moves || Boolean(game)} />}
           {game && <Explorer game={game} colours={colours} />}
+          {game?.live && <Others game={game} />}
           {game && <Pace sharp={sharp} onSharp={setSharp} />}
           {route && <Route line={route.line} colours={colours} />}
           <Details colours={colours} />

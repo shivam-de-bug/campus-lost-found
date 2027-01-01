@@ -6,6 +6,7 @@ import { isOpen, useDeskHours } from "./openingHours";
 import { useEvening } from "./evening";
 import ExplorePanel from "./ExplorePanel";
 import { newGame } from "./explore";
+import { newLive } from "./live";
 import { FloorChips, FloorStack } from "./Floors";
 import HotspotInfo from "./Hotspots";
 import { CloseButton, Icon, Tag } from "./Icon";
@@ -174,6 +175,7 @@ function PlaceInfo({ place, items, kind, way, desk, hot, onWay, onOpenItem, onCl
   );
 }
 
+const beginGame = () => { const game = newGame(); game.live = newLive(game); return game; };
 // The campus map, in 3D or flat, with its search and list. Without 3D support it stays flat.
 // `items` are counted at their places; `staff` can also see where items are kept. `start` is { place, way }: what is
 // open at first. With `onPick` it is for choosing a place, which gets its id. `part`: a part of a page that has its own
@@ -191,7 +193,7 @@ export default function CampusMap({ items, staff = false, admin = false, start =
   const [floor, setFloor] = useState(start.floor ?? null);
   const [spot, setSpot] = useState(() => spotToMetres(start.spot)); // the marked spot, in metres
   const [trail, setTrail] = useState(null); // "Where did you go?": { ids, since }
-  const [game, setGame] = useState(() => (start.play && can3D() && !part && !onPick ? newGame() : null));
+  const [game, setGame] = useState(() => (start.play && can3D() && !part && !onPick ? beginGame() : null));
   const [hours, setHours] = useDeskHours(Boolean(items) && !part);
   const hot = useReportsByPlace(kind === "hot");
   const evening = useEvening() && mode === "3d";
@@ -229,7 +231,7 @@ export default function CampusMap({ items, staff = false, admin = false, start =
 
   const close = () => { setSelectedId(null); setWay(null); setNear(false); setTrail(null); setSpot(null); setFloor(null); };
   useBackCloses(close, Boolean(selected || nearby || trail) && !(wide && onPick));
-  const play = () => { close(); showKind("all"); setText(""); setListOpen(false); setMode("3d"); setGame(newGame()); };
+  const play = () => { close(); showKind("all"); setText(""); setListOpen(false); setMode("3d"); setGame(beginGame()); };
   const stopPlaying = () => { game?.leave(); setGame(null); map.current?.reset(); };
   useBackCloses(stopPlaying, Boolean(game));
   const goRoute = (start, to, atOnce) => fitLine(routeBetween(start, to).line, atOnce);
