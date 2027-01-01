@@ -637,6 +637,18 @@ const API = {
     return await response.json();
   },
 
+  // Takes notes of deleted messages out of one's own view
+  async hideChatMessages(ids) {
+    const response = await authFetch(`${this.baseURL}/api/chat/messages/hide`, {
+      method: "POST",
+      keepalive: true, // also when the page is being closed
+      headers: this.getHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ ids }),
+    });
+    if (!response.ok) throw await problem(response, "Failed to remove messages");
+    return await response.json();
+  },
+
   async resetSiteData() {
     const response = await authFetch(`${this.baseURL}/api/admin/reset-data`, {
       method: "POST",

@@ -330,6 +330,10 @@ class ChatMessageRequest(BaseModel):
     body: str
 
 
+class HideMessagesRequest(BaseModel):
+    ids: List[int] = Field(max_length=500)
+
+
 ERASE_AFTER_SECONDS = 14 * 24 * 60 * 60
 UNCLAIMED_AFTER_SECONDS = 30 * 24 * 60 * 60  # also in frontend/src/components/WaitingLongest.jsx
 ERASE_CHECK_SECONDS = 60 * 60
@@ -1967,16 +1971,18 @@ def decide_lost_tip(tip_id: int, req: LostTipDecisionRequest, user: dict = Depen
 @app.get("/api/chat/threads")
 def get_chat_threads(user: dict = Depends(get_current_user)):
     thread_ids = db.get_chat_threads(user["email"], user["role"])
+    hidden = db.get_hidden_chat_ids(user["email"])
     threads = []
     for tid in thread_ids:
         msgs = db.get_chat_messages(tid)
+        shown = [m for m in msgs if m["id"] not in hidden]
         default_msg = (
             "Start a conversation with Security Guard"
             if (tid == "gate_desk" or tid.startswith("guard_"))
             else "Start a conversation with Campus Admin"
         )
-        if msgs:
-            lm = msgs[-1]
+        if shown:
+            lm = shown[-1]
             if lm.get("is_deleted"):
                 last_msg = "🚫 This message was deleted"
             elif lm.get("image_filename") and not lm.get("body"):
@@ -1996,7 +2002,9 @@ def get_thread_messages(thread_id: str, user: dict = Depends(get_current_user)):
     if not _can_access_thread(thread_id, user):
         raise HTTPException(status_code=403, detail="Access denied for this chat thread")
     messages = db.get_chat_messages(thread_id)
+    hidden = db.get_hidden_chat_ids(user["email"])
     for m in messages:
+        m["hidden"] = m["id"] in hidden  # still sent, as unread messages are found by counting
         name = m.get("image_filename")
         m["photo_links"] = {name: photos.signed_url(SECRET_KEY, "chat_media", name)} if name else {}
     return {"messages": messages}
@@ -2036,6 +2044,20 @@ def upload_chat_media(
     _alert_new_message(thread_id, user)
     storage.upload_soon(BASE_DIR)
     return {"status": "success", "id": msg_id, "image_filename": fname}
+
+
+@app.post("/api/chat/messages/hide")
+def hide_chat_messages(req: HideMessagesRequest, user: dict = Depends(get_current_user)):
+    """Takes notes of deleted messages out of this person's own view."""
+    for msg_id in req.ids:
+        msg = db.get_chat_message(msg_id)
+        if not msg or not _can_access_thread(msg["thread_id"], user):
+            raise HTTPException(status_code=404, detail="Message not found")
+        if not msg.get("is_deleted"):
+            raise HTTPException(status_code=400, detail="Only deleted messages can be removed")
+    db.hide_chat_messages(user["email"], req.ids)
+    storage.upload_soon(BASE_DIR)
+    return {"status": "success"}
 
 
 @app.patch("/api/chat/messages/{msg_id}")

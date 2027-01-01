@@ -231,6 +231,15 @@ class DatabaseManager:
             })
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_chat_thread ON chat_messages (thread_id)")
 
+            # Notes of deleted messages that somebody removed from their own view
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS chat_hidden (
+                    user_email TEXT NOT NULL,
+                    msg_id INTEGER NOT NULL,
+                    PRIMARY KEY (user_email, msg_id)
+                )
+            """)
+
             # On-Demand Translation Cache (e.g. English -> Hinglish)
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS translation_cache (
@@ -865,6 +874,19 @@ class DatabaseManager:
             conn.commit()
             return cursor.rowcount > 0
 
+    def hide_chat_messages(self, user_email, msg_ids):
+        with self.get_connection() as conn:
+            conn.executemany(
+                "INSERT OR IGNORE INTO chat_hidden (user_email, msg_id) VALUES (?, ?)",
+                [(user_email, msg_id) for msg_id in msg_ids],
+            )
+            conn.commit()
+
+    def get_hidden_chat_ids(self, user_email):
+        with self.get_connection() as conn:
+            rows = conn.execute("SELECT msg_id FROM chat_hidden WHERE user_email = ?", (user_email,))
+            return {row["msg_id"] for row in rows}
+
     def get_translation(self, cache_key):
         with self.get_connection() as conn:
             cursor = conn.cursor()
@@ -897,6 +919,7 @@ class DatabaseManager:
                 "claim_verifications",
                 "notifications",
                 "chat_messages",
+                "chat_hidden",
             ):
                 cursor.execute(f"DELETE FROM {table}")
             conn.commit()

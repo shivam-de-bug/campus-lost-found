@@ -32,6 +32,7 @@ export default function Header({ title, alerts, setAlerts, onOpenAlerts, alertsO
     };
   }, [menuOpen]);
 
+  const pageTitle = scrolled && title; // takes the place of the site's name further down a page
   const openAlerts = onOpenAlerts || (() => navigate("/notifications"));
   const unreadCount = alerts.filter((n) => !n.is_read).length;
 
@@ -65,15 +66,21 @@ export default function Header({ title, alerts, setAlerts, onOpenAlerts, alertsO
             borderRadius: 8,
             objectFit: "contain",
           }} />
-          <h1 style={{
-            fontFamily: "'Plus Jakarta Sans', sans-serif",
-            fontSize: "1.05rem",
-            fontWeight: 800,
-            margin: 0,
-            color: "var(--text-primary)",
-          }}>
-            {(scrolled && title) || "404 Found"}
-          </h1>
+          <div style={{ minWidth: 0 }}>
+            <h1 style={{
+              fontFamily: "'Plus Jakarta Sans', sans-serif",
+              fontSize: "1.05rem",
+              fontWeight: 800,
+              lineHeight: 1.2,
+              margin: 0,
+              color: "var(--text-primary)",
+            }}>
+              {pageTitle || "404 Found"}
+            </h1>
+            {!pageTitle && (
+              <span style={{ display: "block", fontSize: "0.66rem", lineHeight: 1.3, color: "var(--text-muted)", whiteSpace: "nowrap" }}>IIITD Lost &amp; Found</span>
+            )}
+          </div>
         </Link>
 
         {/* User context menu */}

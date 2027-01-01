@@ -224,6 +224,18 @@ export const SearchIcon = (p) => (
   </Icon>
 );
 
+export const CheckIcon = (p) => (
+  <Icon {...p}>
+    <path d="m5 12.5 4.5 4.5L19 7.5" />
+  </Icon>
+);
+
+export const CloseIcon = (p) => (
+  <Icon {...p}>
+    <path d="m6 6 12 12M18 6 6 18" />
+  </Icon>
+);
+
 export const CopyIcon = (p) => (
   <Icon {...p}>
     <rect x="8.5" y="8.5" width="12" height="12" rx="2.5" />

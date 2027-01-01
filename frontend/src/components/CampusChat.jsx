@@ -7,7 +7,7 @@ import ItemRows from "./ItemRows";
 import useWide from "../utils/useWide";
 import shrinkPhoto from "../utils/shrinkPhoto";
 import {
-  ArrowLeftIcon, ChevronRightIcon, CopyIcon, ImageIcon, InfoIcon, LockIcon, PencilIcon, PhoneIcon, QuestionIcon, SearchIcon, SmileIcon, TrashIcon,
+  ArrowLeftIcon, CheckCircleIcon, CheckIcon, ChevronRightIcon, CloseIcon, CopyIcon, ImageIcon, InfoIcon, LockIcon, PencilIcon, PhoneIcon, QuestionIcon, SearchIcon, SmileIcon, TrashIcon,
 } from "./Icons";
 
 // What an empty chat shows, by the start of its thread id
@@ -73,8 +73,10 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
   const [attachedPreview, setAttachedPreview] = useState("");
   const [editingMsg, setEditingMsg] = useState(null);
   const [openMenuId, setOpenMenuId] = useState(null);
-  const [deleting, setDeleting] = useState([]); // hidden, can still be undone
-  const waitingDeletes = useRef(new Map()); // message id -> timer
+  const [selected, setSelected] = useState(null); // ids of the picked messages, while several are being picked
+  const [deleting, setDeleting] = useState([]); // shown as deleted, can still be undone
+  const [removing, setRemoving] = useState([]); // notes of deleted messages, out of view, can still be undone
+  const waitingDeletes = useRef(new Set()); // { timer, request }
   const [lightboxUrl, setLightboxUrl] = useState("");
   const seenStorageKey = `chat_seen_${effectiveRole}_${currentUser.email}`;
   const [seenCounts, setSeenCounts] = useState(() => {
@@ -246,6 +248,7 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
     setShowEmojis(false);
     setEditingMsg(null);
     setOpenMenuId(null);
+    setSelected(null);
     const tObj = chatThreads.find((t) => t.thread_id === threadId);
     if (tObj) markThreadSeen(threadId, tObj.count || 0);
     const known = cache.messages.get(threadId);
@@ -276,6 +279,7 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
   const backToList = () => {
     activeThreadRef.current = null;
     setActiveThread(null);
+    setSelected(null);
     setMobileChatView("list");
   };
 
@@ -296,11 +300,13 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
     setAttachedPreview("");
   };
 
-  const copyMessage = async (m) => {
+  const copyMessages = async (messages) => {
     setOpenMenuId(null);
+    setSelected(null);
+    const texts = messages.filter((m) => m.body).map((m) => tx(m.body)); // as they are shown
     try {
-      await navigator.clipboard.writeText(tx(m.body)); // as it is shown
-      toast.success("Message copied");
+      await navigator.clipboard.writeText(texts.join("\n"));
+      toast.success(texts.length > 1 ? `${texts.length} messages copied` : "Message copied");
     } catch (err) {
       toast.failed("Could not copy the message", err);
     }
@@ -343,31 +349,42 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
     clearAttachment();
   };
 
-  // The message is hidden at once, and deleted on the server when the time for "Undo" is over
-  const handleDelete = (msgId) => {
+  // Messages disappear at once, and are deleted on the server when the time for "Undo" is over.
+  // A note "This message was deleted" is only taken out of one's own view.
+  const deleteMessages = (messages) => {
     const threadId = activeThread;
+    const notes = messages.filter((m) => m.is_deleted).map((m) => m.id);
+    const live = messages.filter((m) => !m.is_deleted).map((m) => m.id);
     setOpenMenuId(null);
-    if (editingMsg?.id === msgId) { setEditingMsg(null); setChatInput(""); }
-    const showAgain = () => setDeleting((ids) => ids.filter((id) => id !== msgId));
-    const send = async () => {
-      waitingDeletes.current.delete(msgId);
+    setSelected(null);
+    if (live.includes(editingMsg?.id)) { setEditingMsg(null); setChatInput(""); }
+    const request = () => Promise.allSettled([
+      ...live.map((id) => API.deleteChatMessage(id)),
+      ...(notes.length ? [API.hideChatMessages(notes)] : []),
+    ]);
+    const showAgain = () => {
+      setDeleting((ids) => ids.filter((id) => !live.includes(id)));
+      setRemoving((ids) => ids.filter((id) => !notes.includes(id)));
+    };
+    const waiting = { request };
+    waiting.timer = setTimeout(async () => {
+      waitingDeletes.current.delete(waiting);
+      const failed = (await request()).find((r) => r.status === "rejected");
+      if (failed) toast.failed(messages.length > 1 ? "Could not delete all the messages" : "Could not delete the message", failed.reason);
       try {
-        await API.deleteChatMessage(msgId);
         syncVersionRef.current += 1; // drop answers that were on their way
         const d = await API.getChatMessages(threadId);
         showMessages(threadId, d.messages || []);
         loadThreads();
-      } catch (err) {
-        toast.failed("Could not delete the message", err);
-      }
-      showAgain(); // by now the server's own list says it is deleted
-    };
-    const timer = setTimeout(send, UNDO_MS + 200);
-    waitingDeletes.current.set(msgId, timer);
-    setDeleting((ids) => [...ids, msgId]);
-    toast.undoable("Message deleted", () => {
-      if (!waitingDeletes.current.delete(msgId)) return; // sent already
-      clearTimeout(timer);
+      } catch { /* the next refresh brings them */ }
+      showAgain(); // by now the server's own list says they are deleted
+    }, UNDO_MS + 200);
+    waitingDeletes.current.add(waiting);
+    setDeleting((ids) => [...ids, ...live]);
+    setRemoving((ids) => [...ids, ...notes]);
+    toast.undoable(messages.length > 1 ? `${messages.length} messages deleted` : "Message deleted", () => {
+      if (!waitingDeletes.current.delete(waiting)) return; // sent already
+      clearTimeout(waiting.timer);
       showAgain();
     });
   };
@@ -376,10 +393,7 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
   useEffect(() => {
     const waiting = waitingDeletes.current;
     const sendNow = () => {
-      waiting.forEach((timer, msgId) => {
-        clearTimeout(timer);
-        API.deleteChatMessage(msgId).catch(() => {});
-      });
+      waiting.forEach(({ timer, request }) => { clearTimeout(timer); request(); });
       waiting.clear();
     };
     window.addEventListener("pagehide", sendNow);
@@ -388,6 +402,8 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
       sendNow();
     };
   }, []);
+
+  const toggleSelected = (id) => setSelected((ids) => (ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id]));
 
   const handleSendChat = async (e) => {
     e.preventDefault();
@@ -461,8 +477,13 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
   // In a chat between two sides the header already says who writes
   const namesOnMessages = /^lost_tip_|_desk$/.test(activeThread || "");
   const studentEmail = isStaff && !namesOnMessages ? (activeThread || "").replace(/^(guard|admin|support)_/, "") : "";
+  const isOwn = (m) => (m.sender_email || "").trim().toLowerCase() === (currentUser.email || "").trim().toLowerCase();
+  // Notes of deleted messages can be removed by anyone, from their own view
+  const canDelete = (m) => Boolean(m.is_deleted) || isOwn(m) || effectiveRole === "admin";
   const shownMessages = [...chatMessages, ...outgoing.filter((m) => m.threadId === activeThread)]
+    .filter((m) => !m.hidden && !removing.includes(m.id))
     .map((m) => (deleting.includes(m.id) ? { ...m, is_deleted: 1, body: "", image_filename: null } : m));
+  const picked = shownMessages.filter((m) => selected?.includes(m.id) && !deleting.includes(m.id));
   // While a student waits for an answer and nothing is being written
   const offerReplies = effectiveRole === "guard" && studentEmail && !editingMsg && !attachedFile && !chatInput && shownMessages.at(-1)?.sender_role === "student";
   const emptyChat = EMPTY_CHATS.find((c) => (activeThread || "").startsWith(c.prefix));
@@ -679,6 +700,17 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
             </div>
           ) : (
             <>
+          {selected ? (
+          <div className="chat-head">
+            <button type="button" className="chat-icon-btn" aria-label="Stop selecting" onClick={() => setSelected(null)}><CloseIcon size={20} /></button>
+            <div className="chat-picked" role="status">
+              <strong>{picked.length} selected</strong>
+              {!picked.every(canDelete) && <span>Only your own can be deleted</span>}
+            </div>
+            <button type="button" className="chat-icon-btn" aria-label="Copy selected messages" disabled={!picked.some((m) => m.body)} onClick={() => copyMessages(picked)}><CopyIcon size={20} /></button>
+            <button type="button" className="chat-icon-btn is-danger" aria-label="Delete selected messages" disabled={!picked.length || !picked.every(canDelete)} onClick={() => deleteMessages(picked)}><TrashIcon size={20} /></button>
+          </div>
+          ) : (
           <div className="chat-head">
             <button type="button" onClick={backToList} className="chat-back-btn" aria-label="Back to chats">
               <ArrowLeftIcon size={18} />
@@ -697,6 +729,7 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
               </button>
             )}
           </div>
+          )}
 
           {showInfo && !isStaff && (
             <div className="chat-info">
@@ -737,14 +770,13 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
               )
             ) : (
               shownMessages.map((m, idx) => {
-                const sameEmail =
-                  (m.sender_email || "").trim().toLowerCase() ===
-                  (currentUser.email || "").trim().toLowerCase();
+                const sameEmail = isOwn(m);
                 const isMine = portalRole
                   ? m.sender_role === portalRole && (sameEmail || portalRole !== "student")
                   : sameEmail;
-                const canDelete = sameEmail || effectiveRole === "admin";
-                const hasMenu = !m.is_deleted && !m.sending && Boolean(m.body || m.image_filename);
+                const pickable = !m.sending && !deleting.includes(m.id);
+                const hasMenu = pickable && !selected;
+                const isPicked = Boolean(selected?.includes(m.id));
                 const dayLabel = formatDayLabel(m.created_at);
                 const prevDayLabel = idx > 0 ? formatDayLabel(shownMessages[idx - 1].created_at) : null;
                 const showDatePill = dayLabel !== prevDayLabel;
@@ -768,11 +800,21 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
                     )}
 
                     <div
+                      className={`chat-row ${selected && pickable ? "is-picking" : ""} ${isPicked ? "is-picked" : ""}`}
+                      onClickCapture={selected && pickable ? (e) => { e.stopPropagation(); toggleSelected(m.id); } : undefined}
+                    >
+                    {selected && (
+                      <button type="button" role="checkbox" className="chat-check" aria-checked={isPicked} disabled={!pickable}
+                        aria-label={`Select: ${m.is_deleted ? "deleted message" : m.body || "photo"}`}>
+                        {isPicked && <CheckIcon size={15} />}
+                      </button>
+                    )}
+                    <div
                       className={`chat-bubble ${m.sending ? "is-sending" : isMine ? "" : "is-theirs"} ${openMenuId === m.id ? "is-held" : ""}`}
                       {...(hasMenu && holdToOpen(m))}
                       style={{
                         position: "relative",
-                        alignSelf: isMine ? "flex-end" : "flex-start",
+                        marginLeft: isMine ? "auto" : 0,
                         background: isMine ? "#d3f1e4" : "#ffffff",
                         color: "#111b21",
                         padding: "7px 11px 6px",
@@ -824,15 +866,16 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
                           className={`chat-msg-menu ${isMine ? "is-mine" : ""}`}
                           onClick={(e) => e.stopPropagation()}
                         >
-                          {m.body && <button type="button" onClick={() => copyMessage(m)}><CopyIcon size={16} /> Copy</button>}
+                          {m.body && <button type="button" onClick={() => copyMessages([m])}><CopyIcon size={16} /> Copy</button>}
                           {m.image_filename && (
                             <button type="button" onClick={() => { setOpenMenuId(null); setLightboxUrl(API.getChatMediaUrl(m.image_filename)); }}><ImageIcon size={16} /> Open photo</button>
                           )}
                           {sameEmail && m.body && (
                             <button type="button" onClick={() => startEdit(m)}><PencilIcon size={16} /> Edit</button>
                           )}
-                          {canDelete && (
-                            <button type="button" className="is-danger" onClick={() => handleDelete(m.id)}><TrashIcon size={16} /> Delete</button>
+                          <button type="button" onClick={() => { setOpenMenuId(null); setSelected([m.id]); }}><CheckCircleIcon size={16} /> Select</button>
+                          {canDelete(m) && (
+                            <button type="button" className="is-danger" onClick={() => deleteMessages([m])}><TrashIcon size={16} /> {m.is_deleted ? "Remove" : "Delete"}</button>
                           )}
                         </div>
                       )}
@@ -895,6 +938,7 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
                           </div>
                         </>
                       )}
+                    </div>
                     </div>
                   </div>
                 );
