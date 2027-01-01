@@ -2,11 +2,11 @@
 // from its front (Gate 1, the sports area) to its back (the road along the east wall), that the hostels stand well above the
 // road past the courts, and that the sports area lies below that road. The metres are estimates.
 import { isIn, paths, placeById, places, toEdge, widthOf } from "./places";
+import { PIT, depthAt } from "./sports";
 import { duct, generatorYard, rocky, seatsTop } from "./yards";
 
 const BACK = { path: "path-162065990", points: 20, high: 6, reach: 120 }; // the back road, and how far from it the ground comes down
 const HOSTELS = ["girls-hostel", "old-boys-hostel", "new-boys-hostel"], RAISED = 2; // above the slope around them
-const SUNK = 1.8, SUNK_COURTS = 1.2, GENTLE = 9; // the sports area, below the slope around it. The tennis courts have a road right beside them, so they go down gently from it instead of by a bank.
 const VERGE = 2.2; // level ground beside a road or path, wider than one piece of the ground's mesh so that no bank cuts into the road
 const SHELF = 1.6; // level ground around a building or court, before the bank begins
 
@@ -98,28 +98,21 @@ function share(p, { ring, slope, sides, box }, room) {
 }
 const roomAt = (p) => { let own; return () => (own ??= Math.min(NEAR, far(p, squares.get(squareOf(...p)) || []))); };
 
-const sports = [...ringsOf("football-ground"), around(ringsOf("volleyball-court", "basketball-court"))]
-  .filter((r) => r.length > 3).map((ring) => ({ ...area(ring, 5), sunk: SUNK })).concat(ringsOf("tennis-court").map((ring) => ({ ...area(ring, 5), sunk: SUNK_COURTS, gentle: true })));
-const gently = (p, { slope, sides, ring, box }, room) => {
-  if (p[0] < box[0] || p[1] < box[1] || p[0] > box[2] || p[1] > box[3]) return 0;
-  const off = isIn(p, ring) ? 0 : Math.max(0, far(p, sides) - SHELF);
-  return ease(Math.max(0, 1 - off / slope)) * ease(Math.min(1, Math.max(0, room()) / GENTLE));
-};
-const groundAt = (p, room) => slopeAt(p) - Math.max(0, ...sports.map((s) => s.sunk * (s.gentle ? gently(p, s, room) : share(p, s, room))));
-
 const yards = { "service-block": generatorYard, "student-centre": duct };
 const pads = [
   ...HOSTELS.map((id) => placeById.get(id)).filter(Boolean).map((p) => {
     const inside = ["badminton-court", "nescafe"].flatMap((id) => (id === "badminton-court" && p.id === "old-boys-hostel" ? ringsOf(id) : []));
     return { ...area(around([p.ring, ...inside]), 7), high: Math.min(BACK.high, slopeAt(p.at) + RAISED) };
   }),
-  ...places.filter((p) => p.ring && p.kind !== "garden" && !HOSTELS.includes(p.id) && !["badminton-court", "tennis-court", "cricket-nets"].includes(p.id))
-    .flatMap((p) => [p.ring, p.wing, yards[p.id]?.ring].filter(Boolean).map((ring) => ({ ...area(ring, 5), high: groundAt(p.at, roomAt(p.at)) }))),
+  ...places.filter((p) => p.ring && p.kind !== "garden" && !HOSTELS.includes(p.id) && !["badminton-court", "tennis-court", "cricket-nets", "football-ground", "volleyball-court", "basketball-court"].includes(p.id))
+    .flatMap((p) => [p.ring, p.wing, yards[p.id]?.ring].filter(Boolean).map((ring) => ({ ...area(ring, 5), high: slopeAt(p.at) }))),
 ];
 
 export function levelAt(p) {
   const room = roomAt(p), up = onTerrace(p);
-  let high = groundAt(p, room), sum = 1;
+  const pit = depthAt(p, room);
+  if (pit === 1) return PIT;
+  let high = slopeAt(p), sum = 1;
   for (const pad of pads) {
     let k = share(p, pad, room);
     if (!k) continue;
@@ -127,7 +120,8 @@ export function levelAt(p) {
     const weight = k / (1.0001 - k); // next to a place its own height counts alone
     high += weight * pad.high; sum += weight;
   }
-  return high / sum + bumps(p);
+  high = high / sum + bumps(p);
+  return high + (PIT - high) * pit;
 }
 // Uneven ground between the rocks, level again at the road and the hostel
 function bumps(p) {

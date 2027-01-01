@@ -5,7 +5,7 @@
   --map-garden: #8cc476; --map-pitch: #79ba69; --map-court: #55a6b3; --map-apron: #3f8d9b; --map-sand: #f1d08c; --map-strip: #c98f52; --map-parking: #b4b3ae; --map-rock: #bfa986; --map-boulder: #a39a8d; --map-tuft: #74b45f; --map-paved: #efd9b6; --map-stone: #c9d3d0; --map-sandstone: #f5dcae; --map-brown: #d08c66; --map-blush: #eba581; --map-coral: #ee8160; --map-cream: #f8e7c8; --map-concrete: #b7cbcf;
   --map-glass: #2f8d98; --map-window: #4f7f8c; --map-opening: #63504a; --map-frame: #77685f; --map-trim: #fffaf0; --map-step: #c3c1ba; --map-line: #dcb87f; --map-accent: #f2a53a; --map-sail: #7ccfb1; --map-solar: #1f4784; --map-cell: #cfe0ee; --map-entry: #0b7a58;
   --map-lawn: #aed391; --map-mown: #8ac878; --map-mark: #ffffff; --map-tree: #4f9f63; --map-shrub: #62ad62; --map-trunk: #8a6046; --map-fence: #fbe9c9; --map-side: #2f6b5b; --map-shade: rgb(24 66 56 / 0.4);
-  --map-lit: #4f7f8c; --map-glow: #000000; --map-sun: #fff1dc; --map-sky: #f2f8ff; --map-bounce: #c9b792;
+  --map-lit: #4f7f8c; --map-glow: #000000; --map-flood: #000000; --map-rail: #7b8a86; --map-sun: #fff1dc; --map-sky: #f2f8ff; --map-bounce: #c9b792;
   --map-teaching: #63b9a5; --map-life: #f2b95f; --map-living: #e9a582; --map-sports: #72abdc; --map-services: #a9babf;
   --map-edge: rgb(40 66 58 / 0.5); --map-name: #17332b; --map-halo: rgb(255 255 255 / 0.86); --map-tag: #fffefa; --map-on-pick: #ffffff; --map-pick: #0f8c66; --map-roof: #fff3dc; --map-ring: #ffc94d; --map-route: #1f6fe5; --map-flower: #ffffff; --map-bloom: #f2865e; --map-lamp: #fff6df; --map-back: #e4f1e8; --map-back-far: #b4d6c8; --map-contour: rgb(255 255 255 / 0.55);
   position: relative; width: 100%; height: 100%; min-height: 320px; overflow: hidden; background: var(--map-around);
@@ -18,7 +18,7 @@
   --map-garden: #33592c; --map-pitch: #3a6632; --map-court: #365f8c; --map-apron: #294a70; --map-sand: #8a7340; --map-strip: #8a5c33; --map-parking: #5f5e5b; --map-rock: #574d3f; --map-boulder: #77716a; --map-tuft: #3c6b33; --map-paved: #5c5544; --map-stone: #6e6e6c; --map-sandstone: #a68d66; --map-brown: #98604a; --map-blush: #a87058; --map-coral: #b35f47; --map-cream: #ad9b78; --map-concrete: #6f7174;
   --map-glass: #4b5f72; --map-window: #2a3036; --map-opening: #2a2825; --map-frame: #4b4a48; --map-trim: #cfc3a8; --map-step: #85837e; --map-line: #7d6a49; --map-accent: #c98a35; --map-sail: #8fae92; --map-solar: #1b3a66; --map-cell: #7d97b3; --map-entry: #58b070;
   --map-lawn: #2a4425; --map-mown: #437839; --map-mark: #b9b9b9; --map-tree: #44753a; --map-shrub: #4c7d40; --map-trunk: #564838; --map-fence: #8a7f67; --map-side: #1b1a18; --map-shade: rgb(0 0 0 / 0.6);
-  --map-lit: #e6a84e; --map-glow: #c98430; --map-sun: #d8dae2; --map-sky: #c6c9d2; --map-bounce: #555350;
+  --map-lit: #e6a84e; --map-glow: #c98430; --map-flood: #b9b3a6; --map-rail: #9b9a95; --map-sun: #d8dae2; --map-sky: #c6c9d2; --map-bounce: #555350;
   --map-teaching: #6f9160; --map-life: #94773f; --map-living: #85694f; --map-sports: #546f8c; --map-services: #6b6b6b;
   --map-edge: rgb(0 0 0 / 0.7); --map-name: #f4f4f4; --map-halo: rgb(0 0 0 / 0.8); --map-tag: #1c1c1c; --map-on-pick: #06130d; --map-pick: #52cba0; --map-roof: #cdb78e; --map-ring: #ffc94d; --map-route: #5ba8ff; --map-flower: #a9a9a9; --map-bloom: #b9614a; --map-lamp: #ffd27a; --map-back: #1e1e1e; --map-back-far: #000000; --map-contour: rgb(255 255 255 / 0.05);
 }
@@ -39,7 +39,7 @@
 .cm-footpath { stroke: var(--map-foot); }
 .cm-garden { fill: var(--map-garden); }
 .cm-pitch { fill: var(--map-pitch); }
-.cm-apron { fill: var(--map-apron); } .cm-strip { fill: var(--map-strip); } .cm-parking { fill: var(--map-parking); } .cm-rock { fill: var(--map-rock); } .cm-canvas .cm-no-tap { stroke: none; pointer-events: none; }
+.cm-apron { fill: var(--map-apron); } .cm-strip { fill: var(--map-strip); } .cm-rocks { fill: var(--map-boulder); pointer-events: none; } .cm-steps, .cm-fence { fill: none; stroke: var(--map-step); stroke-width: .4; pointer-events: none; } .cm-fence { stroke: var(--map-rail); stroke-dasharray: 1.2 .5; } .cm-parking { fill: var(--map-parking); } .cm-rock { fill: var(--map-rock); } .cm-canvas .cm-no-tap { stroke: none; pointer-events: none; }
 .cm-court { fill: var(--map-court); }
 .cm-sand { fill: var(--map-sand); }
 .cm-paved { fill: var(--map-paved); }

@@ -2,6 +2,7 @@ import { memo, useEffect, useImperativeHandle, useMemo, useRef } from "react";
 import { DESK, PinMark } from "./Icon";
 import MapTools from "./MapTools";
 import { COUNT_WIDE, inOrder, isClear, labels } from "./labels";
+import { fence, stairLines, wallStrips } from "./sports";
 import { aprons, beds, hedges, joints, marks, playGround, sign, strips, trees, walks } from "./landscape";
 import { usePanZoom } from "./usePanZoom";
 import { edge, isIn, neighbour, paths, places, wall, widthOf } from "./places";
@@ -49,6 +50,7 @@ export const Land = memo(function Land({ selectedId, heat }) {
       {grounds.map((p) => <Area key={p.id} place={p} selected={p.id === selectedId} heat={heat} />)}
       {paths.filter((p) => !p.outside).map((p) => <path key={p.id} d={line(p.line)} className="cm-road-edge" strokeWidth={widthOf(p) + 1.2} />)}
       {paths.filter((p) => !p.outside).map((p) => <path key={p.id} d={line(p.line)} className={`cm-${p.kind}`} strokeWidth={widthOf(p)} />)}
+      <path d={wallStrips.map(outline).join("")} className="cm-rocks" /><path d={stairLines.map(line).join("")} className="cm-steps" /><path d={[fence.onWall, ...fence.onGround].map(line).join("")} className="cm-fence" />
       <path d={playGround.map(outline).join("")} className="cm-play" /><path d={walks.map((q) => outline([...q, q[0]])).join("")} className="cm-walk" />
       <path d={strips.map(outline).join("")} className="cm-strip cm-no-tap" /><path d={markShapes} className="cm-marks" /><path d={jointShapes} className="cm-joints" /><path d={hedgeShapes} className="cm-hedges" /><path d={bedShapes} className="cm-hedges cm-beds" /><path d={treeShapes} className="cm-trees" />
       <g className="cm-sign" transform={`translate(${at(sign.at)})`}><circle r={sign.tiers[0]} /><circle r={sign.tiers.at(-1)} /></g><path d={letters} className="cm-letters" />

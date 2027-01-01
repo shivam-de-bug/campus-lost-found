@@ -6,6 +6,7 @@ import { trees } from "./landscape";
 import { levelAt } from "./levels";
 import { lots, takenBays } from "./parking";
 import { edge, isIn, paths, placeById, places, widthOf } from "./places";
+import { barriers } from "./sports";
 import { surfaceAt } from "./surface";
 import { player } from "./traffic";
 
@@ -29,7 +30,7 @@ const shortTurn = (to, from) => Math.atan2(Math.sin(to - from), Math.cos(to - fr
 
 /* What is in the way */
 const withBox = (ring) => ({ ring, box: [Math.min(...ring.map((p) => p[0])), Math.max(...ring.map((p) => p[0])), Math.min(...ring.map((p) => p[1])), Math.max(...ring.map((p) => p[1]))] });
-const walls = places.filter((p) => p.kind === "building").flatMap((p) => [p.ring, p.wing].filter(Boolean)).map(withBox);
+const walls = places.filter((p) => p.kind === "building").flatMap((p) => [p.ring, p.wing].filter(Boolean)).concat(barriers).map(withBox);
 const posts = [...trees.map((t) => ({ at: t.at, r: 0.3 })), ...takenBays().map((b) => ({ at: b.at, r: b.kind === "car" ? 1.3 : 0.6 }))];
 // Looked up by the piece of ground they stand on, as there are many
 const PLOT = 4, MOST = 1.5, plots = new Map(), NONE = [];

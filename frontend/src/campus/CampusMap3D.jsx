@@ -1,10 +1,11 @@
 import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { MapControls } from "@react-three/drei";
-import { AdditiveBlending, Color, DoubleSide, FrontSide, LessDepth, MOUSE, TOUCH, Vector3 } from "three";
+import { Color, CustomBlending, DoubleSide, DstColorFactor, FrontSide, LessDepth, MOUSE, OneFactor, TOUCH, Vector3, ZeroFactor } from "three";
 import { details } from "./buildings3d";
 import { amphitheatre, nameSpot } from "./amphitheatre3d";
 import { equipment, litGround, netLines, netSheets } from "./equipment3d";
+import { fencePanes, fenceWire, sportsParts } from "./sports3d";
 import { landmark, signSpot } from "./landmark3d";
 import { PinMark, Tag } from "./Icon";
 import { baseOf, levelAt } from "./levels";
@@ -23,7 +24,7 @@ import { cutHole } from "./seeThrough";
 import { parkedVehicles } from "./vehicles3d";
 import { heightOf, isIn, placeById, places, wall } from "./places";
 
-const COLOURS = ["land", "road", "road-edge", "foot", "garden", "pitch", "court", "apron", "strip", "parking", "rock", "boulder", "tuft", "sand", "paved", "stone", "sandstone", "brown", "blush", "coral", "cream", "concrete", "glass", "window", "opening", "frame", "trim", "step", "line", "accent", "sail", "solar", "cell", "entry", "lit", "glow", "lawn", "shade", "side", "mown", "mark", "joint", "redstone", "sign", "ink", "brand", "fence", "tree", "trunk", "shrub", "sun", "sky", "bounce", "teaching", "life", "living", "sports", "services", "pick", "name", "roof", "ring", "route", "bloom", "flower", "lamp", "heat-low", "heat-high", "cold"];
+const COLOURS = ["land", "road", "road-edge", "foot", "garden", "pitch", "court", "apron", "strip", "parking", "rock", "boulder", "tuft", "sand", "paved", "stone", "sandstone", "brown", "blush", "coral", "cream", "concrete", "glass", "window", "opening", "frame", "trim", "step", "line", "accent", "sail", "solar", "cell", "entry", "lit", "glow", "flood", "rail", "lawn", "shade", "side", "mown", "mark", "joint", "redstone", "sign", "ink", "brand", "fence", "tree", "trunk", "shrub", "sun", "sky", "bounce", "teaching", "life", "living", "sports", "services", "pick", "name", "roof", "ring", "route", "bloom", "flower", "lamp", "heat-low", "heat-high", "cold"];
 const GROUP_COLOUR = { "student-life": "life" };
 const readColours = (el) => {
   const css = getComputedStyle(el);
@@ -175,8 +176,13 @@ const Equipment = memo(({ colours }) => (
     {equipment.map(({ colour, geometry }) => (
       <Part key={colour} geometry={geometry} castShadow receiveShadow raycast={() => null}><meshLambertMaterial onBeforeCompile={cutHole} color={colours[colour]} emissive={colour === "lamp" ? colours.glow : "#000000"} /></Part>
     ))}
-    {/* `glow` is black in the light theme, so this shows only in the dark one */}
-    <mesh geometry={litGround} raycast={() => null}><meshBasicMaterial color={colours.glow} vertexColors transparent opacity={0.45} blending={AdditiveBlending} depthWrite={false} /></mesh>
+    {/* `flood` is black in the light theme, so the floodlights show only in the dark one. They make the ground itself brighter. */}
+    {sportsParts.map(({ colour, geometry }) => (
+      <Part key={colour} geometry={geometry} castShadow receiveShadow raycast={() => null}><meshLambertMaterial side={DoubleSide} onBeforeCompile={cutHole} color={colours[colour]} emissive={new Color(colours.flood).multiply(new Color(colours[colour])).multiplyScalar(0.45)} /></Part>
+    ))}
+    <mesh geometry={litGround} raycast={() => null}><meshBasicMaterial color={colours.flood} side={DoubleSide} vertexColors transparent blending={CustomBlending} blendSrc={DstColorFactor} blendDst={OneFactor} blendSrcAlpha={ZeroFactor} blendDstAlpha={OneFactor} depthWrite={false} /></mesh>
+    <mesh geometry={fencePanes} raycast={() => null}><meshBasicMaterial color={colours.rail} transparent opacity={0.14} side={DoubleSide} depthWrite={false} /></mesh>
+    <lineSegments geometry={fenceWire} raycast={() => null}><lineBasicMaterial color={colours.rail} transparent opacity={0.6} /></lineSegments>
     <mesh geometry={netSheets} raycast={() => null}><meshBasicMaterial color={colours.mark} transparent opacity={0.22} side={DoubleSide} depthWrite={false} /></mesh>
     <lineSegments geometry={netLines} raycast={() => null}><lineBasicMaterial color={colours.mark} transparent opacity={0.8} /></lineSegments>
   </>

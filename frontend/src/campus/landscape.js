@@ -3,6 +3,7 @@
 // mapped roads, paths, buildings and entrances, and comes out the same every time.
 import { edge, isIn, paths, places, toEdge, widthOf } from "./places";
 import { bayLines, lots, planters, shades } from "./parking";
+import { fence, isOnWall } from "./sports";
 import { duct, generatorYard, plantation, rocky } from "./yards";
 
 let seed = 7;
@@ -49,10 +50,10 @@ export const walks = parks.filter((p) => p.big).flatMap((p) => {
 const inPark = (p, spare) => parks.some((q) => ((p[0] - q.at[0]) / (q.rx + spare)) ** 2 + ((p[1] - q.at[1]) / (q.ry + spare)) ** 2 < 1 || (q.big && apart(p, [q.at[0] + 0.5, q.at[1] + 26]) < 5 + spare));
 
 // The plot of the courts is surfaced up to the roads and up to the next court, as the project owner says, and not only where
-// one plays. OpenStreetMap has the courts alone. The roads are drawn over its edges.
+// one plays. OpenStreetMap has the courts alone. At the roads it ends below the wall.
 export const aprons = [
-  { colour: "apron", near: ["tennis-court", "basketball-court"], ring: [[142.3, 252.9], [165.8, 216.5], [156.1, 205.9], [140.1, 197.4], [125.8, 180.3], [118.7, 184], [111.3, 194.1], [95.2, 215.9], [91.7, 220.6], [95.4, 222.9], [123.3, 241.1], [142.3, 252.9]] },
-  { colour: "sand", near: ["volleyball-court"], ring: [[81.4, 205.8], [95.2, 215.9], [91.7, 220.6], [77.1, 211.6], [81.4, 205.8]] },
+  { colour: "apron", near: ["tennis-court", "basketball-court"], ring: [[111.3, 194.1], [118.7, 184], ...fence.onWall, [95.2, 215.9], [111.3, 194.1]] },
+  { colour: "sand", near: ["volleyball-court"], ring: [[81.4, 205.8], [95.2, 215.9], fence.onWall.at(-1), [78.8, 208.9], [81.4, 205.8]] },
 ].filter((a) => a.near.every((id) => places.some((p) => p.id === id)));
 const plots = [...aprons];
 aprons.push(...lots.map((ring) => ({ colour: "parking", ring })), ...[...planters, ...shades].map((ring) => ({ colour: "garden", ring, high: 0.14 })), ...(rocky ? [{ colour: "rock", ring: rocky }] : []));
@@ -61,7 +62,7 @@ const onRock = (p) => Boolean(rocky) && isIn(p, rocky);
 const onApron = (p, spare) => plots.some((a) => isIn(p, a.ring) || toEdge(p, a.ring) < spare);
 
 const isFree = (p, r) => isIn(p, edge.ring) && toEdge(p, edge.ring) > r + 0.6 && awayFrom(p, rings, r + 0.9)
-  && courts.every((c) => awayFrom(p, [c.ring], r + (c.kind === "pitch" ? 0.4 : 2.5))) && !inPark(p, r + 3) && !onApron(p, r * 0.5) && !onLot(p, r * 0.4) && !onPath(p, r + 0.5) && pins.every((q) => apart(q.at, p) > 7) && doors.every((d) => apart(d, p) > 6);
+  && courts.every((c) => awayFrom(p, [c.ring], r + (c.kind === "pitch" ? 0.4 : 2.5))) && !inPark(p, r + 3) && !onApron(p, r * 0.5) && !isOnWall(p, r * 0.4) && !onLot(p, r * 0.4) && !onPath(p, r + 0.5) && pins.every((q) => apart(q.at, p) > 7) && doors.every((d) => apart(d, p) > 6);
 
 // Benches along the edge of every park, turned to its middle. Asked for by the project owner; not surveyed.
 export const seats = [];
@@ -128,7 +129,7 @@ const atDoor = (p) => walkUp.some(({ at, out }) => {
   return u > -1 && u < 12 && v < 3;
 });
 const mayGrow = (p, r) => isIn(p, edge.ring) && toEdge(p, edge.ring) > r + 0.5 && awayFrom(p, rings, r + 0.7) && awayFrom(p, courts.map((c) => c.ring), r + 0.5)
-  && !onPath(p, r + 0.5) && !atDoor(p) && !inPark(p, r + 0.6) && !onApron(p, r) && !onLot(p, r) && pins.every((q) => apart(q.at, p) > 5) && apart(p, sign.at) > sign.kerb + r + 0.8
+  && !onPath(p, r + 0.5) && !atDoor(p) && !inPark(p, r + 0.6) && !onApron(p, r) && !isOnWall(p, r) && !onLot(p, r) && pins.every((q) => apart(q.at, p) > 5) && apart(p, sign.at) > sign.kerb + r + 0.8
   && awayFrom(p, yardRings, r + 0.5) && !(plantation && isIn(p, plantation))
   && lamps.every((l) => apart(l.at, p) > r + 0.3) && trees.every((t) => apart(t.at, p) > r + 0.25) // they go on below the crowns
   && !onRock(p) && seats.every((s) => apart(s.at, p) > r + 1.1);
@@ -177,7 +178,7 @@ if (plantation) {
 // Undergrowth: bushes in groups below and between the trees, and tufts of grass on all open ground
 export const tufts = [], boulders = [];
 const ground = (p, r) => isIn(p, edge.ring) && toEdge(p, edge.ring) > r + 0.5 && !onPath(p, r + 0.9) && awayFrom(p, rings, r + 0.5) && awayFrom(p, courts.map((c) => c.ring), r + 0.2) && !inPark(p, r + 0.5)
-  && !onApron(p, r) && !onLot(p, r) && !atDoor(p) && apart(p, sign.at) > sign.kerb + r + 0.5 && awayFrom(p, yardRings, r + 0.3) && seats.every((s) => apart(s.at, p) > r + 1.3) && pins.every((q) => apart(q.at, p) > 3);
+  && !onApron(p, r) && !isOnWall(p, r) && !onLot(p, r) && !atDoor(p) && apart(p, sign.at) > sign.kerb + r + 0.5 && awayFrom(p, yardRings, r + 0.3) && seats.every((s) => apart(s.at, p) > r + 1.3) && pins.every((q) => apart(q.at, p) > 3);
 // What stands on the ground already, by squares of 4 m, so that each new bush looks only at its neighbours
 const square = new Map(), keyOf = (x, y) => Math.floor(x / 4) * 1000 + Math.floor(y / 4);
 const stand = (at, r) => { const k = keyOf(...at); if (square.has(k)) square.get(k).push([at, r]); else square.set(k, [[at, r]]); };
@@ -254,18 +255,17 @@ if (has("badminton-court")) court([139.4, 150.3], [16.7, -9], ({ line, box, net 
 });
 
 // Lights at the courts, asked for by the project owner: [along, across] the court, and the place each one points at.
-// Without such a place a light shines to all sides. `pools` is how far each court is lit in the dark theme.
-export const masts = [], pools = [];
-function light(name, high, spots, reach) {
+// Without such a place a light shines to all sides.
+export const masts = [];
+function light(name, high, spots) {
   const at = frames[name];
   if (!at) return;
   for (const [u, v, aim] of spots) masts.push({ at: at(u, v), high, aim: aim && at(...aim) });
-  pools.push({ at, reach });
 }
-light("football", 15, [1, -1].flatMap((s) => [1, -1].map((t) => [s * 34.6, t * 22.6, [s * 10, 0]])), [40, 27]);
-light("tennis", 10, [[0, 0]], [18, 18]);
-light("volleyball", 7, [-1, 1].flatMap((s) => [-12.9, 0, 12.9].map((v) => [s * 8.25, v, [0, v * 0.5]])), [11, 16]);
-light("basketball", 7, [-1, 1].flatMap((s) => [-11.5, 0, 11.5].map((u) => [u, s * 7.9, [u * 0.5, 0]])), [16, 10.5]);
+light("football", 15, [1, -1].flatMap((s) => [1, -1].map((t) => [s * 34.6, t * 22.6, [s * 10, 0]])));
+light("tennis", 10, [[0, 0]]);
+light("volleyball", 7, [-1, 1].flatMap((s) => [-12.9, 0, 12.9].map((v) => [s * 8.25, v, [0, v * 0.5]])));
+light("basketball", 7, [-1, 1].flatMap((s) => [-11.5, 0, 11.5].map((u) => [u, s * 7.9, [u * 0.5, 0]])));
 export { frames, marks, mown, nets, strips }; // `strips`: the clay one bowls on
 
 // The joints between the concrete slabs of the roads and footpaths, left out where they meet

@@ -1,9 +1,10 @@
 // What stands on the courts and in the parks: goals, nets, baskets, cricket nets, swings and benches.
 // The courts and parks themselves come from the shared data; the equipment has the usual sizes and is not surveyed.
-import { BufferGeometry, ConeGeometry, CylinderGeometry, Float32BufferAttribute, Quaternion, TorusGeometry, Vector3 } from "three";
+import { BufferGeometry, ConeGeometry, CylinderGeometry, Float32BufferAttribute, Quaternion, ShapeUtils, TorusGeometry, Vector2, Vector3 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { levelAt } from "./levels";
-import { frames, masts, nets, parks, pools, seats } from "./landscape";
+import { frames, masts, nets, parks, seats } from "./landscape";
+import { lit, litHigh, litRing } from "./sports3d";
 
 const solids = new Map(), threads = [], sheets = [];
 const add = (colour, geometry) => {
@@ -109,18 +110,10 @@ for (const { at, high, aim } of masts) {
   if (aim) lamps(at, (Math.atan2(aim[1] - at[1], aim[0] - at[0]) * 180) / Math.PI, high, tall ? 4 : 2, tall ? 2 : 1);
   else for (let i = 0; i < 6; i += 1) { const w = (i * Math.PI) / 3; lamps([at[0] + 0.75 * Math.cos(w), at[1] + 0.75 * Math.sin(w)], i * 60, high, 1, 1); bar("frame", to(0, 0, high + 0.4), to(0.9 * Math.cos(w), 0.9 * Math.sin(w), high + 0.4), 0.07); }
 }
-// Light on the ground, strongest in the middle and gone at the edge; it adds to the colours below
-const spots = [], shine = [];
-for (const { at, reach: [ru, rv] } of pools) {
-  const to = lift(at), rim = (k, i) => to(ru * k * Math.cos((i * Math.PI) / 24), rv * k * Math.sin((i * Math.PI) / 24), 0.3), steps = [[0, 1], [0.6, 0.75], [1, 0]];
-  for (let n = 1; n < 3; n += 1) for (let i = 0; i < 48; i += 1) {
-    const [[k0, a], [k1, b]] = [steps[n - 1], steps[n]];
-    spots.push(rim(k0, i), rim(k1, i), rim(k1, i + 1), rim(k0, i), rim(k1, i + 1), rim(k0, i + 1));
-    shine.push(...[a, b, b, a, b, a].flatMap((v) => [v, v, v]));
-  }
-}
-export const litGround = new BufferGeometry().setFromPoints(spots);
-litGround.setAttribute("color", new Float32BufferAttribute(shine, 3));
+// Light on the ground: the whole sports plot evenly
+const floor = ShapeUtils.triangulateShape(litRing.map((p) => new Vector2(...p)), []).flatMap(([a, b, c]) => [a, b, c].map((n) => new Vector3(litRing[n][0], litHigh, -litRing[n][1])));
+export const litGround = new BufferGeometry().setFromPoints([...floor, ...lit.at]);
+litGround.setAttribute("color", new Float32BufferAttribute([...floor.flatMap(() => [1, 1, 1]), ...lit.shine], 3));
 
 // Everything in a park is placed from its middle
 function swing(at, turn, seats = 3) {
