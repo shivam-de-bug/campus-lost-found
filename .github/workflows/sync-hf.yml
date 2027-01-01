@@ -26,6 +26,8 @@ jobs:
           python-version: "3.10" # as in the Dockerfile
       # Without the AI libraries: the tests put a stand-in in their place
       - run: pip install pytest pytest-xdist fastapi uvicorn websockets python-multipart Pillow numpy httpx pywebpush huggingface_hub opencv-python-headless "qrcode[pil]"
+      # The email tests run the website's sender
+      - run: npm install --no-save --no-package-lock "nodemailer@$(node -p "require('./frontend/package.json').dependencies.nodemailer")"
       # Left out: three old scripts that need the AI model or a running server
       - working-directory: backend
         shell: bash
