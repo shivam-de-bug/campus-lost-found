@@ -88,7 +88,12 @@ export const paths = shapes.filter((s) => s.line);
 // Roads through a gate lead far out of the campus; the others belong inside it
 const isWayOut = (path) => path.line.some((p) => !isIn(p, wall.ring) && toEdge(p, wall.ring) > 7);
 const inside = paths.filter((p) => !p.outside && !isWayOut(p));
-// OpenStreetMap's wall cuts through a few campus roads. The land is drawn a little wider there, so that every road lies on it.
+// The Lecture Hall Parking lies between its road and the wall, as the project owner says: the road there, going north with the
+// parking on the left, and how far from the middle of the road it reaches. Lengths and depth are estimates.
+export const roadParking = { lines: [[[70.6, -76], [78, -46]], [[78.9, -38.5], [79.6, -24]]], reach: 10.4 };
+const leftOf = ([a, b], far) => { const long = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [-(b[1] - a[1]) / long, (b[0] - a[0]) / long]; return [a, b].map((p) => [p[0] + n[0] * far, p[1] + n[1] * far]); };
+const parkingRims = [...roadParking.lines.map((line) => leftOf(line, roadParking.reach - 2)), leftOf([[201.6, 146.5], [192.8, 133.4]], 6.2)]; // and a row of the Hostel Parking
+// OpenStreetMap's wall cuts through a few campus roads. The land is drawn a little wider there, so that every road and the parking lie on it.
 const edgeRing = (() => {
   const ring = wall.ring, turn = ring.slice(1).reduce((s, [x, y], i) => s + ring[i][0] * y - x * ring[i][1], 0) > 0 ? 1 : -1;
   const out = [];
@@ -102,6 +107,7 @@ const edgeRing = (() => {
         const q = [p[0] + n[0] * s, p[1] + n[1] * s];
         if (inside.some((road) => toEdge(q, road.line) < widthOf(road) / 2 + 1.8)) push = s + 0.25;
       }
+      for (let s = 0; s <= 18; s += 0.25) if (parkingRims.some((rim) => toEdge([p[0] + n[0] * s, p[1] + n[1] * s], rim) < 2.9)) push = Math.max(push, s + 0.25);
       out.push([p[0] + n[0] * push, p[1] + n[1] * push]);
     }
   });

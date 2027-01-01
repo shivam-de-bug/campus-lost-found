@@ -196,8 +196,7 @@ export function newGame() {
       looked -= dt;
       if (looked > 0) return;
       looked = 0.25;
-      if (!me.step) return; // the first steps come before the first place
-      const here = places.find((p) => !view.found.includes(p.id) && farFrom(me.at, p) < (p.ring ? 5 : 8));
+      const here = me.step > 0 && places.find((p) => !view.found.includes(p.id) && farFrom(me.at, p) < (p.ring ? 5 : 8));
       if (here) {
         const found = [...view.found, here.id];
         set({ found, ...say(found.length === places.length ? `${here.name}: that was the last one` : `You found ${here.name}`, found.length === places.length ? "You know the whole campus now" : ABOUT(here)) });

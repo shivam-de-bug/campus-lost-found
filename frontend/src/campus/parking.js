@@ -1,6 +1,6 @@
 // The parking areas: paved, with marked bays. OpenStreetMap has one point for each and no outline. The main one fills the
 // block between its four roads, the other two are bays beside the road at their point. Bays and sizes are estimates.
-import { places, toEdge } from "./places";
+import { places, roadParking, toEdge } from "./places";
 
 const CAR = { wide: 2.6, deep: 4.9 }, BIKE = { wide: 1.05, deep: 2.1 };
 const doors = places.filter((p) => p.entrances).flatMap((p) => p.entrances.map(({ at, out }) => [at, [at[0] + out[0] * 16, at[1] + out[1] * 16]]));
@@ -12,7 +12,8 @@ function beside(a, b) {
 }
 const box = (at, u0, u1, v0, v1) => [at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1), at(u0, v0)];
 
-export const lots = [], planters = [], bays = [], bayLines = [];
+// `shades`: green strips with large trees, whose crowns cover the cars
+export const lots = [], planters = [], shades = [], bays = [], bayLines = [];
 // A fixed number from 0 to 1 for each bay, so that the same ones are taken every time
 export const part = (n) => { const x = Math.sin(n * 127.1 + 3.7) * 43758.5453; return x - Math.floor(x); };
 export const takenBays = () => bays.map((b, n) => ({ ...b, n })).filter(({ n }) => part(n) < 0.78);
@@ -44,5 +45,10 @@ function roadside(a, b, side, kind = "car", green = 0) {
   lots.push(box(at, -0.6, long + 0.6, side * 1, side * (3.2 + deep)));
   row(a, b, side * 3.1, kind, green);
 }
-if (has("parking-lecture-halls")) { roadside([70.6, -76], [78, -46], -1, "car", 5); roadside([78.9, -38.5], [79.6, -24], -1); }
+if (has("parking-lecture-halls")) for (const [a, b] of roadParking.lines) {
+  const { long, at } = beside(a, b), back = 3.1 + CAR.deep;
+  lots.push(box(at, -0.6, long + 0.6, 1, back + 0.2));
+  shades.push(box(at, -0.6, long + 0.6, back + 0.2, roadParking.reach - 0.2));
+  row(a, b, 3.1, "car");
+}
 if (has("parking-hostel")) { roadside([208.6, 161.4], [203.7, 151.2], 1); roadside([201.6, 146.5], [192.8, 133.4], 1); roadside([199.5, 143.4], [192.8, 133.4], -1, "bike"); }

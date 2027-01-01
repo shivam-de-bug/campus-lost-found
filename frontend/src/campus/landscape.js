@@ -2,7 +2,7 @@
 // beside mapped roads, gardens and courts, and the lines on the courts are the usual ones. Everything keeps clear of
 // mapped roads, paths, buildings and entrances, and comes out the same every time.
 import { edge, isIn, paths, places, toEdge, widthOf } from "./places";
-import { bayLines, lots, planters } from "./parking";
+import { bayLines, lots, planters, shades } from "./parking";
 import { duct, generatorYard, plantation, rocky } from "./yards";
 
 let seed = 7;
@@ -55,8 +55,8 @@ export const aprons = [
   { colour: "sand", near: ["volleyball-court"], ring: [[81.4, 205.8], [95.2, 215.9], [91.7, 220.6], [77.1, 211.6], [81.4, 205.8]] },
 ].filter((a) => a.near.every((id) => places.some((p) => p.id === id)));
 const plots = [...aprons];
-aprons.push(...lots.map((ring) => ({ colour: "parking", ring })), ...planters.map((ring) => ({ colour: "garden", ring, high: 0.14 })), ...(rocky ? [{ colour: "rock", ring: rocky }] : []));
-const onLot = (p, spare) => lots.some((ring) => isIn(p, ring) || toEdge(p, ring) < spare);
+aprons.push(...lots.map((ring) => ({ colour: "parking", ring })), ...[...planters, ...shades].map((ring) => ({ colour: "garden", ring, high: 0.14 })), ...(rocky ? [{ colour: "rock", ring: rocky }] : []));
+const onLot = (p, spare) => [...lots, ...shades].some((ring) => isIn(p, ring) || toEdge(p, ring) < spare);
 const onRock = (p) => Boolean(rocky) && isIn(p, rocky);
 const onApron = (p, spare) => plots.some((a) => isIn(p, a.ring) || toEdge(p, a.ring) < spare);
 
@@ -110,6 +110,11 @@ for (const ring of planters) {
   const long = apart(ring[0], ring[1]), deep = apart(ring[1], ring[2]), count = Math.max(1, Math.round(Math.max(long, deep) / 5)), ends = long > deep ? [[ring[0], ring[3]], [ring[1], ring[2]]] : [[ring[0], ring[1]], [ring[3], ring[2]]];
   const [a, b] = ends.map(([p, q]) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]);
   for (let i = 0; i < count; i += 1) { const k = (i + 0.5) / count, r = 1.4 + random() * 0.4; trees.push({ at: [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], r, high: r * 2.5, tone: random() * 0.92, turn: random() * 6.28 }); }
+}
+
+for (const ring of shades) {
+  const long = apart(ring[0], ring[1]), count = Math.round(long / 4.6), [a, b] = [[ring[0], ring[3]], [ring[1], ring[2]]].map(([p, q]) => [p[0] * 0.75 + q[0] * 0.25, p[1] * 0.75 + q[1] * 0.25]);
+  for (let i = 0; i < count; i += 1) { const k = (i + 0.5) / count, r = 2.7 + random() * 0.4; trees.push({ at: [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], r, high: r * 2.3, tone: random() * 0.9, turn: random() * 6.28 }); }
 }
 
 // Hedges trimmed square, with flower beds between them, as on road dividers: beside the roads, along the longer walls and
