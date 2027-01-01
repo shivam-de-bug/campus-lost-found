@@ -3,7 +3,7 @@
 // Window sizes, and the heights of parts, are estimates from the photographs. Sides no photograph shows get plain windows.
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { baseOf, levelAt } from "./levels";
-import { heightOf, isIn, places, toEdge } from "./places";
+import { heightOf, isIn, paths, places, toEdge, widthOf } from "./places";
 import { CHILLERS, CHILLER_LONG, airDuct, chillers, generators } from "./machines3d";
 import { along, between, makePieces, parapet, prism } from "./solids";
 import { duct, generatorYard, isAtEntry } from "./yards";
@@ -350,11 +350,11 @@ function rowsAlong(u, ring, roof, higher, things) {
 }
 
 // A door under a green canopy. The canopy marks an entrance on this map; it is not how the real one looks.
-function door(wall, u, deep = 2.4) {
+function door(wall, u, deep = 2.4, low = 0) { // `low`: below the floor of the building, where the ground before it lies deeper
   const mid = Math.min(wall.long - 2.4, Math.max(2.4, u));
-  wall.block("trim", mid - 2, mid + 2, 0, 3.1, 0.25);
-  wall.panel("opening", mid - 1.5, mid + 1.5, 0, 2.7, 0.3);
-  wall.block("entry", mid - 2.4, mid + 2.4, 3.1, 3.5, deep);
+  wall.block("trim", mid - 2, mid + 2, low, low + 3.1, 0.25);
+  wall.panel("opening", mid - 1.5, mid + 1.5, low, low + 2.7, 0.3);
+  wall.block("entry", mid - 2.4, mid + 2.4, low + 3.1, low + 3.5, deep);
 }
 
 // Steps on a steep bank in front of a door
@@ -367,6 +367,19 @@ function stairs({ at, out }, base) {
   }
   pieces.standOn(base);
 }
+// Steps on the path to a door (`join-doors.mjs`), wherever it goes up or down a bank
+const isOnWay = (p) => paths.some((w) => !w.outside && !w.door && toEdge(p, w.line) < widthOf(w) / 2);
+function pathSteps({ line }, base) {
+  pieces.standOn(0);
+  line.slice(1).forEach((b, i) => {
+    const a = line[i], long = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(long / 0.4), side = [(-(b[1] - a[1]) / long) * 1.1, ((b[0] - a[0]) / long) * 1.1], at = (k) => between(a, b, k / n);
+    for (let k = 0; k < n; k += 1) {
+      const [p, q] = [at(k), at(k + 1)], [h, j] = [levelAt(p), levelAt(q)];
+      if (Math.abs(h - j) > 0.07 && !isOnWay(p)) pieces.solid("step", [[p[0] - side[0], p[1] - side[1]], [q[0] - side[0], q[1] - side[1]], [q[0] + side[0], q[1] + side[1]], [p[0] + side[0], p[1] + side[1]]], Math.min(h, j) - 0.5, Math.max(h, j) + 0.58);
+    }
+  });
+  pieces.standOn(base);
+}
 // How far the ground around a building goes down below its floor
 const dropAt = (ring, base) => base - Math.min(...ring.flatMap((a, i) => { const b = ring[(i + 1) % ring.length]; return [0, 0.25, 0.5, 0.75].map((t) => levelAt(between(a, b, t))); }));
 
@@ -377,8 +390,11 @@ export const masses = places.filter((p) => p.kind === "building").map((place) =>
   const stand = (list) => mergeGeometries([...list, prism(v, -drop, 0)]).translate(0, base, 0);
   if (drop > 0.8) v.forEach((_, i) => { const w = pieces.wall(v, i); w.block("stone", 0, w.long, -drop, 0.15, 0.2); });
   const isStairs = (e) => place.id === "girls-hostel" && isAtEntry(e.at); // has its own stairs, and a short canopy so that the guard is seen
-  for (const e of place.entrances) if (!isStairs(e)) stairs(e, base);
-  for (const e of place.entrances) door(pieces.wall(e.ring.slice(0, -1), e.wall), e.along, isStairs(e) ? 0.9 : 2.4);
+  const lowAt = ({ at, out }) => { const d = levelAt([at[0] + out[0] * 1.2, at[1] + out[1] * 1.2]) + 0.1 - base; return d < -0.8 ? d : 0; };
+  const ownPaths = paths.filter((p) => p.door === place.id);
+  for (const e of place.entrances) if (!isStairs(e) && !ownPaths.some((p) => toEdge(e.at, p.line) < 1)) stairs(e, base);
+  for (const p of ownPaths) pathSteps(p, base);
+  for (const e of place.entrances) door(pieces.wall(e.ring.slice(0, -1), e.wall), e.along, isStairs(e) ? 0.9 : 2.4, isStairs(e) ? 0 : lowAt(e));
   if (!look || look.corners !== v.length) return { place, geometry: stand([prism(v, 0, top)]) };
   const kit = { v, all: v, top, floors: place.levels, entrances: place.entrances, wing: place.wing?.slice(0, -1), wall: (i) => pieces.wall(v, i), pick: (from, to) => v.slice(from, to + 1) };
   const parts = look.parts(kit);

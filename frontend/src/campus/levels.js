@@ -74,7 +74,8 @@ export const climbs = terrace && lower.length ? [[lower.at(-1), lower.at(-2)], f
 const slopeAt = (p) => { const k = onTerrace(p), high = hill(p); return k ? high + (terrace.high - high) * k : high; };
 
 // Level ground with a bank around it. Roads and paths keep to the slope, so a bank is steeper where one runs close by.
-const walked = paths.filter((p) => !p.outside).flatMap((p) => sidesOf(p.line, widthOf(p) / 2 + VERGE));
+// The paths to the doors go up and down the banks instead, with steps.
+const walked = paths.filter((p) => !p.outside && !p.door).flatMap((p) => sidesOf(p.line, widthOf(p) / 2 + VERGE));
 // Only the paths close to a point matter, so they are kept by squares of the ground
 const SQUARE = 12, NEAR = 10, squares = new Map();
 const squareOf = (x, y) => Math.floor(x / SQUARE) * 1000 + Math.floor(y / SQUARE);
@@ -117,7 +118,7 @@ const pads = [
   ...(rack ? [{ ...area(rack.ring, 4), high: slopeAt(rack.at(0, 7.9)) + 0.35 }] : []),
 ];
 
-export function levelAt(p) {
+function groundAt(p) {
   const room = roomAt(p), up = onTerrace(p);
   const pit = depthAt(p, room);
   if (pit === 1) return PIT;
@@ -133,6 +134,34 @@ export function levelAt(p) {
   const low = atEntry(p);
   if (low) high += (entryLow - high) * low;
   return high + (PIT - high) * pit;
+}
+// The paths to the doors climb a bank evenly, no steeper than stairs: for each, its height every half metre from the door on
+const STEP = 0.5, GRADE = 0.58, FLANK = 1.5; // metres, metres up for each metre on, metres beside the path until the bank goes on
+const ramps = paths.filter((p) => !p.outside && p.door).flatMap(({ line, door }) => {
+  const place = placeById.get(door), points = [], ways = paths.filter((w) => !w.outside && !w.door);
+  line.slice(1).forEach((b, i) => { const a = line[i], long = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(long / STEP)); for (let k = i ? 1 : 0; k <= n; k += 1) points.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]); });
+  const stop = points.findIndex((p) => ways.some((w) => toEdge(p, w.line) < widthOf(w) / 2 + 0.4)), own = stop > 0 ? points.slice(0, stop + 1) : points;
+  const high = own.map(groundAt), was = [...high], isDoor = toEdge(own[0], place.ring) < 0.5 || (place.wing && toEdge(own[0], place.wing) < 0.5);
+  if (isDoor && groundAt(place.at) - high[0] < (own.length - 4) * STEP * GRADE) high[0] = groundAt(place.at);
+  for (let i = high.length - 2; i > 0; i -= 1) high[i] = Math.min(high[i], high[i + 1] + GRADE * STEP); // from the road up
+  if (isDoor) for (let i = 1; i < high.length - 1; i += 1) high[i] = Math.max(high[i], high[0] - GRADE * STEP * Math.max(0, i - 2)); // and a landing at the door
+  if (high.every((h, i) => Math.abs(h - was[i]) < 0.12)) return [];
+  const xs = own.map((p) => p[0]), ys = own.map((p) => p[1]), more = 1.3 + FLANK;
+  return [{ own, high, sides: sidesOf(own), box: [Math.min(...xs) - more, Math.min(...ys) - more, Math.max(...xs) + more, Math.max(...ys) + more] }];
+});
+export function levelAt(p) {
+  let high = groundAt(p);
+  for (const { own, high: climb, sides, box } of ramps) {
+    if (p[0] < box[0] || p[1] < box[1] || p[0] > box[2] || p[1] > box[3]) continue;
+    let least = Infinity, to = 0;
+    for (let i = 0; i < sides.length; i += 1) {
+      const s = sides[i], t = Math.min(1, Math.max(0, ((p[0] - s.x) * s.dx + (p[1] - s.y) * s.dy) / (s.dx * s.dx + s.dy * s.dy))), off = Math.hypot(p[0] - s.x - t * s.dx, p[1] - s.y - t * s.dy);
+      if (off < least) { least = off; to = climb[i] + (climb[i + 1] - climb[i]) * t; }
+    }
+    const k = 1 - Math.min(1, Math.max(0, least - 1.3) / FLANK), end = Math.hypot(p[0] - own.at(-1)[0], p[1] - own.at(-1)[1]);
+    if (k > 0) high += (to - high) * ease(k) * ease(Math.min(1, end / 1.2)); // level with the road at its end
+  }
+  return high;
 }
 // Uneven ground between the rocks, level again at the road and the hostel
 function bumps(p) {

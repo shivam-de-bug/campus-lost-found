@@ -107,8 +107,9 @@
 @media (max-width: 350px) { .cm-controls button { width: 40px; } }
 .cm-controls button:hover:not(:disabled) { background: var(--c-mint-soft); }
 .cm-controls button:disabled { color: var(--c-ink-faint); cursor: default; opacity: 0.6; }
-.cm-north { position: absolute; top: 76px; right: 17px; pointer-events: none; }
-.is-wide .cm-north { top: 16px; }
+/* On phones above the map buttons, as the menu at the top grows and shrinks */
+.cm-north { position: absolute; bottom: 92px; right: 19px; pointer-events: none; }
+.is-wide .cm-north { top: 16px; right: 17px; bottom: auto; }
 .cm-north path { fill: var(--map-pick); } .cm-north text { fill: var(--map-name); font-size: 8px; font-weight: 700; }
 .cm-scale, .cm-credit { position: absolute; bottom: 8px; margin: 0; padding: 2px 6px; border-radius: 6px; background: var(--map-halo); color: var(--map-name); font-size: 11px; line-height: 1.5; pointer-events: none; }
 .cm-scale { left: 12px; display: flex; align-items: center; gap: 6px; }
@@ -168,7 +169,6 @@
 .cm .cm-info h3 { margin: 16px 0 0; font-size: 13px !important; font-weight: 700; color: var(--c-ink); }
 .cm-go { width: 100%; min-height: 42px; margin-top: 12px; }
 .cm-info { min-height: 0; }
-.has-kinds:not(.is-wide) .cm-north { top: 166px; }
 
 /* The walk to a place */
 .cm-route, .cm-route-edge { fill: none; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; pointer-events: none; }
@@ -196,7 +196,7 @@
 .cm.is-part { min-height: 0; }
 .is-part > .cm-mode { position: absolute; z-index: 2; top: 12px; left: 12px; background: var(--c-surface); box-shadow: 0 1px 2px rgb(15 35 28 / 0.1), 0 10px 28px -14px rgb(15 35 28 / 0.4); }
 .is-part > .cm-mode button[aria-pressed="true"] { background: #047857; color: #ffffff; }
-.is-part .cm-north { top: 14px; }
+.is-part .cm-north { top: 14px; bottom: auto; }
 .is-part .cm-name-neighbour, .is-part:not(.is-beside) .cm-scale { display: none; }
 /* Here people came for the items: they are first, unless the way is shown */
 .is-part .cm-info { display: flex; flex-direction: column; } .is-part .cm-info > * { flex: none; }

@@ -3,6 +3,7 @@ import { stepOn } from "./gait";
 import { levelAt } from "./levels";
 import { edge, isIn, paths, places, toEdge, widthOf } from "./places";
 import { surfaceAt } from "./surface";
+import { hostelEntry, isAtEntry } from "./yards";
 
 const any = (list) => list[Math.floor(Math.random() * list.length)];
 const between = (a, b) => a + Math.random() * (b - a);
@@ -21,8 +22,19 @@ function link(p, q, path, out) {
   const way = { a, b, long, wide: widthOf(path), isRoad: path.kind === "road" };
   a.ways.push(way); b.ways.push(way);
 }
-for (const path of paths.filter((p) => !p.outside)) path.line.slice(1).forEach((q, i) => {
-  let p = path.line[i], end = q;
+const inside = paths.filter((p) => !p.outside), apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+// A path to a door ends in the middle of another way: that one gets a point there. At the door people go in, and others come out.
+const lines = new Map(inside.map((p) => [p, [...p.line]]));
+for (const path of inside.filter((p) => p.door)) {
+  const end = path.line.at(-1), other = inside.filter((p) => p !== path).reduce((a, b) => (toEdge(end, b.line) < toEdge(end, a.line) ? b : a)), line = lines.get(other);
+  if (line.some((p) => apart(p, end) < 0.05)) continue;
+  const i = line.slice(1).reduce((best, b, n) => (toEdge(end, [line[n], b]) < toEdge(end, [line[best], line[best + 1]]) ? n : best), 0);
+  line.splice(i + 1, 0, end);
+}
+if (hostelEntry) for (const p of inside) if (p.door && isAtEntry(p.line[0])) lines.get(p).unshift(hostelEntry.at(hostelEntry.long - 2.4, 0.2), hostelEntry.at(hostelEntry.landing + 0.4, 1)); // up the stairs of the Girls Hostel
+for (const path of inside.filter((p) => p.door)) lines.get(path).slice(1).forEach((q, i) => link(q, lines.get(path)[i], path, i === 0));
+for (const path of inside.filter((p) => !p.door)) lines.get(path).slice(1).forEach((q, i) => {
+  let p = lines.get(path)[i], end = q;
   if (!isIn(p, edge.ring)) [p, end] = [q, p];
   if (!isIn(p, edge.ring)) return;
   if (isIn(end, edge.ring)) { link(p, end, path, false); return; }
