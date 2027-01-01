@@ -111,12 +111,12 @@ export default memo(function Animals({ colours, treeMeshes }) {
     const leanTree = (tree, lean) => {
       const i = trees.indexOf(tree), crown = crownAt[i], low = levelAt(tree.at);
       for (const [name, n, base] of [["trunk", i, trunkAt[i]], [crown.name, crown.n, crown.at]]) {
-        const mesh = treeMeshes.current.get(name);
-        if (!mesh) continue;
+        const mesh = treeMeshes.current.get(name), at = mesh?.userData.slots ? mesh.userData.slots[n] : n;
+        if (!mesh || at < 0) continue;
         if (lean) {
           both.makeTranslation(tree.at[0], low, -tree.at[1]).multiply(tilt.makeRotationFromEuler(bend.set(lean[1], 0, lean[0]))).multiply(away.makeTranslation(-tree.at[0], -low, tree.at[1])).multiply(base);
-          mesh.setMatrixAt(n, both);
-        } else mesh.setMatrixAt(n, base);
+          mesh.setMatrixAt(at, both);
+        } else mesh.setMatrixAt(at, base);
         mesh.instanceMatrix.needsUpdate = true;
       }
     };

@@ -3,7 +3,7 @@ import { useThree } from "@react-three/fiber";
 import { CylinderGeometry, InstancedBufferAttribute, Object3D, Vector3 } from "three";
 import { tintWhite, walks } from "./gait";
 import { surfaceAt } from "./surface";
-import { KINDS, moveMover, newMover, stands } from "./traffic";
+import { KINDS, moveMover, newMover, player, stands } from "./traffic";
 import { MODELS, PAINTS } from "./vehicles3d";
 
 const weak = navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4;
@@ -29,27 +29,30 @@ export default memo(function Movers({ colours }) {
     movers.current ??= Object.entries(COUNT).flatMap(([kind, count]) => Array.from({ length: count }, () => newMover(kind, KINDS[kind].walks ? Math.random() * 0.25 : 0)))
       .map((m, i, all) => (m.kind === "person" && i % 4 === 1 && all[i - 1].kind === "person" ? { ...m, mate: all[i - 1] } : m));
     const all = movers.current, m = parts.current, point = new Vector3();
-    const isSeen = ({ at }) => { const p = point.set(at[0], 3, -at[1]).project(get().camera); return Math.abs(p.x) < 1.05 && Math.abs(p.y) < 1.1; };
+    const isSeen = ({ at }) => { const p = point.set(at[0], 3, -at[1]).project(get().camera); return Math.abs(p.x) < 1.15 && Math.abs(p.y) < 1.2; };
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const draw = () => {
       const zoom = get().camera.zoom, used = Object.fromEntries(Object.keys(COUNT).map((n) => [n, 0]));
       const big = { person: Math.min(1.6, Math.max(1.05, 6 / zoom)), other: Math.min(1.25, Math.max(1, 4 / zoom)) };
-      all.forEach((o, i) => {
+      let shades = 0;
+      all.forEach((o) => {
+        if (!still && !isSeen(o)) return;
         const { high, tip } = stands(o), kind = o.kind, size = Math.max(0.001, o.size * (KINDS[kind].walks ? big.person * o.tall : big.other)), name = kind;
         if (KINDS[kind].walks) m[name].geometry.attributes.gait.setXY(used[name], o.phase, o.gait);
         holder.position.set(o.at[0], high, -o.at[1]); holder.rotation.set(0, o.turn, tip); holder.scale.setScalar(size); holder.updateMatrix();
         m[name].setMatrixAt(used[name], holder.matrix); m[name].setColorAt(used[name], PAINTS[kind][Math.floor(o.tint * PAINTS[kind].length)]); used[name] += 1;
         holder.position.y += 0.03; holder.scale.set(size * SHADE[kind][0], 1, size * SHADE[kind][1]); holder.updateMatrix();
-        m.shades.setMatrixAt(i, holder.matrix);
+        m.shades.setMatrixAt(shades, holder.matrix); shades += 1;
       });
       for (const n of Object.keys(COUNT)) { m[n].count = used[n]; if (m[n].geometry.attributes.gait) m[n].geometry.attributes.gait.needsUpdate = true; m[n].instanceMatrix.needsUpdate = true; if (m[n].instanceColor) m[n].instanceColor.needsUpdate = true; }
-      m.shades.instanceMatrix.needsUpdate = true;
+      m.shades.count = shades; m.shades.instanceMatrix.needsUpdate = true;
       get().invalidate();
     };
     draw();
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined; // they are there, but stand still
+    if (still) return undefined; // they are there, but stand still
     let last = performance.now(), ask = requestAnimationFrame(function next(now) {
       ask = requestAnimationFrame(next);
-      if (now - last < 1000 / RATE - 2) return;
+      if (now - last < (player.size > 0 ? 0 : 1000 / RATE - 2)) return; // in the game with every picture, as the map moves along
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
       for (const o of all) {

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { RIDES } from "./explore";
 import { CloseButton, Icon } from "./Icon";
 import { places } from "./places";
+import { playSound, setLevel, useLevels, useSound } from "./sound";
 
 const RIDE_ICONS = {
   foot: "M13 4.5a1.5 1.5 0 1 0 0-.01M9 21l2.5-6.5L9.5 12l1-4.5 3 .5 2 3 2.5 1M10.5 7.5 7.5 9v3.5M11.5 14.5l3 2.5.5 4",
@@ -10,6 +11,7 @@ const RIDE_ICONS = {
   auto: "M3 17V8a2 2 0 0 1 2-2h9l5 6.5a4 4 0 0 1 1 2.5v2h-2M3 17h2M9 17h5M9 6v7h10M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM16 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
   car: "M3 17v-4l2-1 2-5h9l3 5 2 1v4h-2M9 17h6M3 17h2M5 12h14M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
 };
+const SPEAKER = "M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z", WAVES = "M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11", CROSS = "M16 9.5l5 5M21 9.5l-5 5";
 const KEYS = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], KeyW: [0, 1], KeyS: [0, -1], KeyA: [-1, 0], KeyD: [1, 0] };
 const REACH = 40; // px that the stick goes from its middle
 const QUARTER = Math.PI / 4;
@@ -19,6 +21,9 @@ export default function ExplorePanel({ game, onLeave }) {
   const { ride, errand, metres, note, found, errands } = useSyncExternalStore(game.subscribe, () => game.view);
   const [stick, setStick] = useState(null); // where the finger went down and how far it has moved
   const [listOpen, setListOpen] = useState(false);
+  const [loudOpen, setLoudOpen] = useState(false); // how loud music and sounds are
+  const levels = useLevels();
+  useSound(game);
   const [hint, setHint] = useState(true); // until the first move
   const [gone, setGone] = useState(0); // the last note that has been shown long enough
   const leave = useRef(onLeave);
@@ -55,7 +60,7 @@ export default function ExplorePanel({ game, onLeave }) {
     const own = e.currentTarget.getBoundingClientRect();
     e.currentTarget.setPointerCapture(e.pointerId);
     setStick({ id: e.pointerId, at: [e.clientX - own.left, e.clientY - own.top], from: [e.clientX, e.clientY], off: [0, 0] });
-    setListOpen(false);
+    setListOpen(false); setLoudOpen(false);
   };
   const move = (e) => {
     if (stick?.id !== e.pointerId) return;
@@ -77,16 +82,27 @@ export default function ExplorePanel({ game, onLeave }) {
           <CloseButton onClick={onLeave} />
         </div>
         <div className="cm-game-row">
-          <button type="button" aria-expanded={listOpen} onClick={() => setListOpen(!listOpen)}>{found.length} of {places.length} places · {errands} {errands === 1 ? "errand" : "errands"}<Icon d="M6 9l6 6 6-6" /></button>
-          <button type="button" onClick={game.another}>Skip errand</button>
+          <button type="button" aria-expanded={listOpen} onClick={() => { playSound("click"); setLoudOpen(false); setListOpen(!listOpen); }}>{found.length} of {places.length} places · {errands} {errands === 1 ? "errand" : "errands"}<Icon d="M6 9l6 6 6-6" /></button>
+          <button type="button" onClick={() => { playSound("click"); game.another(); }}>Skip errand</button>
         </div>
         <div className="cm-game-bar"><i style={{ width: `${(found.length / places.length) * 100}%` }} /></div>
         {listOpen && <ul className="cm-game-places">{places.map((p) => <li key={p.id} className={found.includes(p.id) ? "is-found" : ""}><Icon d="M4 12l5 5L20 6" />{p.name}</li>)}</ul>}
       </section>
-      <div aria-live="polite">{told && !listOpen && <p key={told.key} className="cm-game-note"><strong>{told.title}</strong>{told.text}</p>}</div>
+      <div aria-live="polite">{told && !listOpen && !loudOpen && <p key={told.key} className="cm-game-note"><strong>{told.title}</strong>{told.text}</p>}</div>
+      {loudOpen && (
+        <div className="cm-game-loud" role="group" aria-label="Sound">
+          {[["music", "Music"], ["sounds", "Sounds"]].map(([id, name]) => (
+            <label key={id}><span>{name}</span>
+              <input type="range" min="0" max="100" step="5" value={Math.round(levels[id] * 100)} style={{ "--full": `${levels[id] * 100}%` }} onChange={(e) => setLevel(id, Number(e.target.value) / 100)} onPointerUp={() => { if (id === "sounds") playSound("collect"); }} />
+              <b>{levels[id] ? Math.round(levels[id] * 100) : "Off"}</b>
+            </label>
+          ))}
+        </div>
+      )}
       <div className="cm-game-tools">
-        {Object.entries(RIDES).map(([id, { name }]) => <button key={id} type="button" aria-pressed={ride === id} aria-label={name} title={name} onClick={() => game.choose(id)}><Icon d={RIDE_ICONS[id]} /></button>)}
-        <button type="button" className="cm-game-turn" aria-label="Turn the view" title="Turn the view" onClick={() => game.spinBy(QUARTER)}><Icon d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7" /></button>
+        {Object.entries(RIDES).map(([id, { name }]) => <button key={id} type="button" aria-pressed={ride === id} aria-label={name} title={name} onClick={() => { playSound("click"); game.choose(id); }}><Icon d={RIDE_ICONS[id]} /></button>)}
+        <button type="button" className="cm-game-turn" aria-label="Turn the view" title="Turn the view" onClick={() => { playSound("click"); game.spinBy(QUARTER); }}><Icon d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7" /></button>
+        <button type="button" aria-expanded={loudOpen} aria-label="Sound" title="Sound" onClick={() => { playSound("click"); setListOpen(false); setLoudOpen(!loudOpen); }}><Icon d={`${SPEAKER}${levels.music || levels.sounds ? WAVES : CROSS}`} /></button>
       </div>
     </>
   );

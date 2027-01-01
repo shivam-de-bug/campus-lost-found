@@ -18,6 +18,7 @@ import { tintWhite } from "./gait";
 import { TILT as GAME_TILT } from "./explore";
 import Explorer from "./Explorer";
 import Movers from "./Movers";
+import { keepNear, nearCopies, nearTriangles } from "./near";
 import { cutHole } from "./seeThrough";
 import { parkedVehicles } from "./vehicles3d";
 import { heightOf, isIn, placeById, places, wall } from "./places";
@@ -80,9 +81,15 @@ function Rings({ colour, selectedId }) {
   return recent.map((id) => <Ring key={id} id={id} colour={colour} on={id === selectedId} />);
 }
 
+// A large surface, of which the game draws only what is near
+function Part({ geometry, children, ...more }) {
+  useLayoutEffect(() => keepNear(nearTriangles(geometry)), [geometry]);
+  return <mesh geometry={geometry} {...more}>{children}</mesh>;
+}
+
 const Ground = memo(function Ground({ colours, heat, selectedId, onPick }) {
   const flat = (geometry, name, y) => (
-    <mesh geometry={geometry} position-y={y} receiveShadow><meshLambertMaterial color={colours[name]} /></mesh>
+    <Part geometry={geometry} position-y={y} receiveShadow><meshLambertMaterial color={colours[name]} /></Part>
   );
   const soil = useMemo(() => paintGround(colours, weak ? 2 : 3.2), [colours]), shade = useMemo(() => paintUnder(colours), [colours]);
   useEffect(() => () => { soil.dispose(); shade.dispose(); }, [soil, shade]);
@@ -92,12 +99,12 @@ const Ground = memo(function Ground({ colours, heat, selectedId, onPick }) {
         <planeGeometry args={under.size} /><meshBasicMaterial map={shade} transparent depthWrite={false} />
       </mesh>
       <mesh geometry={land}><meshLambertMaterial color={colours.side} /></mesh>
-      <mesh geometry={top3d} receiveShadow><meshLambertMaterial map={soil} /></mesh>
+      <Part geometry={top3d} receiveShadow><meshLambertMaterial map={soil} /></Part>
       {groundDetails.map(({ colour, geometry }) => (
-        <mesh key={colour} geometry={geometry} receiveShadow raycast={() => null}><meshLambertMaterial color={colours[colour]} /></mesh>
+        <Part key={colour} geometry={geometry} receiveShadow raycast={() => null}><meshLambertMaterial color={colours[colour]} /></Part>
       ))}
       {standing.map(({ colour, geometry }) => (
-        <mesh key={colour} geometry={geometry} castShadow receiveShadow raycast={() => null}><meshLambertMaterial color={colours[colour]} /></mesh>
+        <Part key={colour} geometry={geometry} castShadow receiveShadow raycast={() => null}><meshLambertMaterial color={colours[colour]} /></Part>
       ))}
       {apronShapes.map(({ colour, geometry }) => (
         <mesh key={geometry.uuid} geometry={geometry} receiveShadow raycast={() => null}><meshLambertMaterial color={colours[colour]} /></mesh>
@@ -121,6 +128,7 @@ const Plants = memo(function Plants({ name, geometry, at, tints, colour, glow, m
   useLayoutEffect(() => {
     at.forEach((m, i) => { mesh.current.setMatrixAt(i, m); if (tints) mesh.current.setColorAt(i, tints[i]); });
     mesh.current.instanceMatrix.needsUpdate = true;
+    return keepNear(nearCopies(mesh.current));
   }, [at, tints]);
   return (
     <instancedMesh ref={mesh} args={[geometry, undefined, at.length]} castShadow={!small} receiveShadow frustumCulled={false} raycast={() => null}>
@@ -165,7 +173,7 @@ function Route({ line, colours }) {
 const Equipment = memo(({ colours }) => (
   <>
     {equipment.map(({ colour, geometry }) => (
-      <mesh key={colour} geometry={geometry} castShadow receiveShadow raycast={() => null}><meshLambertMaterial onBeforeCompile={cutHole} color={colours[colour]} emissive={colour === "lamp" ? colours.glow : "#000000"} /></mesh>
+      <Part key={colour} geometry={geometry} castShadow receiveShadow raycast={() => null}><meshLambertMaterial onBeforeCompile={cutHole} color={colours[colour]} emissive={colour === "lamp" ? colours.glow : "#000000"} /></Part>
     ))}
     {/* `glow` is black in the light theme, so this shows only in the dark one */}
     <mesh geometry={litGround} raycast={() => null}><meshBasicMaterial color={colours.glow} vertexColors transparent opacity={0.45} blending={AdditiveBlending} depthWrite={false} /></mesh>
@@ -219,6 +227,7 @@ function Director({ control, game, room, homeTurn, selectedId, counts, here, spo
   const shown = useRef("");
   const spotsNow = useRef(new Map()); // where each name is now, from its place
   const behindNow = useRef(new Set());
+  const lookedAt = useRef(-1);
   const fresh = useRef(false); // once the map has come to rest, every name may take its best spot again
   const covers = useRef({ time: -1, boxes: [] });
   const settled = useRef({ key: "", time: 0 }); // nothing to do for the names while only animals move
@@ -340,14 +349,20 @@ function Director({ control, game, room, homeTurn, selectedId, counts, here, spo
     }));
     // A name is not written on the building that hides its place; the signs of gates and parking stay, but faded
     // Looked up again when a glide has ended, so that names do not come and go on the way
-    if (!glide.current) behindNow.current = new Set(labels.filter((l) => isBehind(l.place.at, height3d(l.place), looking)).map((l) => l.place.id));
+    // (now and then only while the map follows the player)
+    if (!glide.current && (!f || time - lookedAt.current > 0.3)) { lookedAt.current = time; behindNow.current = new Set(labels.filter((l) => isBehind(l.place.at, height3d(l.place), looking)).map((l) => l.place.id)); }
     const hidden = behindNow.current, ease = 1 - Math.exp(-Math.min(delta, 0.05) * 11);
     let settling = false;
     const stems = []; // the lines from raised names down to their roofs
     for (const l of inOrder(selectedId, counts)) {
       const el = names.current.get(l.place.id);
       if (!el) continue;
-      const [x, y] = spots.get(l.place.id), tag = l.place.kind === "building" ? 6 : 0, wide = l.wide + tag + (counts?.get(l.place.id) ? COUNT_WIDE : 0), tall = l.tall + tag;
+      const [x, y] = spots.get(l.place.id), isFar = Boolean(f) && (x < -400 || y < -400 || x > size.width + 400 || y > size.height + 400);
+      if (isFar) { // in the game most places are nowhere near the screen
+        if (!spotsNow.current.get(l.place.id)?.isFar) { el.name.style.opacity = 0; if (el.pin) el.pin.style.opacity = 0; spotsNow.current.set(l.place.id, { off: [0, 0], spot: 0, seen: false, isFar }); }
+        continue;
+      }
+      const tag = l.place.kind === "building" ? 6 : 0, wide = l.wide + tag + (counts?.get(l.place.id) ? COUNT_WIDE : 0), tall = l.tall + tag;
       const boxes = l.pin
         ? [[x, y + 12 + tall / 2], [x + 12 + wide / 2, y], [x - 12 - wide / 2, y], [x, y - 12 - tall / 2]]
         : [...(tag ? [-22, -34, -46] : []).map((d) => [x, y + d - tall / 2]), ...(nameOf(l.place).turn ? [-12, -20] : [0, 12, -12]).map((d) => [x, y + d]), ...[0.5, 0].flatMap((part) => {
@@ -401,6 +416,28 @@ function LiveTools({ ref, homeTurn, ...more }) {
   return <MapTools k={view.k} turn={view.turn} {...more} />;
 }
 
+// How sharp the picture of the game is: as the screen can show it, but less where the device cannot keep up
+const SHARP = Math.min(window.devicePixelRatio || 1, weak || window.matchMedia("(pointer: coarse)").matches ? 1.5 : 2), LEAST = Math.min(1, SHARP * 0.8);
+const PICTURES = 50; // looked at together
+function Pace({ sharp, onSharp }) {
+  const seen = useRef({ n: -20, time: 0 }), tried = useRef(null); // the first pictures load things and do not count
+  useFrame((_, delta) => {
+    const now = seen.current;
+    now.n += 1;
+    if (now.n <= 0 || delta > 0.25) return; // the page was away
+    now.time += delta;
+    if (now.n < PICTURES) return;
+    const each = now.time / now.n, last = tried.current;
+    seen.current = { n: -5, time: 0 };
+    if (last?.ends) return;
+    if (last && each > last.each * 0.93) { tried.current = { ends: true }; onSharp(last.sharp); return; } // it did not help, so that is not the reason
+    if (each < 1 / 48 || sharp <= LEAST) { tried.current = null; return; }
+    tried.current = { each, sharp };
+    onSharp(Math.max(LEAST, sharp * 0.78));
+  });
+  return null;
+}
+
 // The campus in 3D. It is only drawn again when something moves or changes.
 export default function CampusMap3D({ ref: control, room, homeTurn, selectedId, counts, heat, route, here, spot, calm, game, onSelect, onReset, onReady, onNear, onFail }) {
   const box = useRef(null);
@@ -412,6 +449,7 @@ export default function CampusMap3D({ ref: control, room, homeTurn, selectedId, 
   const tools = useRef(null);
   const [moved, setMoved] = useState(false);
   const [shown, setShown] = useState(false);
+  const [sharp, setSharp] = useState(SHARP);
 
   useEffect(() => {
     open.current = true;
@@ -446,7 +484,7 @@ export default function CampusMap3D({ ref: control, room, homeTurn, selectedId, 
     <div ref={box} className={`cm-canvas cm-stage${shown ? " is-shown" : ""}`}>
       {!shown && <p className="cm-wait" role="status">Loading the 3D map</p>}
       {colours && (
-        <Canvas orthographic flat shadows={weak ? "basic" : "percentage"} frameloop="demand" dpr={[1, weak ? 1.5 : 2]}
+        <Canvas orthographic flat shadows={weak ? "basic" : "percentage"} frameloop="demand" dpr={game ? sharp : [1, weak ? 1.5 : 2]}
           camera={{ near: 1, far: 2400, zoom: 1, position: standAt({ x: 0, z: 0, turn: homeTurn, tilt: TILT }) }}
           onPointerMissed={(e) => { if (e.type === "click") onSelect(null); }}
           onCreated={({ gl }) => {
@@ -470,6 +508,7 @@ export default function CampusMap3D({ ref: control, room, homeTurn, selectedId, 
           {!calm && <Movers colours={colours} />}
           {!calm && <Animals colours={colours} treeMeshes={treeMeshes} />}
           {game && <Explorer game={game} colours={colours} />}
+          {game && <Pace sharp={sharp} onSharp={setSharp} />}
           {route && <Route line={route.line} colours={colours} />}
           <Details colours={colours} />
           <Buildings colours={colours} heat={heat} selectedId={selectedId} onPick={pick} />

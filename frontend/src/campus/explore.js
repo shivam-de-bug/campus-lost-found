@@ -31,6 +31,13 @@ const shortTurn = (to, from) => Math.atan2(Math.sin(to - from), Math.cos(to - fr
 const withBox = (ring) => ({ ring, box: [Math.min(...ring.map((p) => p[0])), Math.max(...ring.map((p) => p[0])), Math.min(...ring.map((p) => p[1])), Math.max(...ring.map((p) => p[1]))] });
 const walls = places.filter((p) => p.kind === "building").flatMap((p) => [p.ring, p.wing].filter(Boolean)).map(withBox);
 const posts = [...trees.map((t) => ({ at: t.at, r: 0.3 })), ...takenBays().map((b) => ({ at: b.at, r: b.kind === "car" ? 1.3 : 0.6 }))];
+// Looked up by the piece of ground they stand on, as there are many
+const PLOT = 4, MOST = 1.5, plots = new Map(), NONE = [];
+for (const o of posts) for (let x = Math.floor((o.at[0] - o.r - MOST) / PLOT); x <= (o.at[0] + o.r + MOST) / PLOT; x += 1) for (let y = Math.floor((o.at[1] - o.r - MOST) / PLOT); y <= (o.at[1] + o.r + MOST) / PLOT; y += 1) {
+  const key = x * 4096 + y;
+  if (plots.has(key)) plots.get(key).push(o); else plots.set(key, [o]);
+}
+const postsBy = (p) => plots.get(Math.floor(p[0] / PLOT) * 4096 + Math.floor(p[1] / PLOT)) || NONE;
 const isClose = ({ box }, p, r) => p[0] > box[0] - r && p[0] < box[1] + r && p[1] > box[2] - r && p[1] < box[3] + r;
 function onLine(p, a, b) {
   const x = b[0] - a[0], y = b[1] - a[1], k = clamp(((p[0] - a[0]) * x + (p[1] - a[1]) * y) / (x * x + y * y || 1), 0, 1);
@@ -43,16 +50,18 @@ function onRing(p, ring) {
 }
 const EDGE = 0.5; // the wall itself
 export const isFree = (p, r) => isIn(p, edge.ring) && onRing(p, edge.ring).far >= r + EDGE
-  && !walls.some((w) => isClose(w, p, r) && (isIn(p, w.ring) || onRing(p, w.ring).far < r)) && !posts.some((o) => apart(o.at, p) < o.r + r);
+  && !walls.some((w) => isClose(w, p, r) && (isIn(p, w.ring) || onRing(p, w.ring).far < r)) && !postsBy(p).some((o) => apart(o.at, p) < o.r + r);
 // Out of a wall or trunk that it would touch, so that one slides along
 function pushOut(p, r) {
   let q = p;
   const from = (at, far, by, isInside) => { const k = (isInside ? -1 : 1) * (by / (far || 1)); return [at[0] + (q[0] - at[0]) * k, at[1] + (q[1] - at[1]) * k]; };
   for (let n = 0; n < 3; n += 1) {
+    const was = q;
     for (const w of walls) if (isClose(w, q, r)) { const near = onRing(q, w.ring), isInside = isIn(q, w.ring); if (isInside || near.far < r) q = from(near.at, near.far, r + 0.01, isInside); }
-    for (const o of posts) { const d = apart(o.at, q); if (d < o.r + r) q = from(o.at, d, o.r + r + 0.01); }
+    for (const o of postsBy(q)) { const d = apart(o.at, q); if (d < o.r + r) q = from(o.at, d, o.r + r + 0.01); }
     const rim = onRing(q, edge.ring), isOut = !isIn(q, edge.ring);
     if (isOut || rim.far < r + EDGE) q = from(rim.at, rim.far, r + EDGE + 0.01, isOut);
+    if (q === was) break; // it touches nothing
   }
   return q;
 }
@@ -63,9 +72,9 @@ export function freeNear(at, r) {
   }
   return at;
 }
-const isOpenWay = (a, b) => { const n = Math.ceil(apart(a, b)); return !Array.from({ length: n }, (_, i) => [a[0] + ((b[0] - a[0]) * (i + 1)) / n, a[1] + ((b[1] - a[1]) * (i + 1)) / n]).some((p) => walls.some((w) => isClose(w, p, 0.4) && (isIn(p, w.ring) || onRing(p, w.ring).far < 0.4)) || posts.some((o) => apart(o.at, p) < o.r + 0.3)); };
-const inside = paths.filter((p) => !p.outside);
-const pathAt = (p) => inside.find((path) => path.line.slice(1).some((b, i) => apart(p, onLine(p, path.line[i], b)) < widthOf(path) / 2 + 0.3));
+const isOpenWay = (a, b) => { const n = Math.ceil(apart(a, b)); return !Array.from({ length: n }, (_, i) => [a[0] + ((b[0] - a[0]) * (i + 1)) / n, a[1] + ((b[1] - a[1]) * (i + 1)) / n]).some((p) => walls.some((w) => isClose(w, p, 0.4) && (isIn(p, w.ring) || onRing(p, w.ring).far < 0.4)) || postsBy(p).some((o) => apart(o.at, p) < o.r + 0.3)); };
+const inside = paths.filter((p) => !p.outside), pathBoxes = inside.map((p) => withBox(p.line));
+const pathAt = (p) => inside.find((path, n) => isClose(pathBoxes[n], p, widthOf(path) / 2 + 0.3) && path.line.slice(1).some((b, i) => apart(p, onLine(p, path.line[i], b)) < widthOf(path) / 2 + 0.3));
 
 /* The way to a target over open ground, on a grid: from every cell the next one towards it. Roads and paths are preferred. */
 const CELL = 2, { left: WEST, right: EAST, bottom: SOUTH, top: NORTH } = edge.box;
@@ -73,20 +82,26 @@ const COLS = Math.ceil((EAST - WEST) / CELL), ROWS = Math.ceil((NORTH - SOUTH) /
 const centre = (c) => [WEST + ((c % COLS) + 0.5) * CELL, SOUTH + (Math.floor(c / COLS) + 0.5) * CELL];
 const cellAt = (p) => Math.floor((p[1] - SOUTH) / CELL) * COLS + Math.floor((p[0] - WEST) / CELL);
 const costs = new Float32Array(COLS * ROWS), stepped = ["amphitheatre", "iiitd-sign"].map((id) => placeById.get(id).ring); // costs: 0 where nobody gets through
-let read = 0; // cells looked at so far: a few milliseconds at a time, so that the map does not stand still
-function readGround() {
-  for (const end = performance.now() + 6; read < costs.length && performance.now() < end; read += 1) {
+let read = 0; // cells looked at so far: a few milliseconds of every picture, so that the map does not stand still
+function readGround(end) {
+  for (; read < costs.length && performance.now() < end; read += 1) {
     const p = centre(read);
     costs[read] = !isFree(p, 1.15) || stepped.some((r) => isIn(p, r)) ? 0 : pathAt(p) ? 1 : 1.7;
   }
   return read === costs.length;
 }
 const AROUND = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
-function waysTo(isGoal) {
+// Done in pieces: every `yield` is a moment to stop
+function* waysTo(isGoal) {
   const far = new Float32Array(costs.length).fill(Infinity), next = new Int32Array(costs.length).fill(-1), rows = []; // cells to look at, by their distance
   const add = (c, d) => { far[c] = d; (rows[Math.floor(d)] ??= []).push(c); };
-  for (let c = 0; c < costs.length; c += 1) if (costs[c] && isGoal(centre(c))) { add(c, 0); next[c] = c; }
+  for (let c = 0; c < costs.length; c += 1) {
+    if (c % 400 === 0) yield;
+    if (costs[c] && isGoal(centre(c))) { add(c, 0); next[c] = c; }
+  }
+  let done = 0;
   for (let d = 0; d < rows.length; d += 1) for (let n = 0; n < (rows[d]?.length || 0); n += 1) {
+    if ((done += 1) % 200 === 0) yield;
     const c = rows[d][n], x = c % COLS;
     if (Math.floor(far[c]) !== d) continue;
     for (const [i, j] of AROUND) {
@@ -145,11 +160,20 @@ const load = () => {
 };
 const save = ({ found, errands }) => { try { localStorage.setItem(SAVED, JSON.stringify({ places: found, errands })); } catch { /* then it lasts for this visit */ } };
 
+// Which music fits. Every track plays for a while, so that it does not change all the time.
+const NEAR = 65, LEAVES = 90, HOLDS = 14, PROUD = 24; // metres, metres, seconds, seconds
+function moodOf(mood, { errand }, me) {
+  if (!me.step) return "menu"; // nobody has moved yet
+  if (errand.kind !== "lost" || errand.has) return "roam"; // on the way to a known place
+  return apart(me.at, errand.at) < (mood === "search" ? LEAVES : NEAR) ? "search" : "explore";
+}
+
 export function newGame() {
   const at = freeNear(placeById.get("gate-1").at, 1.3), me = { at, turn: 0, speed: 0, step: 0, high: surfaceAt(at), tip: 0, lean: 0, phase: 0, gait: 0 };
   const listeners = new Set();
-  let push = [0, 0], floorAt = null, looked = 0, to = null, field = null;
-  let view = { ride: "foot", errand: newErrand(at), metres: null, note: null, ...load() };
+  let push = [0, 0], floorAt = null, looked = 0, to = null, field = null, work = null;
+  let view = { ride: "foot", errand: newErrand(at), metres: null, note: null, mood: "menu", ...load() };
+  let hear = null, held = 0, bumped = 0; // seconds that the music still stays as it is, and since the last bump
   const set = (more) => { view = { ...view, ...more }; listeners.forEach((f) => f()); };
   const say = (title, text) => ({ note: { key: (view.note?.key || 0) + 1, title, text } });
   const game = {
@@ -165,6 +189,14 @@ export function newGame() {
       set({ ride });
     },
     another: () => { set({ errand: newErrand(me.at, view.errand) }); looked = 0; },
+    think: () => { // once for every picture, and never long
+      const end = performance.now() + 4;
+      if (!readGround(end)) return false;
+      if (to !== view.errand) { const own = view.errand; to = own; field = null; work = waysTo((p) => isThere(own, p)); }
+      while (work && performance.now() < end) { const { done, value } = work.next(); if (done) { work = null; field = value; } }
+      return !work;
+    },
+    setHear: (f) => { hear = f; }, // plays a sound by its name
     leave: () => { player.size = 0; },
     step: (dt) => {
       const ride = RIDES[view.ride], isOnFoot = view.ride === "foot", { turn } = game.cam, long = Math.hypot(...push), was = me.at;
@@ -182,10 +214,11 @@ export function newGame() {
         const go = me.speed * dt, next = pushOut([me.at[0] + Math.cos(me.turn) * go, me.at[1] + Math.sin(me.turn) * go], ride.wide), floor = floorAt?.(next);
         if (isFree(next, ride.wide - 0.05) && !(floor > me.high + ride.climb)) {
           const gone = apart(next, me.at);
+          if (gone < go * 0.5 && !isOnFoot && me.speed > 4 && bumped <= 0) { hear?.("bump"); bumped = 2.5; }
           if (gone < go * 0.5) me.speed *= 1 - Math.min(1, dt * 6); // along a wall
           me.step += gone;
           me.at = next;
-        } else me.speed = 0;
+        } else { if (me.speed > 3 && bumped <= 0) { hear?.("bump"); bumped = 2.5; } me.speed = 0; }
       }
       if (isOnFoot) stepOn(me, apart(me.at, was), dt, SIZE.foot);
       me.lean += ((isOnFoot || view.ride === "auto" || view.ride === "car" ? 0 : lean) - me.lean) * (1 - Math.exp(-dt * 7)); // two wheels lean into a bend
@@ -199,8 +232,7 @@ export function newGame() {
       cam.at = [cam.at[0] + (me.at[0] - cam.at[0]) * k, cam.at[1] + (me.at[1] - cam.at[1]) * k];
       cam.high += (me.high - cam.high) * k; cam.zoom += (ride.zoom - cam.zoom) * (1 - Math.exp(-dt * 2.5)); cam.turn += (game.spin - cam.turn) * (1 - Math.exp(-dt * 5));
 
-      const isRead = readGround();
-      looked -= dt;
+      looked -= dt; held -= dt; bumped -= dt;
       if (looked > 0) return;
       looked = 0.25;
       const here = me.step > 0 && places.find((p) => !view.found.includes(p.id) && farFrom(me.at, p) < (p.ring ? 5 : 8));
@@ -208,17 +240,21 @@ export function newGame() {
         const found = [...view.found, here.id];
         set({ found, ...say(found.length === places.length ? `${here.name}: that was the last one` : `You found ${here.name}`, found.length === places.length ? "You know the whole campus now" : ABOUT(here)) });
         save(view);
+        hear?.(found.length === places.length ? "done" : "found");
       }
       const { errand } = view;
       if (isThere(errand, me.at)) {
-        if (!errand.has) set({ errand: taken(errand, me.at), ...say("Picked up", errand.kind === "lost" ? "Found things go to a collection point" : "Now to the building") });
+        if (!errand.has) { hear?.("collect"); set({ errand: taken(errand, me.at), ...say("Picked up", errand.kind === "lost" ? "Found things go to a collection point" : "Now to the building") }); }
         else {
-          set({ errands: view.errands + 1, errand: { ...newErrand(me.at, errand), before: errand.thing }, ...(errand.kind === "lost" ? say("Handed in", "The owner could now collect it there") : say("Parcel delivered", "Well done")) });
+          set({ errands: view.errands + 1, errand: { ...newErrand(me.at, errand), before: errand.thing }, ...(errand.kind === "lost" ? say("Handed in", "The owner could now collect it there") : say("Parcel delivered", "Well done")), mood: "home" });
+          held = PROUD;
           save(view);
+          hear?.("done");
         }
       }
-      if (!isRead) return;
-      if (to !== view.errand) { to = view.errand; field = waysTo((p) => isThere(to, p)); }
+      const mood = moodOf(view.mood, view, me);
+      if (mood !== view.mood && (held <= 0 || view.mood === "menu")) { held = HOLDS; set({ mood }); }
+      if (!field || to !== view.errand) return;
       const way = lead(me.at, field), metres = Math.max(5, Math.round(way.metres / 5) * 5);
       game.aim = way.aim;
       if (metres !== view.metres) set({ metres });
