@@ -20,12 +20,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.10" # as in the Dockerfile
       # Without the AI libraries: the tests put a stand-in in their place
-      - run: pip install pytest pytest-xdist fastapi uvicorn websockets python-multipart Pillow numpy httpx pywebpush huggingface_hub opencv-python-headless "qrcode[pil]"
+      - run: pip install pytest pytest-xdist pytest-github-actions-annotate-failures fastapi uvicorn websockets python-multipart Pillow numpy httpx pywebpush huggingface_hub opencv-python-headless "qrcode[pil]"
       # Left out: three old scripts that need the AI model or a running server
       - working-directory: backend
         run: python -m pytest -q -n 4 --dist loadfile --ignore=test_fastapi.py --ignore=test_multi.py --ignore=test_siglip.py
@@ -37,8 +37,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.10"
       - run: pip install huggingface_hub
