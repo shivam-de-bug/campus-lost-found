@@ -224,6 +224,13 @@ export const SearchIcon = (p) => (
   </Icon>
 );
 
+export const CopyIcon = (p) => (
+  <Icon {...p}>
+    <rect x="8.5" y="8.5" width="12" height="12" rx="2.5" />
+    <path d="M15.5 5.5A2 2 0 0 0 13.5 3.5h-8a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2" />
+  </Icon>
+);
+
 export const PencilIcon = (p) => (
   <Icon {...p}>
     <path d="M17 3.5a2.1 2.1 0 0 1 3 3L7.5 19 3 20.5 4.5 16Z" />

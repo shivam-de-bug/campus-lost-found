@@ -23,6 +23,11 @@ a,
   -webkit-user-select: none;
 }
 
+/* Nothing can be selected except in boxes for typing. Chat messages have Copy in their menu. */
+body { user-select: none; -webkit-user-select: none; }
+input,
+textarea { user-select: text; -webkit-user-select: text; }
+
 :focus:not(:focus-visible) {
   outline: none;
 }
@@ -93,12 +98,15 @@ body {
   transition: opacity 140ms ease;
 }
 .chat-bubble:hover .chat-msg-menu-btn,
+.chat-bubble .chat-msg-menu-btn:focus-visible,
 .chat-bubble .chat-msg-menu-btn.is-open {
   opacity: 1;
 }
+/* Fingers press and hold instead; the button stays for screen readers */
 @media (hover: none) {
   .chat-bubble .chat-msg-menu-btn {
-    opacity: 0.8;
+    opacity: 0 !important;
+    pointer-events: none;
   }
 }
 

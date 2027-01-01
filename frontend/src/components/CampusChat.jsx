@@ -7,7 +7,7 @@ import ItemRows from "./ItemRows";
 import useWide from "../utils/useWide";
 import shrinkPhoto from "../utils/shrinkPhoto";
 import {
-  ArrowLeftIcon, ChevronRightIcon, ImageIcon, InfoIcon, LockIcon, PencilIcon, PhoneIcon, QuestionIcon, SearchIcon, SmileIcon, TrashIcon,
+  ArrowLeftIcon, ChevronRightIcon, CopyIcon, ImageIcon, InfoIcon, LockIcon, PencilIcon, PhoneIcon, QuestionIcon, SearchIcon, SmileIcon, TrashIcon,
 } from "./Icons";
 
 // What an empty chat shows, by the start of its thread id
@@ -29,6 +29,8 @@ const loadedFor = (account) => {
 const rememberThreads = (threads) => { loaded.threads = threads; };
 const PRELOAD_CHATS = 6;
 const QUICK_REPLIES = ["replyDesk", "replyId", "replyNotYet", "replyWhich"]; // for guards, in LanguageContext
+const HOLD_MS = 450; // press and hold on a message for its menu
+const HOLD_MOVES = 10; // px; a finger that moves further is scrolling
 const COMMON_QUESTIONS = ["Where do I collect my item?", "Has my item been found?", "My claim was not approved"];
 
 const newDraft = (threadId, body, user, role) => ({
@@ -293,6 +295,46 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
     setAttachedFile(null);
     setAttachedPreview("");
   };
+
+  const copyMessage = async (m) => {
+    setOpenMenuId(null);
+    try {
+      await navigator.clipboard.writeText(tx(m.body)); // as it is shown
+      toast.success("Message copied");
+    } catch (err) {
+      toast.failed("Could not copy the message", err);
+    }
+  };
+
+  // Press and hold opens the menu of a message, as does a right click
+  const holding = useRef({ timer: 0, x: 0, y: 0, opened: false });
+  const stopHolding = () => clearTimeout(holding.current.timer);
+  useEffect(() => stopHolding, []);
+  const holdToOpen = (m) => ({
+    onPointerDown: (e) => {
+      stopHolding();
+      holding.current.opened = false;
+      if (e.pointerType === "mouse" || e.target.closest(".chat-msg-menu")) return;
+      Object.assign(holding.current, {
+        x: e.clientX, y: e.clientY,
+        timer: setTimeout(() => {
+          holding.current.opened = true;
+          navigator.vibrate?.(12);
+          setOpenMenuId(m.id);
+        }, HOLD_MS),
+      });
+    },
+    onPointerMove: (e) => {
+      if (Math.hypot(e.clientX - holding.current.x, e.clientY - holding.current.y) > HOLD_MOVES) stopHolding();
+    },
+    onPointerUp: stopHolding,
+    onPointerCancel: stopHolding,
+    onContextMenu: (e) => { e.preventDefault(); setOpenMenuId(m.id); },
+    onClickCapture: (e) => {
+      // Lifting the finger must not close the menu again, or open the photo
+      if (holding.current.opened) { holding.current.opened = false; e.stopPropagation(); e.preventDefault(); }
+    },
+  });
 
   const startEdit = (m) => {
     setEditingMsg(m);
@@ -701,7 +743,8 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
                 const isMine = portalRole
                   ? m.sender_role === portalRole && (sameEmail || portalRole !== "student")
                   : sameEmail;
-                const canDelete = isMine || effectiveRole === "admin";
+                const canDelete = sameEmail || effectiveRole === "admin";
+                const hasMenu = !m.is_deleted && !m.sending && Boolean(m.body || m.image_filename);
                 const dayLabel = formatDayLabel(m.created_at);
                 const prevDayLabel = idx > 0 ? formatDayLabel(shownMessages[idx - 1].created_at) : null;
                 const showDatePill = dayLabel !== prevDayLabel;
@@ -725,7 +768,8 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
                     )}
 
                     <div
-                      className={`chat-bubble ${m.sending ? "is-sending" : isMine ? "" : "is-theirs"}`}
+                      className={`chat-bubble ${m.sending ? "is-sending" : isMine ? "" : "is-theirs"} ${openMenuId === m.id ? "is-held" : ""}`}
+                      {...(hasMenu && holdToOpen(m))}
                       style={{
                         position: "relative",
                         alignSelf: isMine ? "flex-end" : "flex-start",
@@ -744,8 +788,8 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
                         </div>
                       )}
 
-                      {/* Floating Hover Chevron */}
-                      {!m.is_deleted && !m.sending && (isMine || canDelete) && (
+                      {/* For a mouse or a keyboard; fingers press and hold */}
+                      {hasMenu && (
                         <button
                           type="button"
                           className={`chat-msg-menu-btn ${openMenuId === m.id ? "is-open" : ""}`}
@@ -774,14 +818,17 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
                         </button>
                       )}
 
-                      {/* Edit and Delete */}
-                      {openMenuId === m.id && !m.is_deleted && (
+                      {openMenuId === m.id && hasMenu && (
                         <div
                           ref={placeMenu}
                           className={`chat-msg-menu ${isMine ? "is-mine" : ""}`}
                           onClick={(e) => e.stopPropagation()}
                         >
-                          {isMine && m.body && (
+                          {m.body && <button type="button" onClick={() => copyMessage(m)}><CopyIcon size={16} /> Copy</button>}
+                          {m.image_filename && (
+                            <button type="button" onClick={() => { setOpenMenuId(null); setLightboxUrl(API.getChatMediaUrl(m.image_filename)); }}><ImageIcon size={16} /> Open photo</button>
+                          )}
+                          {sameEmail && m.body && (
                             <button type="button" onClick={() => startEdit(m)}><PencilIcon size={16} /> Edit</button>
                           )}
                           {canDelete && (
