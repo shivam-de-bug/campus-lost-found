@@ -25,10 +25,16 @@ jobs:
         with:
           python-version: "3.10" # as in the Dockerfile
       # Without the AI libraries: the tests put a stand-in in their place
-      - run: pip install pytest pytest-xdist pytest-github-actions-annotate-failures fastapi uvicorn websockets python-multipart Pillow numpy httpx pywebpush huggingface_hub opencv-python-headless "qrcode[pil]"
+      - run: pip install pytest pytest-xdist fastapi uvicorn websockets python-multipart Pillow numpy httpx pywebpush huggingface_hub opencv-python-headless "qrcode[pil]"
       # Left out: three old scripts that need the AI model or a running server
       - working-directory: backend
-        run: python -m pytest -q -n 4 --dist loadfile --ignore=test_fastapi.py --ignore=test_multi.py --ignore=test_siglip.py
+        shell: bash
+        run: |
+          python -m pytest -q -n 4 --dist loadfile --tb=short --disable-warnings --ignore=test_fastapi.py --ignore=test_multi.py --ignore=test_siglip.py | tee result.txt || {
+            # Shown on the page of the run, without opening its log
+            echo "::error title=The live server was not changed, because these tests failed::$(grep -aE '^(FAILED|ERROR|E  )|passed|failed' result.txt | sort | uniq -c | sort -rn | head -40 | cut -c1-300 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+            exit 1
+          }
       - run: python -m compileall -q backend
 
   send:
