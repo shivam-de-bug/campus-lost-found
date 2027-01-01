@@ -386,3 +386,24 @@
   .latest-items time::before { content: none; }
   .latest-items .report-status { gap: 5px; padding: 5px 9px; font-size: 0.6875rem; }
 }
+
+/* ---- The admin's item list: the same boxes, with more in each ---- */
+.item-boxes { display: grid; gap: 10px; padding: 0 !important; container-type: inline-size; }
+.item-boxes .desk-row { padding: 11px 16px 11px 11px; border: 1px solid var(--c-line); border-radius: 16px; background: var(--c-surface); }
+.item-boxes .desk-row:hover { border-color: var(--c-line-green); }
+.item-boxes .desk-row > :is(img, .desk-photo) { width: 64px; height: 64px; object-fit: contain; }
+.item-boxes .desk-row-text { padding-right: 190px; }
+.item-boxes .desk-row-text > button { font-weight: 700; }
+.item-boxes .box-facts { display: flex; flex-wrap: wrap; gap: 2px 16px; }
+.item-boxes .box-facts span { display: inline-flex; gap: 6px; min-width: 0; }
+.item-boxes .box-facts svg { margin-top: 2px; color: var(--c-ink-soft); }
+.item-boxes .report-status { position: absolute; top: 50%; right: 72px; display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; font-size: 0.75rem; transform: translateY(-50%); pointer-events: none; }
+.latest-items .desk-row-text > button::first-letter, .item-boxes .desk-row-text > button::first-letter { text-transform: uppercase; }
+@container (max-width: 560px) { /* the badge beside the name, the bin in the corner below it */
+  .item-boxes .desk-row { align-items: flex-start; gap: 11px; padding: 10px; }
+  .item-boxes .desk-row-text { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; padding-right: 0; }
+  .item-boxes .desk-row-text > button { justify-self: start; padding-top: 2px; }
+  .item-boxes .desk-row-text > :is(p, .skeleton) { grid-column: 1 / -1; padding-right: 36px; }
+  .item-boxes .report-status { position: static; align-self: start; gap: 5px; padding: 5px 9px; font-size: 0.6875rem; transform: none; }
+  .item-boxes .desk-row-side { position: absolute; right: 3px; bottom: 3px; }
+}
