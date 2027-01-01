@@ -41,7 +41,7 @@ export const isAtEntry = (p, more = 0) => { if (!hostelEntry) return false; cons
 
 // What nobody walks through there, for the game: the wall beside the stairs and the one at the end of the landing
 const strip = (s0, s1, o0, o1) => [[s0, o0], [s1, o0], [s1, o1], [s0, o1], [s0, o0]].map((p) => hostelEntry.at(...p));
-export const entryWalls = hostelEntry ? [strip(hostelEntry.foot + 0.3, hostelEntry.long + 0.25, hostelEntry.wide, hostelEntry.wide + 0.25), strip(hostelEntry.long, hostelEntry.long + 0.25, 0, hostelEntry.wide + 0.25)] : [];
+export const entryWalls = hostelEntry ? [strip(hostelEntry.foot + 0.3, hostelEntry.long + 0.25, hostelEntry.wide, hostelEntry.wide + 0.25), strip(hostelEntry.long, hostelEntry.long + 0.25, 1.3, hostelEntry.wide + 0.25)] : [];
 
 // The rack with a bronze plate for every batch, at the corner of the same hostel by the road junction. It looks at the road.
 export const rack = girls && (() => {

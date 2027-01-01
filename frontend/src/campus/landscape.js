@@ -3,6 +3,7 @@
 // mapped roads, paths, buildings and entrances, and comes out the same every time.
 import { edge, isIn, paths, places, toEdge, widthOf } from "./places";
 import { bayLines, lots, planters, shades } from "./parking";
+import { isOnBank } from "./banks";
 import { fence, isOnWall } from "./sports";
 import { levelAt } from "./levels";
 import { duct, generatorYard, grove, isAtEntry, isAtRack, plantation, rack, rocky, rockyPatches } from "./yards";
@@ -64,7 +65,7 @@ const bare = [rocky, ...rockyPatches].filter(Boolean);
 const onRock = (p) => bare.some((ring) => isIn(p, ring));
 // Kept clear, as the project owner says: the ground between the Sports Block and the football ground. Also the hostel's entry and the plates.
 const fieldSide = [[36, 112], [46, 104], [69, 180], [61, 198], [49.5, 184.5], [54.5, 173.5], [36, 112]];
-const isKept = (p, r) => isIn(p, fieldSide) || toEdge(p, fieldSide) < r * 0.6 || isAtEntry(p, r) || isAtRack(p, r * 0.5);
+const isKept = (p, r) => isIn(p, fieldSide) || toEdge(p, fieldSide) < r * 0.6 || isAtEntry(p, r) || isAtRack(p, r * 0.5) || isOnBank(p, r);
 // Around the hostels stand few trees, but for rows at their entrances
 const hostels = places.filter((p) => ["girls-hostel", "old-boys-hostel", "new-boys-hostel"].includes(p.id));
 const byHostel = (p) => !(grove && isIn(p, grove)) && hostels.some((h) => p[0] > h.box.left - 15 && p[0] < h.box.right + 15 && p[1] > h.box.bottom - 15 && p[1] < h.box.top + 15 && (isIn(p, h.ring) || toEdge(p, h.ring) < 15));
@@ -103,6 +104,16 @@ for (const { ring } of courts) for (const side of [1, -1]) beside(ring, 5, side 
 for (const side of [1, -1]) beside(edge.ring, 5, side * 3.2).forEach((p) => plant(p, 4.4));
 // Groves on whatever ground is left
 for (let i = 0; i < 16000; i += 1) plant([edge.box.left + random() * (edge.box.right - edge.box.left), edge.box.bottom + random() * (edge.box.top - edge.box.bottom)], 3.7);
+
+// Trees between the rocks beside the Old Boys Hostel too, as the project owner asked. Counted by itself, so that the rest stays as it is.
+let sown = 7;
+const chance = () => { sown = (sown * 16807) % 2147483647; return sown / 2147483647; };
+const rockBox = rocky && [Math.min(...rocky.map((p) => p[0])), Math.min(...rocky.map((p) => p[1])), Math.max(...rocky.map((p) => p[0])), Math.max(...rocky.map((p) => p[1]))];
+const onRocky = () => [rockBox[0] + chance() * (rockBox[2] - rockBox[0]), rockBox[1] + chance() * (rockBox[3] - rockBox[1])];
+if (rocky) for (let i = 0; i < 900; i += 1) {
+  const at = onRocky(), r = 1.3 + chance() * 1.1, [tone, turn, tall] = [chance(), chance() * 6.28, chance()];
+  if (isIn(at, rocky) && planted.every((t) => apart(t.at, at) > 3.9) && isFree(at, r)) planted.push({ at, r, high: r * (2.2 + tall * 0.5), tone, turn });
+}
 
 const yardRings = [generatorYard, duct].filter(Boolean).map((y) => y.ring);
 // Lamps along the roads
@@ -210,6 +221,10 @@ for (const h of [...hedges, ...beds]) stand(h.at, 0.7);
 for (const b of roundBeds) stand(b.at, 1.9);
 for (const l of lamps) stand(l.at, 0.3);
 for (const t of slender) stand(t.at, 0.8);
+if (rocky) for (let i = 0, n = 0; i < 700 && n < 75; i += 1) {
+  const at = onRocky(), r = 0.45 + chance() * 0.5, [tone, turn] = [chance(), chance() * 6.28];
+  if (isIn(at, rocky) && ground(at, r) && isRoom(at, r * 0.7)) { shrubs.push({ at, r, tone, turn }); stand(at, r * 0.7); n += 1; }
+}
 // Rocks fill the bare ground, and some lie among the plants beside the Girls Hostel
 for (const [ring, tries, most] of [...bare.map((r, i) => [r, i ? 140 : 900, i ? 1.25 : 1.9]), ...(grove ? [[grove, 260, 0.8]] : [])]) {
   const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]), wide = Math.max(...xs) - Math.min(...xs), deep = Math.max(...ys) - Math.min(...ys);

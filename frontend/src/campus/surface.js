@@ -1,5 +1,6 @@
 // How high the surface lies that one stands on: the ground with the road, path or court on top of it
-import { baseOf, levelAt } from "./levels";
+import { partAt } from "./banks";
+import { HIGH, baseOf, levelAt } from "./levels";
 import { lots } from "./parking";
 import { PIT, isOnStairs, onStairs, stairSpot, stairs } from "./sports";
 import { hostelEntry } from "./yards";
@@ -25,11 +26,26 @@ function entryAt(p) {
   if (o < 0 || o > wide || s < -0.7 || s > long) return null;
   return entryTop.low + (entryTop.high - entryTop.low) * Math.min(1, Math.max(0, (s - foot) / (landing - foot)));
 }
+// The stairs through the walls at the hostels: the height of the road, of the top, and of the landing at the Girls Hostel
+const climbs = new Map();
+export function bankHeights(bank) {
+  if (!climbs.has(bank)) {
+    const [s0, s1] = bank.parts[0];
+    climbs.set(bank, [levelAt(bank.frame.at((s0 + s1) / 2, 2)) + 0.5, HIGH + 0.57, entryTop?.high]);
+  }
+  return climbs.get(bank);
+}
+function bankStairAt(p) {
+  const on = partAt(p);
+  if (!on) return null;
+  const heights = bankHeights(on.bank), [a, b] = [on.from, on.to].map((f) => (f === 2 ? heights[2] : heights[0] + (heights[1] - heights[0]) * f));
+  return a + (b - a) * on.k;
+}
 export const isByWay = (p, more) => ways.some((w) => isNear(w, p, more) && toEdge(p, w.line) < w.half + more);
 export function surfaceAt(p) {
   const step = isOnStairs(p) ? stairAt(p) : null;
   if (step !== null) return step;
-  const entry = entryAt(p);
+  const entry = entryAt(p) ?? bankStairAt(p);
   if (entry !== null) return entry;
   let top = 0;
   for (const w of ways) if (isNear(w, p, KERB)) { const far = toEdge(p, w.line) - w.half; if (far < 0) top = Math.max(top, w.top); else if (far < KERB) top = Math.max(top, 0.32); }

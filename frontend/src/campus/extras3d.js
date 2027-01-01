@@ -28,10 +28,10 @@ if (hostelEntry) {
   add("step", prism(plate(-0.7, foot, 0.02, wide), under, low));
   for (let i = 0; i < STEPS; i += 1) add("step", prism(plate(foot + i * tread, foot + (i + 1) * tread, 0.02, wide), under, low + (i + 1) * rise));
   add("step", prism(plate(landing, long, 0.02, wide), under, high));
-  add("concrete", prism(plate(landing, long + 0.25, wide, wide + 0.25), under, high + 0.3)); add("concrete", prism(plate(long, long + 0.25, 0.02, wide), under, high + 0.3));
+  add("concrete", prism(plate(landing, long + 0.25, wide, wide + 0.25), under, high + 0.3)); add("concrete", prism(plate(long, long + 0.25, 1.3, wide), under, high + 0.3)); // open beside the hostel, towards the stairs behind it
   const upAt = (s) => low + (high - low) * Math.min(1, Math.max(0, (s - foot) / (landing - foot)));
   for (let i = 0; i < STEPS; i += 1) add("concrete", prism(plate(foot + i * tread, foot + (i + 1) * tread, wide, wide + 0.25), under, low + (i + 1) * rise + 0.3)); // the wall beside the steps
-  const posts = [foot, foot + 2, foot + 4, landing, landing + 2, long].map((s) => [at(s, wide + 0.12), upAt(s) + 0.25]).concat([[at(long + 0.12, 0.15), high + 0.25]]);
+  const posts = [foot, foot + 2, foot + 4, landing, landing + 2, long].map((s) => [at(s, wide + 0.12), upAt(s) + 0.25]).concat([[at(long + 0.12, 1.4), high + 0.25]]);
   posts.forEach(([p, h], i) => { bar("frame", point(p, h), point(p, h + 0.95), 0.05); if (i) for (const k of [0.5, 0.95]) bar("frame", point(posts[i - 1][0], posts[i - 1][1] + k), point(p, h + k), 0.045); });
   // The guard sits behind a desk and looks at whoever comes up
   const [x, y] = at(long - 0.75, 1.5);

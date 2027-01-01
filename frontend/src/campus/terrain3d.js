@@ -1,5 +1,6 @@
 // The ground of the campus as a fine mesh that follows its heights, cut off at the edge of the land
 import { BufferGeometry, Float32BufferAttribute, ShapeUtils, Vector2 } from "three";
+import { banks } from "./banks";
 import { levelAt } from "./levels";
 import { edge, isIn } from "./places";
 
@@ -11,12 +12,25 @@ const inside = Uint8Array.from({ length: wide * (rows + 1) }, (_, n) => isIn(spo
 const heights = new Float32Array(inside.length).fill(NaN);
 const heightAt = (i, j) => { const n = j * wide + i; if (Number.isNaN(heights[n])) heights[n] = levelAt(spotOf(i, j)); return heights[n]; };
 
+// The ground jumps at the walls of the hostels. The cells there are parted into smaller ones, so that the jump stays inside the wall.
+const PART = 4, fine = new Set(), flat = new Set(), finer = new Map();
+for (const { jump } of banks) jump.slice(1).forEach((b, k) => {
+  const a = jump[k], steps = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.05);
+  for (let n = 0; n <= steps; n += 1) {
+    const i = Math.floor((a[0] + ((b[0] - a[0]) * n) / steps - left) / CELL), j = Math.floor((a[1] + ((b[1] - a[1]) * n) / steps - bottom) / CELL);
+    fine.add(j * wide + i);
+    for (let x = -2; x <= 3; x += 1) for (let y = -2; y <= 3; y += 1) flat.add((j + y) * wide + i + x);
+  }
+});
+const finerAt = (i, j) => { const key = j * wide * PART + i; if (!finer.has(key)) finer.set(key, levelAt([left + (i * CELL) / PART, bottom + (j * CELL) / PART])); return finer.get(key); };
+
 // The height of the mesh itself at a point. Every cell is two flat triangles, parted from its lower left to its upper right corner.
 function heightOn([x, y]) {
-  const i = Math.floor((x - left) / CELL), j = Math.floor((y - bottom) / CELL), u = (x - left) / CELL - i, v = (y - bottom) / CELL - j;
-  const a = heightAt(i, j), c = heightAt(i + 1, j + 1);
-  if (v <= u) { const b = heightAt(i + 1, j); return a + (b - a) * u + (c - b) * v; }
-  const d = heightAt(i, j + 1);
+  let i = Math.floor((x - left) / CELL), j = Math.floor((y - bottom) / CELL), u = (x - left) / CELL - i, v = (y - bottom) / CELL - j, read = heightAt;
+  if (fine.has(j * wide + i)) { const [p, q] = [u * PART, v * PART]; i = i * PART + Math.floor(p); j = j * PART + Math.floor(q); u = p % 1; v = q % 1; read = finerAt; }
+  const a = read(i, j), c = read(i + 1, j + 1);
+  if (v <= u) { const b = read(i + 1, j); return a + (b - a) * u + (c - b) * v; }
+  const d = read(i, j + 1);
   return a + (d - a) * v + (c - d) * u;
 }
 // The part of a shape where side(point) is not below 0
@@ -30,7 +44,18 @@ function keep(ring, side) {
   return out;
 }
 // A shape inside one cell, in the two halves that are flat
-const halves = (ring, i, j) => [1, -1].map((way) => keep(ring, ([x, y]) => way * ((x - left - i * CELL) - (y - bottom - j * CELL)))).filter((part) => part.length > 2);
+const halves = (ring, i, j) => (fine.has(j * wide + i) ? finerHalves(ring, i, j) : halvesOf(ring, left + i * CELL, bottom + j * CELL));
+function finerHalves(ring, i, j) {
+  const size = CELL / PART, out = [];
+  for (let m = 0; m < PART; m += 1) for (let n = 0; n < PART; n += 1) {
+    const x = left + i * CELL + m * size, y = bottom + j * CELL + n * size;
+    let part = ring;
+    for (const side of [(p) => p[0] - x, (p) => x + size - p[0], (p) => p[1] - y, (p) => y + size - p[1]]) part = keep(part, side);
+    if (part.length > 2) out.push(...halvesOf(part, x, y));
+  }
+  return out;
+}
+const halvesOf = (ring, x0, y0) => [1, -1].map((way) => keep(ring, ([x, y]) => way * ((x - x0) - (y - y0)))).filter((part) => part.length > 2);
 
 // The cells that the edge of the land goes through
 const cut = new Set();
@@ -48,7 +73,8 @@ function clipped(i, j) {
 
 export const top3d = (() => {
   const at = [], normal = [], index = [], known = new Map();
-  const tilt = (i, j) => { // from the heights around a point, so that the banks look smooth
+  const tilt = (i, j) => {
+    if (flat.has(j * wide + i)) return [0, 1, 0]; // no dark edge along the walls // from the heights around a point, so that the banks look smooth
     const near = (a, b) => heightAt(Math.min(wide - 1, Math.max(0, a)), Math.min(rows, Math.max(0, b)));
     const x = (near(i - 2, j) - near(i + 2, j)) / 4 / CELL, y = (near(i, j - 2) - near(i, j + 2)) / 4 / CELL, long = Math.hypot(x, 1, y);
     return [x / long, 1 / long, -y / long];
@@ -61,6 +87,9 @@ export const top3d = (() => {
         const part = half.map((p) => new Vector2(...p)), own = half.map((p) => add(p, heightOn(p), tilt(i, j)));
         for (const [a, b, c] of ShapeUtils.triangulateShape(part, [])) index.push(...(ShapeUtils.area([part[a], part[b], part[c]]) > 0 ? [a, b, c] : [a, c, b]).map((n) => own[n]));
       }
+    } else if (inside[j * wide + i] && fine.has(j * wide + i)) {
+      const own = (m, n) => add([left + (i + m / PART) * CELL, bottom + (j + n / PART) * CELL], finerAt(i * PART + m, j * PART + n), [0, 1, 0]);
+      for (let m = 0; m < PART; m += 1) for (let n = 0; n < PART; n += 1) { const [a, b, c, d] = [own(m, n), own(m + 1, n), own(m + 1, n + 1), own(m, n + 1)]; index.push(a, b, c, a, c, d); }
     } else if (inside[j * wide + i]) {
       const [a, b, c, d] = [node(i, j), node(i + 1, j), node(i + 1, j + 1), node(i, j + 1)];
       index.push(a, b, c, a, c, d);

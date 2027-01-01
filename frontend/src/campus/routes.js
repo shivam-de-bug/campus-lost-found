@@ -63,10 +63,11 @@ function doorsOf(id) {
   if (Array.isArray(id)) return [{ spot: id, ...nearest(id, walkable) }];
   if (!doors.has(id)) {
     const place = placeById.get(id);
-    const spots = place.entrances?.length ? place.entrances.map((e) => e.at)
+    const own = place.entrances?.filter((e) => !e.back); // a back door alone says nothing about the front
+    const spots = own?.length ? own.map((e) => e.at)
       : place.ring ? place.ring.slice(1).flatMap((b, i) => [0, 0.25, 0.5, 0.75].map((t) => [place.ring[i][0] + (b[0] - place.ring[i][0]) * t, place.ring[i][1] + (b[1] - place.ring[i][1]) * t])) : [place.at];
     const found = spots.map((spot) => ({ spot, ...nearest(spot, walkable) }));
-    if (!place.entrances?.length) {
+    if (!own?.length) {
       const least = Math.min(...found.map((d) => d.far)), close = new Map(); // one spot for each path piece
       for (const piece of walkable) {
         const d = spots.map((spot) => { const on = onLine(spot, piece.a, piece.b); return { spot, piece, on, far: apart(spot, on) }; }).reduce((a, b) => (b.far < a.far ? b : a));

@@ -8,12 +8,12 @@ const FILE = new URL("./places.json", import.meta.url);
 const vite = await createServer({ root: ".", server: { middlewareMode: true, ws: false, hmr: false }, appType: "custom", logLevel: "error" });
 const load = (name) => vite.ssrLoadModule(`/src/campus/${name}.js`);
 const { edge, isIn, paths, places, toEdge, toLonLat, widthOf } = await load("places");
-const { levelAt } = await load("levels"), { lots } = await load("parking"), { isOnWall } = await load("sports"), { duct, generatorYard, hostelEntry, isAtRack } = await load("yards"), { sign } = await load("landscape");
+const { bankWalls } = await load("banks"), { levelAt } = await load("levels"), { lots } = await load("parking"), { isOnWall } = await load("sports"), { duct, generatorYard, hostelEntry, isAtRack } = await load("yards"), { sign } = await load("landscape");
 
 const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const HALF = 1.1, CELL = 0.5;
 const buildings = places.filter((p) => p.kind === "building"), rings = buildings.flatMap((p) => [p.ring, p.wing].filter(Boolean));
-const grounds = [...places.filter((p) => p.ring && !["building", "garden"].includes(p.kind) && p.id !== "iiitd-sign").map((p) => p.ring), ...lots, ...[duct, generatorYard].filter(Boolean).map((y) => y.ring)];
+const grounds = [...places.filter((p) => p.ring && !["building", "garden"].includes(p.kind) && p.id !== "iiitd-sign").map((p) => p.ring), ...lots, ...bankWalls, ...[duct, generatorYard].filter(Boolean).map((y) => y.ring)];
 const parks = places.filter((p) => p.kind === "garden");
 // How much a metre there costs, or 0 where no path can lie
 const known = new Map();
@@ -31,7 +31,7 @@ const onLine = (p, a, b) => { const x = b[0] - a[0], y = b[1] - a[1], k = Math.m
 const nearestOn = (p, line) => line.slice(1).map((b, i) => onLine(p, line[i], b)).reduce((a, b) => (apart(b, p) < apart(a, p) ? b : a));
 const lineCost = (a, b) => { const n = Math.max(1, Math.ceil(apart(a, b) / 0.4)); let sum = 0; for (let i = 0; i <= n; i += 1) { const c = costAt([a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n]); if (!c) return Infinity; sum += c; } return (sum / (n + 1)) * apart(a, b); };
 
-const ways = paths.filter((p) => !p.outside && !p.door).map((p) => ({ line: p.line, half: widthOf(p) / 2 }));
+const ways = paths.filter((p) => !p.outside && !p.id.startsWith("door-") && p.id !== "stairs-girls-landing").map((p) => ({ line: p.line, half: widthOf(p) / 2 }));
 function wayFrom(start) {
   const at = (k) => { const [i, j] = k.split(",").map(Number); return [start[0] + i * CELL, start[1] + j * CELL]; };
   const cost = new Map([["0,0", 0]]), before = new Map(), open = [["0,0", 0]], done = new Set();

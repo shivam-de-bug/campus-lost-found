@@ -1,11 +1,13 @@
 // How high the ground lies, in metres. OpenStreetMap has no heights. The project owner says that the campus climbs steeply
 // from its front (Gate 1, the sports area) to its back (the road along the east wall), that the hostels stand well above the
 // road past the courts, and that the sports area lies below that road. The metres are estimates.
+import { bankAt } from "./banks";
 import { isIn, paths, placeById, places, toEdge, widthOf } from "./places";
 import { PIT, depthAt } from "./sports";
 import { duct, generatorYard, hostelEntry, rack, rocky, seatsTop } from "./yards";
 
 const BACK = { path: "path-162065990", points: 20, high: 6, reach: 120 }; // the back road, and how far from it the ground comes down
+export const HIGH = BACK.high;
 const HOSTELS = ["girls-hostel", "old-boys-hostel", "new-boys-hostel"], RAISED = 2; // above the slope around them
 const VERGE = 2.2; // level ground beside a road or path, wider than one piece of the ground's mesh so that no bank cuts into the road
 const SHELF = 1.6; // level ground around a building or court, before the bank begins
@@ -131,13 +133,17 @@ function groundAt(p) {
     high += weight * pad.high; sum += weight;
   }
   high = high / sum + bumps(p);
+  // Held up by a wall: level up to it, and as low as the road right before it
+  const bank = bankAt(p);
+  if (bank?.isHigh) return BACK.high + (high - BACK.high) * bank.own;
+  if (bank) high += (slopeAt(p) - high) * bank.low;
   const low = atEntry(p);
   if (low) high += (entryLow - high) * low;
   return high + (PIT - high) * pit;
 }
 // The paths to the doors climb a bank evenly, no steeper than stairs: for each, its height every half metre from the door on
 const STEP = 0.5, GRADE = 0.58, FLANK = 1.5; // metres, metres up for each metre on, metres beside the path until the bank goes on
-const ramps = paths.filter((p) => !p.outside && p.door).flatMap(({ line, door }) => {
+const ramps = paths.filter((p) => !p.outside && p.door && !p.stairs).flatMap(({ line, door }) => {
   const place = placeById.get(door), points = [], ways = paths.filter((w) => !w.outside && !w.door);
   line.slice(1).forEach((b, i) => { const a = line[i], long = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(long / STEP)); for (let k = i ? 1 : 0; k <= n; k += 1) points.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]); });
   const stop = points.findIndex((p) => ways.some((w) => toEdge(p, w.line) < widthOf(w) / 2 + 0.4)), own = stop > 0 ? points.slice(0, stop + 1) : points;

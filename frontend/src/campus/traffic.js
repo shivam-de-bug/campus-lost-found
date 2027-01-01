@@ -31,7 +31,7 @@ for (const path of inside.filter((p) => p.door)) {
   const i = line.slice(1).reduce((best, b, n) => (toEdge(end, [line[n], b]) < toEdge(end, [line[best], line[best + 1]]) ? n : best), 0);
   line.splice(i + 1, 0, end);
 }
-if (hostelEntry) for (const p of inside) if (p.door && isAtEntry(p.line[0])) lines.get(p).unshift(hostelEntry.at(hostelEntry.long - 2.4, 0.2), hostelEntry.at(hostelEntry.landing + 0.4, 1)); // up the stairs of the Girls Hostel
+if (hostelEntry) for (const p of inside) if (p.door && !p.stairs && isAtEntry(p.line[0])) lines.get(p).unshift(hostelEntry.at(hostelEntry.long - 2.4, 0.2), hostelEntry.at(hostelEntry.landing + 0.4, 1)); // up the stairs of the Girls Hostel
 for (const path of inside.filter((p) => p.door)) lines.get(path).slice(1).forEach((q, i) => link(q, lines.get(path)[i], path, i === 0));
 for (const path of inside.filter((p) => !p.door)) lines.get(path).slice(1).forEach((q, i) => {
   let p = lines.get(path)[i], end = q;

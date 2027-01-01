@@ -5,6 +5,7 @@ import { Color, CustomBlending, DoubleSide, DstColorFactor, FrontSide, LessDepth
 import { details } from "./buildings3d";
 import { amphitheatre, nameSpot } from "./amphitheatre3d";
 import { equipment, litGround, netLines, netSheets } from "./equipment3d";
+import { bankParts } from "./banks3d";
 import { extras, guards, paintPlates, plates } from "./extras3d";
 import { fencePanes, fenceWire, sportsParts } from "./sports3d";
 import { landmark, signSpot } from "./landmark3d";
@@ -180,6 +181,7 @@ const Extras = memo(function Extras({ colours }) {
   return (
     <>
       {extras.map(({ colour, geometry }) => <Part key={colour} geometry={geometry} castShadow receiveShadow raycast={() => null}><meshLambertMaterial onBeforeCompile={cutHole} color={colours[colour]} /></Part>)}
+      {bankParts.map(({ colour, geometry }) => <Part key={colour} geometry={geometry} castShadow receiveShadow raycast={() => null}><meshLambertMaterial side={DoubleSide} onBeforeCompile={cutHole} color={colours[colour]} /></Part>)}
       {plates && <mesh geometry={plates.face} receiveShadow raycast={() => null}><meshLambertMaterial map={words} side={DoubleSide} /></mesh>}
       {plates && <mesh geometry={plates.side} raycast={() => null}><meshLambertMaterial color="#5a3a1c" side={DoubleSide} /></mesh>}
     </>

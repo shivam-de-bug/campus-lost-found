@@ -393,7 +393,7 @@ export const masses = places.filter((p) => p.kind === "building").map((place) =>
   const lowAt = ({ at, out }) => { const d = levelAt([at[0] + out[0] * 1.2, at[1] + out[1] * 1.2]) + 0.1 - base; return d < -0.8 ? d : 0; };
   const ownPaths = paths.filter((p) => p.door === place.id);
   for (const e of place.entrances) if (!isStairs(e) && !ownPaths.some((p) => toEdge(e.at, p.line) < 1)) stairs(e, base);
-  for (const p of ownPaths) pathSteps(p, base);
+  for (const p of ownPaths) if (!p.stairs) pathSteps(p, base);
   for (const e of place.entrances) door(pieces.wall(e.ring.slice(0, -1), e.wall), e.along, isStairs(e) ? 0.9 : 2.4, isStairs(e) ? 0 : lowAt(e));
   if (!look || look.corners !== v.length) return { place, geometry: stand([prism(v, 0, top)]) };
   const kit = { v, all: v, top, floors: place.levels, entrances: place.entrances, wing: place.wing?.slice(0, -1), wall: (i) => pieces.wall(v, i), pick: (from, to) => v.slice(from, to + 1) };
