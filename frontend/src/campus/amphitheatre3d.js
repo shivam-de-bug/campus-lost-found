@@ -2,7 +2,7 @@
 // on the map. Every row curves around the middle of the stage, so that all seats face it. The terraces with stairs between the blocks follow a picture the owner chose. The stage follows the owner's
 // photograph: a round stone platform, a curved wall with plants behind it, and rings of grass and paving in front.
 // Sizes and heights, in metres, are estimates.
-import { EdgesGeometry, ExtrudeGeometry, IcosahedronGeometry, Shape, Vector2 } from "three";
+import { EdgesGeometry, ExtrudeGeometry, Shape, Vector2 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { SEATS as TIERS } from "./yards";
 
@@ -47,10 +47,11 @@ const joints = [-6, -4, -2, 0, 2, 4, 6].flatMap((d) => { // between the slabs of
   return [[[x - half, y + d - w], [x + half, y + d - w], [x + half, y + d + w], [x - half, y + d + w]], [[x + d - w, y - half], [x + d + w, y - half], [x + d + w, y + half], [x + d - w, y + half]]];
 });
 const slits = Array.from({ length: 9 }, (_, i) => (i - 4) * 15).map((a) => behind(STAGE.wall[0] - 0.06, STAGE.wall[0] + 0.1, a - 0.9, a + 0.9));
-const plants = mergeGeometries(Array.from({ length: 46 }, (_, i) => {
+// The plants behind the wall of the stage, which `landscape3d.js` draws: [x, y] on the campus and the height above the floor
+export const stagePlants = Array.from({ length: 46 }, (_, i) => {
   const a = ((STAGE.facing + 180 - STAGE.wallHalf + 2 + i * 3.1) * Math.PI) / 180, r = 9.45 + Math.sin(i * 2.4) * 0.25, size = 0.5 + 0.2 * Math.sin(i * 1.7);
-  return new IcosahedronGeometry(size, 1).scale(1, 0.8, 1).translate(STAGE.at[0] + r * Math.cos(a), STAGE.wallHigh + 0.1 - (i % 4 ? 0 : 0.35), -(STAGE.at[1] + r * Math.sin(a)));
-}));
+  return { at: [STAGE.at[0] + r * Math.cos(a), STAGE.at[1] + r * Math.sin(a)], r: size, high: STAGE.wallHigh + 0.1 - (i % 4 ? 0 : 0.35), tone: (i * 0.37) % 0.7, turn: i * 2.4 };
+});
 
 const make = (colour, geometry, lines) => ({ colour, geometry, edges: lines && new EdgesGeometry(geometry, 30) });
 export const amphitheatre = [
@@ -71,7 +72,6 @@ export const amphitheatre = [
     solid([-1, 1].map((s) => behind(STAGE.r - 0.8, STAGE.r - 0.15, ...[s * 62, s * 98].sort((p, q) => p - q))), STAGE.high, STAGE.high + 0.9), // the low walls at both ends
   ]), true),
   make("opening", solid(slits, 1.3, 2.7)),
-  make("shrub", plants),
 ];
 
 // The name goes on the open floor between the stage and the seats

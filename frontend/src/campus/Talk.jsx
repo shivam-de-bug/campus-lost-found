@@ -10,6 +10,7 @@ export default function Talk({ live, onClose }) {
     e.preventDefault();
     if (!text.trim()) return;
     setTold(unheard); live.speak(text.trim()); setText("");
+    if (window.matchMedia("(pointer: fine)").matches) document.activeElement?.blur(); // the keys move the player again
   };
   return (
     <section className="cm-game-card cm-talk" aria-label="Talk to other players">

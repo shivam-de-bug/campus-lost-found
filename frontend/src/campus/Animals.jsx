@@ -2,9 +2,10 @@ import { Fragment, memo, useEffect, useMemo, useRef } from "react";
 import { useThree } from "@react-three/fiber";
 import { BufferGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, DoubleSide, Euler, Float32BufferAttribute, IcosahedronGeometry, Matrix4, Object3D, Quaternion, TubeGeometry, Vector3 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { leafy } from "./foliage";
 import { isBehind } from "./geometry3d";
 import { trees } from "./landscape";
-import { crownAt, crownTint, leafBall, trunkAt } from "./landscape3d";
+import { crownTint, leafBall, treeParts } from "./landscape3d";
 import { levelAt } from "./levels";
 import { surfaceAt } from "./surface";
 import { player } from "./traffic";
@@ -109,8 +110,8 @@ export default memo(function Animals({ colours, treeMeshes, moves }) {
     };
     // Leans a tree around its foot, or puts it back
     const leanTree = (tree, lean) => {
-      const i = trees.indexOf(tree), crown = crownAt[i], low = levelAt(tree.at);
-      for (const [name, n, base] of [["trunk", i, trunkAt[i]], [crown.name, crown.n, crown.at]]) {
+      const low = levelAt(tree.at);
+      for (const [name, n, base] of treeParts[trees.indexOf(tree)]) {
         const mesh = treeMeshes.current.get(name), at = mesh?.userData.slots ? mesh.userData.slots[n] : n;
         if (!mesh || at < 0) continue;
         if (lean) {
@@ -121,7 +122,7 @@ export default memo(function Animals({ colours, treeMeshes, moves }) {
       }
     };
     // The colour of a tree's leaves as it is drawn
-    const shadeOf = (tree) => { const i = trees.indexOf(tree); return shadeNow.set(colours[crownAt[i].name]).multiply(crownTint(i)); };
+    const shadeOf = (tree) => { return shadeNow.set(colours.tree).multiply(crownTint(trees.indexOf(tree))); };
     const draw = () => {
       // A little larger when the whole campus is in the picture, so that they can be seen
       const { camera } = get(), zoom = camera.isPerspectiveCamera ? 34 : camera.zoom, big = 0.8 * Math.min(1.7, Math.max(1, 6 / zoom)), grown = Math.min(2.2, Math.max(1, 34 / zoom));
@@ -209,7 +210,7 @@ export default memo(function Animals({ colours, treeMeshes, moves }) {
         <instancedMesh key={n} ref={keep[n]} args={[wings[i], undefined, BIRDS + FLYERS]} frustumCulled={false} raycast={() => null}><meshLambertMaterial color={colours.flower} side={DoubleSide} /></instancedMesh>
       ))}
       <instancedMesh ref={keep.leaves} args={[leaf, undefined, LEAVES]} frustumCulled={false} raycast={() => null}><meshLambertMaterial color={colours.tree} side={DoubleSide} /></instancedMesh>
-      <instancedMesh ref={keep.sprigs} args={[leafBall, undefined, MONKEYS * SPRIGS]} frustumCulled={false} raycast={() => null}><meshLambertMaterial color="#ffffff" /></instancedMesh>
+      <instancedMesh ref={keep.sprigs} args={[leafBall, undefined, MONKEYS * SPRIGS]} frustumCulled={false} raycast={() => null}><meshLambertMaterial {...leafy()} /></instancedMesh>
       <instancedMesh ref={keep.shades} args={[spotShade, undefined, MONKEYS + BIRDS]} frustumCulled={false} raycast={() => null}><meshBasicMaterial color="#000000" transparent opacity={0.18} depthWrite={false} /></instancedMesh>
       <instancedMesh ref={keep.touch} args={[touch, undefined, MONKEYS + GROUPS]} frustumCulled={false} onClick={tap}><meshBasicMaterial visible={false} /></instancedMesh>
     </>

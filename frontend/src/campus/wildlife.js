@@ -1,12 +1,14 @@
 // The monkeys and birds of the 3D map: what they do and when. All of it is decoration and by chance, so it is different
 // every time and says nothing about where animals really are.
-import { beds, boulders, hedges, shrubs, trees } from "./landscape";
+import { beds, boulders, hedges, shrubs, trees as all } from "./landscape";
 import { seatsIn } from "./landscape3d";
 import { levelAt } from "./levels";
 import { lots } from "./parking";
 import { edge, isIn, places, toEdge } from "./places";
 import { isByWay, surfaceAt } from "./surface";
 
+// Nothing sits on a palm, and no monkey climbs one
+const trees = all.filter((t) => t.kind !== "palm");
 const any = (list) => list[Math.floor(Math.random() * list.length)];
 const between = (a, b) => a + Math.random() * (b - a);
 const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -25,7 +27,7 @@ function isWay(a, b, room) { // nothing in between
 // In a tree they sit on the side of its crown, a little down between the leaves
 function seatIn(tree, side) {
   const turned = (s) => Math.abs(Math.atan2(Math.sin(s.out - side), Math.cos(s.out - side)));
-  const seat = seatsIn(trees.indexOf(tree)).filter((s) => s.far > 0.45).reduce((a, b) => (turned(b) < turned(a) ? b : a)), deep = 0.26;
+  const seat = seatsIn(all.indexOf(tree)).filter((s) => s.far > 0.45).reduce((a, b) => (turned(b) < turned(a) ? b : a)), deep = 0.26;
   return { at: [seat.at[0] - Math.cos(seat.out) * deep, seat.at[1] - Math.sin(seat.out) * deep], high: seat.high - deep, out: seat.out };
 }
 const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
@@ -118,7 +120,7 @@ const openSpot = () => {
   const { left, right, bottom, top } = edge.box;
   for (let i = 0; i < 400; i += 1) {
     const p = [between(left, right), between(bottom, top)];
-    if (isOpen(p, 6.5) && !isByWay(p, 3.4) && trees.every((t) => apart(t.at, p) > t.r + 1.2) && low.every((q) => apart(q, p) > 3) && lots.every((l) => !isIn(p, l))) return { at: p };
+    if (isOpen(p, 6.5) && !isByWay(p, 3.4) && all.every((t) => apart(t.at, p) > t.r + 1.2) && low.every((q) => apart(q, p) > 3) && lots.every((l) => !isIn(p, l))) return { at: p };
   }
   return { at: [...places.find((p) => p.id === "football-ground").at] };
 };
@@ -129,7 +131,7 @@ const spotsFor = (g) => (treeSpots().length && Math.random() < BIRDS[g.kind].tre
 // Where each bird of a group stands at a spot
 function standsAt(g, spot) {
   if (spot.tree) {
-    const seats = [...seatsIn(trees.indexOf(spot.tree))].sort(() => Math.random() - 0.5);
+    const seats = [...seatsIn(all.indexOf(spot.tree))].sort(() => Math.random() - 0.5);
     return g.birds.map((_, i) => { const s = seats[i % seats.length]; return { at: s.at, high: s.high - 0.03, turn: s.out + between(-0.7, 0.7) }; });
   }
   return g.birds.map((b) => { const at = [spot.at[0] + b.off[0], spot.at[1] + b.off[1]]; return { at, high: surfaceAt(at), turn: (g.turn || 0) + between(-1.2, 1.2) }; });

@@ -1,103 +1,92 @@
 // Small models of vehicles and people, which look along x. White parts take the colour of each one (`PAINTS`).
-import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, LatheGeometry, Matrix4, Object3D, Quaternion, TorusGeometry, Vector2, Vector3 } from "three";
+import { Color, Matrix4, Object3D } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { ELBOW, HIP, KNEE, SHOULDER } from "./gait";
 import { levelAt } from "./levels";
 import { part, takenBays } from "./parking";
+import { backpackOf, cartonOf, courier, hero, riderOf, students } from "./people3d";
+import { shapesOf } from "./shapes3d";
 
-const OWN = "#ffffff", DARK = "#23262b", GLASS = "#3c5563", METAL = "#9aa1a8", SKIN = "#a9714d", HAIR = "#1d1512", JEANS = "#35435f", SHOE = "#3b3d42";
-export function painted(geometry, colour) {
-  const g = geometry.index ? geometry.toNonIndexed() : geometry, c = new Color(colour);
-  g.deleteAttribute("uv");
-  g.setAttribute("color", new Float32BufferAttribute(Array.from({ length: g.attributes.position.count }, () => [c.r, c.g, c.b]).flat(), 3));
+export { guardModel } from "./people3d";
+export { painted } from "./shapes3d";
+
+const OWN = "#ffffff", DARK = "#23262b", RUBBER = "#1b1c1f", GLASS = "#3f5b69", METAL = "#9aa1a8", CHROME = "#cfd4d8", LIGHT = "#fff3c4", RED = "#c8302a", GREEN = "#1f8a4c", YELLOW = "#f6c32c";
+const weak = navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4;
+const best = shapesOf(weak ? 0.5 : 0.75), many = shapesOf(weak ? 0.27 : 0.33);
+const sides = (make) => [1, -1].flatMap(make);
+
+// A wheel with its rim, which shows on the side `z` points to
+const wheel = (s, x, z, r, wide) => {
+  const out = Math.sign(z || 1), face = z + out * wide * 0.5;
+  return [s.ring(RUBBER, r - wide * 0.33, wide * 0.42, [x, r, z], [1, 1, 1.15]), s.disc(DARK, r - wide * 0.42, wide * 0.72, [x, r, z]), s.disc(CHROME, r * 0.56, 0.02, [x, r, face - out * 0.022]), ...(s.fine > 0.4 ? Array.from({ length: 5 }, (_, i) => { const w = i * 1.2566; return s.limb(METAL, [x, r, face], [x + Math.cos(w) * r * 0.5, r + Math.sin(w) * r * 0.5, face - out * 0.01], 0.03, 0.022); }) : []), s.ball(METAL, 0.045, x, r, face, [1, 1, 0.5])];
+};
+const carOf = (s) => mergeGeometries([
+  // Body: x, lowest, highest, half width below and above, squareness
+  s.hull(OWN, [[-1.99, 0.42, 0.72, 0.6, 0.58, 3.2], [-1.93, 0.34, 0.88, 0.74, 0.7, 4], [-1.7, 0.3, 0.965, 0.83, 0.78, 5], [-1.1, 0.27, 0.97, 0.86, 0.82, 5.5], [0, 0.27, 0.95, 0.87, 0.83, 5.5], [0.85, 0.27, 0.93, 0.86, 0.8, 5.5], [1.45, 0.29, 0.85, 0.84, 0.74, 5], [1.82, 0.32, 0.76, 0.76, 0.66, 4.2], [1.98, 0.38, 0.64, 0.6, 0.54, 3.2]], 3),
+  // The windows, and the roof with its pillars over them
+  s.hull(GLASS, [[-1.72, 0.86, 0.95, 0.66, 0.6, 4], [-1.3, 0.86, 1.25, 0.74, 0.62, 4.5], [-0.85, 0.86, 1.42, 0.77, 0.62, 4.5], [0, 0.86, 1.445, 0.78, 0.63, 4.5], [0.38, 0.86, 1.36, 0.77, 0.63, 4.5], [0.8, 0.86, 1.1, 0.75, 0.66, 4.5], [1.12, 0.84, 0.92, 0.68, 0.64, 4]], 3),
+  s.hull(OWN, [[-1.16, 1.3, 1.345, 0.5, 0.48, 3], [-0.95, 1.36, 1.425, 0.6, 0.55, 3.4], [-0.4, 1.4, 1.475, 0.645, 0.57, 3.6], [0.1, 1.4, 1.46, 0.64, 0.56, 3.6], [0.34, 1.355, 1.395, 0.55, 0.52, 3]], 3),
+  ...sides((z) => [s.tube(OWN, [[0.34, 1.37, z * 0.62], [0.68, 1.16, z * 0.685], [1.04, 0.92, z * 0.72]], 0.032, 8), s.tube(OWN, [[-0.28, 1.42, z * 0.638], [-0.3, 1.15, z * 0.735], [-0.31, 0.93, z * 0.79]], 0.03, 6), s.tube(OWN, [[-1.06, 1.37, z * 0.6], [-1.38, 1.18, z * 0.67], [-1.62, 0.95, z * 0.7]], 0.045, 8),
+    s.tube(OWN, [[-1.06, 1.37, z * 0.6], [-0.4, 1.425, z * 0.64], [0.34, 1.37, z * 0.62]], 0.03, 8),
+    ...[-1.22, 1.22].map((x) => s.disc(RUBBER, 0.405, 0.04, [x, 0.36, z * 0.85])), ...[-1.22, 1.22].flatMap((x) => wheel(s, x, z * 0.79, 0.335, 0.2)),
+    s.block(OWN, [0.1, 0.11, 0.17], [0.78, 1.0, z * 0.95], 3.5), s.limb(CHROME, [-0.2, 0.84, z * 0.855], [-0.05, 0.84, z * 0.855], 0.014, 0.014), s.limb(CHROME, [-0.95, 0.84, z * 0.85], [-0.8, 0.84, z * 0.85], 0.014, 0.014),
+    s.ball(LIGHT, 0.14, 1.84, 0.645, z * 0.53, [0.75, 0.5, 1.15]), s.ball(RED, 0.12, -1.9, 0.77, z * 0.58, [0.55, 0.62, 1.2]), s.ball("#ffd9a0", 0.055, 1.9, 0.44, z * 0.52, [0.6, 0.8, 1]),
+    s.limb(DARK, [-0.82, 0.31, z * 0.855], [0.82, 0.31, z * 0.855], 0.035, 0.035)]),
+  s.block(DARK, [0.05, 0.12, 0.72], [1.965, 0.56, 0], 4), s.block(DARK, [0.06, 0.1, 1.1], [1.95, 0.38, 0], 4), s.block(DARK, [0.06, 0.12, 1.1], [-1.965, 0.4, 0], 4), s.box("#f3f1ea", [0.02, 0.1, 0.44], [2.0, 0.46, 0]), s.box("#f3f1ea", [0.02, 0.1, 0.44], [-2.0, 0.6, 0]), s.ball(METAL, 0.05, 1.995, 0.6, 0, [0.4, 1, 1]),
+]);
+const autoOf = (s) => mergeGeometries([ // the green and yellow three-wheeler
+  s.hull(GREEN, [[-1.3, 0.42, 0.86, 0.56, 0.54, 4], [-1.22, 0.34, 0.95, 0.63, 0.6, 5], [-0.6, 0.31, 0.95, 0.66, 0.62, 5.5], [0.12, 0.31, 0.72, 0.64, 0.6, 5], [0.3, 0.31, 0.52, 0.58, 0.52, 5], [0.62, 0.31, 0.5, 0.5, 0.46, 5]], 3),
+  s.hull(GREEN, [[0.58, 0.36, 0.98, 0.5, 0.52, 4.5], [0.78, 0.36, 1.0, 0.5, 0.5, 4], [1.02, 0.42, 0.92, 0.38, 0.38, 3.2], [1.2, 0.52, 0.8, 0.2, 0.2, 2.6]], 3), s.hull(GREEN, [[0.74, 0.4, 0.58, 0.16, 0.12, 3], [1.0, 0.46, 0.66, 0.17, 0.12, 3], [1.26, 0.42, 0.6, 0.15, 0.1, 3], [1.36, 0.36, 0.44, 0.08, 0.06, 3]], 2),
+  s.hull(YELLOW, [[-1.3, 1.5, 1.62, 0.5, 0.44, 3], [-1.18, 1.52, 1.76, 0.63, 0.52, 3.6], [-0.4, 1.6, 1.83, 0.67, 0.54, 3.6], [0.4, 1.58, 1.79, 0.63, 0.5, 3.6], [0.74, 1.54, 1.66, 0.5, 0.44, 3]], 3), s.hull(YELLOW, [[-1.31, 0.88, 1.6, 0.52, 0.48, 4], [-1.24, 0.86, 1.68, 0.62, 0.56, 5], [-1.14, 0.86, 1.68, 0.62, 0.56, 5]], 2),
+  s.hull(GLASS, [[0.6, 1.5, 1.57, 0.47, 0.45, 4], [0.68, 1.22, 1.5, 0.48, 0.46, 5], [0.8, 0.97, 1.16, 0.48, 0.47, 5], [0.84, 0.95, 0.99, 0.46, 0.46, 4]], 3),
+  ...sides((z) => [s.tube(DARK, [[0.6, 1.58, z * 0.52], [0.72, 1.3, z * 0.525], [0.84, 0.97, z * 0.5]], 0.028, 6), s.limb(DARK, [-0.28, 0.9, z * 0.6], [-0.28, 1.62, z * 0.57], 0.024, 0.024, false), s.tube(CHROME, [[-0.28, 1.1, z * 0.61], [-0.7, 1.14, z * 0.63], [-1.12, 1.1, z * 0.62]], 0.018, 6),
+    ...wheel(s, -0.78, z * 0.6, 0.275, 0.13), s.ball(RED, 0.06, -1.29, 0.78, z * 0.42, [0.5, 1, 1]), s.tube(DARK, [[0.84, 1.1, z * 0.49], [0.93, 1.16, z * 0.6], [0.92, 1.2, z * 0.64]], 0.01, 5), s.ball(DARK, 0.06, 0.91, 1.25, z * 0.65, [0.3, 1.1, 0.8])]),
+  ...wheel(s, 1.03, 0.001, 0.27, 0.12), s.ball(LIGHT, 0.105, 1.16, 0.84, 0, [0.6, 1, 1]), s.ring(CHROME, 0.1, 0.014, [1.18, 0.84, 0], [1, 1, 1], Math.PI / 2), s.box("#f3f1ea", [0.02, 0.1, 0.34], [-1.315, 0.56, 0]),
+  s.block("#2c2f34", [0.5, 0.2, 1.06], [-0.8, 1.0, 0], 4), s.block("#2c2f34", [0.15, 0.52, 1.06], [-1.08, 1.26, 0], 4), s.block("#2c2f34", [0.34, 0.16, 0.6], [0.05, 0.73, 0], 4),
+  s.limb(METAL, [0.66, 0.9, 0], [0.5, 1.12, 0], 0.025, 0.025, false), s.limb(DARK, [0.5, 1.13, -0.22], [0.5, 1.13, 0.22], 0.02, 0.02), ...riderOf(s, { x: 0.02, seat: 0.8, hands: [0.48, 1.13, 0.17], feet: 0.46, skin: "#8f5d3f" }).map((g) => whiteTo(g, "#a89468")),
+]);
+// The driver of an auto keeps the colour of the uniform
+function whiteTo(g, colour) {
+  const c = g.attributes.color, own = new Color(colour);
+  for (let i = 0; i < c.count; i += 1) if (Math.min(c.getX(i), c.getY(i), c.getZ(i)) > 0.99) c.setXYZ(i, own.r, own.g, own.b);
   return g;
 }
-const box = (colour, [long, high, wide], [x, y, z] = [0, 0, 0]) => painted(new BoxGeometry(long, high, wide).translate(x, y, z), colour);
-const ball = (colour, r, x, y, z, [a, b, c] = [1, 1, 1]) => painted(new IcosahedronGeometry(r, 1).scale(a, b, c).translate(x, y, z), colour);
-const limb = (colour, from, to, r) => {
-  const a = new Vector3(...from), b = new Vector3(...to), way = b.clone().sub(a), long = way.length();
-  return painted(new CylinderGeometry(r * 0.9, r, long, 6).applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), way.normalize())).translate(...a.add(b).multiplyScalar(0.5).toArray()), colour);
-};
-const wheel = (x, z, r, wide) => [painted(new CylinderGeometry(r, r, wide, 12).rotateX(Math.PI / 2).translate(x, r, z), DARK), painted(new CylinderGeometry(r * 0.5, r * 0.5, wide + 0.03, 8).rotateX(Math.PI / 2).translate(x, r, z), METAL)];
-const tyre = (x, r) => painted(new TorusGeometry(r, 0.055, 5, 14).translate(x, r + 0.04, 0), DARK);
-// A block with slanted front and back, `from` and `to` at the bottom and at the top
-function wedge(colour, [x0, x1, y0], [x2, x3, y1], wide, narrow = wide) {
-  const w = wide / 2, n = narrow / 2, low = [[x0, y0, -w], [x1, y0, -w], [x1, y0, w], [x0, y0, w]], top = [[x2, y1, -n], [x3, y1, -n], [x3, y1, n], [x2, y1, n]];
-  const quads = [[top[3], top[2], top[1], top[0]], ...[0, 1, 2, 3].map((i) => [low[(i + 1) % 4], low[i], top[i], top[(i + 1) % 4]])], g = new BufferGeometry();
-  g.setAttribute("position", new Float32BufferAttribute(quads.flatMap(([a, b, c, d]) => [a, b, c, a, c, d].flat()), 3));
-  g.computeVertexNormals();
-  return painted(g, colour);
-}
-const car = mergeGeometries([
-  box(OWN, [3.9, 0.55, 1.7], [0, 0.62, 0]), wedge(GLASS, [-1.5, 1.05, 0.89], [-1.05, 0.4, 1.4], 1.6, 1.34), box(OWN, [1.5, 0.07, 1.36], [-0.33, 1.43, 0]),
-  ...[-1.22, 1.22].flatMap((x) => [-0.76, 0.76].flatMap((z) => wheel(x, z, 0.33, 0.22))),
-  ...[-0.6, 0.6].flatMap((z) => [box("#fff3c4", [0.06, 0.16, 0.34], [1.95, 0.7, z]), box("#c8302a", [0.06, 0.16, 0.3], [-1.95, 0.72, z])]), box(DARK, [3.96, 0.12, 1.72], [0, 0.36, 0]),
-]);
-const GREEN = "#1f8a4c", YELLOW = "#f6c32c";
-const auto = mergeGeometries([ // the green and yellow three-wheeler
-  box(GREEN, [1.5, 0.6, 1.3], [-0.45, 0.62, 0]), wedge(GREEN, [0.2, 1.25, 0.34], [0.3, 1.02, 0.98], 1.15, 0.9), wedge(GLASS, [0.72, 1, 0.98], [0.62, 0.74, 1.55], 1, 1),
-  box(YELLOW, [1.95, 0.16, 1.32], [-0.25, 1.68, 0]), box(YELLOW, [0.1, 0.8, 1.28], [-1.17, 1.25, 0]), ...[-0.6, 0.6].flatMap((z) => [box(DARK, [0.06, 0.75, 0.06], [-0.3, 1.25, z]), box(DARK, [0.06, 0.75, 0.06], [0.66, 1.25, z * 0.85])]),
-  box(DARK, [0.5, 0.5, 1.1], [-0.8, 1.1, 0]), ...wheel(-0.75, -0.6, 0.27, 0.14), ...wheel(-0.75, 0.6, 0.27, 0.14), ...wheel(0.98, 0, 0.27, 0.14),
-  box("#8a7a5c", [0.3, 0.5, 0.42], [0.15, 1.1, 0]), ball(SKIN, 0.13, 0.17, 1.47, 0),
-]);
-const standingBike = [tyre(-0.68, 0.3), tyre(0.68, 0.3), box(DARK, [0.5, 0.34, 0.24], [0, 0.48, 0]), ball(OWN, 0.24, 0.2, 0.84, 0, [1.35, 0.7, 0.7]), box(DARK, [0.75, 0.12, 0.28], [-0.38, 0.84, 0]), limb(METAL, [0.68, 0.34, 0], [0.45, 1.05, 0], 0.05), limb(METAL, [0.45, 1.05, -0.34], [0.45, 1.05, 0.34], 0.035), box(OWN, [0.4, 0.14, 0.2], [-0.72, 0.76, 0]), ball("#fff3c4", 0.1, 0.6, 0.95, 0)];
-const rider = (x, seat, hands, feet, helmet) => [
-  limb(OWN, [x, seat, 0], [x + 0.16, seat + 0.55, 0], 0.17), ball(helmet || SKIN, helmet ? 0.17 : 0.135, x + 0.22, seat + 0.78, 0), ...(helmet ? [] : [ball(HAIR, 0.14, x + 0.19, seat + 0.83, 0, [1, 0.8, 1])]),
-  ...[-1, 1].flatMap((s) => [limb(OWN, [x + 0.14, seat + 0.48, s * 0.18], [hands[0], hands[1], s * 0.28], 0.055), limb(JEANS, [x, seat + 0.02, s * 0.11], [x + 0.38, seat - 0.12, s * 0.17], 0.085), limb(JEANS, [x + 0.38, seat - 0.12, s * 0.17], [feet, 0.28, s * 0.17], 0.07)]),
+const spokes = (s, x, r, count) => (s.fine > 0.4 ? Array.from({ length: count }, (_, i) => { const w = (i * Math.PI) / count; return s.limb(METAL, [x - Math.cos(w) * r, r + 0.045 - Math.sin(w) * r, 0], [x + Math.cos(w) * r, r + 0.045 + Math.sin(w) * r, 0], 0.005, 0.005, false); }) : []);
+const bikeOf = (s) => [
+  ...[-0.68, 0.68].flatMap((x) => [s.ring(RUBBER, 0.29, 0.062, [x, 0.345, 0]), s.ring(CHROME, 0.225, 0.018, [x, 0.345, 0]), s.disc(METAL, 0.06, 0.13, [x, 0.345, 0]), s.disc(CHROME, 0.115, 0.02, [x, 0.345, 0.05]), ...spokes(s, x, 0.225, 5)]),
+  s.hull(OWN, [[-0.16, 0.8, 0.9, 0.07, 0.05, 2.6], [-0.05, 0.76, 0.97, 0.13, 0.1, 2.8], [0.16, 0.74, 1.01, 0.165, 0.13, 2.8], [0.32, 0.76, 0.98, 0.15, 0.11, 2.6], [0.42, 0.82, 0.92, 0.08, 0.06, 2.4]], 3), // tank
+  s.hull("#2c2f34", [[-0.78, 0.86, 0.93, 0.06, 0.05, 3], [-0.66, 0.84, 0.95, 0.12, 0.11, 3.4], [-0.4, 0.8, 0.9, 0.135, 0.125, 3.6], [-0.18, 0.78, 0.88, 0.11, 0.1, 3.4], [-0.1, 0.8, 0.86, 0.07, 0.06, 3]], 3), // seat
+  s.hull(OWN, [[-0.9, 0.84, 0.89, 0.03, 0.03, 3], [-0.76, 0.72, 0.87, 0.075, 0.08, 3], [-0.5, 0.64, 0.83, 0.1, 0.11, 3], [-0.24, 0.62, 0.8, 0.1, 0.1, 3]], 2), s.ball(RED, 0.045, -0.9, 0.84, 0, [0.6, 0.8, 1.3]),
+  s.block("#3a3d43", [0.34, 0.26, 0.24], [0.08, 0.44, 0], 4), ...[0, 1, 2, 3].map((i) => s.block(METAL, [0.23, 0.02, 0.24], [0.1, 0.6 + i * 0.04, 0], 4)), s.disc(CHROME, 0.085, 0.27, [0.03, 0.43, 0]), // engine
+  s.tube(CHROME, [[0.2, 0.62, 0.08], [0.34, 0.5, 0.11], [0.2, 0.27, 0.14], [-0.2, 0.26, 0.16], [-0.5, 0.33, 0.17]], 0.026, 14), s.limb(CHROME, [-0.42, 0.315, 0.17], [-0.88, 0.45, 0.18], 0.042, 0.05),
+  s.tube(DARK, [[0.46, 0.92, 0], [0.36, 0.66, 0], [0.26, 0.34, 0], [-0.1, 0.3, 0], [-0.2, 0.62, 0]], 0.026, 12), ...sides((z) => [s.limb(DARK, [-0.1, 0.36, z * 0.07], [-0.68, 0.345, z * 0.09], 0.022, 0.02), s.limb(METAL, [-0.68, 0.36, z * 0.1], [-0.46, 0.74, z * 0.1], 0.022, 0.026), s.limb(CHROME, [0.68, 0.345, z * 0.085], [0.47, 0.98, z * 0.085], 0.024, 0.028), s.limb(DARK, [-0.02, 0.28, z * 0.1], [-0.02, 0.28, z * 0.24], 0.016, 0.016),
+    s.tube(METAL, [[0.45, 1.02, z * 0.05], [0.44, 1.08, z * 0.18], [0.38, 1.07, z * 0.36]], 0.0145, 8), s.limb(DARK, [0.41, 1.075, z * 0.27], [0.38, 1.07, z * 0.37], 0.02, 0.02), s.limb(METAL, [0.43, 1.08, z * 0.24], [0.43, 1.22, z * 0.31], 0.007, 0.007), s.ball(DARK, 0.05, 0.43, 1.25, z * 0.32, [0.3, 0.75, 1.1]), s.ball("#f2a33a", 0.026, 0.52, 0.94, z * 0.15)]),
+  s.hull(OWN, [[0.4, 0.66, 0.69, 0.05, 0.04, 3], [0.52, 0.7, 0.745, 0.07, 0.05, 3], [0.7, 0.71, 0.755, 0.07, 0.05, 3], [0.88, 0.64, 0.685, 0.065, 0.045, 3], [0.97, 0.56, 0.58, 0.04, 0.03, 3]], 2), s.ball(DARK, 0.11, 0.53, 0.96, 0, [0.85, 1, 1]), s.ball(LIGHT, 0.092, 0.565, 0.96, 0, [0.8, 1, 1]), s.box("#f3f1ea", [0.015, 0.09, 0.18], [-0.945, 0.7, 0]),
 ];
-const standingCycle = [tyre(-0.56, 0.32), tyre(0.56, 0.32), ...[[[-0.56, 0.36, 0], [-0.18, 0.85, 0]], [[-0.18, 0.85, 0], [0.4, 0.82, 0]], [[0.4, 0.82, 0], [0, 0.36, 0]], [[0, 0.36, 0], [-0.56, 0.36, 0]], [[0, 0.36, 0], [-0.18, 0.95, 0]], [[0.56, 0.36, 0], [0.38, 1, 0]]].map(([a, b]) => limb(OWN, a, b, 0.035)), box(DARK, [0.26, 0.07, 0.16], [-0.2, 0.97, 0]), limb(METAL, [0.38, 1, -0.26], [0.38, 1, 0.26], 0.03)];
-// Somebody on foot, standing. `gait.js` moves the limbs: each part is marked with what it is and its side.
-const mark = (kind, side, list) => list.map((g) => { g.setAttribute("piece", new Float32BufferAttribute(Array.from({ length: g.attributes.position.count }, () => [kind, side]).flat(), 2)); return g; });
-const round = (colour, points, wide, deep) => painted(new LatheGeometry(points.map(([r, y]) => new Vector2(r, y)), 12).scale(deep, 1, wide), colour);
-const body = [
-  round(OWN, [[0, 0.9], [0.155, 0.92], [0.15, 1.08], [0.18, 1.3], [0.16, 1.41], [0.07, 1.47], [0, 1.47]], 1.12, 0.78), round(JEANS, [[0, 0.84], [0.13, 0.86], [0.155, 0.95], [0, 0.96]], 1.1, 0.82),
-  limb(SKIN, [0, 1.42, 0], [0.02, 1.54, 0], 0.055), ball(SKIN, 0.125, 0.035, 1.64, 0, [0.95, 1.12, 0.9]), ball(HAIR, 0.135, 0.005, 1.685, 0, [1, 0.9, 0.98]), ball(SKIN, 0.03, 0.16, 1.63, 0),
+const cycleOf = (s) => [
+  ...[-0.56, 0.56].flatMap((x) => [s.ring(RUBBER, 0.325, 0.024, [x, 0.365, 0]), s.ring(CHROME, 0.3, 0.012, [x, 0.365, 0]), s.disc(METAL, 0.028, 0.09, [x, 0.365, 0], 12), ...spokes(s, x, 0.3, 7).map((g) => g.translate(0, 0.02, 0))]),
+  ...[[[-0.18, 0.86, 0], [0.4, 0.83, 0]], [[0.415, 0.78, 0], [0, 0.34, 0]], [[0, 0.34, 0], [-0.2, 0.93, 0]], [[0.4, 0.9, 0], [0.425, 0.74, 0]]].map(([a, b]) => s.limb(OWN, a, b, 0.023, 0.023)),
+  ...sides((z) => [s.limb(OWN, [0, 0.34, z * 0.03], [-0.56, 0.365, z * 0.045], 0.0125, 0.0125), s.limb(OWN, [-0.18, 0.84, z * 0.03], [-0.56, 0.365, z * 0.045], 0.0125, 0.0125), s.tube(OWN, [[0.425, 0.74, z * 0.03], [0.47, 0.6, z * 0.045], [0.56, 0.365, z * 0.05]], 0.0135, 8), s.tube(METAL, [[0.385, 0.99, 0], [0.4, 1.02, z * 0.14], [0.36, 1.02, z * 0.28]], 0.012, 8), s.limb(DARK, [0.37, 1.02, z * 0.2], [0.355, 1.02, z * 0.29], 0.0175, 0.0175),
+    s.limb(METAL, [0, 0.34, z * 0.07], [z * 0.08, 0.34 - z * 0.13, z * 0.09], 0.011, 0.01), s.block(DARK, [0.09, 0.025, 0.08], [z * 0.085, 0.34 - z * 0.14, z * 0.13], 3)]),
+  s.limb(METAL, [0.385, 1, 0], [0.4, 0.9, 0], 0.018, 0.018), s.hull("#2c2f34", [[-0.36, 0.95, 1.0, 0.03, 0.03, 2.6], [-0.3, 0.935, 1.01, 0.085, 0.08, 2.8], [-0.18, 0.94, 1.0, 0.05, 0.045, 2.6], [-0.06, 0.95, 0.985, 0.02, 0.018, 2.4]], 3), s.ring(METAL, 0.085, 0.009, [0, 0.34, 0.05]), s.tube(DARK, [[0, 0.425, 0.05], [-0.28, 0.4, 0.05], [-0.56, 0.395, 0.05]], 0.006, 4), s.tube(DARK, [[0, 0.255, 0.05], [-0.28, 0.29, 0.05], [-0.56, 0.335, 0.05]], 0.006, 4),
+  s.ball(LIGHT, 0.034, 0.45, 0.93, 0, [0.8, 1, 1]), s.ball(RED, 0.024, -0.235, 0.84, 0), s.hull(DARK, [[-0.98, 0.47, 0.49, 0.03, 0.02, 3], [-0.86, 0.645, 0.665, 0.035, 0.025, 3], [-0.56, 0.735, 0.755, 0.035, 0.025, 3], [-0.28, 0.655, 0.675, 0.03, 0.02, 3]], 2),
 ];
-const leg = (s) => [
-  ...mark(1, s, [limb(JEANS, [0.01, HIP - 0.5 + 0.06, s * 0.085], [0, HIP, s * 0.085], 0.083), ball(JEANS, 0.07, 0.01, KNEE, s * 0.085)]),
-  ...mark(2, s, [limb(JEANS, [-0.01, 0.1, s * 0.085], [0.01, KNEE, s * 0.085], 0.058), ball(SHOE, 0.1, 0.045, 0.055, s * 0.085, [1.45, 0.55, 0.62])]),
-];
-const arm = (s) => [
-  ...mark(3, s, [limb(OWN, [0, ELBOW, s * 0.235], [0, SHOULDER - 0.02, s * 0.19], 0.056), ball(OWN, 0.07, 0, SHOULDER - 0.03, s * 0.185)]),
-  ...mark(4, s, [limb(SKIN, [0, 0.9, s * 0.25], [0, ELBOW, s * 0.235], 0.04), ball(SKIN, 0.048, 0.005, 0.87, s * 0.25)]),
-];
-const person = mergeGeometries([...mark(0, 1, [...body, ball("#5b6470", 0.17, -0.19, 1.2, 0, [0.62, 1.25, 0.9])]), ...[1, -1].flatMap((s) => [...leg(s), ...arm(s)])]);
-// The bag that the player carries on the back: `x` and `y` are where its bottom touches the back
-const BAG = "#2d4a86", LID = "#213a6e", STRAP = "#e8c26a";
-const backpack = (x, y) => [
-  box(BAG, [0.2, 0.42, 0.36], [x - 0.11, y + 0.22, 0]), painted(new CylinderGeometry(0.11, 0.11, 0.35, 10).rotateX(Math.PI / 2).translate(x - 0.11, y + 0.43, 0), LID),
-  box(LID, [0.07, 0.2, 0.26], [x - 0.24, y + 0.13, 0]), box(STRAP, [0.02, 0.03, 0.2], [x - 0.28, y + 0.19, 0]),
-  ...[-1, 1].flatMap((s) => [limb(STRAP, [x + 0.02, y + 0.46, s * 0.12], [x + 0.3, y + 0.4, s * 0.12], 0.025), limb(STRAP, [x + 0.3, y + 0.4, s * 0.12], [x + 0.26, y + 0.08, s * 0.14], 0.022)]),
-];
-const hero = mergeGeometries([...mark(0, 1, [...body, ...backpack(-0.13, 0.98)]), ...[1, -1].flatMap((s) => [...leg(s), ...arm(s)])]);
-// A guard in uniform on a chair behind a desk; they look along x
-export const guardModel = mergeGeometries([
-  ...mark(0, 1, [limb("#27415f", [-0.05, 0.5, 0], [0, 1.05, 0], 0.19), ball(SKIN, 0.13, 0.04, 1.27, 0, [0.95, 1.1, 0.9]), ball("#1c2f47", 0.15, 0.03, 1.36, 0, [1, 0.55, 1]), box("#1c2f47", [0.14, 0.03, 0.2], [0.17, 1.34, 0]), box("#d9b24a", [0.02, 0.06, 0.06], [0.175, 1.39, 0]),
-    ...[-1, 1].flatMap((s) => [limb("#27415f", [0, 1, s * 0.2], [0.2, 0.82, s * 0.26], 0.06), limb(SKIN, [0.2, 0.82, s * 0.26], [0.46, 0.82, s * 0.14], 0.045), limb("#3a3d45", [-0.02, 0.5, s * 0.11], [0.38, 0.48, s * 0.12], 0.085), limb("#3a3d45", [0.38, 0.48, s * 0.12], [0.38, 0.05, s * 0.12], 0.065)]),
-    box("#2b2f36", [0.48, 0.07, 0.5], [-0.05, 0.38, 0]), box("#2b2f36", [0.07, 0.6, 0.48], [-0.3, 0.72, 0]), ...[-1, 1].flatMap((x) => [-1, 1].map((z) => limb(METAL, [-0.05 + x * 0.2, 0, z * 0.2], [-0.05 + x * 0.2, 0.38, z * 0.2], 0.025))),
-    box("#9a6a3c", [0.6, 0.06, 1.3], [0.72, 0.75, 0]), box("#83562e", [0.05, 0.7, 1.24], [0.98, 0.37, 0]), box("#83562e", [0.5, 0.7, 0.05], [0.74, 0.37, -0.6]), box("#83562e", [0.5, 0.7, 0.05], [0.74, 0.37, 0.6]),
-    box("#f7f3e6", [0.26, 0.04, 0.36], [0.68, 0.8, 0.02]), box("#24507a", [0.1, 0.03, 0.14], [0.66, 0.8, 0.42])]),
-]);
-const CARTON = "#c69763", TAPE = "#e9d3a8";
-const carton = (size, [x, y, z]) => [box(CARTON, size, [x, y, z]), box(TAPE, [size[0] + 0.01, size[1] + 0.01, 0.07], [x, y, z])];
-// Delivery riders have a large box behind them, those on foot a parcel in front and a bag on the back. No real company.
-const deliveryRider = mergeGeometries([...standingBike, ...rider(-0.1, 0.92, [0.45, 1.06], 0.1, "#2b2f36"), box(OWN, [0.62, 0.62, 0.62], [-0.72, 1.22, 0]), box(DARK, [0.64, 0.06, 0.64], [-0.72, 1.36, 0])]);
-const courier = mergeGeometries([...mark(0, 1, [...body, box(OWN, [0.3, 0.5, 0.44], [-0.3, 1.2, 0]), ...carton([0.32, 0.28, 0.4], [0.36, 1.1, 0]), ball(OWN, 0.145, 0.025, 1.72, 0, [1.2, 0.6, 1]),
-  ...[1, -1].flatMap((s) => [limb(OWN, [0, SHOULDER - 0.02, s * 0.19], [0.06, 1.12, s * 0.25], 0.056), limb(SKIN, [0.06, 1.12, s * 0.25], [0.36, 1.02, s * 0.22], 0.042)])]), ...leg(1), ...leg(-1)]);
+const onBike = (s, x = -0.28) => riderOf(s, { x, seat: 0.95, hands: [0.4, 1.08, 0.31], feet: 0.02, helmet: "#2b2f36" }), onCycle = (s) => riderOf(s, { x: -0.22, seat: 1.02, hands: [0.37, 1.045, 0.25], feet: 0.04, sleeve: false });
+// Delivery riders have a large box behind them
+const deliveryRider = (s) => mergeGeometries([...bikeOf(s), ...onBike(s, -0.16), s.block(OWN, [0.6, 0.6, 0.6], [-0.78, 1.25, 0], 9), s.box(DARK, [0.615, 0.05, 0.615], [-0.78, 1.4, 0]), s.block("#efeee9", [0.02, 0.16, 0.34], [-1.085, 1.2, 0], 6)]);
 // What is carried in the game
 export const THINGS = {
-  bottle: mergeGeometries([limb("#2f8fd0", [0, 0, 0], [0, 0.55, 0], 0.15), limb(DARK, [0, 0.55, 0], [0, 0.68, 0], 0.08)]),
-  bag: mergeGeometries([box("#d1493c", [0.28, 0.6, 0.46], [0, 0.32, 0]), box("#a83328", [0.12, 0.3, 0.36], [0.18, 0.2, 0]), limb(DARK, [0, 0.62, -0.08], [0, 0.72, 0.08], 0.03)]),
-  umbrella: mergeGeometries([painted(new CylinderGeometry(0.02, 0.5, 0.26, 8).translate(0, 0.72, 0), "#7c4fc0"), limb(DARK, [0, 0, 0], [0, 0.7, 0], 0.03)]),
-  helmet: mergeGeometries([ball("#f0a92b", 0.3, 0, 0.28, 0, [1.1, 0.95, 0.95]), box(GLASS, [0.14, 0.18, 0.44], [0.25, 0.28, 0])]),
-  parcel: mergeGeometries(carton([0.6, 0.46, 0.5], [0, 0.23, 0])),
+  bottle: mergeGeometries([best.turned("#2f8fd0", [[0.02, 0], [0.14, 0.01], [0.15, 0.06], [0.15, 0.42], [0.13, 0.52], [0.07, 0.58], [0.065, 0.6]]), best.turned(DARK, [[0.08, 0.58], [0.085, 0.6], [0.085, 0.69], [0.02, 0.71]]), best.turned("#bfe0f3", [[0.1515, 0.2], [0.1515, 0.34]], [1, 1], [0, 0], 1)]),
+  bag: mergeGeometries([best.block("#d1493c", [0.28, 0.6, 0.46], [0, 0.32, 0], 4), best.block("#a83328", [0.12, 0.3, 0.36], [0.16, 0.2, 0], 4), best.tube(DARK, [[0, 0.6, -0.08], [0, 0.72, -0.04], [0, 0.72, 0.04], [0, 0.6, 0.08]], 0.02)]),
+  umbrella: mergeGeometries([best.turned("#7c4fc0", [[0.5, 0.58], [0.42, 0.7], [0.25, 0.81], [0.02, 0.86]]), best.tube(DARK, [[0, 0.9, 0], [0, 0.5, 0], [0, 0.08, 0], [0.05, 0, 0], [0.1, 0.07, 0]], 0.018)]),
+  helmet: mergeGeometries([best.ball("#f0a92b", 0.3, 0, 0.28, 0, [1.1, 0.95, 0.95]), best.ball(GLASS, 0.27, 0.09, 0.27, 0, [0.98, 0.5, 0.98])]),
+  parcel: mergeGeometries(cartonOf(best, [0.6, 0.46, 0.5], [0, 0.23, 0])),
 };
+const car = carOf(many), auto = autoOf(many);
 export const MODELS = {
-  car, auto, motorbike: mergeGeometries([...standingBike, ...rider(-0.28, 0.92, [0.45, 1.06], 0.05, "#2b2f36")]), cycle: mergeGeometries([...standingCycle, ...rider(-0.2, 1, [0.38, 1.02], 0.02)]),
-  person, courier, rider: deliveryRider,
+  car, auto, motorbike: mergeGeometries([...bikeOf(many), ...onBike(many)]), cycle: mergeGeometries([...cycleOf(many), ...onCycle(many)]), courier, rider: deliveryRider(many), ...Object.fromEntries(students.map((g, i) => [`person ${i}`, g])),
 };
 // The player's own: with the bag on the back where one can see them. `bagAt` is the opening of the bag.
-export const PLAYERS = { foot: hero, cycle: mergeGeometries([MODELS.cycle, ...backpack(-0.28, 1.08)]), motorbike: mergeGeometries([MODELS.motorbike, ...backpack(-0.36, 1)]), auto, car };
+export const PLAYERS = { foot: hero, cycle: mergeGeometries([...cycleOf(best), ...onCycle(best), ...backpackOf(best, -0.3, 1.1)]), motorbike: mergeGeometries([...bikeOf(best), ...onBike(best), ...backpackOf(best, -0.38, 1.02)]), auto: autoOf(best), car: carOf(best) };
 export const bagAt = { foot: [-0.24, 1.48], cycle: [-0.39, 1.58], motorbike: [-0.47, 1.5] };
 const colours = (...list) => list.map((c) => new Color(c));
 export const PAINTS = {
@@ -121,5 +110,5 @@ const parked = (list, geometry, paints) => ({
 const cars = stood.filter((b) => b.kind === "car"), small = stood.filter((b) => b.kind === "bike");
 export const parkedVehicles = [
   parked(cars.filter((b) => b.n % 11 !== 4), car, PAINTS.car), parked(cars.filter((b) => b.n % 11 === 4), auto, PAINTS.auto),
-  parked(small.filter((b) => b.n % 5 < 3), mergeGeometries(standingBike), PAINTS.motorbike), parked(small.filter((b) => b.n % 5 > 2), mergeGeometries(standingCycle), PAINTS.cycle),
+  parked(small.filter((b) => b.n % 5 < 3), mergeGeometries(bikeOf(many)), PAINTS.motorbike), parked(small.filter((b) => b.n % 5 > 2), mergeGeometries(cycleOf(many)), PAINTS.cycle),
 ].filter((p) => p.at.length);

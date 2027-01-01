@@ -18,16 +18,16 @@ const SPEAKER = "M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z", WAVES = "M15.5 9a4.2 4.2 0 
 const CAMERA = "M4 7.5h3.2L8.8 5h6.4l1.6 2.5H20a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8.500a1 1 0 0 1 1-1zM12 16.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7z", SPEECH = "M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-9l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z";
 const LARGE = "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5", SMALL = "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5", HORN = "M14 7.500v9L6.500 14H4.500a1.500 1.500 0 0 1-1.500-1.500v-1A1.500 1.500 0 0 1 4.500 10h2zM6.500 14l1.200 5h2.600L9.500 15M17.500 9.500l3-2M18 12h3.500M17.500 14.500l3 2", BELL = "M12 4v1.500M5 17h14c-1.300-1.200-1.800-2.800-1.800-5.200a5.200 5.200 0 0 0-10.400 0C6.800 14.200 6.300 15.800 5 17zM10 20h4";
 const KEYS = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], KeyW: [0, 1], KeyS: [0, -1], KeyA: [-1, 0], KeyD: [1, 0] };
+const LOOK_KEYS = { KeyQ: [-1, 0], KeyE: [1, 0], KeyR: [0, 1], KeyF: [0, -1] }; // turn the view for as long as they are held
 const REACH = 40; // px that the stick goes from its middle
 const QUARTER = Math.PI / 4;
 const isTouch = window.matchMedia("(pointer: coarse)").matches;
 // What a laptop is played with. Touch screens always have the joystick.
 const HANDS = {
-  keys: { name: "Keyboard", text: "W A S D move you, the arrow keys look around", more: "Dragging looks around too, and C looks ahead again" },
+  keys: { name: "Keyboard", text: "W A S D or the arrow keys move you", more: "Hold Q or E to turn the view, or drag. C looks ahead again" },
   stick: { name: "Joystick", text: isTouch ? "Joystick moves, drag to look around" : "Joystick moves you, drag elsewhere to look around", more: "Double-click to look ahead again" },
 };
 const CHOSEN = "campus-hands", savedHands = () => { try { const own = localStorage.getItem(CHOSEN); return HANDS[own] ? own : null; } catch { return null; } };
-const LOOK_KEYS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
 const KEYBOARD = "M4 6.500h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zM7 10h.01M10.300 10h.01M13.700 10h.01M17 10h.01M8 14h8", JOYSTICK = "M12 9.500a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 9.500V15M5 15h14a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z";
 
 // Whether a phone is held sideways: then little is high enough to stay open
@@ -83,17 +83,16 @@ export default function ExplorePanel({ game, onLeave }) {
   useEffect(() => {
     const held = new Set();
     const steer = () => {
-      const sum = (codes) => codes.reduce(([x, y], k) => [x + KEYS[k][0], y + KEYS[k][1]], [0, 0]), looks = (k) => now.current.hands !== "stick" && LOOK_KEYS.includes(k);
-      game.steer(...sum([...held].filter((k) => !looks(k)))); game.gaze(...sum([...held].filter(looks)));
+      const sum = (keys) => [0, 1].map((i) => Math.max(-1, Math.min(1, [...held].reduce((all, k) => all + (keys[k]?.[i] || 0), 0))));
+      game.steer(...sum(KEYS)); game.gaze(...sum(LOOK_KEYS));
     };
     const press = (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.target.type === "text") return; // typing a message
       if (e.code === "Escape") leave.current();
-      if (!e.repeat && (e.code === "KeyQ" || e.code === "KeyE")) game.spinBy(e.code === "KeyQ" ? -QUARTER : QUARTER);
       if (!e.repeat && e.code === "KeyH") game.live.honk();
       if (!e.repeat && e.code === "KeyV") now.current.changeLook();
       if (!e.repeat && e.code === "KeyC") game.ahead();
-      if (!KEYS[e.code]) return;
+      if (!KEYS[e.code] && !LOOK_KEYS[e.code]) return;
       e.preventDefault();
       if (!now.current.hands) now.current.choose("keys"); // who starts with the keys has chosen
       held.add(e.code); steer(); setHint(false);
@@ -116,6 +115,7 @@ export default function ExplorePanel({ game, onLeave }) {
     if (far > 6) { game.steer((x * k) / REACH, (-y * k) / REACH); setHint(false); } else game.steer(0, 0);
   };
   const down = (e) => {
+    document.activeElement?.blur(); // the keys move the player again
     const own = e.currentTarget.getBoundingClientRect(), at = [e.clientX - own.left, e.clientY - own.top];
     setListOpen(false); setLoudOpen(false);
     const home = rest.current?.getBoundingClientRect(), from = home && [home.left + home.width / 2, home.top + home.height / 2];
@@ -149,7 +149,7 @@ export default function ExplorePanel({ game, onLeave }) {
     if (stick?.id === e.pointerId) { setStick(null); game.steer(0, 0); }
   };
   const told = note && note.key !== gone ? note : hint && hands ? { key: "hint", title: HANDS[hands].text, text: !isTouch ? HANDS[hands].more : isLow ? "Errands are for fun, nothing here is real" : "Hold your phone sideways for a wider view" } : null;
-  const press = (act) => () => { playSound("click"); act(); };
+  const press = (act) => (e) => { playSound("click"); act(); if (e.detail && !isTouch) e.currentTarget.blur(); }; // or the space bar would press it again
   const others = state === "on" && count > 1 ? `${count} on the map · ` : "";
 
   return (

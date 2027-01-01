@@ -83,6 +83,9 @@ function pushAll(p, turn, { wide, nose }) {
   for (const s of nose ? [1, -1] : []) { const end = [q[0] + Math.cos(turn) * nose * s, q[1] + Math.sin(turn) * nose * s], to = pushOut(end, wide); if (to !== end) q = [q[0] + to[0] - end[0], q[1] + to[1] - end[1]]; }
   return q;
 }
+// Is there room for the whole vehicle, front and back?
+const along = (p, turn, far) => [p[0] + Math.cos(turn) * far, p[1] + Math.sin(turn) * far];
+const fits = (p, turn, { wide, nose }) => [0, nose, -nose].every((far) => isFree(along(p, turn, far), wide - 0.05));
 // Who of those that move about is touched, and where one has to go so that it is not
 function meetCrowd(p, turn, { wide, nose }) {
   let at = p, hit = null;
@@ -204,7 +207,7 @@ export function newGame() {
   const listeners = new Set();
   let push = [0, 0], gaze = [0, 0], last = null, floorAt = null, looked = 0, to = null, field = null, work = null;
   let view = { ride: "foot", errand: null, metres: null, note: null, mood: "menu", look: savedLook(), ...load() };
-  let hear = null, held = 0, bumped = 0, honked = 0; // seconds that the music still stays as it is, and since the last bump
+  let hear = null, held = 0, bumped = 0, honked = 0, stuck = 0, isTight = false; // seconds that the music still stays as it is, and since the last bump
   const set = (more) => { view = { ...view, ...more }; listeners.forEach((f) => f()); };
   const say = (title, text) => ({ note: { key: (view.note?.key || 0) + 1, title, text } });
   const game = {
@@ -234,7 +237,7 @@ export function newGame() {
     highAt: (p) => Math.max(floorAt?.(p) ?? -99, surfaceAt(p)),
     choose: (ride) => {
       if (!isFree(me.at, RIDES[ride].wide)) me.at = freeNear(me.at, RIDES[ride].wide);
-      me.speed = 0;
+      me.speed = 0; isTight = false;
       set({ ride });
     },
     // Without an errand one just explores. `last`: the one before, so that the next is another kind.
@@ -278,10 +281,11 @@ export function newGame() {
       if (me.act && isOnFoot && me.speed < 1) { const [x, y] = me.act.at, far = apart(me.act.at, me.at); if (far > 0.4) me.turn += shortTurn(Math.atan2(y - me.at[1], x - me.at[0]), me.turn) * (1 - Math.exp(-dt * 9)); } // looks at it
       me.wheel += ((isStreet ? push[0] : 0) - me.wheel) * (1 - Math.exp(-dt * 7)); // the bar or the steering wheel: -1 left, 1 right
       if (!isOnFoot || view.look !== "eyes") me.aside = 0;
-      const sense = Math.sign(me.speed), course = me.turn + me.aside; // back is -1
+      if (isTight) me.speed = clamp(me.speed, -2.5, 2.5);
+      const sense = Math.sign(me.speed), body = isTight ? RIDES.foot : ride, course = me.turn + me.aside; // back is -1
       if (me.speed) {
-        const go = me.speed * dt, next = pushAll([me.at[0] + Math.cos(course) * go, me.at[1] + Math.sin(course) * go], me.turn, ride), floor = floorAt?.(next);
-        if (isFree(next, ride.wide - 0.05) && !(floor > me.high + ride.climb)) {
+        const go = me.speed * dt, next = pushAll([me.at[0] + Math.cos(course) * go, me.at[1] + Math.sin(course) * go], me.turn, body), floor = floorAt?.(next);
+        if (isFree(next, body.wide - 0.05) && !(floor > me.high + body.climb)) {
           const gone = apart(next, me.at);
           if (gone < Math.abs(go) * 0.5 && !isOnFoot && Math.abs(me.speed) > 4 && bumped <= 0) { hear?.("bump"); bumped = 2.5; }
           if (gone < Math.abs(go) * 0.5) me.speed *= 1 - Math.min(1, dt * 6); // along a wall
@@ -289,6 +293,12 @@ export function newGame() {
           me.at = next;
         } else { if (Math.abs(me.speed) > 3 && bumped <= 0) { hear?.("bump"); bumped = 2.5; } me.speed = 0; }
       }
+      // A vehicle that is held fast at both ends squeezes through slowly, until there is room for it again
+      if (isTight) isTight = !fits(me.at, me.turn, ride);
+      else if (!isOnFoot && long > 0.05 && apart(me.at, was) < 0.3 * dt) {
+        stuck += dt;
+        if (stuck > 0.4) { stuck = 0; isTight = ![1, -1].some((way) => { let p = me.at; for (let n = 0; n < 10 && p; n += 1) { const to = pushAll(along(p, me.turn, way * 0.12), me.turn, ride); p = isFree(to, ride.wide - 0.05) && !(floorAt?.(to) > me.high + ride.climb) ? to : null; } return p && apart(p, me.at) > 0.7; }); }
+      } else stuck = 0;
       // Vehicles and people: nobody goes through them. They stop, and whoever ran into them is thrown back a little.
       const { at: aside, hit } = meetCrowd(me.at, me.turn, ride);
       if (hit) {

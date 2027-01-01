@@ -18,6 +18,7 @@ import { LAND_DEPTH, apronShapes, buildings, footpaths, ribbon, grounds, isBehin
 import { COUNT_WIDE, inOrder, isClear, labels } from "./labels";
 import { greenery, groundDetails, paintGround, paintUnder, standing, top3d, under } from "./landscape3d";
 import Animals from "./Animals";
+import { leafy, wind } from "./foliage";
 import { tintWhite } from "./gait";
 import Explorer from "./Explorer";
 import Others from "./Others";
@@ -45,7 +46,6 @@ const nameOf = (place) => {
 };
 // A marked spot in a building is shown on its roof
 const heightAt = (at) => { const place = places.find((p) => p.kind === "building" && (isIn(at, p.ring) || (p.wing && isIn(at, p.wing)))); return place ? height3d(place) : levelAt(at) + 0.5; };
-const SHAKEN = new Set(["trunk", "tree", "bloom"]); // what moves when a monkey shakes a tree
 const TAP = 8; // px; a press that moves further is a drag
 
 // How far something has come between off (0) and on (1). `draw` is called while it changes, and the map keeps drawing.
@@ -127,8 +127,14 @@ const Ground = memo(function Ground({ colours, heat, selectedId, onPick }) {
   );
 });
 
+// The wind in the leaves. It does not draw the map again by itself: it blows while something else moves.
+function Wind() {
+  useFrame((_, delta) => { wind.value += Math.min(delta, 0.05); });
+  return null;
+}
+
 // Many copies of one plant, drawn in one go
-const Plants = memo(function Plants({ name, geometry, at, tints, colour, glow, meshes, small, painted }) {
+const Plants = memo(function Plants({ name, geometry, at, tints, colour, glow, meshes, small, painted, leaves }) {
   const mesh = useRef(null);
   useEffect(() => { const all = meshes?.current; all?.set(name, mesh.current); return () => { all?.delete(name); }; }, [meshes, name]);
   useLayoutEffect(() => {
@@ -138,7 +144,7 @@ const Plants = memo(function Plants({ name, geometry, at, tints, colour, glow, m
   }, [at, tints]);
   return (
     <instancedMesh ref={mesh} args={[geometry, undefined, at.length]} castShadow={!small} receiveShadow frustumCulled={false} raycast={() => null}>
-      <meshLambertMaterial color={colour} emissive={glow} vertexColors={Boolean(painted)} {...(painted && { onBeforeCompile: tintWhite })} side={small ? DoubleSide : FrontSide} />
+      {leaves ? <meshLambertMaterial color={colour} {...leafy()} /> : <meshLambertMaterial color={colour} emissive={glow} vertexColors={Boolean(painted)} {...(painted && { onBeforeCompile: tintWhite })} side={small ? DoubleSide : FrontSide} />}
     </instancedMesh>
   );
 });
@@ -532,8 +538,9 @@ export default function CampusMap3D({ ref: control, room, homeTurn, selectedId, 
           </directionalLight>
           <directionalLight position={[260, 120, -250]} color={colours.sky} intensity={0.8} /> {/* keeps the shaded walls readable */}
           <Ground colours={colours} heat={heat} selectedId={selectedId} onPick={pick} />
+          {(moves || game) && !calm && <Wind />}
           <Rings colour={colours.ring} selectedId={selectedId} />
-          {greenery.filter((g) => !weak || !g.small).map((g) => <Plants key={g.geometry.uuid} {...g} name={g.colour} meshes={SHAKEN.has(g.colour) ? treeMeshes : undefined} colour={colours[g.colour]} glow={g.colour === "lamp" ? colours.glow : undefined} />)}
+          {greenery.filter((g) => !weak || !g.small || g.leaves).map(({ shaken, ...g }) => <Plants key={g.geometry.uuid} {...g} meshes={shaken ? treeMeshes : undefined} colour={colours[g.colour]} glow={g.colour === "lamp" ? colours.glow : undefined} />)}
           <Model id="amphitheatre" parts={amphitheatre} turns="step" colours={colours} selected={selectedId === "amphitheatre"} onPick={pick} />
           <Model id="iiitd-sign" parts={landmark} turns="redstone" colours={colours} selected={selectedId === "iiitd-sign"} onPick={pick} />
           <Equipment colours={colours} />

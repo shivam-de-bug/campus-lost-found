@@ -1,17 +1,36 @@
 // The greenery, court lines and campus wall as solid shapes, and the soft colours of the ground
-import { BoxGeometry, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DodecahedronGeometry, Float32BufferAttribute, ConeGeometry, IcosahedronGeometry, Matrix4, Mesh, Object3D, Raycaster, SRGBColorSpace, Vector3 } from "three";
+import { BufferGeometry, CanvasTexture, Color, CylinderGeometry, DodecahedronGeometry, Float32BufferAttribute, IcosahedronGeometry, Matrix4, Object3D, SRGBColorSpace, Vector3 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { stagePlants } from "./amphitheatre3d";
+import { card, covered, crownOf, lightOf, palmOf, stemOf, topOf } from "./foliage";
+import { signPlants } from "./landmark3d";
 import { PIECE, beds, boulders, hedges, joints, lamps, marks, mown, parks, playGround, posts, roundBeds, shrubs, slender, strips, trees, tufts, walks, wallRuns } from "./landscape";
-import { climbs, levelAt } from "./levels";
-import { edge, places } from "./places";
+import { baseOf, climbs, levelAt } from "./levels";
+import { edge, placeById, places } from "./places";
 import { prism } from "./solids";
 import { settle, top3d } from "./terrain3d";
 import { plantation } from "./yards";
 
-const blob = (x, y, z, r, squash = 0.9) => new IcosahedronGeometry(r, 1).scale(1, squash, 1).translate(x, y, z);
-const crown = mergeGeometries([blob(0, 0.66, 0, 0.72), blob(0.42, 0.42, 0.12, 0.5), blob(-0.34, 0.4, -0.3, 0.52), blob(-0.1, 0.38, 0.44, 0.46)]);
-const trunk = new CylinderGeometry(0.1, 0.15, 1, 6).translate(0, 0.5, 0).toNonIndexed();
-const bush = blob(0, 0.4, 0, 1, 0.75);
+// The kinds of trees. Crowns are 1 wide from their middle and about 1.3 high; `stem` stands on the ground below them.
+const KINDS = {
+  neem: { masses: [[0, 0.74, 0, 0.64, 0.95], [0.48, 0.56, 0.14, 0.44], [-0.44, 0.5, -0.28, 0.46], [-0.12, 0.46, 0.5, 0.44], [0.12, 1.02, -0.12, 0.42], [-0.34, 0.86, 0.26, 0.38], [0.3, 0.84, -0.42, 0.38]], look: { cell: "fine", cards: 62, size: 0.3 } },
+  mango: { masses: [[0, 0.7, 0, 0.8, 0.92], [0.44, 0.46, -0.3, 0.5], [-0.42, 0.46, 0.3, 0.52], [0.1, 0.42, 0.5, 0.42]], look: { cards: 58, size: 0.32, tint: (k, more) => lightOf(k * 0.85, more * 0.9) } },
+  tall: { masses: [[0.04, 0.42, 0, 0.5, 0.95], [-0.12, 0.72, 0.1, 0.48, 0.95], [0.1, 1.02, -0.06, 0.42], [0, 1.3, 0.03, 0.27]], look: { cell: "fine", cards: 52, size: 0.27, tint: (k, more) => { const [r, g, b] = lightOf(k, more); return [r * 1.06, g * 1.04, b * 0.92]; } } },
+  flame: { masses: [[0, 0.84, 0, 0.62, 0.5], [0.58, 0.72, 0.1, 0.42, 0.55], [-0.5, 0.74, 0.3, 0.44, 0.55], [-0.2, 0.7, -0.56, 0.42, 0.55], [0.24, 0.72, 0.58, 0.38, 0.55]], look: { cell: "fine", cards: 48, size: 0.28 } },
+};
+const crowns3d = Object.fromEntries(Object.entries(KINDS).map(([name, { masses, look }]) => [name, crownOf(masses, look)]));
+crowns3d.palm = palmOf();
+const blossoms = crownOf(KINDS.flame.masses.map(([x, y, z, r, f]) => [x, y + 0.05, z, r * 1.03, f]), { cell: "blossom", cards: 74, size: 0.25, only: -0.15, tint: (k, more) => [0.8 + 0.25 * k * more, 0.8 + 0.25 * k * more, 0.8 + 0.25 * k * more] });
+// Stems are drawn as high as the crown is stretched, so 0.52 is where the crown begins
+const branches = (top, far) => [0.4, 2.3, 4.3].map((w, i) => stemOf([[0.01, top - 0.12 - i * 0.03, 0, 0.05], [Math.cos(w) * far * 0.5, top + 0.16, Math.sin(w) * far * 0.5, 0.036], [Math.cos(w) * far, top + 0.42, Math.sin(w) * far, 0.014]], 5));
+const stems = {
+  broad: mergeGeometries([stemOf([[0, -0.12, 0, 0.17], [0.01, 0.05, 0, 0.105], [0.03, 0.34, 0.01, 0.08], [0, 0.66, 0, 0.07], [0, 1.1, 0, 0.03]]), ...branches(0.58, 0.44)]),
+  tall: stemOf([[0, -0.12, 0, 0.12], [0, 0.05, 0, 0.075], [0.02, 0.5, 0, 0.06], [0, 1.3, 0, 0.025]]),
+  palm: stemOf([[-0.1, -0.1, 0, 0.13], [-0.1, 0.06, 0, 0.085], [-0.05, 0.5, 0.01, 0.068], [0.01, 1, 0, 0.06], [0, 1.52, 0, 0.07], [0, 1.58, 0, 0.02]]),
+};
+const stemOfKind = (kind) => stems[kind] ? kind : "broad";
+const bush = crownOf([[0, 0.34, 0, 0.82, 0.8], [0.42, 0.26, 0.3, 0.5], [-0.4, 0.24, -0.26, 0.52]], { cards: 20, size: 0.42, squash: 1, blows: 0.015 });
+const column = crownOf([[0, 0.14, 0, 0.72, 1.1], [0, 0.34, 0, 0.66, 1.3], [0, 0.56, 0, 0.52, 1.4], [0, 0.78, 0, 0.36, 1.4], [0, 0.96, 0, 0.18, 1.4]], { cell: "fine", cards: 38, size: 0.4, squash: 5.6, blows: 0.02 });
 
 // A rock with flat faces, and a tuft of grass: blades that lean outwards
 const rock = new DodecahedronGeometry(1, 0).scale(1, 0.75, 0.85).rotateZ(0.3).translate(0, 0.25, 0);
@@ -21,15 +40,25 @@ blades.setAttribute("position", new Float32BufferAttribute(Array.from({ length: 
   return [c * 0.06 - s * 0.07, 0, s * 0.06 + c * 0.07, c * 0.32, high, s * 0.32, c * 0.06 + s * 0.07, 0, s * 0.06 - c * 0.07];
 }).flat(), 3));
 blades.setAttribute("normal", new Float32BufferAttribute(Array.from({ length: 21 }, () => [0, 1, 0]).flat(), 3));
-// A piece of hedge cut square, a little narrower at the top
-const clipped = new BoxGeometry(PIECE + 0.04, 1.1, 0.95).toNonIndexed().translate(0, 0.35, 0);
-for (let i = 0, p = clipped.attributes.position; i < p.count; i += 1) if (p.getY(i) > 0.5) p.setZ(i, p.getZ(i) * 0.86);
-clipped.computeVertexNormals();
+// A piece of clipped hedge with soft edges, and leaves that stand out a little
+function row(wide, high, cards, size) {
+  const w = wide / 2, e = Math.min(0.16, high * 0.3), side = [[-w * 0.96, -0.25], [-w, high - e], [-w + e, high], [w - e, high], [w, high - e], [w * 0.96, -0.25]], l = PIECE / 2 + 0.02, at = [], normal = [], index = [];
+  side.forEach(([z, y], i) => { for (const x of [-l, l]) { at.push(x, y, z); const up = y >= high - e ? (i === 2 || i === 3 ? 0.9 : 0.4) : 0.05, n = Math.hypot(up, 1 - up); normal.push(0, up / n, ((1 - up) / n) * Math.sign(z)); } if (i) { const a = i * 2; index.push(a - 2, a - 1, a + 1, a - 2, a + 1, a); } });
+  for (const x of [-l, l]) { const from = at.length / 3; for (const [z, y] of side) { at.push(x, y, z); normal.push(Math.sign(x), 0, 0); } for (let i = 1; i < 5; i += 1) index.push(...(x > 0 ? [from, from + i + 1, from + i] : [from, from + i, from + i + 1])); }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(at, 3)); g.setAttribute("normal", new Float32BufferAttribute(normal, 3)); g.setIndex(index);
+  const lit = (y) => lightOf(Math.min(1, Math.max(0, y / high)), 1.02), leaves = Array.from({ length: cards }, (_, i) => {
+    const x = ((i + 0.5) / cards - 0.5) * PIECE, z = [-1, 1, 0][i % 3] * (w - size * 0.45), y = high - size * (i % 3 === 2 ? 0.45 : 0.62);
+    return card("broad", [x, y, z], size, [0, 0.85, 0.5 * Math.sign(z)], lit(high * 0.95), 0.006);
+  });
+  return mergeGeometries([covered(g, lit, undefined, "dense", 0.9), ...leaves]);
+}
+const clipped = row(0.95, 0.9, 7, 0.27), low = row(1, 0.33, 4, 0.2), round = covered(new CylinderGeometry(1.75, 1.85, 0.6, 20).translate(0, 0.05, 0), (y) => lightOf(y > 0 ? 0.7 : 0), undefined, "dense", 0.6);
 // Flowers in rows over a bed, and in rings over a round one
-const flower = (x, z, n) => new IcosahedronGeometry(0.15 + (n % 3) * 0.02, 0).translate(x, 0.42 + (n % 4) * 0.035, z);
-const rows = mergeGeometries(Array.from({ length: 15 }, (_, n) => flower(((n % 5) - 2) * 0.3 + (Math.floor(n / 5) % 2) * 0.1, (Math.floor(n / 5) - 1) * 0.29, n)));
+const flower = (x, z, n) => card("flower", [x, 0.42 + (n % 4) * 0.03, z], 0.13 + (n % 3) * 0.02, [0, 1, 0], [0.92 + (n % 3) * 0.05, 0.92 + (n % 3) * 0.05, 0.92 + (n % 3) * 0.05], 0.01);
+const rows = mergeGeometries(Array.from({ length: 24 }, (_, n) => flower(((n % 6) - 2.5) * 0.25 + (Math.floor(n / 6) % 2) * 0.1, (Math.floor(n / 6) - 1.5) * 0.23, n)));
 const ringOf = (r, count) => Array.from({ length: count }, (_, n) => flower(r * Math.cos((n * 2 * Math.PI) / count), r * Math.sin((n * 2 * Math.PI) / count), n));
-const low = new BoxGeometry(PIECE, 0.6, 1).toNonIndexed().translate(0, 0.05, 0), round = new CylinderGeometry(1.75, 1.85, 0.6, 20).toNonIndexed().translate(0, 0.05, 0);
+const single = card("flower", [0, 0, 0], 1, [0, 1, 0], [1, 1, 1], 0.03);
 // Marigold, rose, white, violet and red
 const PETALS = ["#ffb02e", "#f2679c", "#fff6e6", "#a679e0", "#ec5240"].map((c) => new Color(c));
 const petals = (list, next = 0) => list.map(({ colour }) => PETALS[(colour + next) % PETALS.length]);
@@ -47,48 +76,50 @@ const placed = (list, scaleOf, low = 0, follows = false) => list.map((p) => {
 });
 // Every plant is a little lighter or darker than the next
 const tints = (list) => list.map(({ tone }) => new Color().setScalar(0.8 + tone * 0.32).lerp(new Color(1.12, 1.02, 0.72), tone > 0.75 ? 0.45 : 0));
-// Where each tree is drawn, in the order of `trees`, for the monkeys that shake one
-const isBloom = (t) => t.tone > 0.93, counted = { tree: 0, bloom: 0 };
-export const trunkAt = placed(trees, (t) => [1.4, t.high * 0.45]);
-const crowns = placed(trees, (t) => [t.r, t.high * 0.62], (t) => t.high * 0.32);
-export const crownAt = trees.map((t, i) => { const name = isBloom(t) ? "bloom" : "tree"; counted[name] += 1; return { name, n: counted[name] - 1, at: crowns[i] }; });
-export const crownTint = (i) => (crownAt[i].name === "tree" ? tints([trees[i]])[0] : new Color("#ffffff"));
+// Where each tree is drawn, in the order of `trees`, for the monkeys that shake one: `treeParts` has for every tree its
+// pieces, [name of the mesh, number in it, place], the crown last
+const stemAt = placed(trees, (t) => [t.r, t.high * 0.62]), crownsAt = placed(trees, (t) => [t.r, t.high * 0.62], (t) => t.high * 0.32);
+const pieces = new Map(); // name of a mesh to the places and trees in it
+const put = (name, at, tree) => { if (!pieces.has(name)) pieces.set(name, { at: [], of: [] }); const own = pieces.get(name); own.at.push(at); own.of.push(tree); return [name, own.at.length - 1, at]; };
+export const treeParts = trees.map((t, i) => [put(`stem ${stemOfKind(t.kind)}`, stemAt[i], t), ...(t.kind === "flame" ? [put("blossoms", crownsAt[i], t)] : []), put(t.kind, crownsAt[i], t)]);
+export const crownTint = (i) => tints([trees[i]])[0];
 export { bush as leafBall };
 // Where something can sit on a tree: points on top of its leaves, { at, high, out }, `out` being the side of the tree it is on
-let seatsOnCrown;
 const seatsOf = new Map();
 export function seatsIn(i) {
-  if (!seatsOnCrown) {
-    const mesh = new Mesh(crown), ray = new Raycaster(), down = new Vector3(0, -1, 0);
-    seatsOnCrown = [[0.3, 5], [0.52, 9], [0.68, 10]].flatMap(([r, count]) => Array.from({ length: count }, (_, k) => {
-      const w = (k * 6.283) / count + r;
-      ray.set(new Vector3(r * Math.cos(w), 4, r * Math.sin(w)), down);
-      const hit = ray.intersectObject(mesh)[0];
-      return hit && hit.face.normal.y > 0.3 ? hit.point.clone() : null;
-    })).filter(Boolean);
+  if (!seatsOf.has(i)) {
+    const masses = KINDS[trees[i].kind]?.masses, place = crownsAt[i], [x, y] = trees[i].at, all = [];
+    if (masses) for (const [r, count] of [[0.3, 5], [0.52, 9], [0.68, 10]]) for (let k = 0; k < count; k += 1) {
+      const w = (k * 6.283) / count + r, a = r * Math.cos(w), b = r * Math.sin(w), high = topOf(masses, a, b);
+      if (high === null) continue;
+      const q = new Vector3(a, high, b).applyMatrix4(place), at = [q.x, -q.z];
+      all.push({ at, high: q.y, out: Math.atan2(at[1] - y, at[0] - x), far: r });
+    }
+    seatsOf.set(i, all);
   }
-  if (!seatsOf.has(i)) seatsOf.set(i, seatsOnCrown.map((p) => {
-    const q = p.clone().applyMatrix4(crownAt[i].at), at = [q.x, -q.z], [x, y] = trees[i].at;
-    return { at, high: q.y, out: Math.atan2(at[1] - y, at[0] - x), far: Math.hypot(p.x, p.z) };
-  }));
   return seatsOf.get(i);
 }
+const grown = ([name, { at, of }]) => name.startsWith("stem") ? { colour: "trunk", name, shaken: true, geometry: stems[name.slice(5)], at }
+  : name === "blossoms" ? { colour: "bloom", name, shaken: true, leaves: true, geometry: blossoms, at } : { colour: "tree", name, shaken: true, leaves: true, geometry: crowns3d[name], at, tints: tints(of) };
+// The plants on the IIITD sign and behind the stage stand higher than the ground
+const raised = (list, id, size, low = 0) => { const ground = baseOf(placeById.get(id)); return list.map((p) => { holder.position.set(p.at[0], ground + p.high + low * p.r, -p.at[1]); holder.rotation.set(0, p.turn, 0); holder.scale.setScalar(p.r * size); holder.updateMatrix(); return holder.matrix.clone(); }); };
+const potted = [...signPlants.bushes, ...stagePlants], pottedAt = [...raised(signPlants.bushes, "iiitd-sign", 1.1, -0.5), ...raised(stagePlants, "amphitheatre", 1.1, -0.5)];
 export const greenery = [
-  { colour: "trunk", geometry: trunk, at: trunkAt },
-  ...[["tree", trees.filter((t) => !isBloom(t))], ["bloom", trees.filter(isBloom)]].map(([colour, list]) => (
-    { colour, geometry: crown, at: crownAt.filter((c) => c.name === colour).map((c) => c.at), tints: colour === "tree" ? tints(list) : undefined })),
-  { colour: "shrub", geometry: new ConeGeometry(1, 1, 8).translate(0, 0.56, 0), at: placed(slender, (t) => [t.r, t.high]), tints: tints(slender) },
-  { colour: "shrub", geometry: bush, at: placed(shrubs, (s) => [s.r, s.r]), tints: tints(shrubs) },
+  ...[...pieces].map(grown),
+  { colour: "shrub", leaves: true, geometry: column, at: placed(slender, (t) => [t.r, t.high]), tints: tints(slender) },
+  { colour: "shrub", leaves: true, geometry: bush, at: placed(shrubs, (s) => [s.r, s.r]), tints: tints(shrubs) },
+  { colour: "shrub", leaves: true, geometry: bush.clone(), at: pottedAt, tints: tints(potted) },
+  { colour: "flower", leaves: true, small: true, geometry: single, at: raised(signPlants.marigolds, "iiitd-sign", 1), tints: signPlants.marigolds.map(() => PETALS[0]) },
   { colour: "tuft", geometry: blades, at: placed(tufts, (s) => [s.r, s.r]), tints: tints(tufts), small: true },
   { colour: "boulder", geometry: rock, at: placed(boulders, (b) => [b.r, b.r * (0.7 + b.tone * 0.5)], (b) => -b.r * 0.15), tints: tints(boulders) },
-  { colour: "shrub", geometry: clipped, at: placed(hedges, () => [1, 1], 0, true), tints: tints(hedges) },
-  { colour: "shrub", geometry: low, at: placed(beds, () => [1, 1], 0, true), tints: tints(beds) },
-  { colour: "flower", geometry: rows, at: placed(beds, () => [1, 1], 0, true), tints: petals(beds) },
-  { colour: "shrub", geometry: round, at: placed(roundBeds, () => [1, 1]), tints: tints(roundBeds) },
-  { colour: "flower", geometry: mergeGeometries([...ringOf(1.5, 26), ...ringOf(1.15, 20)]), at: placed(roundBeds, () => [1, 1]), tints: petals(roundBeds) },
-  { colour: "flower", geometry: mergeGeometries([...ringOf(0.78, 14), ...ringOf(0.4, 7), flower(0, 0, 3)]), at: placed(roundBeds, () => [1, 1.15]), tints: petals(roundBeds, 2) },
+  { colour: "shrub", leaves: true, geometry: clipped, at: placed(hedges, () => [1, 1], 0, true), tints: tints(hedges) },
+  { colour: "shrub", leaves: true, geometry: low, at: placed(beds, () => [1, 1], 0, true), tints: tints(beds) },
+  { colour: "flower", leaves: true, small: true, geometry: rows, at: placed(beds, () => [1, 1], 0, true), tints: petals(beds) },
+  { colour: "shrub", leaves: true, geometry: round, at: placed(roundBeds, () => [1, 1]), tints: tints(roundBeds) },
+  { colour: "flower", leaves: true, small: true, geometry: mergeGeometries([...ringOf(1.55, 34), ...ringOf(1.2, 27)]), at: placed(roundBeds, () => [1, 1]), tints: petals(roundBeds) },
+  { colour: "flower", leaves: true, small: true, geometry: mergeGeometries([...ringOf(0.85, 19), ...ringOf(0.5, 11), ...ringOf(0.2, 4)]), at: placed(roundBeds, () => [1, 1.15]), tints: petals(roundBeds, 2) },
   { colour: "frame", geometry: new CylinderGeometry(0.1, 0.14, 4.2, 5).translate(0, 2.1, 0), at: placed(lamps, () => [1, 1]) },
-  { colour: "lamp", geometry: new IcosahedronGeometry(0.42, 1).translate(0, 4.4, 0), at: placed(lamps, () => [1, 1]) },
+  { colour: "lamp", geometry: new IcosahedronGeometry(0.42, 2).translate(0, 4.4, 0), at: placed(lamps, () => [1, 1]) },
 ];
 
 // Flat strips and corners on the ground
@@ -159,7 +190,17 @@ function paint(scale, draw) {
     for (const ring of rings) { trace(ring); pen.fill(); if (grow) pen.stroke(); }
     pen.restore();
   };
-  draw({ pen, canvas, soft });
+  // Soft round spots [x, y, radius], all in one go
+  const spots = (list, colour, blur) => {
+    pen.save();
+    pen.translate(-canvas.width * 2, 0);
+    pen.shadowOffsetX = canvas.width * 2; pen.shadowBlur = blur * scale; pen.shadowColor = colour;
+    pen.beginPath();
+    for (const [x, y, r] of list) { const a = (x - left + EDGE) * scale, b = (top + EDGE - y) * scale; pen.moveTo(a + r * scale, b); pen.arc(a, b, r * scale, 0, 6.3); }
+    pen.fill();
+    pen.restore();
+  };
+  draw({ pen, canvas, soft, spots });
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   texture.anisotropy = 4;
@@ -168,13 +209,16 @@ function paint(scale, draw) {
 
 const buildingRings = places.filter((p) => p.kind === "building").flatMap((p) => (p.wing ? [p.ring, p.wing] : [p.ring]));
 // Lawn between the buildings, paving around them, and a soft shade where they meet the ground
-export const paintGround = (colours, scale) => paint(scale, ({ pen, canvas, soft }) => {
+export const paintGround = (colours, scale) => paint(scale, ({ pen, canvas, soft, spots }) => {
   pen.fillStyle = colours.lawn;
   pen.fillRect(0, 0, canvas.width, canvas.height);
   soft(buildingRings, colours.land, 3, 5);
   soft(places.filter((p) => p.ring && ["court", "sand", "paved"].includes(p.kind)).map((p) => p.ring), colours.land, 2, 1.6);
   if (plantation) soft([plantation], colours.garden, 1.5);
   soft(buildingRings, colours.shade, 7, 0.6);
+  // Where plants and rocks touch the ground
+  spots(trees.map((t) => [...t.at, t.r * 0.62]), colours.shade, 2.6);
+  spots([...[...shrubs, ...boulders, ...slender].map((p) => [...p.at, p.r * 0.8]), ...[...hedges, ...beds].map((p) => [...p.at, 0.62])], colours.shade, 0.9);
 });
 // The shade under the whole campus
 export const paintUnder = (colours) => paint(0.6, ({ soft }) => soft([edge.ring], colours.shade, 34));

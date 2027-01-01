@@ -1,4 +1,4 @@
-import { Component, Suspense, lazy, useMemo, useRef, useState } from "react";
+import { Component, Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import useWide from "../utils/useWide";
 import CampusMap2D from "./CampusMap2D";
 import DeskHours from "./DeskHours";
@@ -32,7 +32,8 @@ import "./campus-map.css";
 
 const CampusMap3D = lazy(() => import("./CampusMap3D")); // large, so only when it is used
 const PANEL = 332; // the laptop side panel with its gap, in pixels
-const PART = 332; // the details beside the map, where it is part of a laptop page
+// The details beside the map, where it is part of a laptop page, with their gaps: they grow with the map (`--card` in the styles)
+const partOf = (width) => Math.min(296, Math.max(232, width * 0.3)) + 24;
 const SHEET = 250; // about how much of the phone screen the details sheet covers
 
 const WALK = 75; // metres a minute, an easy pace
@@ -245,7 +246,13 @@ export default function CampusMap({ items, staff = false, admin = false, start =
   const nearby = near && here && !selected;
   const overlay = trail || stops || (kind === "hot" && !selected && !nearby); // takes the place of the list until somebody searches
   const showList = wide && !overlay ? !selected && !nearby : listOpen;
-  const cover = wide ? { left: PANEL } : laptop ? { left: PART } : { bottom: onPick && !exact ? 110 : SHEET };
+  const whole = useRef(null), [mapWidth, setMapWidth] = useState(900);
+  useEffect(() => {
+    const watch = new ResizeObserver(([e]) => setMapWidth(Math.round(e.contentRect.width)));
+    watch.observe(whole.current);
+    return () => watch.disconnect();
+  }, []);
+  const cover = wide ? { left: PANEL } : laptop ? { left: partOf(mapWidth) } : { bottom: onPick && !exact ? 110 : SHEET };
 
   const close = () => { setSelectedId(null); setWay(null); setNear(false); setStops(null); if (!visit) setTrail(null); setSpot(null); setFloor(null); };
   useBackCloses(close, Boolean(selected || nearby || trail) && !visit && !(wide && onPick));
@@ -344,7 +351,7 @@ export default function CampusMap({ items, staff = false, admin = false, start =
   );
 
   return (
-    <div className={`cm${wide ? " is-wide" : ""}${part ? ` is-part${laptop ? " is-beside" : ""}` : items ? " has-kinds" : ""}${staff && items ? " is-staff" : ""}${evening ? " is-evening" : ""}${playing ? " is-playing" : ""}${walking ? " is-walking" : ""}`}>
+    <div ref={whole} className={`cm${wide ? " is-wide" : ""}${part ? ` is-part${laptop ? " is-beside" : ""}` : items ? " has-kinds" : ""}${staff && items ? " is-staff" : ""}${evening ? " is-evening" : ""}${playing ? " is-playing" : ""}${walking ? " is-walking" : ""}`}>
       {mode === "3d" ? (
         <Guarded onFail={fail}>
           <Suspense fallback={<p className="cm-wait" role="status">Loading the 3D map</p>}>

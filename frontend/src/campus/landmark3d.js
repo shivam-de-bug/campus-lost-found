@@ -1,6 +1,6 @@
 // The IIITD sign in 3D: tall letters on a round stepped planter, after the project owner's photograph.
 // Sizes and heights, in metres, are estimates.
-import { Color, CylinderGeometry, EdgesGeometry, ExtrudeGeometry, Float32BufferAttribute, IcosahedronGeometry, Matrix4, Path, Shape, Vector3 } from "three";
+import { Color, CylinderGeometry, EdgesGeometry, ExtrudeGeometry, Float32BufferAttribute, Matrix4, Path, Shape, Vector3 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { sign } from "./landscape";
 
@@ -26,9 +26,10 @@ const words = letters.map(([s, low, high]) => {
   return g.applyMatrix4(stand);
 });
 
+// The plants: where each one is, [x, y] on the campus and the height above the ground of the sign. `landscape3d.js` draws them.
 const ring = (r, count, size, high) => Array.from({ length: count }, (_, i) => {
   const w = (i * 2 * Math.PI) / count, far = r + 0.18 * Math.sin(i * 2.4), s = size * (1 + 0.25 * Math.sin(i * 1.7));
-  return new IcosahedronGeometry(s, 1).scale(1, 0.8, 1).translate(X + far * Math.cos(w), high, -(Y + far * Math.sin(w)));
+  return { at: [X + far * Math.cos(w), Y + far * Math.sin(w)], r: s, high, tone: (i * 0.37) % 0.7, turn: i * 2.4 };
 });
 // A flat ring around the middle
 function band(r, wide, low, high) {
@@ -45,9 +46,9 @@ export const landmark = [
   ])),
   make("cream", mergeGeometries(tiers.map((r, i) => band(r + 0.05, 0.16, 0.2 + (i + 1) * step - 0.1, 0.2 + (i + 1) * step)))), // pale edges of the steps
   make("garden", mergeGeometries([disc(kerb - 0.35, 0.2, 0.3), disc(tiers.at(-1) - 0.25, TOP - 0.05, TOP + 0.05)])),
-  make("shrub", mergeGeometries([...ring(tiers.at(-1) - 0.7, 34, 0.42, TOP + 0.2), ...ring((tiers[0] + kerb - 0.35) / 2, 46, 0.38, 0.5)])),
-  make("accent", mergeGeometries([...ring((tiers[0] + kerb - 0.35) / 2 + 0.1, 62, 0.15, 0.85), ...ring(tiers.at(-1) - 0.6, 20, 0.12, TOP + 0.55)])), // marigolds
   make("sign", mergeGeometries(words), true),
 ];
+const edge = (tiers[0] + kerb - 0.35) / 2;
+export const signPlants = { bushes: [...ring(tiers.at(-1) - 0.7, 34, 0.42, TOP + 0.2), ...ring(edge, 46, 0.38, 0.5)], marigolds: [...ring(edge + 0.1, 62, 0.19, 0.85), ...ring(tiers.at(-1) - 0.6, 20, 0.16, TOP + 0.55)] };
 // `turn` is the turn of the map from which the letters are read from the front
 export const signSpot = { at: sign.at, high: TOP + HIGH + 2.6, turn: Math.atan2(sign.facing[0], -sign.facing[1]) };

@@ -197,6 +197,13 @@ if (plantation) {
   fill(900, 0.6, 0.42, (at, tone, turn) => shrubs.push({ at, r: 0.5 + tone * 0.45, tone, turn }));
 }
 
+// What kind each tree is: the same one along the edges of the parks, and elsewhere a mix in which the large ones give shade
+for (const t of trees) {
+  const k = (t.turn * 7.3) % 1;
+  t.kind = t.tone === 0.42 ? "neem" : t.tone > 0.93 ? "flame" : k < 0.4 || t.r > 2.6 ? "neem" : k < 0.68 ? "mango" : k < 0.93 || t.r > 2.2 ? "tall" : "palm";
+  if (t.kind === "palm") t.high *= 1.35;
+}
+
 // A row of slender trees of one kind on both sides of the way to a hostel's entrance
 for (const { at, out } of hostels.flatMap((h) => h.entrances).filter((e) => !isAtEntry(e.at))) for (const side of [1, -1]) for (let u = 3.4; u < 16; u += 3) {
   const p = [at[0] + out[0] * u - out[1] * side * 3.9, at[1] + out[1] * u + out[0] * side * 3.9];
