@@ -1,6 +1,24 @@
 from collections import defaultdict
 from datetime import datetime
 
+from places import place_of
+
+
+def reports_by_place(db, since: int) -> dict:
+    """How many things were reported lost and found at each place on the campus map, also those whose
+    photos are erased by now. Lost reports that were deleted after they were closed are not known any more."""
+    counted, elsewhere = {}, 0
+    for item in db.get_items() + db.get_item_archive():
+        if (item.get("timestamp") or 0) < since:
+            continue
+        place = place_of(item.get("location"))
+        if not place:
+            elsewhere += 1
+            continue
+        own = counted.setdefault(place, {"lost": 0, "found": 0})
+        own["lost" if item.get("status") in ("lost", "resolved") else "found"] += 1
+    return {"places": counted, "elsewhere": elsewhere}
+
 
 def compute_analytics(db) -> dict:
     """Computes Loss Analytics Dashboard metrics."""

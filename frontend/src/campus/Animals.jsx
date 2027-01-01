@@ -1,0 +1,188 @@
+import { memo, useEffect, useMemo, useRef } from "react";
+import { useThree } from "@react-three/fiber";
+import { BufferGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, DoubleSide, Euler, Float32BufferAttribute, IcosahedronGeometry, Matrix4, Object3D, Quaternion, TubeGeometry, Vector3 } from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { isBehind } from "./geometry3d";
+import { trees } from "./landscape";
+import { crownAt, trunkAt } from "./landscape3d";
+import { levelAt } from "./levels";
+import { birdOf, flyerOf, moveFlock, moveGroup, moveMonkey, newFlock, newGroup, newMonkey, pokeMonkey, scare } from "./wildlife";
+
+// Small models that look along x. Every part has its own colour.
+function part(geometry, colour) {
+  const g = geometry.index ? geometry.toNonIndexed() : geometry, c = new Color(colour);
+  g.deleteAttribute("uv");
+  g.setAttribute("color", new Float32BufferAttribute(Array.from({ length: g.attributes.position.count }, () => [c.r, c.g, c.b]).flat(), 3));
+  return g;
+}
+const ball = (r, x, y, z, [a, b, c] = [1, 1, 1]) => new IcosahedronGeometry(r, 1).scale(a, b, c).translate(x, y, z);
+// A limb from one point to another, and a tail along some points
+const limb = (from, to, r = 0.075) => {
+  const a = new Vector3(...from), b = new Vector3(...to), way = b.clone().sub(a), long = way.length();
+  return new CylinderGeometry(r * 0.85, r, long, 6).applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), way.normalize())).translate(...a.add(b).multiplyScalar(0.5).toArray());
+};
+const tail = (...points) => new TubeGeometry(new CatmullRomCurve3(points.map((q) => new Vector3(...q))), 14, 0.05, 5);
+const FUR = "#b08455", PALE = "#ecd2aa", FACE = "#f0a590", DARK = "#2a1c14";
+// Head with a pale ring around a pink face, a snout, eyes and round ears
+const head = (x, y) => [
+  part(ball(0.29, x, y, 0, [0.95, 1, 1]), FUR), part(ball(0.235, x + 0.12, y - 0.01, 0, [0.8, 1, 1]), PALE), part(ball(0.17, x + 0.22, y - 0.03, 0, [0.75, 1, 1]), FACE), part(ball(0.09, x + 0.33, y - 0.1, 0), FACE),
+  ...[1, -1].flatMap((s) => [part(ball(0.115, x - 0.02, y + 0.06, s * 0.3, [0.5, 1, 1]), FACE), part(ball(0.042, x + 0.33, y + 0.04, s * 0.075), DARK)]),
+];
+const pair = (make) => [make(1), make(-1)].flat();
+const runner = mergeGeometries([
+  part(ball(0.27, 0.22, 0.78, 0, [1.15, 0.9, 0.85]), FUR), part(ball(0.27, -0.22, 0.76, 0, [1.2, 0.85, 0.8]), FUR), part(ball(0.2, 0, 0.67, 0, [1.9, 0.8, 0.8]), PALE),
+  ...pair((s) => [part(limb([0.34, 0.74, s * 0.16], [0.62, 0.04, s * 0.18]), FUR), part(limb([-0.36, 0.72, s * 0.16], [-0.52, 0.04, s * 0.2], 0.09), FUR), part(ball(0.075, 0.66, 0.05, s * 0.18), FACE), part(ball(0.08, -0.48, 0.05, s * 0.2), FACE)]),
+  ...head(0.62, 1.02), part(tail([-0.45, 0.82, 0], [-0.85, 0.95, 0], [-1.05, 1.35, 0], [-0.9, 1.75, 0], [-0.65, 1.7, 0]), FUR),
+]).scale(0.95, 0.95, 0.95);
+const sitter = mergeGeometries([
+  part(ball(0.34, -0.05, 0.34, 0, [0.95, 0.95, 1]), FUR), part(ball(0.26, 0, 0.72, 0, [0.9, 1.15, 0.95]), FUR), part(ball(0.23, 0.13, 0.52, 0, [0.75, 1.35, 0.85]), PALE),
+  ...pair((s) => [part(limb([0, 0.86, s * 0.24], [0.34, 0.5, s * 0.3], 0.07), FUR), part(ball(0.075, 0.36, 0.48, s * 0.3), FACE), part(limb([0, 0.2, s * 0.24], [0.36, 0.42, s * 0.32], 0.1), FUR), part(limb([0.36, 0.42, s * 0.32], [0.42, 0.05, s * 0.28], 0.075), FUR), part(ball(0.08, 0.48, 0.05, s * 0.28), FACE)]),
+  ...head(0.06, 1.2), part(tail([-0.3, 0.15, 0], [-0.65, 0.12, 0.1], [-0.95, 0.3, 0.2], [-1, 0.65, 0.2], [-0.82, 0.8, 0.15]), FUR),
+]).scale(0.95, 0.95, 0.95);
+const birdBody = (body, head, beak, tail) => mergeGeometries([
+  part(ball(0.3, 0, 0.36, 0, [1.5, 0.85, 0.85]), body), part(ball(0.18, 0.46, 0.6, 0), head),
+  part(new ConeGeometry(0.065, 0.24, 5).rotateZ(-Math.PI / 2).translate(0.7, 0.58, 0), beak),
+  part(new ConeGeometry(0.17, 0.6, 4).rotateZ(Math.PI / 2).scale(1, 0.35, 1).translate(-0.62, 0.36, 0), tail),
+]);
+const pigeon = birdBody("#8d99a8", "#566a7d", "#e8b26a", "#56616e"), egret = birdBody("#ffffff", "#ffffff", "#f2a53a", "#f0f0ea"), parakeet = birdBody("#7fd03e", "#8fdc4a", "#e0483c", "#3f9a3a");
+// One wing, from the body (z = 0) outwards
+const wing = (side) => {
+  const g = new BufferGeometry(), [a, b, c, d] = [[0.28, 0], [-0.3, 0], [-0.3, 1.05], [0.02, 1.3]].map(([x, z]) => [x, 0, z * side]);
+  g.setAttribute("position", new Float32BufferAttribute([...a, ...b, ...c, ...a, ...c, ...d], 3));
+  g.setAttribute("normal", new Float32BufferAttribute(Array.from({ length: 6 }, () => [0, 1, 0]).flat(), 3));
+  return g;
+};
+const wings = [wing(1), wing(-1)];
+const WING = { pigeon: new Color("#a9b4c1"), egret: new Color("#ffffff"), parakeet: new Color("#63b835") };
+const leaf = new BufferGeometry();
+leaf.setAttribute("position", new Float32BufferAttribute([-0.22, 0, 0, 0, 0, 0.13, 0.22, 0, 0, -0.22, 0, 0, 0.22, 0, 0, 0, 0, -0.13], 3));
+leaf.setAttribute("normal", new Float32BufferAttribute(Array.from({ length: 6 }, () => [0, 1, 0]).flat(), 3));
+const spotShade = new CylinderGeometry(0.75, 0.75, 0.01, 14), touch = new IcosahedronGeometry(1, 1);
+
+const weak = navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4;
+const MONKEYS = weak ? 3 : 6, GROUPS = weak ? 3 : 6, BIRDS = GROUPS * 7, FLYERS = 12, LEAVES = 48, RATE = weak ? 20 : 30; // pictures a second
+const holder = new Object3D(), joint = new Object3D(), gone = new Matrix4().makeScale(0, 0, 0);
+holder.rotation.order = "YZX";
+const place = (at, high, turn, tip, size) => {
+  holder.position.set(at[0], high, -at[1]); holder.rotation.set(0, turn, tip); holder.scale.setScalar(Math.max(size, 0.001)); holder.updateMatrix();
+  return holder.matrix;
+};
+const both = new Matrix4(), tilt = new Matrix4(), away = new Matrix4(), bend = new Euler();
+
+// The animals of the 3D map. The map is only drawn again while one that can be seen moves.
+// `treeMeshes` holds the drawn trees, so that a tree can be shaken. A tap makes a monkey climb or shake, and birds fly off.
+export default memo(function Animals({ colours, treeMeshes }) {
+  const get = useThree((s) => s.get), parts = useRef({});
+  const life = useRef(null);
+  const keep = useMemo(() => Object.fromEntries(["runners", "sitters", "pigeons", "egrets", "parakeets", "right", "left", "leaves", "shades", "touch"].map((n) => [n, (el) => { parts.current[n] = el; }])), []);
+
+  useEffect(() => {
+    life.current ??= { monkeys: Array.from({ length: MONKEYS }, newMonkey), groups: Array.from({ length: GROUPS }, newGroup), flock: newFlock(), leaves: [], shaken: new Set() };
+    const { monkeys, groups, flock, leaves, shaken } = life.current, m = parts.current, point = new Vector3();
+    const all = ["runners", "sitters", "pigeons", "egrets", "parakeets", "right", "left", "leaves", "shades", "touch"].map((n) => m[n]);
+    const onScreen = ([x, y], high, edge = 1) => { const p = point.set(x, levelAt([x, y]) + high, -y).project(get().camera); return Math.abs(p.x) < edge && Math.abs(p.y) < edge; };
+    const eyes = {
+      isSeen: (at, high) => onScreen(at, high, 1.05),
+      reach: (list) => {
+        const looking = get().camera.getWorldDirection(new Vector3());
+        for (let i = 0; i < 60; i += 1) { const one = list[Math.floor(Math.random() * list.length)]; if (onScreen(one.at, 0, 0.8) && !isBehind(one.at, levelAt(one.at) + 2, looking)) return one; }
+        return null;
+      },
+      middle: () => { const t = get().controls?.target; return t ? [t.x, -t.z] : [0, 0]; },
+    };
+    // Leans a tree around its foot, or puts it back
+    const leanTree = (tree, lean) => {
+      const i = trees.indexOf(tree), crown = crownAt[i], low = levelAt(tree.at);
+      for (const [name, n, base] of [["trunk", i, trunkAt[i]], [crown.name, crown.n, crown.at]]) {
+        const mesh = treeMeshes.current.get(name);
+        if (!mesh) continue;
+        if (lean) {
+          both.makeTranslation(tree.at[0], low, -tree.at[1]).multiply(tilt.makeRotationFromEuler(bend.set(lean[1], 0, lean[0]))).multiply(away.makeTranslation(-tree.at[0], -low, tree.at[1])).multiply(base);
+          mesh.setMatrixAt(n, both);
+        } else mesh.setMatrixAt(n, base);
+        mesh.instanceMatrix.needsUpdate = true;
+      }
+    };
+    const draw = () => {
+      // A little larger when the whole campus is in the picture, so that they can be seen
+      const big = Math.min(1.5, Math.max(1, 5 / get().camera.zoom)), grown = 1 + (big - 1) * 0.6;
+      let wingsUsed = 0, used = { pigeons: 0, egrets: 0, parakeets: 0 };
+      const bird = (kind, tint, b, size) => {
+        const body = place(b.at, b.high, b.turn, b.tip, size);
+        m[kind].setMatrixAt(used[kind], body); used[kind] += 1;
+        [m.right, m.left].forEach((mesh, i) => {
+          if (b.flap === null) { mesh.setMatrixAt(wingsUsed, gone); return; }
+          joint.position.set(0.05, 0.45, 0); joint.rotation.set(i ? b.flap : -b.flap, 0, 0); joint.updateMatrix();
+          mesh.setMatrixAt(wingsUsed, both.multiplyMatrices(body, joint.matrix)); mesh.setColorAt(wingsUsed, tint);
+        });
+        wingsUsed += 1;
+      };
+      monkeys.forEach((k, i) => {
+        const low = levelAt(k.at);
+        const sits = ["sit", "perch", "shake", "appear"].includes(k.does), body = place(k.at, low + k.high, k.turn, k.tip, k.size * big);
+        m.sitters.setMatrixAt(i, sits ? body : gone); m.runners.setMatrixAt(i, sits ? gone : body);
+        m.shades.setMatrixAt(i, k.up || k.does === "climb" ? gone : place(k.at, low + 0.62, 0, 0, big));
+        m.touch.setMatrixAt(i, place(k.at, low + k.high + big, 0, 0, 1.8 * big));
+        if (k.lean) { leanTree(k.tree, k.lean); shaken.add(k.tree); }
+      });
+      for (const tree of shaken) if (!monkeys.some((k) => k.lean && k.tree === tree)) { leanTree(tree, null); shaken.delete(tree); }
+      groups.forEach((g, i) => {
+        g.birds.forEach((b) => bird("pigeons", WING.pigeon, birdOf(g, b), (0.8 + b.tone * 0.15) * grown));
+        m.touch.setMatrixAt(MONKEYS + i, g.does === "peck" ? place(g.at, levelAt(g.at), 0, 0, 3.2) : gone);
+      });
+      const kind = flock.green ? "parakeets" : "egrets";
+      if (flock.does === "over") for (const b of flock.birds) { const f = flyerOf(flock, b); bird(kind, flock.green ? WING.parakeet : WING.egret, f, f.size * (flock.green ? 1 : 1.5) * grown); }
+      for (const n of Object.keys(used)) m[n].count = used[n];
+      m.right.count = wingsUsed; m.left.count = wingsUsed;
+      leaves.forEach((l, i) => m.leaves.setMatrixAt(i, place([l.at[0] + Math.sin(l.t * 4 + l.sway) * 0.5, l.at[1] + Math.cos(l.t * 3 + l.sway) * 0.4], l.high, l.t * 3 + l.sway, Math.sin(l.t * 5 + l.sway) * 0.8, 1)));
+      m.leaves.count = leaves.length;
+      for (const mesh of all) { mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; mesh.boundingSphere = null; }
+      get().invalidate();
+    };
+    const step = (dt) => {
+      let moves = false;
+      for (const k of monkeys) {
+        const acts = moveMonkey(k, dt, eyes);
+        if (acts && eyes.isSeen(k.at, k.high)) moves = true;
+        if (k.does === "shake" && leaves.length < LEAVES && Math.random() < dt * 9) {
+          const w = Math.random() * 6.28, r = Math.random() * k.tree.r, low = levelAt(k.tree.at);
+          leaves.push({ at: [k.tree.at[0] + Math.cos(w) * r, k.tree.at[1] + Math.sin(w) * r], high: low + k.tree.high * (0.4 + Math.random() * 0.5), low: low + 0.3, t: 0, sway: w });
+        }
+      }
+      for (let i = leaves.length - 1; i >= 0; i -= 1) { const l = leaves[i]; l.t += dt; l.high -= dt * 1.7; if (l.high < l.low) leaves.splice(i, 1); moves = true; }
+      for (const g of groups) if (moveGroup(g, dt, eyes) && (eyes.isSeen(g.at, 0) || (g.does === "fly" && eyes.isSeen(g.to, 0)))) moves = true;
+      if (moveFlock(flock, dt, eyes)) moves = true;
+      if (moves) draw();
+    };
+    draw();
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined; // they are there, but keep still
+    let last = performance.now(), ask = requestAnimationFrame(function next(now) {
+      ask = requestAnimationFrame(next);
+      if (now - last < 1000 / RATE - 2) return;
+      const dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      step(dt);
+    });
+    return () => { cancelAnimationFrame(ask); for (const tree of shaken) leanTree(tree, null); shaken.clear(); };
+  }, [get, treeMeshes]);
+
+  const tap = (e) => {
+    if (e.delta > 8) return;
+    e.stopPropagation();
+    const { monkeys, groups } = life.current;
+    if (e.instanceId < MONKEYS) pokeMonkey(monkeys[e.instanceId]); else scare(groups[e.instanceId - MONKEYS]);
+  };
+  const lit = <meshLambertMaterial color={colours.flower} vertexColors />;
+  const flock = (name, geometry, count) => <instancedMesh ref={keep[name]} args={[geometry, undefined, count]} frustumCulled={false} raycast={() => null}>{lit}</instancedMesh>;
+  return (
+    <>
+      {flock("runners", runner, MONKEYS)}{flock("sitters", sitter, MONKEYS)}{flock("pigeons", pigeon, BIRDS)}{flock("egrets", egret, FLYERS)}{flock("parakeets", parakeet, FLYERS)}
+      {["right", "left"].map((n, i) => (
+        <instancedMesh key={n} ref={keep[n]} args={[wings[i], undefined, BIRDS + FLYERS]} frustumCulled={false} raycast={() => null}><meshLambertMaterial color={colours.flower} side={DoubleSide} /></instancedMesh>
+      ))}
+      <instancedMesh ref={keep.leaves} args={[leaf, undefined, LEAVES]} frustumCulled={false} raycast={() => null}><meshLambertMaterial color={colours.tree} side={DoubleSide} /></instancedMesh>
+      <instancedMesh ref={keep.shades} args={[spotShade, undefined, MONKEYS]} frustumCulled={false} raycast={() => null}><meshBasicMaterial color="#000000" transparent opacity={0.18} depthWrite={false} /></instancedMesh>
+      <instancedMesh ref={keep.touch} args={[touch, undefined, MONKEYS + GROUPS]} frustumCulled={false} onClick={tap}><meshBasicMaterial visible={false} /></instancedMesh>
+    </>
+  );
+});

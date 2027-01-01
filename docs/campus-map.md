@@ -16,7 +16,7 @@ OpenStreetMap data taken 1 January 2027. No map service is contacted when the ma
 - Students collect items from security in the Student Centre. Every other building has its own collection point for lost items.
 - The estimates below are accepted. More footpaths and parking outlines are not needed, and there are no bridges. Greenery was asked for later and is decorative (see below).
 - Building entrances are added only where the project owner marks them.
-- The cricket place is no full ground: it has two practice nets side by side.
+- The cricket place is no full ground: it has two practice nets side by side. Its green fills the whole block between the four roads. OpenStreetMap's outline does not: one corner crosses a road and another side stops short of one. So this outline is taken from the roads around it, 1 m inside their middle lines (`shapeFrom: owner`).
 
 ## Buildings
 
@@ -41,7 +41,17 @@ Heights are estimates: no source gives them. A floor is taken as 3.9 m in halls 
 | Tapri | `tapri` | 1, estimated | Project owner; it is a small stall | 2.8 m |
 | Bio Waste Manager | `bio-waste` | 1, estimated | Project owner | 3.5 m |
 
-The ground is drawn flat, because no source gives slopes. The height is that of the main roof. Lower wings and higher towers follow photographs, so their heights are estimates.
+The height is that of the main roof. Lower wings and higher towers follow photographs, so their heights are estimates.
+
+## Height of the ground
+
+No source gives heights. The project owner described them, and every number here is an estimate. They are in `frontend/src/campus/levels.js`. Only the 3D map shows them; walking times do not count them.
+
+- **Whole campus:** climbs 6 m from the front to the road along the back (east) wall, over 120 m.
+- **Hostels:** up to 2 m above the slope around them, but no higher than the back road.
+- **Sports area:** the football, volleyball and basketball grounds lie 1.8 m below the slope around them. The tennis courts go down 1.2 m gently, because a road runs right beside them. The Sports Block and the cricket nets follow the slope.
+- **Road between the New and the Old Boys Hostel:** goes down steeply to the courts, from 6 m to 1.7 m. The ground between it and the Old Boys Hostel is rocky and uneven. Both as the project owner describes them; the steepness, the rocks and the exact edge of the rocky ground are estimates.
+- **Library:** level with the top row of the amphitheatre (3.6 m above its floor), together with the path along its front. Concrete stairs go down from there.
 
 ## Building details
 
@@ -68,7 +78,7 @@ Marked by the project owner on pictures of the 3D map, so each may be a few metr
 
 - **Lecture Hall Complex:** the long back wall facing the boundary road, just north of the step in it, south of Gate 5.
 - **Student Centre:** the narrow side with green sails, facing the Lecture Hall Complex, near its inner corner; the opposite side, facing the Girls Hostel; and the middle of the two walls that stand out next to these, one on each side. All four are for entry and exit. The owner's picture shows only the one towards the Girls Hostel; the other was taken as its counterpart.
-- **Old Academic Block:** both ends of the low front wing.
+- **Old Academic Block:** both ends of the low front wing, and the back wall where the footpaths by the Nescafe and the Library meet.
 - **R&D Block:** middle of the glass front, where the footpath on the map meets it, and middle of the back.
 - **Sports Block:** the yellow doorway on the football side, with a balcony above it, and the inner corner facing North Gate.
 - **Girls Hostel:** middle of the long wall facing the boundary road, and middle of the back wall of its courtyard.
@@ -78,15 +88,20 @@ Marked by the project owner on pictures of the 3D map, so each may be a few metr
 ## Estimated
 
 - **Front wing of the Old Academic Block:** not in OpenStreetMap. Placed from photographs as a 35 x 9.2 m rectangle across the west end.
-- **IIITD board on the tower of the Old Academic Block:** the look follows the project owner's picture (white board, black letters, green D); the owner marked the tower. Drawn 7.6 m wide, wider than the tower, so that it can be read on the map.
+- **IIITD board on the tower of the Old Academic Block:** the look follows the project owner's picture (white board, black letters, green D); the owner marked the tower. Drawn as wide as the tower, as the owner asked, with its upper edge level with the tower's.
+- **Air conditioning units on the Lecture Hall Complex:** the project owner asked for big outdoor units on both ends. Their number (one on each upper floor, in two columns), size (1.6 by 2.3 m) and brackets are estimates.
 - **Service Block:** not in OpenStreetMap. Placed from the official plan as a 38 x 12 m rectangle beside the east wall. It may be a few metres off.
+- **Generators, chillers and plantation at the Service Block:** asked for by the project owner: diesel generators at its south end, chillers on its roof and a dense mixed plantation at its north end. Numbers, sizes and exact spots are estimates.
+- **Air duct at the Student Centre:** the owner marked the corner. Drawn on the long wall facing the boundary road, 8 m from the corner near the Lecture Hall Complex, going up from the ground into the building.
+- **Footpaths around the Library:** one along its front and side, and one from the amphitheatre's path to the back of the Old Academic Block. Not in OpenStreetMap; drawn by the project owner on a picture of the 3D map, so they may be a few metres off.
 - **Nescafe (Library):** not in OpenStreetMap. The project owner says it stands between the Old Academic Block and the Library. Drawn in the middle of that gap, 10 x 6 m like the other Nescafe; its exact spot and size are not measured.
 - **Tapri:** the snacks and tea stall, not in OpenStreetMap. The project owner says it stands behind the Library, near the footpath at the south end. Drawn there as a 6 x 3.5 m stall; its exact spot and size are not measured.
 - **Bio Waste Manager:** not in OpenStreetMap. The project owner says it stands in the empty northern tip, beyond the Cricket Nets. Drawn as a 10 x 6 m building; its exact spot, size and height are not measured. No collection point is given for it.
 - **Amphitheatre:** the outline replaces OpenStreetMap's. The project owner drew on a picture of the 3D map where the seats begin and end and where the stage is, and later asked for the seats to face the stage. So the seats lie between the same two directions as in the drawing, but every row curves around the middle of the stage. The outline clears every mapped footpath. The look follows a drawing chosen by the owner: four broad curved concrete terraces with stairs between the blocks. Sizes and heights (terraces 2.5 m deep and 0.85 m high each, the first 26 m from the middle of the stage) are estimates.
 - **Amphitheatre stage:** follows the owner's photograph: a round stone platform, a curved wall with plants behind it, low walls at both ends, and rings of grass and paving in front. The platform is drawn 16 m across and 0.9 m high, and the wall 3.4 m high; these sizes are estimates.
 - **IIITD Sign:** not in OpenStreetMap. The project owner marked the place on a picture of the 3D map: the lawn between the football ground, the road from Gate 1 and the Girls Hostel. Drawn in the middle of that lawn. The look follows the owner's photograph: tall letters on a round planter with red stone steps. The letters face away from the courtyard of the Girls Hostel, which is what the photograph seems to show behind them. Sizes (planter 17 m across, letters 5.6 m high) are guesses, a little large so that the sign can be read on the map.
-- **Volleyball Courts:** not in OpenStreetMap. Drawn in the gap OpenStreetMap leaves in the football ground, where satellite pictures show sand. The project owner says there are two courts side by side; they are drawn as sand courts of the usual 16 x 8 m, because two of 18 x 9 m do not fit there.
+- **Volleyball Courts:** not in OpenStreetMap. Drawn in the gap OpenStreetMap leaves in the football ground, where satellite pictures show sand. The project owner says there are two courts side by side; they are drawn as sand courts of the usual 16 x 8 m, because two of 18 x 9 m do not fit there. Both run along the ground, as the owner asked.
+- **Parking areas:** OpenStreetMap has one point for each. The project owner says they are paved. The main one fills the block between its four roads; the Lecture Hall and the Hostel Parking are bays beside the road at their point. Outlines, bays and planters are estimates (`parking.js`).
 - **Edge of the land:** OpenStreetMap's wall line cuts through or runs along the edge of a few roads inside the campus, by up to 5.5 m beside the Lecture Hall Parking. Both maps draw the land and the wall up to 8.7 m wider there, so that every campus road lies on it. In the 3D map the roads through the gates end at the wall.
 - **Road and path widths:** only one road has a mapped width. The others are drawn 5 m wide, and footpaths 2.2 m.
 - **New Gate and Gate 5:** placed from the Odyssey map, then moved onto the nearest point of the campus wall (9 m for New Gate, under 1 m for Gate 5). The short road through New Gate is drawn to join the two roads beside it. North Gate, Gate 1 and East Gate are OpenStreetMap's own points.
@@ -95,11 +110,17 @@ Marked by the project owner on pictures of the 3D map, so each may be a few metr
 
 These are in `frontend/src/campus/landscape.js`. They show no real position and must not be used as data.
 
-- **Trees and shrubs:** placed by a fixed rule in gardens, beside roads and courts and along building walls. They keep clear of mapped roads, paths, buildings, entrances and the stage.
+- **Trees, hedges and flower beds:** the project owner says the greenery is kept trimmed like the hedges on road dividers, with flower beds. Placed by a fixed rule in gardens, beside roads and along building walls. They keep clear of mapped roads, paths, buildings, entrances and the stage.
 - **Court and pitch lines, mown stripes:** the usual markings, fitted into the mapped grounds.
+- **Surfaced ground around the courts:** the project owner says the whole plot of the tennis, basketball and volleyball courts is surfaced, not only where one plays. Its edges follow the roads and the next ground. OpenStreetMap has the courts alone.
+- **Clay in the cricket nets:** two strips of 3.2 m; colour and width are guesses.
 - **Goals, baskets, nets and the two cricket nets:** usual sizes, placed on those markings. The project owner chose the corner of the plot for the cricket nets and the side their open end faces; the exact spot is fitted there, clear of the roads.
 - **Court lights:** four floodlights at the corners of the football ground, one light to all sides between the tennis courts, and six around each of the volleyball and basketball grounds. Asked for by the project owner; heights, numbers and exact spots are guesses.
 - **Park equipment:** swings, slides, seesaws, a roundabout, benches, a shelter and a walk, in Faculty Park and on the open lawn beside it. Asked for by the project owner; nothing was surveyed.
+- **Benches in the parks:** asked for by the project owner; placed by a fixed rule along the edge of every park.
+- **People and vehicles (3D only):** asked for by the project owner. Students, cars, autos, motorbikes and cycles move along the mapped roads and paths by chance (`traffic.js`, drawn by `Movers.jsx`, models in `vehicles3d.js`), and others stand in the parking bays. They show no real traffic and not how full a parking is. Like the animals they keep still where the device asks for less movement, and those that move are left out while somebody chooses a place.
+- **Delivery riders and couriers (3D only):** asked for by the project owner; they move like the other traffic. Their colours belong to no real company.
+- **Monkeys and birds (3D only):** asked for by the project owner. What they do and where is by chance, different on every visit (`wildlife.js`, drawn by `Animals.jsx`). Monkeys run between trees, climb and shake them; pigeons peck and fly off; egrets or parakeets cross the sky. A tap makes a monkey climb or shake, and pigeons fly. They are drawn larger than life. They keep still where the device asks for less movement, and are left out while somebody chooses a place for a report.
 - **Solar panels:** the project owner says every building has them. Photographs show them on two roofs only, so their number and rows are guesses. Stalls have none.
 - **Colours and lamps:** richer than the real materials, chosen to tell buildings, grounds and roads apart. Orange trees, street lamps and the lines behind the campus have no meaning.
 - **Concrete colour and slab joints of roads and footpaths:** asked for by the project owner; the joints show no real ones.
@@ -136,6 +157,22 @@ Edit `frontend/scripts/campus/places.json`, then in `frontend` run `node scripts
 - **Small map.** `OnMap.jsx` shows a place in an item's details and opens the map there.
 - **Alerts.** When an item can be collected, the email and Telegram message link to the way there (`way_to` in `backend/claims.py`). The address comes from `PUBLIC_FRONTEND_URL`.
 - **Posters.** Admins print one for each building from Reports. Its code holds the address the site had when it was printed, so print again if the address changes.
+- **Floor and exact spot.** In a report or an edit, the map also takes a floor and a spot. The floor is part of the written location ("Library, 2nd floor"); `floorOf` in `frontend/src/utils/floors.js` and `floor_of` in `backend/places.py` read it, both checked with `backend/floor_cases.json`. The spot is the `spot` column of an item ("latitude,longitude"). Both count when lost and found items are matched, and everybody who sees the location sees them.
+- **Where did you go?** Students choose the places they visited; the map joins them along the paths and lists what was found there, or within 30 m of the way.
+- **Desks.** Marks every collection point. Admins set the opening hours on the map (table `desk_hours`); until then none are shown.
+- **On the way.** From "My location" the distance, the next turn and the arrival follow the person. The position stays on the device.
+- **Hotspots.** For guards and admins (`/campus-map?show=hotspots`): reports of each place in a week, a month or 6 months, with the items whose photos are already erased. Lost reports that were deleted after closing are not counted.
+- **Look inside.** A building's floors in its true outline, with the items that name each floor. Rooms are not drawn, because there are no floor plans.
+- **Evening.** Between sunset and sunrise on campus the 3D map shows its dark look in the light theme too. Worked out on the device, without a service.
 - **Without signing in.** `/campus-map` shows places and ways only, and asks the server for nothing.
 
 Rules: every request to the server needs a sign-in; counts are numbers only; students never see unblurred found-item photos, who reported an item, or where staff keep it, except the collection point of their own approved claim. The geometry file holds no item data.
+
+## The explore game
+
+"Explore game" on the map, or `/campus-map?play`. It needs the 3D map. One walks or rides (cycle, motorbike, auto, car) about the campus, finds its places, and runs errands: a lost thing goes to the nearest collection point, a parcel from a gate to a building.
+
+- **All made up:** no errand is a real report. The game asks the server for nothing and sends nothing. The places found and the number of errands are kept in the browser only (`campus-explored`).
+- **Files:** rules, collisions and the way-finder in `explore.js`; the player and the arrow in `Explorer.jsx`; what lies on the map in `ExplorePanel.jsx`; the hole in buildings that hide the player in `seeThrough.js`.
+- **The arrow** looks for a way over open ground on a 2 m grid, with roads preferred. It is for the game only and not the walking route of the map.
+- Traffic waits for the player. With reduced motion the traffic stands still, but the game can be played.

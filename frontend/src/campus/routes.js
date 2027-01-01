@@ -110,3 +110,16 @@ export function routeBetween(fromId, toId) {
   }
   return { ...best, line: best.line.filter((p, i, all) => !i || apart(p, all[i - 1]) > 0.05) };
 }
+
+// The next clear turn on a way, for somebody at its start: { metres, side }, or null if it goes straight on
+export function nextTurn(line) {
+  const way = (line.length > 2 ? line.slice(1) : line).reduce((kept, p) => (kept.length && apart(p, kept.at(-1)) < 4 ? kept : [...kept, p]), []);
+  let metres = 0;
+  for (let i = 1; i < way.length - 1; i += 1) {
+    const [a, b, c] = way.slice(i - 1, i + 2), come = [b[0] - a[0], b[1] - a[1]], go = [c[0] - b[0], c[1] - b[1]];
+    metres += apart(a, b);
+    const turn = Math.atan2(come[0] * go[1] - come[1] * go[0], come[0] * go[0] + come[1] * go[1]);
+    if (Math.abs(turn) > 0.7) return { metres, side: turn > 0 ? "left" : "right" };
+  }
+  return null;
+}

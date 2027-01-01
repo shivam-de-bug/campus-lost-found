@@ -24,7 +24,7 @@ export default function Trends({ items, records, period, onPeriod, onOpen, onExp
         <ActivityChart records={records} period={period} onPeriod={onPeriod} />
         <BarList title="What gets reported" rows={countBy(items, (i) => (i.category || "Others").trim())} total={items.length} empty="No items yet." />
         <BarList title="Where it happens most" rows={countBy(items, (i) => formatLocation(placeLabel(i))).slice(0, PLACES)} total={items.length} empty="No places yet."
-          action={<button type="button" onClick={() => navigate("/campus-map")}>View on map</button>} />
+          action={<button type="button" onClick={() => navigate("/campus-map?show=hotspots")}>View on map</button>} />
         <WaitingLongest items={items} onOpen={onOpen} />
       </div>
     </div>

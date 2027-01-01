@@ -1,4 +1,4 @@
-from fastapi import BackgroundTasks, FastAPI, UploadFile, File, Form, Depends, HTTPException, Request
+from fastapi import BackgroundTasks, FastAPI, UploadFile, File, Form, Depends, HTTPException, Query, Request
 from typing import List, Literal, Optional
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, RedirectResponse, StreamingResponse
@@ -32,7 +32,7 @@ from privacy import PrivacyProtector
 from vlm_service import VLMService
 from notifications import NotificationService
 from telegram_bot import TelegramBotHandler
-from analytics import compute_analytics
+from analytics import compute_analytics, reports_by_place
 import claims
 import history
 import reminders
@@ -302,6 +302,14 @@ class EditReportRequest(BaseModel):
     contact: str = Field(min_length=1, max_length=200)
     category: Literal["Electronics", "Bottles", "ID Cards", "Bags", "Books", "Accessories", "Others"]
     time_window: str = Field(default="", max_length=200)
+    spot: Optional[str] = Field(default=None, max_length=40)  # left out by pages from before there were spots
+
+
+class DeskHoursRequest(BaseModel):
+    places: List[str] = Field(min_length=1, max_length=60)
+    days: str = Field(pattern=r"^0?1?2?3?4?5?6?$")
+    opens: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
+    closes: str = Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")
 
 
 class DisputeRequest(BaseModel):
@@ -1179,7 +1187,7 @@ def raise_item_dispute(filename: str, req: Optional[DisputeRequest] = None, user
 @app.put("/api/items/{filename}")
 def edit_report(filename: str, req: EditReportRequest, user: dict = Depends(get_current_user)):
     """Lets the reporter correct the words of their own open report, and staff those of any item. The photo stays as it is."""
-    changes = {k: v.strip() for k, v in req.model_dump().items()}
+    changes = {k: (v or "").strip() for k, v in req.model_dump().items()}
     if not all(changes[k] for k in ("description", "location", "contact")):
         raise HTTPException(status_code=400, detail="Fill in the description, location and contact")
     with matcher.lock:
@@ -1191,6 +1199,8 @@ def edit_report(filename: str, req: EditReportRequest, user: dict = Depends(get_
             raise HTTPException(status_code=403, detail="Only the person who made this report can edit it")
         if not staff and item.get("status", "held") not in ("held", "lost"):
             raise HTTPException(status_code=409, detail="This report can no longer be edited")
+        same_place = changes["location"] == (item.get("location") or "")
+        changes["spot"] = places.clean_spot(req.spot) if req.spot is not None else item.get("spot") if same_place else None
         # A report without a photo is found by its words, so the search index must learn the new ones
         reindex = filename.startswith("no_image_") and any(
             changes[k] != (item.get(k) or "") for k in ("description", "category"))
@@ -1308,6 +1318,7 @@ def report_found(
     category: str = Form(""),
     hidden_detail: str = Form(""),
     kept_at: str = Form("", max_length=80),
+    spot: str = Form("", max_length=40),
     ask_if_same: bool = Form(False),
     vlm_tags: str = Form(""),
     extra_files: List[UploadFile] = File(default=[]),
@@ -1383,6 +1394,7 @@ def report_found(
             item_meta["kept_at"] = (" ".join(kept_at.split()) or None) if user["role"] in ("guard", "admin") else None
             item_meta["not_received"] = 0 if user["role"] in STAFF_ROLES else 1  # students still have it with them
             item_meta["extra_photos"] = json.dumps(extra_names)
+            item_meta["spot"] = places.clean_spot(spot)
             item_meta["privacy_blurred"] = 1 if blur_info.get("blurred") else 0
 
             db.add_item(item_meta)
@@ -1413,6 +1425,7 @@ def report_lost(
     description: str = Form(""),
     category: str = Form(""),
     time_window: str = Form(""),
+    spot: str = Form("", max_length=40),
     file: UploadFile = File(None),
     user: dict = Depends(get_current_user),
 ):
@@ -1439,6 +1452,7 @@ def report_lost(
             item_meta["claimed_by"] = None
             item_meta["claimed_by_name"] = None
             item_meta["time_window"] = time_window
+            item_meta["spot"] = places.clean_spot(spot)
 
             db.add_item(item_meta)
             matcher.save(path=BASE_DIR)
@@ -2045,6 +2059,29 @@ def get_analytics(user: dict = Depends(get_current_user)):
     if user["role"] not in ["admin", "guard"]:
         raise HTTPException(status_code=403, detail="Permission denied")
     return compute_analytics(db)
+
+
+@app.get("/api/analytics/places")
+def get_reports_by_place(days: int = Query(30, ge=1, le=366), user: dict = Depends(get_current_user)):
+    """For the hotspots on the campus map."""
+    if user["role"] not in STAFF_ROLES:
+        raise HTTPException(status_code=403, detail="Permission denied")
+    return reports_by_place(db, int(time.time()) - days * 86400)
+
+
+@app.get("/api/collection-hours")
+def get_collection_hours(user: dict = Depends(get_current_user)):
+    return {"hours": db.get_desk_hours()}
+
+
+@app.put("/api/collection-hours")
+def set_collection_hours(req: DeskHoursRequest, user: dict = Depends(get_current_user)):
+    _require_admin(user)
+    if not all(places.PLACE_BY_ID.get(p, {}).get("collection") for p in req.places):
+        raise HTTPException(status_code=400, detail="That place has no collection point")
+    db.set_desk_hours(req.places, req.days, req.opens, req.closes)
+    storage.upload_data(BASE_DIR)
+    return {"hours": db.get_desk_hours()}
 
 
 # ======================================================================

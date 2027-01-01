@@ -20,6 +20,7 @@ export default function EditReportModal({ item, onClose, onSaved, staff = false 
     category: CATEGORIES.includes(item.category) ? item.category : "",
     contact: item.contact || "",
     time_window: item.time_window || "",
+    spot: item.spot || "",
   });
   const [saving, setSaving] = useState(false);
   const field = (name) => ({
@@ -57,7 +58,7 @@ export default function EditReportModal({ item, onClose, onSaved, staff = false 
           <button type="button" className="details-close" onClick={onClose} aria-label="Close"><i className="fas fa-times"></i></button>
         </div>
         <label>Description<textarea {...field("description")} rows={3} maxLength={1000} required autoFocus /><FieldNote name="description">Describe the item</FieldNote></label>
-        <label>{staff ? "Location" : lost ? "Where you lost it" : "Where you found it"}<PlaceInput name="location" value={form.location} onChange={(location) => setForm((prev) => ({ ...prev, location }))} maxLength={200} required /><FieldNote name="location">Enter the place</FieldNote></label>
+        <label>{staff ? "Location" : lost ? "Where you lost it" : "Where you found it"}<PlaceInput name="location" value={form.location} spot={form.spot} onChange={(location, spot) => setForm((prev) => ({ ...prev, location, spot }))} maxLength={200} required /><FieldNote name="location">Enter the place</FieldNote></label>
         <label>Category
           <CustomSelect field inline name="category" required label="Category" placeholder="Select category" value={form.category} onChange={(category) => setForm((prev) => ({ ...prev, category }))} options={CATEGORIES} />
           <FieldNote name="category">Choose a category</FieldNote>

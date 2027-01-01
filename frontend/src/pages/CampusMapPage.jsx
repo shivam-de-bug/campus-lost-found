@@ -9,6 +9,7 @@ import { forMap } from "../utils/places";
 let lastPlace; // the place whose item was opened, to come back to
 
 // The campus map on its own page. ?place=library opens a place, and ?to=library the way there.
+// &spot=latitude,longitude marks a spot, ?play starts the game, and ?show=hotspots is for staff.
 // Without signing in it shows the places and the ways only, and asks the server for nothing.
 export default function CampusMapPage() {
   const navigate = useNavigate();
@@ -18,7 +19,7 @@ export default function CampusMapPage() {
   const [asked] = useSearchParams();
   const [role] = useState(() => (localStorage.getItem("token") ? API.getCurrentUser()?.role : undefined));
   const staff = role === "guard" || role === "admin";
-  const [start] = useState(() => ({ place: (cameBack && lastPlace) || asked.get("to") || asked.get("place"), way: asked.has("to") }));
+  const [start] = useState(() => ({ place: (cameBack && lastPlace) || asked.get("to") || asked.get("place"), way: asked.has("to"), spot: asked.get("spot"), hot: asked.get("show") === "hotspots", play: asked.has("play") }));
   const [items, setItems] = useState([]);
 
   useEffect(() => {
@@ -45,7 +46,7 @@ export default function CampusMapPage() {
         {!role && <button type="button" className="soft-btn cm-sign-in" onClick={() => { rememberReturnPath(); navigate("/login"); }}>Sign in to see items</button>}
       </header>
       <main className="cm-page-map">
-        <CampusMap items={role && items} staff={staff} start={start} onOpenItem={(item, place) => { lastPlace = place; navigate(`/item/${encodeURIComponent(item.filename)}`); }} />
+        <CampusMap items={role && items} staff={staff} admin={role === "admin"} start={start} onOpenItem={(item, place) => { lastPlace = place; navigate(`/item/${encodeURIComponent(item.filename)}`); }} />
       </main>
     </div>
   );

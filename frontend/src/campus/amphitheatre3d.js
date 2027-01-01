@@ -4,11 +4,11 @@
 // Sizes and heights, in metres, are estimates.
 import { EdgesGeometry, ExtrudeGeometry, IcosahedronGeometry, Shape, Vector2 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { SEATS as TIERS } from "./yards";
 
 const CENTRE = [-2, -207]; // the middle of the stage, and of the curves of the seats
 const FACING = -78; // degrees from east to the middle of the seats
 const HALF = 47; // the seats reach this many degrees to each side
-const TIERS = { from: 26, deep: 2.5, rows: 4, rise: 0.85 };
 const STAIRS = { at: [-0.6, -0.2, 0.2, 0.6].map((part) => part * HALF), wide: 1.7 };
 const STAGE = { at: CENTRE, facing: FACING, r: 8, high: 0.9, wall: [9.1, 9.8], wallHigh: 3.4, wallHalf: 72 };
 
@@ -27,7 +27,7 @@ const solid = (shapes, low, high) => new ExtrudeGeometry(
   { depth: high - low, bevelEnabled: false },
 ).rotateX(-Math.PI / 2).translate(0, low, 0);
 
-const GROUND = 0.2;
+const GROUND = TIERS.floor;
 const tiers = Array.from({ length: TIERS.rows }, (_, i) => ({ r: TIERS.from + i * TIERS.deep, low: GROUND + i * TIERS.rise, top: GROUND + (i + 1) * TIERS.rise }));
 const back = TIERS.from + TIERS.rows * TIERS.deep;
 const degrees = (metres, r) => ((metres / r) * 180) / Math.PI;

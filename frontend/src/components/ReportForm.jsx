@@ -24,6 +24,7 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
     hidden_detail: "",
     time_window: "",
     kept_at: "",
+    spot: "",
   };
   const email = currentUser?.email || "";
   const [draft] = useState(() => readDraft(email, initialType));
@@ -260,7 +261,8 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
                   name="location"
                   title={reportType === "found" ? "Where you found it" : "Where you lost it"}
                   value={formData.location}
-                  onChange={(location) => setFormData((prev) => ({ ...prev, location }))}
+                  spot={formData.spot}
+                  onChange={(location, spot) => setFormData((prev) => ({ ...prev, location, spot }))}
                   placeholder="E.g., Library, LHC C01"
                   style={{ height: 44 }}
                   required

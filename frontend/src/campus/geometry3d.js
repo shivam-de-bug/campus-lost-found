@@ -1,8 +1,10 @@
 // Solid shapes made from the shared campus data: x is east, y is up and -z is north, all in metres.
 // Made once, when the 3D map is first opened.
-import { BufferGeometry, CircleGeometry, EdgesGeometry, ExtrudeGeometry, Float32BufferAttribute, Mesh, Raycaster, Shape, ShapeGeometry, Vector2, Vector3 } from "three";
+import { BufferGeometry, CircleGeometry, EdgesGeometry, Float32BufferAttribute, Mesh, Raycaster, Shape, ShapeGeometry, Vector2, Vector3 } from "three";
 import { masses } from "./buildings3d";
-import { edge, paths, places, waysOut, widthOf } from "./places";
+import { aprons } from "./landscape";
+import { paths, places, waysOut, widthOf } from "./places";
+import { settle, skirt } from "./terrain3d";
 
 const shapeOf = (ring) => new Shape(ring.slice(0, -1).map(([x, y]) => new Vector2(x, y)));
 const lay = (geometry) => geometry.rotateX(-Math.PI / 2); // from the drawing plane onto the ground
@@ -44,27 +46,29 @@ function bands(list, extra) {
 
 const campusPaths = paths.filter((p) => !p.outside);
 export const LAND_DEPTH = 5;
-export const land = lay(new ExtrudeGeometry(shapeOf(edge.ring), { depth: LAND_DEPTH, bevelEnabled: false })).translate(0, -LAND_DEPTH, 0);
-export const roadEdges = bands(campusPaths, 1.4);
-export const roads = bands(campusPaths.filter((p) => p.kind === "road"), 0);
-export const footpaths = bands(campusPaths.filter((p) => p.kind === "footpath"), 0);
+export const land = skirt(LAND_DEPTH);
+export const roadEdges = settle(bands(campusPaths, 1.4));
+export const roads = settle(bands(campusPaths.filter((p) => p.kind === "road"), 0));
+export const footpaths = settle(bands(campusPaths.filter((p) => p.kind === "footpath"), 0));
+
+export const apronShapes = aprons.map(({ colour, ring, high = 0.07 }) => ({ colour, geometry: settle(lay(new ShapeGeometry(shapeOf(ring))).translate(0, high, 0)) }));
 
 const LAYER = { garden: 0.1, pitch: 0.1, court: 0.2, sand: 0.2, paved: 0.2 };
 export const grounds = places.filter((p) => p.ring && p.kind !== "building")
-  .map((place) => ({ place, geometry: lay(new ShapeGeometry(shapeOf(place.ring))).translate(0, LAYER[place.kind], 0) }));
+  .map((place) => ({ place, geometry: settle(lay(new ShapeGeometry(shapeOf(place.ring))).translate(0, LAYER[place.kind], 0)) }));
 
 // The walls and the flat roofs of a building apart, so that the roofs can be lighter. Walls are a little darker near the ground.
 function split(geometry) {
   const { position, normal } = geometry.attributes, parts = [[], []];
   geometry.computeBoundingBox();
-  const high = geometry.boundingBox.max.y;
+  const { min, max } = geometry.boundingBox;
   for (let i = 0; i < position.count; i += 3) parts[normal.getY(i) > 0.5 ? 1 : 0].push(i, i + 1, i + 2);
   return parts.map((list) => {
     const own = new BufferGeometry();
     const read = (from) => new Float32BufferAttribute(list.flatMap((i) => [from.getX(i), from.getY(i), from.getZ(i)]), 3);
     own.setAttribute("position", read(position));
     own.setAttribute("normal", read(normal));
-    own.setAttribute("color", new Float32BufferAttribute(list.flatMap((i) => Array(3).fill(normal.getY(i) > 0.5 ? 1 : 0.76 + 0.26 * (position.getY(i) / high))), 3));
+    own.setAttribute("color", new Float32BufferAttribute(list.flatMap((i) => Array(3).fill(normal.getY(i) > 0.5 ? 1 : 0.76 + 0.26 * ((position.getY(i) - min.y) / (max.y - min.y)))), 3));
     return own;
   });
 }
@@ -74,8 +78,8 @@ export const buildings = masses.map((m) => {
 });
 
 // A band around a place, to show that it is selected
-export const ribbon = (line, wide, high) => bands([{ line, width: 0 }], wide).translate(0, high, 0);
-export const ringAround = (place) => bands([...[place.ring, place.wing].filter(Boolean).map((line) => ({ line, width: 0 }))], 10);
+export const ribbon = (line, wide, high) => settle(bands([{ line, width: 0 }], wide)).translate(0, high, 0);
+export const ringAround = (place) => settle(bands([...[place.ring, place.wing].filter(Boolean).map((line) => ({ line, width: 0 }))], 10));
 
 // Whether a building stands between a point and the camera, which looks along `direction`
 const solids = buildings.map(({ geometry }) => new Mesh(geometry));

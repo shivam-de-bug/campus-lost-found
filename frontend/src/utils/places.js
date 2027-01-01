@@ -1,5 +1,6 @@
 // The places on the campus map by name, without the map itself, and which of them a written location means.
 import { places, terms } from "../campus/place-names.json";
+import { floorName, withoutFloor } from "./floors";
 
 export const GROUPS = [
   ["teaching", "Teaching and research"], ["student-life", "Student life"], ["living", "Hostels and homes"],
@@ -41,4 +42,7 @@ export const forMap = (items, staff) => items.filter(({ status, pickup }) => !["
 export const isAtPlace = (item, label) => placeLabel(item).toLowerCase() === label.toLowerCase();
 
 // Puts a chosen place in front of what is written already: "2nd floor" becomes "Library, 2nd floor"
-export const withPlace = (text, id) => (text.trim() && !placeOf(text) ? `${placeName(id)}, ${text.trim()}` : placeName(id));
+export const withPlace = (text, id, floor = null) => {
+  const more = placeOf(text) ? "" : text.trim();
+  return [placeName(id), ...(floor === null ? [more] : [floorName(floor), withoutFloor(more)])].filter(Boolean).join(", ");
+};

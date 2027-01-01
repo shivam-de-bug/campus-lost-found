@@ -27,16 +27,17 @@ export function parapet(ring, top, high = 0.6, thick = 0.45) {
 // Collects flat pieces by colour, so that all buildings together are only a few meshes
 export function makePieces() {
   const byColour = new Map();
+  let base = 0; // the height of the ground under what is drawn now
   const add = (colour, corners, normal) => {
     if (!byColour.has(colour)) byColour.set(colour, { at: [], normal: [] });
     const own = byColour.get(colour);
-    for (const i of [0, 1, 2, 0, 2, 3]) { own.at.push(...corners[i]); own.normal.push(...normal); }
+    for (const i of [0, 1, 2, 0, 2, 3]) { const [x, y, z] = corners[i]; own.at.push(x, y + base, z); own.normal.push(...normal); }
   };
   const addGeometry = (colour, geometry) => {
     const g = geometry.index ? geometry.toNonIndexed() : geometry;
     if (!byColour.has(colour)) byColour.set(colour, { at: [], normal: [] });
     const own = byColour.get(colour);
-    for (const v of g.attributes.position.array) own.at.push(v);
+    g.attributes.position.array.forEach((v, i) => own.at.push(i % 3 === 1 ? v + base : v));
     for (const v of g.attributes.normal.array) own.normal.push(v);
   };
   // A flat face between four points of the 3D map, seen from above
@@ -46,6 +47,7 @@ export function makePieces() {
     add(colour, up > 0 ? corners : [...corners].reverse(), n.map((v) => (v / long) * up));
   };
   return {
+    standOn(high) { base = high; },
     // A row of solar panels between two lines, low at its southern side, with its frame and cells
     solarRow([p0, p1], [q0, q1], low) {
       const [[a, b], [c, d]] = p0[1] + p1[1] < q0[1] + q1[1] ? [[p0, p1], [q0, q1]] : [[q0, q1], [p0, p1]];
@@ -73,6 +75,7 @@ export function makePieces() {
       const panel = (colour, u0, u1, h0, h1, d = 0.08) => add(colour, turned([at(u0, h0, d), at(u1, h0, d), at(u1, h1, d), at(u0, h1, d)]), face);
       return {
         long, panel,
+        left: (u) => (isLeftTurning(ring) ? u : long - u), // for `plate`
         // A plate of any outline, from `from` to `d` metres in front of the wall. Here `u` runs from left to right as seen from outside.
         plate(colour, points, from, d) {
           const out = new Vector3(...face), up = new Vector3(0, 1, 0), start = isLeftTurning(ring) ? a : b;

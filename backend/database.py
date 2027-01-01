@@ -80,8 +80,19 @@ class DatabaseManager:
                 "thanked_at": "INTEGER",  # the owner has thanked the finder
                 "not_received": "INTEGER",  # 1 while a student still has it: no guard has confirmed it is at the desk
                 "handin_asked_at": "INTEGER",  # when that student was last asked to hand it in
+                "spot": "TEXT",  # exactly where, if the reporter marked it on the map: "latitude,longitude"
                 "restored_at": "INTEGER",  # when an admin last brought it back from the deleted ones
             })
+
+            # When the collection points are open, as an admin set it. days: "0" is Monday. Open all day if both times are the same
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS desk_hours (
+                    place_id TEXT PRIMARY KEY,
+                    days TEXT NOT NULL,
+                    opens TEXT NOT NULL,
+                    closes TEXT NOT NULL
+                )
+            """)
 
             # Text-only record of handed-over items, kept for the admin CSV after the item is erased
             cursor.execute("""
@@ -467,9 +478,9 @@ class DatabaseManager:
                     filename, location, contact, description, category, status,
                     timestamp, reported_by, claimed_by, claimed_by_name, handed_over_by,
                     vlm_tags, hidden_detail, extra_photos, time_window, claimed_at,
-                    telegram_chat_id, privacy_blurred, kept_at, not_received
+                    telegram_chat_id, privacy_blurred, kept_at, not_received, spot
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 item_dict["filename"], item_dict["location"], item_dict["contact"],
                 item_dict.get("description", ""), item_dict.get("category", ""),
@@ -479,7 +490,7 @@ class DatabaseManager:
                 vlm_tags, item_dict.get("hidden_detail"), extra_photos,
                 item_dict.get("time_window"), item_dict.get("claimed_at"),
                 item_dict.get("telegram_chat_id"), int(item_dict.get("privacy_blurred", 0)),
-                item_dict.get("kept_at"), int(item_dict.get("not_received") or 0)
+                item_dict.get("kept_at"), int(item_dict.get("not_received") or 0), item_dict.get("spot")
             ))
             conn.commit()
 
@@ -548,9 +559,21 @@ class DatabaseManager:
         """Saves the reporter's corrections."""
         with self.get_connection() as conn:
             conn.execute(
-                "UPDATE items SET description = ?, location = ?, contact = ?, category = ?, time_window = ? WHERE filename = ?",
-                (changes["description"], changes["location"], changes["contact"], changes["category"], changes["time_window"], filename),
+                "UPDATE items SET description = ?, location = ?, contact = ?, category = ?, time_window = ?, spot = ? WHERE filename = ?",
+                (changes["description"], changes["location"], changes["contact"], changes["category"], changes["time_window"], changes["spot"], filename),
             )
+
+    def get_desk_hours(self):
+        with self.get_connection() as conn:
+            return {r["place_id"]: {k: r[k] for k in ("days", "opens", "closes")} for r in conn.execute("SELECT * FROM desk_hours")}
+
+    def set_desk_hours(self, place_ids, days, opens, closes):
+        """Without days the hours are not known any more."""
+        with self.get_connection() as conn:
+            for place_id in place_ids:
+                conn.execute("DELETE FROM desk_hours WHERE place_id = ?", (place_id,))
+                if days:
+                    conn.execute("INSERT INTO desk_hours (place_id, days, opens, closes) VALUES (?, ?, ?, ?)", (place_id, days, opens, closes))
 
     def resolve_lost_requests(self, student_email, category):
         """Closes the student's lost reports in this category and returns their filenames."""

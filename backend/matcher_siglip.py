@@ -12,7 +12,7 @@ import torch.nn.functional as F
 from PIL import Image
 from transformers import SiglipProcessor, SiglipModel
 
-from places import place_of
+from places import floor_of, metres_apart, place_of, read_spot
 
 
 DEFAULT_HYBRID_WEIGHTS = {
@@ -144,7 +144,20 @@ class LostAndFoundMatcher:
         return None
 
     @classmethod
-    def location_similarity(cls, loc1: str, loc2: str) -> float:
+    def location_similarity(cls, loc1: str, loc2: str, spot1: str = None, spot2: str = None) -> float:
+        """How near two places are. The floors count where both name one, and the exact spots where both have one."""
+        alike = cls._written_similarity(loc1, loc2)
+        floors = (floor_of(loc1), floor_of(loc2))
+        at1, at2 = read_spot(spot1), read_spot(spot2)
+        if None not in floors and floors[0] != floors[1]:
+            return alike
+        if at1 and at2:
+            apart = metres_apart(at1, at2)
+            return max(alike, 0.97 if apart <= 25 else 0.85 if apart <= 60 else 0.0)
+        return alike
+
+    @classmethod
+    def _written_similarity(cls, loc1: str, loc2: str) -> float:
         l1 = (loc1 or "").strip().lower()
         l2 = (loc2 or "").strip().lower()
         if not l1 or not l2:
@@ -153,7 +166,8 @@ class LostAndFoundMatcher:
             return 1.0
         p1, p2 = place_of(l1), place_of(l2)
         if p1 and p1 == p2:
-            return 0.95
+            f1, f2 = floor_of(l1), floor_of(l2)
+            return 0.95 if f1 is None or f2 is None else 1.0 if f1 == f2 else 0.85
         z1, z2 = cls._zone_for(l1), cls._zone_for(l2)
         if z1 and z2 and z1 == z2:
             return 0.9
@@ -435,7 +449,7 @@ class LostAndFoundMatcher:
         q_desc = query_item.get("description", "")
         text_meta_sim = self.text_metadata_similarity(q_desc, target_item)
         color_sim = self.color_similarity(self._get_item_hist(q_fn, base_dir), self._get_item_hist(t_fn, base_dir))
-        loc_sim = self.location_similarity(query_item.get("location", ""), target_item.get("location", ""))
+        loc_sim = self.location_similarity(query_item.get("location", ""), target_item.get("location", ""), query_item.get("spot"), target_item.get("spot"))
         time_sim = self.time_similarity(query_item.get("timestamp"), target_item.get("timestamp"))
         cat_sim = self.category_similarity(query_item.get("category", ""), target_item.get("category", ""))
 

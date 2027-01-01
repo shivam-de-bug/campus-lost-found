@@ -1,0 +1,225 @@
+// The game on the 3D map: somebody walks or rides about the campus, finds its places, and runs errands.
+// Everything in it is made up: no real item, report or person, and nothing is sent to the server.
+import { farFrom, placeNear } from "./here";
+import { trees } from "./landscape";
+import { levelAt } from "./levels";
+import { lots, takenBays } from "./parking";
+import { edge, isIn, paths, placeById, places, widthOf } from "./places";
+import { player } from "./traffic";
+
+// speed: metres a second. wide: half of what it needs to pass. climb: the highest step it takes.
+export const RIDES = {
+  foot: { name: "On foot", speed: 5.5, pull: 26, turn: 14, wide: 0.45, climb: 0.95, zoom: 21 },
+  cycle: { name: "Cycle", speed: 9, pull: 9, turn: 6, wide: 0.6, climb: 0.3, zoom: 18 },
+  motorbike: { name: "Motorbike", speed: 13, pull: 11, turn: 5, wide: 0.7, climb: 0.3, zoom: 15.5 },
+  auto: { name: "Auto", speed: 11, pull: 8, turn: 4, wide: 1, climb: 0.3, zoom: 15 },
+  car: { name: "Car", speed: 15, pull: 9, turn: 3.6, wide: 1.1, climb: 0.3, zoom: 14 },
+};
+export const TILT = 0.84; // the camera looks down steeply, so that buildings hide little
+const LOST = { bottle: "water bottle", bag: "school bag", umbrella: "umbrella", helmet: "helmet" };
+const SAVED = "campus-explored";
+
+const any = (list) => list[Math.floor(Math.random() * list.length)];
+const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
+const shortTurn = (to, from) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
+
+/* What is in the way */
+const withBox = (ring) => ({ ring, box: [Math.min(...ring.map((p) => p[0])), Math.max(...ring.map((p) => p[0])), Math.min(...ring.map((p) => p[1])), Math.max(...ring.map((p) => p[1]))] });
+const walls = places.filter((p) => p.kind === "building").flatMap((p) => [p.ring, p.wing].filter(Boolean)).map(withBox);
+const posts = [...trees.map((t) => ({ at: t.at, r: 0.3 })), ...takenBays().map((b) => ({ at: b.at, r: b.kind === "car" ? 1.3 : 0.6 }))];
+const isClose = ({ box }, p, r) => p[0] > box[0] - r && p[0] < box[1] + r && p[1] > box[2] - r && p[1] < box[3] + r;
+function onLine(p, a, b) {
+  const x = b[0] - a[0], y = b[1] - a[1], k = clamp(((p[0] - a[0]) * x + (p[1] - a[1]) * y) / (x * x + y * y || 1), 0, 1);
+  return [a[0] + x * k, a[1] + y * k];
+}
+function onRing(p, ring) {
+  let best = null, far = Infinity;
+  ring.forEach((a, i) => { const q = onLine(p, a, ring[(i + 1) % ring.length]), d = apart(p, q); if (d < far) { far = d; best = q; } });
+  return { at: best, far };
+}
+const EDGE = 0.5; // the wall itself
+export const isFree = (p, r) => isIn(p, edge.ring) && onRing(p, edge.ring).far >= r + EDGE
+  && !walls.some((w) => isClose(w, p, r) && (isIn(p, w.ring) || onRing(p, w.ring).far < r)) && !posts.some((o) => apart(o.at, p) < o.r + r);
+// Out of a wall or trunk that it would touch, so that one slides along
+function pushOut(p, r) {
+  let q = p;
+  const from = (at, far, by, isInside) => { const k = (isInside ? -1 : 1) * (by / (far || 1)); return [at[0] + (q[0] - at[0]) * k, at[1] + (q[1] - at[1]) * k]; };
+  for (let n = 0; n < 3; n += 1) {
+    for (const w of walls) if (isClose(w, q, r)) { const near = onRing(q, w.ring), isInside = isIn(q, w.ring); if (isInside || near.far < r) q = from(near.at, near.far, r + 0.01, isInside); }
+    for (const o of posts) { const d = apart(o.at, q); if (d < o.r + r) q = from(o.at, d, o.r + r + 0.01); }
+    const rim = onRing(q, edge.ring), isOut = !isIn(q, edge.ring);
+    if (isOut || rim.far < r + EDGE) q = from(rim.at, rim.far, r + EDGE + 0.01, isOut);
+  }
+  return q;
+}
+export function freeNear(at, r) {
+  for (let far = 0; far < 40; far += 0.5) for (let k = 0; k < 12; k += 1) {
+    const p = [at[0] + far * Math.cos((k * Math.PI) / 6), at[1] + far * Math.sin((k * Math.PI) / 6)];
+    if (isFree(p, r)) return p;
+  }
+  return at;
+}
+const isOpenWay = (a, b) => { const n = Math.ceil(apart(a, b)); return !Array.from({ length: n }, (_, i) => [a[0] + ((b[0] - a[0]) * (i + 1)) / n, a[1] + ((b[1] - a[1]) * (i + 1)) / n]).some((p) => walls.some((w) => isClose(w, p, 0.4) && (isIn(p, w.ring) || onRing(p, w.ring).far < 0.4)) || posts.some((o) => apart(o.at, p) < o.r + 0.3)); };
+const inside = paths.filter((p) => !p.outside);
+const pathAt = (p) => inside.find((path) => path.line.slice(1).some((b, i) => apart(p, onLine(p, path.line[i], b)) < widthOf(path) / 2 + 0.3));
+
+/* The way to a target over open ground, on a grid: from every cell the next one towards it. Roads and paths are preferred. */
+const CELL = 2, { left: WEST, right: EAST, bottom: SOUTH, top: NORTH } = edge.box;
+const COLS = Math.ceil((EAST - WEST) / CELL), ROWS = Math.ceil((NORTH - SOUTH) / CELL);
+const centre = (c) => [WEST + ((c % COLS) + 0.5) * CELL, SOUTH + (Math.floor(c / COLS) + 0.5) * CELL];
+const cellAt = (p) => Math.floor((p[1] - SOUTH) / CELL) * COLS + Math.floor((p[0] - WEST) / CELL);
+const costs = new Float32Array(COLS * ROWS), stepped = ["amphitheatre", "iiitd-sign"].map((id) => placeById.get(id).ring); // costs: 0 where nobody gets through
+let read = 0; // cells looked at so far: a few milliseconds at a time, so that the map does not stand still
+function readGround() {
+  for (const end = performance.now() + 6; read < costs.length && performance.now() < end; read += 1) {
+    const p = centre(read);
+    costs[read] = !isFree(p, 1.15) || stepped.some((r) => isIn(p, r)) ? 0 : pathAt(p) ? 1 : 1.7;
+  }
+  return read === costs.length;
+}
+const AROUND = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+function waysTo(isGoal) {
+  const far = new Float32Array(costs.length).fill(Infinity), next = new Int32Array(costs.length).fill(-1), rows = []; // cells to look at, by their distance
+  const add = (c, d) => { far[c] = d; (rows[Math.floor(d)] ??= []).push(c); };
+  for (let c = 0; c < costs.length; c += 1) if (costs[c] && isGoal(centre(c))) { add(c, 0); next[c] = c; }
+  for (let d = 0; d < rows.length; d += 1) for (let n = 0; n < (rows[d]?.length || 0); n += 1) {
+    const c = rows[d][n], x = c % COLS;
+    if (Math.floor(far[c]) !== d) continue;
+    for (const [i, j] of AROUND) {
+      const o = c + i + j * COLS;
+      if (x + i < 0 || x + i >= COLS || !costs[o] || (i && j && (!costs[c + i] || !costs[c + j * COLS]))) continue;
+      const long = far[c] + CELL * (i && j ? 1.414 : 1) * costs[o];
+      if (long < far[o] - 0.01) { next[o] = c; add(o, long); }
+    }
+  }
+  return { far, next };
+}
+// The point that the arrow shows, and the metres to go
+function lead(at, { far, next }) {
+  const own = cellAt(at), near = [];
+  for (let j = -8; j <= 8; j += 1) for (let i = -8; i <= 8; i += 1) { const c = own + i + j * COLS; if (far[c] < Infinity) near.push([far[c] + 2 * apart(centre(c), at), c]); }
+  near.sort((a, b) => a[0] - b[0]);
+  let c = (near.find(([, o]) => isOpenWay(at, centre(o))) || near[0])?.[1];
+  if (c === undefined) return { aim: null, metres: 0 };
+  let metres = apart(at, centre(c)), aim = centre(c), isOpen = true;
+  while (next[c] !== c) {
+    metres += apart(centre(c), centre(next[c])); c = next[c];
+    if (isOpen && metres < 12 && isOpenWay(at, centre(c))) aim = centre(c); else isOpen = false;
+  }
+  return { aim, metres };
+}
+
+/* Errands: a lost thing goes to the nearest collection point, a parcel from a gate to a building */
+const desks = places.filter((p) => p.collection), gates = places.filter((p) => p.kind === "gate");
+const nearestDesk = (at) => desks.reduce((best, p) => (farFrom(at, p) < farFrom(at, best) ? p : best));
+function spotFor(from) {
+  for (let n = 0; n < 200; n += 1) {
+    const path = any(inside), i = Math.floor(Math.random() * (path.line.length - 1)), [a, b] = [path.line[i], path.line[i + 1]], k = Math.random(), at = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], far = apart(at, from);
+    if (far > 50 && far < 220 && isFree(at, 1.3)) return at;
+  }
+  return freeNear(placeById.get("student-centre").at, 1.3);
+}
+export function newErrand(from, last) {
+  if (last?.kind === "lost") {
+    const gate = any(gates.filter((g) => farFrom(from, g) > 30)), to = any(desks.filter((p) => farFrom(gate.at, p) > 60));
+    return { kind: "parcel", thing: "parcel", has: false, at: freeNear(gate.at, 1.3), from: gate.name, to: to.id, title: `Parcel for ${to.name}`, text: `Pick it up at ${gate.name}` };
+  }
+  const thing = any(Object.keys(LOST).filter((t) => t !== last?.thing && t !== last?.before)), at = spotFor(from);
+  return { kind: "lost", thing, has: false, at, title: `Somebody lost ${/^[aeiou]/.test(LOST[thing]) ? "an" : "a"} ${LOST[thing]}`, text: `It lies near ${placeNear(at).name}` };
+}
+const taken = (errand, at) => {
+  const to = errand.to || nearestDesk(at).id, { name } = placeById.get(to);
+  return { ...errand, has: true, to, text: errand.kind === "lost" ? `Hand it in at the nearest collection point: ${name}` : `Bring it to ${name}` };
+};
+const isThere = (errand, at) => (errand.has ? farFrom(at, placeById.get(errand.to)) < 5 : apart(at, errand.at) < 3);
+
+const load = () => {
+  try {
+    const { places: ids, errands } = JSON.parse(localStorage.getItem(SAVED)) || {};
+    return { found: Array.isArray(ids) ? ids.filter((id) => placeById.has(id)) : [], errands: Number(errands) || 0 };
+  } catch { return { found: [], errands: 0 }; }
+};
+const save = ({ found, errands }) => { try { localStorage.setItem(SAVED, JSON.stringify({ places: found, errands })); } catch { /* then it lasts for this visit */ } };
+
+export function newGame() {
+  const at = freeNear(placeById.get("gate-1").at, 1.3), me = { at, turn: 0, speed: 0, step: 0, high: levelAt(at) + 0.5, tip: 0 };
+  const listeners = new Set();
+  let push = [0, 0], floorAt = null, looked = 0, to = null, field = null;
+  let view = { ride: "foot", errand: newErrand(at), metres: null, note: null, ...load() };
+  const set = (more) => { view = { ...view, ...more }; listeners.forEach((f) => f()); };
+  const say = (title, text) => ({ note: { key: (view.note?.key || 0) + 1, title, text } });
+  const game = {
+    me, cam: { at: [...at], high: me.high, turn: -0.6, zoom: RIDES.foot.zoom }, aim: null,
+    get view() { return view; },
+    subscribe: (f) => { listeners.add(f); return () => listeners.delete(f); },
+    steer: (x, y) => { const long = Math.hypot(x, y); push = long > 1 ? [x / long, y / long] : [x, y]; }, // right and up on the screen
+    spinBy: (by) => { game.spin += by; }, spin: -0.6,
+    setFloor: (f) => { floorAt = f; },
+    choose: (ride) => {
+      if (!isFree(me.at, RIDES[ride].wide)) me.at = freeNear(me.at, RIDES[ride].wide);
+      me.speed = 0;
+      set({ ride });
+    },
+    another: () => { set({ errand: newErrand(me.at, view.errand) }); looked = 0; },
+    leave: () => { player.size = 0; },
+    step: (dt) => {
+      const ride = RIDES[view.ride], isOnFoot = view.ride === "foot", { turn } = game.cam, long = Math.hypot(...push);
+      const path = pathAt(me.at), isSlow = !isOnFoot && !path && !lots.some((l) => isIn(me.at, l));
+      if (long > 0.05) {
+        const want = Math.atan2(push[0] * Math.sin(turn) + push[1] * Math.cos(turn), push[0] * Math.cos(turn) - push[1] * Math.sin(turn)), off = shortTurn(want, me.turn);
+        me.turn += clamp(off, -ride.turn * dt, ride.turn * dt);
+        const top = ride.speed * long * (isSlow ? 0.45 : 1) * (isOnFoot ? 1 : Math.max(0.25, Math.cos(off)));
+        me.speed += clamp(top - me.speed, -24 * dt, ride.pull * dt);
+      } else me.speed = Math.max(0, me.speed - 24 * dt);
+      if (me.speed > 0) {
+        const go = me.speed * dt, next = pushOut([me.at[0] + Math.cos(me.turn) * go, me.at[1] + Math.sin(me.turn) * go], ride.wide), floor = floorAt?.(next);
+        if (isFree(next, ride.wide - 0.05) && !(floor > me.high + ride.climb)) {
+          const gone = apart(next, me.at);
+          if (gone < go * 0.5) me.speed *= 1 - Math.min(1, dt * 6); // along a wall
+          me.step += gone;
+          me.at = next;
+        } else me.speed = 0;
+      }
+      const ground = (p) => levelAt(p) + (path ? (path.kind === "road" ? 0.52 : 0.56) : 0.22);
+      const c = Math.cos(me.turn) * 1.2, s = Math.sin(me.turn) * 1.2;
+      const high = Math.max(floorAt?.(me.at) ?? -99, ground(me.at)), tip = isOnFoot ? 0 : Math.atan2(levelAt([me.at[0] + c, me.at[1] + s]) - levelAt([me.at[0] - c, me.at[1] - s]), 2.4);
+      me.high += (high - me.high) * Math.min(1, dt * 14);
+      me.tip += (tip - me.tip) * Math.min(1, dt * 8);
+      Object.assign(player, { at: me.at, size: 1 });
+
+      const { cam } = game, k = 1 - Math.exp(-dt * 6);
+      cam.at = [cam.at[0] + (me.at[0] - cam.at[0]) * k, cam.at[1] + (me.at[1] - cam.at[1]) * k];
+      cam.high += (me.high - cam.high) * k; cam.zoom += (ride.zoom - cam.zoom) * (1 - Math.exp(-dt * 2.5)); cam.turn += (game.spin - cam.turn) * (1 - Math.exp(-dt * 5));
+
+      const isRead = readGround();
+      looked -= dt;
+      if (looked > 0) return;
+      looked = 0.25;
+      if (!me.step) return; // the first steps come before the first place
+      const here = places.find((p) => !view.found.includes(p.id) && farFrom(me.at, p) < (p.ring ? 5 : 8));
+      if (here) {
+        const found = [...view.found, here.id];
+        set({ found, ...say(found.length === places.length ? `${here.name}: that was the last one` : `You found ${here.name}`, found.length === places.length ? "You know the whole campus now" : ABOUT(here)) });
+        save(view);
+      }
+      const { errand } = view;
+      if (isThere(errand, me.at)) {
+        if (!errand.has) set({ errand: taken(errand, me.at), ...say("Picked up", errand.kind === "lost" ? "Found things go to a collection point" : "Now to the building") });
+        else {
+          set({ errands: view.errands + 1, errand: { ...newErrand(me.at, errand), before: errand.thing }, ...(errand.kind === "lost" ? say("Handed in", "The owner could now collect it there") : say("Parcel delivered", "Well done")) });
+          save(view);
+        }
+      }
+      if (!isRead) return;
+      if (to !== view.errand) { to = view.errand; field = waysTo((p) => isThere(to, p)); }
+      const way = lead(me.at, field), metres = Math.max(5, Math.round(way.metres / 5) * 5);
+      game.aim = way.aim;
+      if (metres !== view.metres) set({ metres });
+    },
+  };
+  return game;
+}
+const ABOUT = (place) => (place.collection === "main" ? "Students collect lost items from security here"
+  : place.collection ? "Lost items of this building are kept at its own collection point"
+    : { gate: "A gate of the campus", parking: "Parking for cars and two-wheelers", garden: "A park to sit down in" }[place.kind] || "One more place you know");

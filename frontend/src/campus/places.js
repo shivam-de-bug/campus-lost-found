@@ -2,7 +2,14 @@
 import campus from "./campus.geo.json";
 import { makeProjection } from "./projection";
 
-export const { toMetres } = makeProjection(campus.origin);
+export const { toMetres, toLonLat } = makeProjection(campus.origin);
+
+// An exact spot is kept as "latitude,longitude"
+export const spotToMetres = (text) => {
+  const [lat, lon] = (text || "").split(",").map(Number);
+  return lat && lon ? toMetres([lon, lat]) : null;
+};
+export const metresToSpot = (at) => toLonLat(at).reverse().map((n) => n.toFixed(6)).join(",");
 
 const areaOf = (ring) => Math.abs(ring.slice(1).reduce((s, [x, y], i) => s + ring[i][0] * y - x * ring[i][1], 0)) / 2;
 const boxOf = (points) => {
@@ -10,15 +17,25 @@ const boxOf = (points) => {
   return { left: Math.min(...xs), right: Math.max(...xs), bottom: Math.min(...ys), top: Math.max(...ys) };
 };
 
-export const isIn = ([x, y], ring) => ring.slice(1).reduce((inside, [x2, y2], i) => {
-  const [x1, y1] = ring[i];
-  return (y1 > y) !== (y2 > y) && x < ((x2 - x1) * (y - y1)) / (y2 - y1) + x1 ? !inside : inside;
-}, false);
-export const toEdge = ([x, y], ring) => Math.min(...ring.slice(1).map(([x2, y2], i) => {
-  const [x1, y1] = ring[i], dx = x2 - x1, dy = y2 - y1;
-  const t = Math.min(1, Math.max(0, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy || 1)));
-  return Math.hypot(x - x1 - t * dx, y - y1 - t * dy);
-}));
+// Plain loops, because the 3D map asks these two many thousand times
+export function isIn(p, ring) {
+  const x = p[0], y = p[1];
+  let inside = false;
+  for (let i = 1; i < ring.length; i += 1) {
+    const a = ring[i - 1], b = ring[i];
+    if ((a[1] > y) !== (b[1] > y) && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside;
+  }
+  return inside;
+}
+export function toEdge(p, ring) {
+  let least = Infinity;
+  for (let i = 1; i < ring.length; i += 1) {
+    const a = ring[i - 1], dx = ring[i][0] - a[0], dy = ring[i][1] - a[1], x = p[0] - a[0], y = p[1] - a[1];
+    const t = Math.min(1, Math.max(0, (x * dx + y * dy) / (dx * dx + dy * dy || 1))), u = x - t * dx, v = y - t * dy;
+    least = Math.min(least, u * u + v * v);
+  }
+  return Math.sqrt(least);
+}
 
 // The roomiest spot inside a shape, so a name sits on the building even when it is bent or has a courtyard
 function middleOf(ring) {

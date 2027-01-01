@@ -2,7 +2,8 @@
 // The courts and parks themselves come from the shared data; the equipment has the usual sizes and is not surveyed.
 import { BufferGeometry, ConeGeometry, CylinderGeometry, Float32BufferAttribute, Quaternion, TorusGeometry, Vector3 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { frames, masts, nets, parks, pools } from "./landscape";
+import { levelAt } from "./levels";
+import { frames, masts, nets, parks, pools, seats } from "./landscape";
 
 const solids = new Map(), threads = [], sheets = [];
 const add = (colour, geometry) => {
@@ -12,7 +13,7 @@ const add = (colour, geometry) => {
 };
 const UP = new Vector3(0, 1, 0);
 // `to` turns metres along, across and up of a court or park into a point of the 3D map
-const lift = (at) => (u, v, h) => { const [x, y] = at(u, v); return new Vector3(x, h, -y); };
+const lift = (at) => { const ground = levelAt(at(0, 0)); return (u, v, h) => { const [x, y] = at(u, v); return new Vector3(x, ground + h, -y); }; };
 const turned = ([x, y], degrees) => {
   const c = Math.cos((degrees * Math.PI) / 180), s = Math.sin((degrees * Math.PI) / 180);
   return lift((u, v) => [x + u * c - v * s, y + u * s + v * c]);
@@ -41,7 +42,7 @@ function mesh([a, b, c, d], step = 0.4) {
 
 // Nets across the courts
 for (const { a, b, low, high } of nets) {
-  const p = (q, h) => new Vector3(q[0], h, -q[1]);
+  const p = (q, h) => new Vector3(q[0], levelAt(q) + h, -q[1]);
   mesh([p(a, low), p(b, low), p(b, high), p(a, high)], 0.3);
   bar("trim", p(a, high), p(b, high), 0.07);
   for (const q of [a, b]) bar("frame", p(q, 0.1), p(q, high + 0.08), 0.1);
@@ -77,15 +78,15 @@ if (frames.basketball) {
 
 // Two practice lanes side by side, closed by nets at the sides, the end and the top
 if (frames.cricket) {
-  const to = lift(frames.cricket), [from, end, high] = [-12.5, 12.5, 3.6], sides = [-4, 0, 4], steps = [0, 1, 2, 3, 4, 5].map((i) => from + i * 5);
+  const to = (u, v, h) => { const q = frames.cricket(u, v); return new Vector3(q[0], levelAt(q) + h, -q[1]); }, [from, end, high] = [-12.5, 12.5, 3.6], sides = [-4, 0, 4], steps = [0, 1, 2, 3, 4, 5].map((i) => from + i * 5);
   for (const v of sides) {
     for (const u of steps) bar("frame", to(u, v, 0), to(u, v, high), 0.09);
     bar("frame", to(from, v, high), to(end, v, high), 0.06);
-    mesh([to(from, v, 0.1), to(end, v, 0.1), to(end, v, high), to(from, v, high)], 0.6);
+    mesh([to(from, v, 0.1), to(end, v, 0.1), to(end, v, high), to(from, v, high)], 1.25);
   }
   for (const u of steps) bar("frame", to(u, -4, high), to(u, 4, high), 0.05);
-  mesh([to(end, -4, 0.1), to(end, 4, 0.1), to(end, 4, high), to(end, -4, high)], 0.6);
-  mesh([to(from, -4, high), to(end, -4, high), to(end, 4, high), to(from, 4, high)], 1);
+  mesh([to(end, -4, 0.1), to(end, 4, 0.1), to(end, 4, high), to(end, -4, high)], 1.25);
+  mesh([to(from, -4, high), to(end, -4, high), to(end, 4, high), to(from, 4, high)], 2); // wide, so that the pitches are seen from above
   for (const v of [-2, 2]) {
     for (const k of [-0.2, 0, 0.2]) bar("accent", to(10.2, v + k, 0.1), to(10.2, v + k, 1), 0.06);
     bar("accent", to(10.2, v - 0.25, 1), to(10.2, v + 0.25, 1), 0.05);
@@ -93,18 +94,18 @@ if (frames.cricket) {
 }
 
 // Lights: a pole with lamps that look down at the court, or to all sides
-function lamps(at, turn, high, across, rows) {
+function lamps(at, turn, from, across, rows) {
   const to = turned(at, turn), wide = across * 0.55;
   for (let r = 0; r < rows; r += 1) for (let i = 0; i < across; i += 1) {
-    const v = (i - (across - 1) / 2) * 1.1, h = high + r * 1, face = (u) => [to(u, v - 0.45, h), to(u, v + 0.45, h), to(u - 0.35, v + 0.45, h + 0.8), to(u - 0.35, v - 0.45, h + 0.8)];
+    const v = (i - (across - 1) / 2) * 1.1, h = from + r * 1, face = (u) => [to(u, v - 0.45, h), to(u, v + 0.45, h), to(u - 0.35, v + 0.45, h + 0.8), to(u - 0.35, v - 0.45, h + 0.8)];
     board("frame", face(0.25), 0.3); board("lamp", face(0.48), 0.08);
   }
-  for (let r = 0; r < rows; r += 1) bar("frame", to(0, -wide, high + 0.4 + r), to(0, wide, high + 0.4 + r), 0.1);
+  for (let r = 0; r < rows; r += 1) bar("frame", to(0, -wide, from + 0.4 + r), to(0, wide, from + 0.4 + r), 0.1);
 }
 for (const { at, high, aim } of masts) {
   const to = turned(at, 0), tall = high > 12, thick = tall ? 0.28 : 0.14;
   bar("frame", to(0, 0, 0), to(0, 0, high + (tall ? 1.8 : 0.6)), thick);
-  add("stone", new CylinderGeometry(thick * 2.2, thick * 2.4, 0.5, 8).translate(at[0], 0.25, -at[1]));
+  add("stone", new CylinderGeometry(thick * 2.2, thick * 2.4, 0.5, 8).translate(at[0], levelAt(at) + 0.25, -at[1]));
   if (aim) lamps(at, (Math.atan2(aim[1] - at[1], aim[0] - at[0]) * 180) / Math.PI, high, tall ? 4 : 2, tall ? 2 : 1);
   else for (let i = 0; i < 6; i += 1) { const w = (i * Math.PI) / 3; lamps([at[0] + 0.75 * Math.cos(w), at[1] + 0.75 * Math.sin(w)], i * 60, high, 1, 1); bar("frame", to(0, 0, high + 0.4), to(0.9 * Math.cos(w), 0.9 * Math.sin(w), high + 0.4), 0.07); }
 }
@@ -164,6 +165,7 @@ function bench(at, turn) {
   board("accent", [to(-0.95, 0.3, 0.65), to(0.95, 0.3, 0.65), to(0.95, 0.42, 1.1), to(-0.95, 0.42, 1.1)], 0.08);
   for (const u of [-0.75, 0.75]) bar("frame", to(u, 0, 0), to(u, 0, 0.5), 0.07);
 }
+for (const s of seats) bench(s.at, s.turn);
 function shelter([x, y]) {
   const to = turned([x, y], 0);
   add("stone", new CylinderGeometry(3, 3, 0.3, 6).translate(x, 0.15, -y));

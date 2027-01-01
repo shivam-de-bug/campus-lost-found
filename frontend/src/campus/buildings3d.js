@@ -2,8 +2,11 @@
 // The outlines are the ones in the campus data: a part of a building is a list of corner numbers of its outline.
 // Window sizes, and the heights of parts, are estimates from the photographs. Sides no photograph shows get plain windows.
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { baseOf, levelAt } from "./levels";
 import { heightOf, isIn, places, toEdge } from "./places";
+import { CHILLERS, CHILLER_LONG, airDuct, chillers, generators } from "./machines3d";
 import { along, between, makePieces, parapet, prism } from "./solids";
+import { duct, generatorYard } from "./yards";
 
 const pieces = makePieces();
 
@@ -35,17 +38,38 @@ const openings = (wall, top, floors, { from = 0, side = 0.6, high = 2.1, colour 
 
 const tank = (v) => along(v[6], v[7], 2.5).map((c, n) => c - (n ? 3.5 : 1)); // on the roof of the Library
 
-// The IIITD board on top of a tower, after the project owner's picture: a white box with black letters and a green D.
-// Measured in that picture, where the board is 650 wide; its size in metres is an estimate.
-function signBoard(wall, low, wide = 7.6) {
-  const k = wide / 650, at = ([x, y]) => [wall.long / 2 + (x - 695) * k, low + (553 - y) * k];
+// Big outdoor units of the air conditioning on steel brackets, one on each upper floor in the chosen gaps between its windows
+const round = (x, y, r) => Array.from({ length: 16 }, (_, n) => [x + r * Math.cos((n * Math.PI) / 8), y + r * Math.sin((n * Math.PI) / 8)]);
+function airUnits(wall, { top, floors, wide, gap }, gaps) {
+  const middles = [], floor = top / floors;
+  spread(wall.long, wide, gap, (_, b) => middles.push(b + gap / 2));
+  for (const n of gaps) {
+    for (let f = 1; f < floors; f += 1) {
+      const u = middles[n], low = f * floor + 0.75;
+      wall.block("frame", u - 0.95, u + 0.95, low - 0.14, low, 1.15);
+      wall.block("trim", u - 0.8, u + 0.8, low, low + 2.3, 0.95);
+      for (const y of [0.62, 1.68]) { // its two fans
+        wall.plate("frame", round(wall.left(u), low + y, 0.5), 0.95, 0.99);
+        wall.plate("concrete", round(wall.left(u), low + y, 0.16), 0.99, 1.03);
+      }
+    }
+  }
+}
+
+// The IIITD board on the front of a tower, after the project owner's picture: white, with black letters and a green D.
+// Measured in that picture, where the board is 650 wide and 403 high. It is as wide as the tower, and `high` is its upper edge.
+function signBoard(wall, high) {
+  const k = wall.long / 650, at = ([x, y]) => [(x - 370) * k, high - (y - 150) * k];
   const box = (x0, x1, y0, y1) => [[x0, y1], [x1, y1], [x1, y0], [x0, y0]].map(at);
   const arc = (r, from, to) => Array.from({ length: 19 }, (_, i) => { const w = ((from + ((to - from) * i) / 18) * Math.PI) / 180; return at([816 + r * Math.cos(w), 338 + r * Math.sin(w)]); });
-  for (const [colour, from, to] of [["trim", -1.8, 0.02], ["brand", 0.02, 0.2], ["trim", 0.2, 0.3]]) wall.plate(colour, box(370, 1020, 150, 553), from, to);
+  for (const [colour, from, to] of [["brand", 0, 0.2], ["trim", 0.2, 0.3]]) wall.plate(colour, box(370, 1020, 150, 553), from, to);
   for (const [x0, x1] of [[449, 511], [535, 593], [618, 676]]) wall.plate("ink", box(x0, x1, 212, 463), 0.3, 0.5);
   wall.plate("ink", [[697, 463], [755, 463], [755, 265], [806, 265], [806, 212], [697, 212]].map(at), 0.3, 0.5);
   wall.plate("brand", [...arc(126, 90, -90), ...arc(69, -90, 90)], 0.3, 0.5);
 }
+
+// Metres along the roof of the Service Block from its south end, and across it from its middle
+const onRoof = (v) => (u, w) => { const a = between(v[2], v[3], 0.5), b = between(v[1], v[0], 0.5), t = along([0, 0], [b[0] - a[0], b[1] - a[1]], 1); return [a[0] + t[0] * u + t[1] * w, a[1] + t[1] * u - t[0] * w]; };
 
 // Every building: `things` stand on its roof, `corners` is how many its outline has (if OpenStreetMap changes it, the building is drawn plain),
 // `parts` gives [corners, height], `dress` draws on the walls.
@@ -60,13 +84,12 @@ const LOOKS = {
       [[[45, -179.2], [50.5, -178.6], [51.5, -165], [45.5, -165.8]], top + 1.6],
       [wing, 7.6],
     ],
-    // The planted strip, and the sign on the tower
-    things: ({ wing, v }) => [...[0, 0.25, 0.5, 0.75, 1].map((t) => [between(between(wing[0], wing[3], t), between(wing[1], wing[2], t), 0.18), 1]), [between(v[10], v[11], 0.5), 4]],
+    things: ({ wing }) => [0, 0.25, 0.5, 0.75, 1].map((t) => [between(between(wing[0], wing[3], t), between(wing[1], wing[2], t), 0.18), 1]), // the planted strip
     dress: ({ wall, top, wing }) => {
       for (const i of [7, 20, 13, 14]) windows(wall(i), { top, floors: 6, from: 1, wide: 2.3, gap: 0.5, high: 1.3, shade: true });
       for (const i of [8, 12]) openings(wall(i), top, 6, { from: 2, side: 1.3, high: 1.9 });
       openings(wall(10), top, 6, { from: 2 });
-      signBoard(wall(10), top + 2.8);
+      signBoard(wall(10), top + 3.6); // level with the edge of its roof
       const low = { top: top / 2, floors: 3, wide: 1.1, gap: 2.6 };
       for (const i of [0, 2, 25]) windows(wall(i), low);
       openings(wall(24), top / 2, 3, { side: 2.2 });
@@ -108,6 +131,8 @@ const LOOKS = {
       const end = { top: top + 3.6, floors: 7, wide: 1.2, gap: 1.7 };
       for (const i of [2, 14, 16]) windows(wall(i), end);
       for (const i of [1, 17]) windows(wall(i), { top, floors: 6, wide: 1.2, gap: 2.2 });
+      airUnits(wall(2), end, [1, 3]);
+      airUnits(wall(16), end, [0, 3]);
     },
   },
   "rd-block": {
@@ -169,12 +194,14 @@ const LOOKS = {
   "service-block": {
     corners: 4, colour: "concrete",
     parts: ({ all, top }) => [[all, top]],
-    things: ({ v }) => [[[v[1][0] / 2 + v[2][0] / 2 + 6, v[1][1] / 2 + v[2][1] / 2 - 9], 4], [[68, -197], 1.4]],
+    things: ({ v }) => [[[v[1][0] / 2 + v[2][0] / 2 + 6, v[1][1] / 2 + v[2][1] / 2 - 9], 4], [[68, -197], 1.4], ...CHILLERS.flatMap(([u, w]) => [-0.33, 0, 0.33].map((k) => [onRoof(v)(u + k * CHILLER_LONG, w), 1.9]))],
     dress: ({ v, wall, top }) => {
       for (const i of [0, 1, 2, 3]) { windows(wall(i), { top, floors: 3, wide: 1.3, gap: 1.9, high: 1.9 }); lines(wall(i), top, 3, "line"); }
       const mid = (n) => [(v[1][0] + v[2][0]) / 2 + 5 + n, (v[1][1] + v[2][1]) / 2 - 12 + n * 3];
       for (const n of [0, 1, 2]) pieces.drum("frame", mid(n), 0.45, top, top + 6);
       pieces.drum("trim", [68, -197], 1.4, top, top + 2.2);
+      chillers(pieces, onRoof(v), top);
+      generators(pieces, generatorYard);
     },
   },
   "student-centre": {
@@ -193,6 +220,7 @@ const LOOKS = {
         }, 0.4);
       }
       pieces.dome("trim", [112, 4], 2.5, top); pieces.dome("trim", [118, 2], 2.5, top);
+      if (duct) airDuct(wall(duct.wall), duct.along, { top, floors: 4 });
     },
   },
   "girls-hostel": hostel(22, 16),
@@ -329,13 +357,31 @@ function door(wall, u) {
   wall.block("entry", mid - 2.4, mid + 2.4, 3.1, 3.5, 2.4);
 }
 
+// Steps on a steep bank in front of a door
+function stairs({ at, out }, base) {
+  const point = (s, side) => [at[0] + out[0] * s - out[1] * side, at[1] + out[1] * s + out[0] * side];
+  pieces.standOn(0);
+  for (let s = 0; s < 11; s += 0.5) {
+    const [a, b] = [levelAt(point(s, 0)), levelAt(point(s + 0.5, 0))];
+    if (Math.abs(a - b) > 0.09) pieces.solid("step", [point(s, -1.8), point(s + 0.5, -1.8), point(s + 0.5, 1.8), point(s, 1.8)], Math.min(a, b) - 0.4, Math.max(a, b) + 0.1);
+  }
+  pieces.standOn(base);
+}
+// How far the ground around a building goes down below its floor
+const dropAt = (ring, base) => base - Math.min(...ring.flatMap((a, i) => { const b = ring[(i + 1) % ring.length]; return [0, 0.25, 0.5, 0.75].map((t) => levelAt(between(a, b, t))); }));
+
 export const masses = places.filter((p) => p.kind === "building").map((place) => {
-  const v = place.ring.slice(0, -1), top = heightOf(place), look = LOOKS[place.id];
+  const v = place.ring.slice(0, -1), top = heightOf(place), look = LOOKS[place.id], base = baseOf(place), drop = dropAt(v, base) + 0.4;
+  pieces.standOn(base);
+  // The walls go down to the lowest ground beside them, with a stone base
+  const stand = (list) => mergeGeometries([...list, prism(v, -drop, 0)]).translate(0, base, 0);
+  if (drop > 0.8) v.forEach((_, i) => { const w = pieces.wall(v, i); w.block("stone", 0, w.long, -drop, 0.15, 0.2); });
+  for (const e of place.entrances) stairs(e, base);
   for (const e of place.entrances) door(pieces.wall(e.ring.slice(0, -1), e.wall), e.along);
-  if (!look || look.corners !== v.length) return { place, geometry: prism(v, 0, top) };
+  if (!look || look.corners !== v.length) return { place, geometry: stand([prism(v, 0, top)]) };
   const kit = { v, all: v, top, floors: place.levels, entrances: place.entrances, wing: place.wing?.slice(0, -1), wall: (i) => pieces.wall(v, i), pick: (from, to) => v.slice(from, to + 1) };
   const parts = look.parts(kit);
-  const geometry = mergeGeometries(parts.flatMap(([ring, high, low = 0]) => (low ? [prism(ring, low, high)] : [prism(ring, 0, high), parapet(ring, high)])));
+  const geometry = stand(parts.flatMap(([ring, high, low = 0]) => (low ? [prism(ring, low, high)] : [prism(ring, 0, high), parapet(ring, high)])));
   look.dress(kit);
   // A roof that lies inside another one of the same height is that roof
   const roofs = look.ownPanels ? [] : parts.filter(([ring, high, low], i) => !low && !parts.some(([r, h], n) => n !== i && h >= high && (h > high || n < i) && ring.every((p) => isIn(p, [...r, r[0]]) || toEdge(p, [...r, r[0]]) < 0.1)));

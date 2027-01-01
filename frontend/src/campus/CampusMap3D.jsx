@@ -1,29 +1,43 @@
 import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { MapControls } from "@react-three/drei";
-import { AdditiveBlending, Color, DoubleSide, LessDepth, MOUSE, TOUCH, Vector3 } from "three";
+import { AdditiveBlending, Color, DoubleSide, FrontSide, LessDepth, MOUSE, TOUCH, Vector3 } from "three";
 import { details } from "./buildings3d";
 import { amphitheatre, nameSpot } from "./amphitheatre3d";
 import { equipment, litGround, netLines, netSheets } from "./equipment3d";
 import { landmark, signSpot } from "./landmark3d";
-import { PinMark } from "./Icon";
+import { PinMark, Tag } from "./Icon";
+import { baseOf, levelAt } from "./levels";
 import MapTools from "./MapTools";
-import { LOWEST, MAX_ZOOM, STEADY, TILT, placeView, shiftOf, standAt, wholeView } from "./camera";
-import { LAND_DEPTH, buildings, footpaths, ribbon, grounds, isBehind, land, ringAround, roadEdges, roads } from "./geometry3d";
+import { LOWEST, MAX_ZOOM, STEADY, TILT, followView, placeView, shiftOf, standAt, wholeView } from "./camera";
+import { LAND_DEPTH, apronShapes, buildings, footpaths, ribbon, grounds, isBehind, land, ringAround, roadEdges, roads } from "./geometry3d";
 import { COUNT_WIDE, inOrder, isClear, labels } from "./labels";
 import { greenery, groundDetails, paintGround, paintUnder, standing, top3d, under } from "./landscape3d";
-import { heightOf, placeById, wall } from "./places";
+import Animals from "./Animals";
+import { TILT as GAME_TILT } from "./explore";
+import Explorer from "./Explorer";
+import Movers from "./Movers";
+import { cutHole } from "./seeThrough";
+import { parkedVehicles } from "./vehicles3d";
+import { heightOf, isIn, placeById, places, wall } from "./places";
 
-const COLOURS = ["land", "road", "road-edge", "foot", "garden", "pitch", "court", "sand", "paved", "stone", "sandstone", "brown", "blush", "coral", "cream", "concrete", "glass", "window", "opening", "frame", "trim", "step", "line", "accent", "sail", "solar", "cell", "entry", "lit", "glow", "lawn", "shade", "side", "mown", "mark", "joint", "redstone", "sign", "ink", "brand", "fence", "tree", "trunk", "shrub", "sun", "sky", "bounce", "teaching", "life", "living", "sports", "services", "pick", "name", "roof", "ring", "route", "bloom", "lamp"];
+const COLOURS = ["land", "road", "road-edge", "foot", "garden", "pitch", "court", "apron", "strip", "parking", "rock", "boulder", "tuft", "sand", "paved", "stone", "sandstone", "brown", "blush", "coral", "cream", "concrete", "glass", "window", "opening", "frame", "trim", "step", "line", "accent", "sail", "solar", "cell", "entry", "lit", "glow", "lawn", "shade", "side", "mown", "mark", "joint", "redstone", "sign", "ink", "brand", "fence", "tree", "trunk", "shrub", "sun", "sky", "bounce", "teaching", "life", "living", "sports", "services", "pick", "name", "roof", "ring", "route", "bloom", "flower", "lamp", "heat-low", "heat-high", "cold"];
 const GROUP_COLOUR = { "student-life": "life" };
 const readColours = (el) => {
   const css = getComputedStyle(el);
   return Object.fromEntries(COLOURS.map((c) => [c, css.getPropertyValue(`--map-${c}`).trim()]));
 };
+const heatColour = (colours, k) => `#${new Color(colours["heat-low"]).lerp(new Color(colours["heat-high"]), k).getHexString()}`;
 const weak = navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4;
-const height3d = (place) => (place.levels ? heightOf(place) : 0);
+const height3d = (place) => baseOf(place) + (place.levels ? heightOf(place) : 0);
 // Where a name is written: on top of the place, but in the amphitheatre on the open floor
-const nameOf = (place) => ({ amphitheatre: nameSpot, "iiitd-sign": signSpot }[place.id] || { at: place.at, high: height3d(place) });
+const nameOf = (place) => {
+  const own = { amphitheatre: nameSpot, "iiitd-sign": signSpot }[place.id];
+  return own ? { ...own, high: own.high + baseOf(place) } : { at: place.at, high: height3d(place) };
+};
+// A marked spot in a building is shown on its roof
+const heightAt = (at) => { const place = places.find((p) => p.kind === "building" && (isIn(at, p.ring) || (p.wing && isIn(at, p.wing)))); return place ? height3d(place) : levelAt(at) + 0.5; };
+const SHAKEN = new Set(["trunk", "tree", "bloom"]); // what moves when a monkey shakes a tree
 const TAP = 8; // px; a press that moves further is a drag
 
 // How far something has come between off (0) and on (1). `draw` is called while it changes, and the map keeps drawing.
@@ -45,7 +59,7 @@ function useFade(on, draw) {
 function Surface({ colour, pick, on, part = 0.85, ...more }) {
   const material = useRef(null);
   useFade(on, (k) => material.current.color.set(colour).lerp(new Color(pick), k * part));
-  return <meshLambertMaterial ref={material} {...more} />;
+  return <meshLambertMaterial ref={material} onBeforeCompile={cutHole} {...more} />;
 }
 
 // A golden band on the ground around the selected place
@@ -65,7 +79,7 @@ function Rings({ colour, selectedId }) {
   return recent.map((id) => <Ring key={id} id={id} colour={colour} on={id === selectedId} />);
 }
 
-const Ground = memo(function Ground({ colours, selectedId, onPick }) {
+const Ground = memo(function Ground({ colours, heat, selectedId, onPick }) {
   const flat = (geometry, name, y) => (
     <mesh geometry={geometry} position-y={y} receiveShadow><meshLambertMaterial color={colours[name]} /></mesh>
   );
@@ -84,42 +98,46 @@ const Ground = memo(function Ground({ colours, selectedId, onPick }) {
       {standing.map(({ colour, geometry }) => (
         <mesh key={colour} geometry={geometry} castShadow receiveShadow raycast={() => null}><meshLambertMaterial color={colours[colour]} /></mesh>
       ))}
+      {apronShapes.map(({ colour, geometry }) => (
+        <mesh key={geometry.uuid} geometry={geometry} receiveShadow raycast={() => null}><meshLambertMaterial color={colours[colour]} /></mesh>
+      ))}
       {grounds.map(({ place, geometry }) => (
         <mesh key={place.id} geometry={geometry} receiveShadow onClick={(e) => onPick(e, place.id)}>
-          <Surface colour={colours[place.kind]} pick={colours.pick} on={place.id === selectedId} part={0.55} />
+          <Surface colour={heat?.has(place.id) ? heatColour(colours, heat.get(place.id)) : colours[place.kind]} pick={colours.pick} on={place.id === selectedId} part={0.55} />
         </mesh>
       ))}
       {flat(roadEdges, "road-edge", 0.3)}
-      {flat(roads, "road", 0.4)}
-      {flat(footpaths, "foot", 0.5)}
+      {flat(roads, "road", 0.5)}
+      {flat(footpaths, "foot", 0.4)}
     </>
   );
 });
 
 // Many copies of one plant, drawn in one go
-const Plants = memo(function Plants({ geometry, at, tints, colour, glow }) {
+const Plants = memo(function Plants({ name, geometry, at, tints, colour, glow, meshes, small, painted }) {
   const mesh = useRef(null);
+  useEffect(() => { const all = meshes?.current; all?.set(name, mesh.current); return () => { all?.delete(name); }; }, [meshes, name]);
   useLayoutEffect(() => {
     at.forEach((m, i) => { mesh.current.setMatrixAt(i, m); if (tints) mesh.current.setColorAt(i, tints[i]); });
     mesh.current.instanceMatrix.needsUpdate = true;
   }, [at, tints]);
   return (
-    <instancedMesh ref={mesh} args={[geometry, undefined, at.length]} castShadow receiveShadow frustumCulled={false} raycast={() => null}>
-      <meshLambertMaterial color={colour} emissive={glow} />
+    <instancedMesh ref={mesh} args={[geometry, undefined, at.length]} castShadow={!small} receiveShadow frustumCulled={false} raycast={() => null}>
+      <meshLambertMaterial color={colour} emissive={glow} vertexColors={Boolean(painted)} side={small ? DoubleSide : FrontSide} />
     </instancedMesh>
   );
 });
 
-const Buildings = memo(function Buildings({ colours, selectedId, onPick }) {
+const Buildings = memo(function Buildings({ colours, heat, selectedId, onPick }) {
   const canvas = useThree((s) => s.gl.domElement);
   return buildings.map(({ place, walls, roofs, edges, colour }) => {
-    const own = colours[colour || GROUP_COLOUR[place.group] || place.group], look = { pick: colours.pick, on: place.id === selectedId, vertexColors: true, part: 1 };
+    const own = !heat ? colours[colour || GROUP_COLOUR[place.group] || place.group] : heat.has(place.id) ? heatColour(colours, heat.get(place.id)) : colours.cold, look = { pick: colours.pick, on: place.id === selectedId, vertexColors: true, part: 1 };
     return (
       <group key={place.id} onClick={(e) => onPick(e, place.id)}
         onPointerOver={() => canvas.classList.add("is-over")} onPointerOut={() => canvas.classList.remove("is-over")}>
         <mesh geometry={walls} castShadow receiveShadow><Surface colour={own} {...look} /></mesh>
         <mesh geometry={roofs} castShadow receiveShadow><Surface colour={`#${new Color(own).lerp(new Color(colours.roof), 0.5).getHexString()}`} {...look} part={0.82} /></mesh>
-        <lineSegments geometry={edges} raycast={() => null}><lineBasicMaterial color={colours.name} transparent opacity={0.28} /></lineSegments>
+        <lineSegments geometry={edges} raycast={() => null}><lineBasicMaterial onBeforeCompile={cutHole} color={colours.name} transparent opacity={0.28} /></lineSegments>
       </group>
     );
   });
@@ -127,7 +145,7 @@ const Buildings = memo(function Buildings({ colours, selectedId, onPick }) {
 
 // Not clickable themselves: a click goes through to the building behind
 const Details = memo(({ colours }) => details.map(({ colour, geometry }) => (
-  <mesh key={colour} geometry={geometry} castShadow={colour === "entry"} receiveShadow raycast={() => null}><meshLambertMaterial color={colours[colour]} emissive={colour === "lit" ? colours.glow : "#000000"} /></mesh>
+  <mesh key={colour} geometry={geometry} castShadow={colour === "entry"} receiveShadow raycast={() => null}><meshLambertMaterial onBeforeCompile={cutHole} color={colours[colour]} emissive={colour === "lit" ? colours.glow : "#000000"} /></mesh>
 )));
 
 // The walking route: seen through buildings too, but faintly
@@ -146,7 +164,7 @@ function Route({ line, colours }) {
 const Equipment = memo(({ colours }) => (
   <>
     {equipment.map(({ colour, geometry }) => (
-      <mesh key={colour} geometry={geometry} castShadow receiveShadow raycast={() => null}><meshLambertMaterial color={colours[colour]} emissive={colour === "lamp" ? colours.glow : "#000000"} /></mesh>
+      <mesh key={colour} geometry={geometry} castShadow receiveShadow raycast={() => null}><meshLambertMaterial onBeforeCompile={cutHole} color={colours[colour]} emissive={colour === "lamp" ? colours.glow : "#000000"} /></mesh>
     ))}
     {/* `glow` is black in the light theme, so this shows only in the dark one */}
     <mesh geometry={litGround} raycast={() => null}><meshBasicMaterial color={colours.glow} vertexColors transparent opacity={0.45} blending={AdditiveBlending} depthWrite={false} /></mesh>
@@ -158,7 +176,7 @@ const Equipment = memo(({ colours }) => (
 // The amphitheatre and the IIITD sign. `turns` is the colour that shows that it is selected.
 function Model({ id, parts, turns, colours, selected, onPick }) {
   return parts.map(({ colour, geometry, edges }) => (
-    <group key={colour}>
+    <group key={colour} position-y={baseOf(placeById.get(id))}>
       <mesh geometry={geometry} castShadow receiveShadow onClick={(e) => onPick(e, id)}>
         <Surface colour={colours[colour]} pick={colours.pick} on={selected && colour === turns} part={0.7} vertexColors={Boolean(geometry.attributes.color)} />
       </mesh>
@@ -188,11 +206,12 @@ function clearestTurn(line, { turn, tilt }) {
 }
 
 // Moves the camera, and after each drawn picture puts the names where their places are
-function Director({ control, room, homeTurn, selectedId, counts, here, names, onView, onMoved, onReady, onShown }) {
+function Director({ control, game, room, homeTurn, selectedId, counts, here, spot, names, onView, onMoved, onReady, onShown }) {
   const get = useThree((s) => s.get);
   const width = useThree((s) => s.size.width), height = useThree((s) => s.size.height);
   const ready = useThree((s) => Boolean(s.controls));
   const glide = useRef(null);
+  const follows = useRef(null); // the game, and the view that it began from
   const moved = useRef(false);
   const entered = useRef(false); // the camera stands where it should
   const seen = useRef(false);
@@ -201,6 +220,8 @@ function Director({ control, room, homeTurn, selectedId, counts, here, names, on
   const behindNow = useRef(new Set());
   const fresh = useRef(false); // once the map has come to rest, every name may take its best spot again
   const covers = useRef({ time: -1, boxes: [] });
+  const settled = useRef({ key: "", time: 0 }); // nothing to do for the names while only animals move
+  useLayoutEffect(() => { settled.current.key = ""; });
 
   const home = useCallback(() => wholeView(homeTurn, { width, height }, room), [homeTurn, width, height, room]);
   const now = () => {
@@ -233,7 +254,7 @@ function Director({ control, room, homeTurn, selectedId, counts, here, names, on
     if (!ready) return;
     const view = home(), [right, down] = shiftOf(room);
     get().controls.object.setViewOffset(width, height, -right, -down, width, height);
-    get().controls.minZoom = view.zoom * 0.7;
+    get().controls.minZoom = view.zoom * 0.45;
     get().invalidate();
     if (moved.current) return;
     glide.current = null;
@@ -249,7 +270,7 @@ function Director({ control, room, homeTurn, selectedId, counts, here, names, on
     const inside = () => { // the campus cannot be dragged away
       const { target, object } = controls, { left, right, bottom, top } = wall.box;
       const x = Math.min(right, Math.max(left, target.x)) - target.x, z = Math.min(-bottom, Math.max(-top, target.z)) - target.z;
-      if (glide.current || !moved.current || (!x && !z)) return;
+      if (follows.current || glide.current || !moved.current || (!x && !z)) return;
       target.x += x; target.z += z; object.position.x += x; object.position.z += z;
     };
     const rest = () => { fresh.current = true; get().invalidate(); };
@@ -259,7 +280,14 @@ function Director({ control, room, homeTurn, selectedId, counts, here, names, on
     return () => { controls.removeEventListener("start", start); controls.removeEventListener("end", rest); controls.removeEventListener("change", inside); };
   }, [ready, get, onMoved]);
 
-  useEffect(() => { fresh.current = true; get().invalidate(); }, [counts, here, get]);
+  useEffect(() => {
+    if (!game || !ready) return undefined;
+    glide.current = null; moved.current = true;
+    follows.current = { game, t: 0 };
+    return () => { follows.current = null; };
+  }, [game, ready]);
+
+  useEffect(() => { fresh.current = true; get().invalidate(); }, [counts, here, spot, get]);
 
   useImperativeHandle(control, () => ({
     goTo: (place, cover = {}, atOnce) => { moved.current = true; onMoved(true); (atOnce ? put : go)(placeView(place, { ...goTarget(), turn: place.whole ? clearestTurn(place.ring, goTarget()) : openTurn(place, goTarget()) }, { width, height }, room, cover, home().zoom)); },
@@ -274,8 +302,14 @@ function Director({ control, room, homeTurn, selectedId, counts, here, names, on
   }));
 
   useFrame((state, delta) => {
-    const g = glide.current;
-    if (g && ready) {
+    const g = glide.current, f = follows.current;
+    if (f && ready && entered.current) { // from where the map was down to the player, and then with them
+      f.from ??= now();
+      f.t = Math.min(1, f.t + Math.min(delta, 0.05) / 1.5);
+      const to = followView(f.game.cam, GAME_TILT), e = f.t * f.t * (3 - 2 * f.t), mix = (a, b) => a + (b - a) * e;
+      if (f.t < 1) to.turn = f.from.turn + Math.atan2(Math.sin(to.turn - f.from.turn), Math.cos(to.turn - f.from.turn));
+      put(f.t === 1 ? to : { x: mix(f.from.x, to.x), z: mix(f.from.z, to.z), turn: mix(f.from.turn, to.turn), tilt: mix(f.from.tilt, to.tilt), zoom: f.from.zoom * (to.zoom / f.from.zoom) ** e });
+    } else if (g && ready) {
       g.t = Math.min(1, g.t + Math.min(delta, 0.05) / g.time);
       const e = g.t ** 3 * (g.t * (6 * g.t - 15) + 10), mix = (k) => g.from[k] + (g.to[k] - g.from[k]) * e;
       const view = { x: mix("x"), z: mix("z"), turn: mix("turn"), tilt: mix("tilt"), zoom: g.from.zoom * (g.to.zoom / g.from.zoom) ** e };
@@ -285,12 +319,14 @@ function Director({ control, room, homeTurn, selectedId, counts, here, names, on
     if (!ready) return;
     const { camera, size } = state, point = new Vector3();
     camera.updateMatrixWorld();
+    const stands = `${camera.matrixWorld.elements.map((n) => n.toFixed(4))} ${camera.zoom} ${size.width} ${size.height}`, time = state.clock.elapsedTime;
+    if (!g && !fresh.current && seen.current && stands === settled.current.key && time - settled.current.time < 1) return;
     const looking = camera.getWorldDirection(new Vector3());
     const onScreen = (x, h, y) => { point.set(x, h, -y).project(camera); return [((point.x + 1) / 2) * size.width, ((1 - point.y) / 2) * size.height]; };
     // Names keep clear of the panel and buttons that lie on the map; where those are is looked up now and then
     if (state.clock.elapsedTime - covers.current.time > 0.25) {
       const own = state.gl.domElement.getBoundingClientRect();
-      covers.current = { time: state.clock.elapsedTime, boxes: [...state.gl.domElement.closest(".cm").querySelectorAll(".cm-panel, .cm-controls, .cm-sheet, .cm-credit, .cm-scale")].map((el) => {
+      covers.current = { time: state.clock.elapsedTime, boxes: [...state.gl.domElement.closest(".cm").querySelectorAll(".cm-panel, .cm-controls, .cm-sheet, .cm-credit, .cm-scale, .cm-game-card, .cm-game-tools")].map((el) => {
         const b = el.getBoundingClientRect();
         return [b.left - own.left - 3, b.top - own.top - 3, b.right - own.left + 3, b.bottom - own.top + 3];
       }) };
@@ -314,7 +350,7 @@ function Director({ control, room, homeTurn, selectedId, counts, here, names, on
       const boxes = l.pin
         ? [[x, y + 12 + tall / 2], [x + 12 + wide / 2, y], [x - 12 - wide / 2, y], [x, y - 12 - tall / 2]]
         : [...(tag ? [-22, -34, -46] : []).map((d) => [x, y + d - tall / 2]), ...(nameOf(l.place).turn ? [-12, -20] : [0, 12, -12]).map((d) => [x, y + d]), ...[0.5, 0].flatMap((part) => {
-            const { at: [east, north], high } = nameOf(l.place), [lx, ly] = onScreen(east, part * high, north); // lower on the same building
+            const { at: [east, north], high } = nameOf(l.place), [lx, ly] = onScreen(east, high - (1 - part) * (high - baseOf(l.place)), north); // lower on the same building
             return [[lx, ly], [lx - 16, ly], [lx + 16, ly]];
           })];
       const behind = l.place.id !== selectedId && hidden.has(l.place.id), last = spotsNow.current.get(l.place.id);
@@ -341,11 +377,14 @@ function Director({ control, room, homeTurn, selectedId, counts, here, names, on
         el.pin.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
       }
     }
-    const dot = state.gl.domElement.closest(".cm").querySelector(".cm-here3d");
-    if (here && dot) { const [x, y] = onScreen(here[0], 1, here[1]); dot.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`; }
+    for (const [name, at, high, part] of [["here", here, here && levelAt(here) + 1, 50], ["spot", spot, spot && heightAt(spot), 94]]) {
+      const mark = at && state.gl.domElement.closest(".cm").querySelector(`.cm-${name}3d`);
+      if (mark) { const [x, y] = onScreen(at[0], high, at[1]); mark.style.transform = `translate(${x}px, ${y}px) translate(-50%, -${part}%)`; }
+    }
     // A line that would cross another name is left out
     for (const { el, own, line } of stems) el.style.setProperty("--held", line && isClear(line, taken.filter((t) => t !== own)) ? 1 : 0);
     fresh.current = false;
+    settled.current = { key: settling ? "" : stands, time };
     if (settling) state.invalidate();
     const turn = state.controls.getAzimuthalAngle(), key = `${camera.zoom.toFixed(3)} ${turn.toFixed(3)}`;
     if (key !== shown.current) { shown.current = key; onView({ k: camera.zoom, turn }); }
@@ -362,10 +401,11 @@ function LiveTools({ ref, homeTurn, ...more }) {
 }
 
 // The campus in 3D. It is only drawn again when something moves or changes.
-export default function CampusMap3D({ ref: control, room, homeTurn, selectedId, counts, route, here, onSelect, onReset, onReady, onNear, onFail }) {
+export default function CampusMap3D({ ref: control, room, homeTurn, selectedId, counts, heat, route, here, spot, calm, game, onSelect, onReset, onReady, onNear, onFail }) {
   const box = useRef(null);
   const names = useRef(new Map());
   const stage = useRef(null);
+  const treeMeshes = useRef(new Map());
   const open = useRef(true);
   const [colours, setColours] = useState(null);
   const tools = useRef(null);
@@ -378,10 +418,11 @@ export default function CampusMap3D({ ref: control, room, homeTurn, selectedId, 
   }, []);
 
   useEffect(() => {
-    const read = () => setColours(readColours(box.current));
+    const read = () => setColours((last) => { const now = readColours(box.current); return last && COLOURS.every((c) => last[c] === now[c]) ? last : now; });
     read();
     const watch = new MutationObserver(read);
     watch.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    watch.observe(box.current.closest(".cm"), { attributes: true, attributeFilter: ["class"] }); // the evening look
     return () => watch.disconnect();
   }, []);
 
@@ -391,7 +432,7 @@ export default function CampusMap3D({ ref: control, room, homeTurn, selectedId, 
   const pick = useCallback((e, id) => {
     if (e.delta > TAP) return;
     e.stopPropagation();
-    choose.current(id);
+    choose.current(id, [e.point.x, -e.point.z]);
   }, []);
   const show = useCallback(() => setShown(true), []);
   const showView = useCallback((v) => tools.current?.show(v), []);
@@ -418,22 +459,27 @@ export default function CampusMap3D({ ref: control, room, homeTurn, selectedId, 
             <orthographicCamera attach="shadow-camera" args={[-380, 380, 380, -380, 1, 1200]} />
           </directionalLight>
           <directionalLight position={[260, 120, -250]} color={colours.sky} intensity={0.8} /> {/* keeps the shaded walls readable */}
-          <Ground colours={colours} selectedId={selectedId} onPick={pick} />
+          <Ground colours={colours} heat={heat} selectedId={selectedId} onPick={pick} />
           <Rings colour={colours.ring} selectedId={selectedId} />
-          {greenery.map((g) => <Plants key={g.colour} {...g} colour={colours[g.colour]} glow={g.colour === "lamp" ? colours.glow : undefined} />)}
+          {greenery.filter((g) => !weak || !g.small).map((g) => <Plants key={g.geometry.uuid} {...g} name={g.colour} meshes={SHAKEN.has(g.colour) ? treeMeshes : undefined} colour={colours[g.colour]} glow={g.colour === "lamp" ? colours.glow : undefined} />)}
           <Model id="amphitheatre" parts={amphitheatre} turns="step" colours={colours} selected={selectedId === "amphitheatre"} onPick={pick} />
           <Model id="iiitd-sign" parts={landmark} turns="redstone" colours={colours} selected={selectedId === "iiitd-sign"} onPick={pick} />
           <Equipment colours={colours} />
+          {parkedVehicles.map((g) => <Plants key={g.geometry.uuid} {...g} colour={colours.flower} />)}
+          {!calm && <Movers colours={colours} />}
+          {!calm && <Animals colours={colours} treeMeshes={treeMeshes} />}
+          {game && <Explorer game={game} colours={colours} />}
           {route && <Route line={route.line} colours={colours} />}
           <Details colours={colours} />
-          <Buildings colours={colours} selectedId={selectedId} onPick={pick} />
-          <MapControls makeDefault rotateSpeed={0.7} enableDamping dampingFactor={0.12} zoomToCursor maxZoom={MAX_ZOOM} minPolarAngle={0.02} maxPolarAngle={LOWEST}
+          <Buildings colours={colours} heat={heat} selectedId={selectedId} onPick={pick} />
+          <MapControls makeDefault enabled={!game} rotateSpeed={0.7} enableDamping dampingFactor={0.12} zoomToCursor maxZoom={game ? 40 : MAX_ZOOM} minPolarAngle={0.02} maxPolarAngle={LOWEST}
             mouseButtons={{ LEFT: MOUSE.ROTATE, MIDDLE: MOUSE.PAN, RIGHT: MOUSE.PAN }} touches={{ ONE: TOUCH.ROTATE, TWO: TOUCH.DOLLY_PAN }} />
-          <Director control={stage} room={room} homeTurn={homeTurn} selectedId={selectedId} counts={counts} here={here} names={names} onView={showView} onMoved={setMoved} onReady={onReady} onShown={show} />
+          <Director control={stage} game={game} room={room} homeTurn={homeTurn} selectedId={selectedId} counts={counts} here={here} spot={spot} names={names} onView={showView} onMoved={setMoved} onReady={onReady} onShown={show} />
         </Canvas>
       )}
       <div className="cm-names" aria-hidden="true">
         {here && <i className="cm-here3d" />}
+        {spot && <svg className="cm-mini-pin cm-spot3d" viewBox="0 0 24 24"><path d="M12 1.5A7.5 7.5 0 0 0 4.5 9c0 5.5 7.5 13.5 7.5 13.5S19.5 14.5 19.5 9A7.5 7.5 0 0 0 12 1.5Z" /><circle cx="12" cy="9" r="2.8" /></svg>}
         {labels.map(({ place, lines, pin }) => (
           <div key={place.id}>
             {pin && (
@@ -441,11 +487,11 @@ export default function CampusMap3D({ ref: control, room, homeTurn, selectedId, 
                 <svg viewBox="-11 -11 22 22" width="22" height="22" className={`cm-pin cm-pin-${place.kind}`}><circle r="9" /><PinMark kind={place.kind} /></svg>
               </span>
             )}
-            <span ref={keep(place.id, "name")} className={`cm-name3d is-${place.kind}${place.id === selectedId ? " is-selected" : ""}`}><span>{lines.map((t) => <span key={t}>{t}</span>)}</span>{counts?.get(place.id) > 0 && <b>{counts.get(place.id)}</b>}</span>
+            <span ref={keep(place.id, "name")} className={`cm-name3d is-${place.kind}${place.id === selectedId ? " is-selected" : ""}`}><span>{lines.map((t) => <span key={t}>{t}</span>)}</span>{counts?.get(place.id) ? <Tag value={counts.get(place.id)} /> : null}</span>
           </div>
         ))}
       </div>
-      <LiveTools ref={tools} homeTurn={homeTurn} onNear={onNear} onZoom={(by) => stage.current?.zoomBy(by)} onTurn={(by) => stage.current?.turnBy(by)} onReset={onReset} resetOff={!moved && !selectedId} />
+      {!game && <LiveTools ref={tools} homeTurn={homeTurn} onNear={onNear} onZoom={(by) => stage.current?.zoomBy(by)} onTurn={(by) => stage.current?.turnBy(by)} onReset={onReset} resetOff={!moved && !selectedId} />}
     </div>
   );
 }

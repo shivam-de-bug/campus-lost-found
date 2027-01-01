@@ -14,9 +14,9 @@ function Poster({ place }) {
   return (
     <svg className="poster" viewBox="0 0 210 297" role="img" aria-label={`Poster for ${place.name}`} fontFamily={FONT} textAnchor="middle">
       <rect width="210" height="297" fill="#ffffff" />
-      <image href={`${site}/logo.png`} x="55" y="14" width="18" height="18" />
-      <text x="78" y="22.5" textAnchor="start" fontSize="9" fontWeight="800" fill="#0f172a">404 Found</text>
-      <text x="78" y="29.5" textAnchor="start" fontSize="5" fill="#475569">IIITD Lost &amp; Found</text>
+      <image href={`${site}/logo.png`} x="69" y="14" width="18" height="18" />
+      <text x="92" y="22.5" textAnchor="start" fontSize="9" fontWeight="800" fill="#0f172a">404 Found</text>
+      <text x="92" y="29.5" textAnchor="start" fontSize="5" fill="#475569">IIITD Lost &amp; Found</text>
       <text x="105" y="52" fontSize="11" fontWeight="600" fill="#334155">Lost or found something here?</text>
       <text x="105" y="68" fontSize={place.name.length > 16 ? 14 : 17} fontWeight="800" fill="#047857">{place.name}</text>
       <rect x="54" y="77" width="102" height="102" rx="6" fill="#ffffff" stroke="#047857" strokeWidth="1.4" />
@@ -24,7 +24,7 @@ function Poster({ place }) {
       <text x="105" y="191" fontSize="7" fontWeight="700" fill="#0f172a">Scan to open the campus map</text>
       <text x="105" y="200" fontSize="5.2" fill="#334155">See what was lost and found here, and find your way.</text>
       <text x="105" y="208" fontSize="5.2" fill="#334155">Found something? Take it to the {MAIN_DESK}.</text>
-      <image href={`${site}/banners/campus-iiitd.webp`} x="16" y="213" width="194" height="82.6" />
+      <image href={`${site}/banners/poster-campus.webp`} x="21" y="212" width="168" height="84" />
     </svg>
   );
 }

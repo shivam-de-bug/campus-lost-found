@@ -12,8 +12,8 @@ export default function OnMap({ item }) {
   const id = placeIdOf(item);
   if (!id) return null;
   return (
-    <button type="button" className="on-map" aria-label={`Show ${placeName(id)} on the campus map`} onClick={() => navigate(`/campus-map?place=${id}`)}>
-      <Optional instead="Show on map"><Suspense fallback={<span className="on-map-wait" />}><MiniMap id={id} /></Suspense></Optional>
+    <button type="button" className="on-map" aria-label={`Show ${placeName(id)} on the campus map`} onClick={() => navigate(`/campus-map?place=${id}${item.spot ? `&spot=${item.spot}` : ""}`)}>
+      <Optional instead="Show on map"><Suspense fallback={<span className="on-map-wait" />}><MiniMap id={id} spot={item.spot} /></Suspense></Optional>
     </button>
   );
 }

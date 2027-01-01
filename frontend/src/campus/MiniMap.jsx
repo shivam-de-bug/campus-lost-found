@@ -1,10 +1,10 @@
 import { Land } from "./CampusMap2D";
-import { placeById } from "./places";
+import { placeById, spotToMetres } from "./places";
 import "./campus-map.css";
 
-// A still picture of the campus around one place, in the middle of whatever space it gets
-export default function MiniMap({ id }) {
-  const { at: [x, y], box, name } = placeById.get(id);
+// A still picture of the campus around one place, or the exact spot if it is known, in the middle of whatever space it gets
+export default function MiniMap({ id, spot }) {
+  const { at, box, name } = placeById.get(id), [x, y] = spotToMetres(spot) || at;
   const wide = Math.max(210, (box.right - box.left) * 1.7), high = Math.max(80, (box.top - box.bottom) * 1.25);
   return (
     <span className="cm cm-mini">

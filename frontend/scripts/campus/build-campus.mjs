@@ -135,10 +135,10 @@ for (const e of copy.elements.filter((w) => w.type === "way" && w.tags.highway))
   m.forEach((p, i) => { if (nearCampus(p)) run.push(i); else flush(); });
   flush();
 }
-// Short links that OpenStreetMap does not have: each point is a node of a road ("way/…", its number) or a place
+// Roads and paths that OpenStreetMap does not have: each point is a node of a road ("way/…", its number), a place, or [longitude, latitude]
 for (const { id, kind, from, at } of paths) {
-  const line = at.map(([ref, i]) => (i === undefined ? places.find((p) => p.id === ref).shape.at : need(ref).line[i]));
-  features.push(feature({ type: "LineString", coordinates: line }, { id, kind, from, nodes: at.map(([ref, i]) => (i === undefined ? ref : need(ref).nodes[i])) }));
+  const line = at.map(([ref, i]) => (typeof ref === "number" ? [ref, i] : i === undefined ? places.find((p) => p.id === ref).shape.at : need(ref).line[i]));
+  features.push(feature({ type: "LineString", coordinates: line }, { id, kind, from, nodes: at.map(([ref, i]) => (typeof ref === "number" ? `${ref} ${i}` : i === undefined ? ref : need(ref).nodes[i])) }));
 }
 features.push(feature({ type: "Polygon", coordinates: [need(NEIGHBOUR).line] }, { id: "gb-pant-polytechnic", name: "G. B. Pant Polytechnic", kind: "neighbour", osm: [NEIGHBOUR] }));
 

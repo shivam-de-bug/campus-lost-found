@@ -1,6 +1,7 @@
 // Where the camera of the 3D map stands. `turn` is the way round the campus (0: seen from the south),
 // `tilt` the angle from straight above, `zoom` the pixels per metre. There is no perspective.
 import { Vector3 } from "three";
+import { baseOf } from "./levels";
 import { heightOf, places, wall } from "./places";
 
 export const TILT = Math.acos(1 / Math.sqrt(3)); // isometric
@@ -11,7 +12,7 @@ const AWAY = 900;
 
 const corners = [
   ...wall.ring.map(([x, y]) => [x, 0, -y]),
-  ...places.filter((p) => p.kind === "building").flatMap((p) => p.ring.map(([x, y]) => [x, heightOf(p), -y])),
+  ...places.filter((p) => p.kind === "building").flatMap((p) => p.ring.map(([x, y]) => [x, baseOf(p) + heightOf(p), -y])),
 ];
 
 export const standAt = ({ x, z, turn, tilt }) => new Vector3(
@@ -38,16 +39,22 @@ function groundAt(a, along, turn, tilt) {
   return { x: a * Math.cos(turn) - f * Math.sin(turn), z: -a * Math.sin(turn) - f * Math.cos(turn) };
 }
 
+// The view of somebody who stands `high` at a point, for the game
+export function followView({ at: [x, y], high, turn, zoom }, tilt) {
+  const across = x * Math.cos(turn) + y * Math.sin(turn), along = (high + 1) * Math.sin(tilt) - (x * Math.sin(turn) - y * Math.cos(turn)) * Math.cos(tilt);
+  return { ...groundAt(across, along, turn, tilt), turn, tilt, zoom };
+}
+
 export function placeView(place, from, size, room, cover, least) {
   const now = { ...from, tilt: Math.min(from.tilt, STEADY) };
   const b = place.box, east = b.right - b.left, north = b.top - b.bottom;
   const side = place.whole ? Math.hypot(east, north, 45) : Math.max(east, north, 45), tall = place.levels ? heightOf(place) : 0;
-  const wide = size.width - (cover.left || 0), high = size.height - (cover.bottom || 0);
-  const zoom = Math.min(place.whole ? MAX_ZOOM / 2 : MAX_ZOOM, Math.max(place.whole ? least * 0.7 : least, (Math.min(wide, high) / (side + tall)) * (place.whole ? 0.85 : 0.5)));
+  const wide = size.width - (cover.left || 0), high = size.height - (cover.bottom || 0) - (cover.top || 0);
+  const zoom = Math.min(place.whole ? MAX_ZOOM / 2 : MAX_ZOOM, Math.max(place.whole ? least * (cover.top ? 0.45 : 0.7) : least, (Math.min(wide, high) / (side + tall)) * (place.whole ? 0.85 : 0.5)));
   const [x, y] = place.ring ? [(b.left + b.right) / 2, (b.bottom + b.top) / 2] : place.at;
   const across = x * Math.cos(now.turn) + y * Math.sin(now.turn);
-  const along = (tall / 2) * Math.sin(now.tilt) - (x * Math.sin(now.turn) - y * Math.cos(now.turn)) * Math.cos(now.tilt);
+  const along = (baseOf(place) + tall / 2) * Math.sin(now.tilt) - (x * Math.sin(now.turn) - y * Math.cos(now.turn)) * Math.cos(now.tilt);
   const [right, down] = shiftOf(room); // the place goes to the middle of what `cover` leaves free
-  const a = across - ((cover.left || 0) / 2 - right) / zoom, u = along + (-(cover.bottom || 0) / 2 - down) / zoom;
+  const a = across - ((cover.left || 0) / 2 - right) / zoom, u = along + (((cover.top || 0) - (cover.bottom || 0)) / 2 - down) / zoom;
   return { ...now, ...groundAt(a, u, now.turn, now.tilt), zoom };
 }

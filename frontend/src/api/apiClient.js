@@ -663,6 +663,27 @@ const API = {
     return await response.json();
   },
 
+  // { places: { id: { lost, found } }, elsewhere }
+  async getReportsByPlace(days) {
+    const response = await authFetch(`${this.baseURL}/api/analytics/places?days=${days}`, { headers: this.getHeaders() });
+    if (!response.ok) throw await problem(response, "Failed to load the hotspots");
+    return await response.json();
+  },
+
+  async getDeskHours() {
+    const response = await authFetch(`${this.baseURL}/api/collection-hours`, { headers: this.getHeaders() });
+    if (!response.ok) throw await problem(response, "Failed to load the opening hours");
+    return (await response.json()).hours;
+  },
+
+  async setDeskHours(hours) {
+    const response = await authFetch(`${this.baseURL}/api/collection-hours`, {
+      method: "PUT", headers: this.getHeaders({ "Content-Type": "application/json" }), body: JSON.stringify(hours),
+    });
+    if (!response.ok) throw await problem(response, "Could not save the opening hours");
+    return (await response.json()).hours;
+  },
+
   async getChatThreads() {
     const response = await authFetch(`${this.baseURL}/api/chat/threads`, {
       headers: this.getHeaders(),

@@ -1,5 +1,6 @@
 """Which place on the campus map a written location means."""
 import functools
+import math
 import re
 
 from campus_places import PLACES, TERMS
@@ -25,3 +26,33 @@ def place_of(text: str | None) -> str | None:
                 found.setdefault(match.start(), place)
         rest = pattern.sub(lambda m: "#" * len(m.group()), rest)
     return found[0] if 0 in found else next(iter(found.values())) if len(set(found.values())) == 1 else None
+
+
+_FLOORS = "ground first second third fourth fifth sixth seventh eighth ninth tenth eleventh".split()
+_FLOOR = re.compile(rf"\b(?:({'|'.join(_FLOORS)})|(\d{{1,2}}) ?(?:st|nd|rd|th)?) floor\b|\bfloor (\d{{1,2}})\b")
+
+
+def floor_of(text: str | None) -> int | None:
+    """The floor a written location names, 0 for the ground floor. The website does the same in places.js."""
+    match = _FLOOR.search(_plain(text or ""))
+    if not match:
+        return None
+    return _FLOORS.index(match[1]) if match[1] else int(match[2] or match[3])
+
+
+CAMPUS = (28.5456, 77.2732)  # about the middle, only to refuse a spot that is somewhere else
+
+
+def metres_apart(a: tuple, b: tuple) -> float:
+    return math.hypot((a[0] - b[0]) * 110_800, (a[1] - b[1]) * 97_800)
+
+
+def read_spot(text: str | None) -> tuple | None:
+    """An exact spot, kept as "latitude,longitude". None if it is no spot on the campus."""
+    match = re.fullmatch(r"(\d{2}\.\d{1,7}),(\d{2}\.\d{1,7})", (text or "").strip())
+    spot = match and (float(match[1]), float(match[2]))
+    return spot if spot and metres_apart(spot, CAMPUS) < 800 else None
+
+
+def clean_spot(text: str | None) -> str | None:
+    return text.strip() if read_spot(text) else None

@@ -1,8 +1,8 @@
 import { memo, useEffect, useImperativeHandle, useMemo, useRef } from "react";
-import { PinMark } from "./Icon";
+import { DESK, PinMark } from "./Icon";
 import MapTools from "./MapTools";
 import { COUNT_WIDE, inOrder, isClear, labels } from "./labels";
-import { joints, marks, playGround, sign, trees, walks } from "./landscape";
+import { aprons, beds, hedges, joints, marks, playGround, sign, strips, trees, walks } from "./landscape";
 import { usePanZoom } from "./usePanZoom";
 import { edge, isIn, neighbour, paths, places, wall, widthOf } from "./places";
 
@@ -15,14 +15,19 @@ const areas = places.filter((p) => p.ring).sort((a, b) => ORDER[a.kind] - ORDER[
 const grounds = areas.filter((p) => p.kind !== "building");
 const buildings = areas.filter((p) => p.kind === "building");
 
-const Area = ({ place, selected }) => (
-  <path
+// Colours from few to many reports, in the hotspot view
+const heatStyle = (heat, id) => heat && { fill: heat.has(id) ? `color-mix(in srgb, var(--map-heat-high) ${Math.round(heat.get(id) * 100)}%, var(--map-heat-low))` : "var(--map-cold)" };
+
+const Area = ({ place, selected, heat }) => (
+  <path style={place.kind === "building" || heat?.has(place.id) ? heatStyle(heat, place.id) : undefined}
     d={outline(place.ring) + (place.wing ? outline(place.wing) : "")}
     data-place={place.id}
     className={`cm-${place.kind} cm-g-${place.group}${selected ? " is-selected" : ""}`}
   />
 );
 
+const pieces = (list) => list.map(({ at: [x, y], turn }) => `M${(x - Math.cos(turn) * 0.75).toFixed(1)} ${(-y + Math.sin(turn) * 0.75).toFixed(1)}L${(x + Math.cos(turn) * 0.75).toFixed(1)} ${(-y - Math.sin(turn) * 0.75).toFixed(1)}`).join("");
+const hedgeShapes = pieces(hedges), bedShapes = pieces(beds);
 const treeShapes = trees.map(({ at: [x, y], r }) => `M${(x - r).toFixed(1)} ${(-y).toFixed(1)}a${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(r * 2).toFixed(1)} 0a${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(-r * 2).toFixed(1)} 0`).join("");
 const markShapes = marks.map(line).join(""), jointShapes = [...joints.road, ...joints.footpath].map(line).join("");
 // The IIITD sign from above: its steps, its bed and the line of letters
@@ -34,20 +39,21 @@ const Entrance = ({ at: [x, y], out: [e, n] }) => {
   return <path d={outline([p(0.4, 0), p(5, 3), p(5, -3), p(0.4, 0)])} className="cm-entrance" />;
 };
 
-export const Land = memo(function Land({ selectedId }) {
+export const Land = memo(function Land({ selectedId, heat }) {
   return (
     <>
       <path d={outline(neighbour.ring)} className="cm-neighbour" />
       <path d={outline(edge.ring)} className="cm-campus" />
       {paths.filter((p) => p.outside).map((p) => <path key={p.id} d={line(p.line)} className="cm-road is-outside" strokeWidth={widthOf(p)} />)}
-      {grounds.map((p) => <Area key={p.id} place={p} selected={p.id === selectedId} />)}
+      {aprons.map((a, i) => <path key={i} d={outline(a.ring)} className={`cm-${a.colour} cm-no-tap`} />)}
+      {grounds.map((p) => <Area key={p.id} place={p} selected={p.id === selectedId} heat={heat} />)}
       {paths.filter((p) => !p.outside).map((p) => <path key={p.id} d={line(p.line)} className="cm-road-edge" strokeWidth={widthOf(p) + 1.2} />)}
       {paths.filter((p) => !p.outside).map((p) => <path key={p.id} d={line(p.line)} className={`cm-${p.kind}`} strokeWidth={widthOf(p)} />)}
       <path d={playGround.map(outline).join("")} className="cm-play" /><path d={walks.map((q) => outline([...q, q[0]])).join("")} className="cm-walk" />
-      <path d={markShapes} className="cm-marks" /><path d={jointShapes} className="cm-joints" /><path d={treeShapes} className="cm-trees" />
+      <path d={strips.map(outline).join("")} className="cm-strip cm-no-tap" /><path d={markShapes} className="cm-marks" /><path d={jointShapes} className="cm-joints" /><path d={hedgeShapes} className="cm-hedges" /><path d={bedShapes} className="cm-hedges cm-beds" /><path d={treeShapes} className="cm-trees" />
       <g className="cm-sign" transform={`translate(${at(sign.at)})`}><circle r={sign.tiers[0]} /><circle r={sign.tiers.at(-1)} /></g><path d={letters} className="cm-letters" />
       <path d={outline(edge.ring)} className="cm-wall" />
-      {buildings.map((p) => <Area key={p.id} place={p} selected={p.id === selectedId} />)}
+      {buildings.map((p) => <Area key={p.id} place={p} selected={p.id === selectedId} heat={heat} />)}
       {buildings.flatMap((p) => p.entrances.map((e) => <Entrance key={`${p.id} ${e.at}`} {...e} />))}
     </>
   );
@@ -94,7 +100,7 @@ function namesThatFit(k, selectedId, margin, counts) {
   return { names: shown, pins };
 }
 
-export default function CampusMap2D({ ref: control, room, selectedId, counts, route, here, onSelect, onReset, onReady, onNear }) {
+export default function CampusMap2D({ ref: control, room, selectedId, counts, heat, route, here, spot, onSelect, onReset, onReady, onNear }) {
   const map = usePanZoom(wall.box, room);
   const { ref, size, view, handlers, wasDragged, side } = map;
   useImperativeHandle(control, () => ({ goTo: map.goTo, reset: map.reset }));
@@ -105,7 +111,8 @@ export default function CampusMap2D({ ref: control, room, selectedId, counts, ro
   const left = w / 2 - view.x * view.k, top = h / 2 + view.y * view.k;
   const pick = (e) => {
     if (wasDragged()) return;
-    onSelect(e.target.closest("[data-place]")?.dataset.place || null);
+    const r = ref.current.getBoundingClientRect();
+    onSelect(e.target.closest("[data-place]")?.dataset.place || null, [(e.clientX - r.left - left) / view.k, -(e.clientY - r.top - top) / view.k]);
   };
 
   return (
@@ -113,7 +120,7 @@ export default function CampusMap2D({ ref: control, room, selectedId, counts, ro
     <div className="cm-canvas" ref={ref} {...handlers} onClick={pick}>
       {size && (
         <svg width={w} height={h} role="img" aria-label="Map of the IIIT-Delhi campus, north at the top. The same places are in the list.">
-          <g transform={`translate(${left} ${top}) scale(${view.k})`}><Land selectedId={selectedId} />
+          <g transform={`translate(${left} ${top}) scale(${view.k})`}><Land selectedId={selectedId} heat={heat} />
             {route && <><path d={line(route.line)} className="cm-route-edge" /><path d={line(route.line)} className="cm-route" /></>}
           </g>
           <g transform={`translate(${left} ${top})`}>
@@ -130,10 +137,11 @@ export default function CampusMap2D({ ref: control, room, selectedId, counts, ro
                 <text textAnchor="middle" className={`cm-name cm-name-${place.kind}${place.id === selectedId ? " is-selected" : ""}`}>
                   {lines.map((t, i) => <tspan key={t} x={count ? -COUNT_WIDE / 2 : 0} y={(i - (lines.length - 1) / 2) * 14 + 4}>{t}</tspan>)}
                 </text>
-                {count > 0 && <g className="cm-count2d" transform={`translate(${wide / 2} 0)`}><circle r="9" /><text textAnchor="middle" y="3.8">{count}</text></g>}
+                {count !== 0 && <g className={`cm-count2d${typeof count === "number" ? "" : ` cm-desk is-${count}`}`} transform={`translate(${wide / 2} 0)`}><circle r="9" />{typeof count === "number" ? <text textAnchor="middle" y="3.8">{count}</text> : <path d={DESK} />}</g>}
               </g>
             ))}
             {here && <g className="cm-here" transform={`translate(${here[0] * view.k} ${-here[1] * view.k})`}><circle r="16" /><circle r="7" /></g>}
+            {spot && <g className="cm-spot" transform={`translate(${spot[0] * view.k} ${-spot[1] * view.k}) scale(1.4) translate(-12 -22.5)`}><path d="M12 1.5A7.5 7.5 0 0 0 4.5 9c0 5.5 7.5 13.5 7.5 13.5S19.5 14.5 19.5 9A7.5 7.5 0 0 0 12 1.5Z" /><circle cx="12" cy="9" r="2.8" /></g>}
           </g>
         </svg>
       )}

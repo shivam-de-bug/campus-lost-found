@@ -19,7 +19,10 @@ export const labels = places.map((place) => {
 export const COUNT_WIDE = 20; // pixels for the number of items beside a name
 // The selected place first, then those with the most items
 export const inOrder = (selectedId, counts) => {
-  const weight = ({ place: { id } }) => (id === selectedId ? Infinity : counts?.get(id) || 0);
+  const weight = ({ place: { id } }) => {
+    const count = counts?.get(id) || 0;
+    return id === selectedId ? Infinity : typeof count === "number" ? count : 1;
+  };
   return [...labels].sort((a, b) => (weight(a) === weight(b) ? 0 : weight(b) - weight(a)));
 };
 export const isClear = (box, taken) => taken.every((t) => box[2] < t[0] || box[0] > t[2] || box[3] < t[1] || box[1] > t[3]);

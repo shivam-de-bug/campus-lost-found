@@ -4,9 +4,11 @@ import { routeBetween } from "./routes";
 
 const ROUGH = 120; // metres: a position less exact than this could be any building
 const PATIENCE = 12000; // ms to wait for a better one
+const STEP = 3; // metres; less than this is the device being unsure, not a walk
+const STRAY = 4; // readings in a row away from the campus that end a walk; a single one may be wrong
 const BESIDE = 60; // metres around the campus that still count as being there
 
-const farFrom = (at, place) => (place.ring ? (isIn(at, place.ring) ? 0 : toEdge(at, place.ring)) : Math.hypot(at[0] - place.at[0], at[1] - place.at[1]));
+export const farFrom = (at, place) => (place.ring ? (isIn(at, place.ring) ? 0 : toEdge(at, place.ring)) : Math.hypot(at[0] - place.at[0], at[1] - place.at[1]));
 export const placeNear = (at) => places.reduce((best, p) => (farFrom(at, p) < farFrom(at, best) ? p : best));
 
 // The collection points, the nearest on foot first: [{ place, metres }]
@@ -36,14 +38,19 @@ export function useHere() {
     stop();
     if (!navigator.geolocation) { failed(new Error(PROBLEMS[2])); return; }
     const giveUp = (reason) => { stop(); setHere(null); failed(new Error(reason)); };
-    const own = { timer: setTimeout(() => giveUp("Your location is not exact enough here. Choose a place instead."), PATIENCE) };
+    const own = { away: 0, timer: setTimeout(() => giveUp("Your location is not exact enough here. Choose a place instead."), PATIENCE) };
     watch.current = own;
     own.id = navigator.geolocation.watchPosition(({ coords }) => {
       if (watch.current !== own || coords.accuracy > ROUGH) return;
       const at = toMetres([coords.longitude, coords.latitude]);
-      if (!isIn(at, edge.ring) && toEdge(at, edge.ring) > BESIDE) { giveUp("You don't seem to be on campus right now."); return; }
+      if (!isIn(at, edge.ring) && toEdge(at, edge.ring) > BESIDE) {
+        own.away += 1;
+        if (!own.seen || own.away >= STRAY) giveUp("You don't seem to be on campus right now.");
+        return;
+      }
+      Object.assign(own, { away: 0, seen: true });
       clearTimeout(own.timer);
-      setHere(at);
+      setHere((last) => (last && Math.hypot(last[0] - at[0], last[1] - at[1]) < STEP ? last : at));
       found(at); // only the first one counts
     }, ({ code }) => { if (watch.current === own && code !== 3) giveUp(PROBLEMS[code] || PROBLEMS[2]); },
     { enableHighAccuracy: true, maximumAge: 10000, timeout: PATIENCE });

@@ -284,6 +284,7 @@ export default function Home() {
     const form = new FormData();
     if (reportFile) form.append("file", reportFile);
     form.append("location", formData.location);
+    if (formData.spot) form.append("spot", formData.spot);
     form.append("contact", formData.contact);
     form.append("description", formData.description);
     form.append("category", formData.category);
