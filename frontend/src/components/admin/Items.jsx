@@ -8,6 +8,8 @@ import { BoxIcon, TrashIcon } from "../Icons";
 import { matchesFilters, NO_FILTERS } from "../../utils/deskFilters";
 import { daysUntilRemoval, formatDayTime } from "../../utils/deskTime";
 import { formatLocation } from "../../utils/formatLocation";
+import { readSaved } from "../../utils/savedItems";
+import API from "../../api/apiClient";
 
 const STATUSES = [
   { value: "all", label: "All statuses" }, { value: "held", label: "At the desk" }, { value: "lost", label: "Lost" },
@@ -21,6 +23,7 @@ export default function Items({ items, loading, tab, onTab, onOpen, onDelete }) 
   const statusOf = (i) => i.status || "held";
   const waited = (i) => Math.max(0, Math.floor((now - i.ready_at) / 86400));
   const daysLeft = (i) => (statusOf(i) === "held" ? daysUntilRemoval(i, now) : null);
+  const saved = readSaved(API.getCurrentUser()?.email);
   const tabs = {
     all: ["All", () => true],
     found: ["Found", (i) => !["lost", "claimed"].includes(statusOf(i))],
@@ -28,6 +31,7 @@ export default function Items({ items, loading, tab, onTab, onOpen, onDelete }) 
     lost: ["Lost", (i) => statusOf(i) === "lost"],
     claimed: ["Returned", (i) => statusOf(i) === "claimed"],
     leaving: ["Expiring", (i) => daysLeft(i) !== null],
+    ...(items.some((i) => saved.includes(i.filename)) || tab === "saved" ? { saved: ["Saved", (i) => saved.includes(i.filename)] } : {}),
   };
   const locations = Array.from(new Set(items.map((i) => (i.location || "").trim()).filter(Boolean)));
   const shown = items

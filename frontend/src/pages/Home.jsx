@@ -1013,7 +1013,6 @@ export default function Home() {
         <ItemOverviewModal
           item={detailItem}
           onClose={() => closeSmoothly(".details-overlay", () => setDetailItem(null))}
-          role="student"
           currentUserEmail={currentUser.email}
           onClaimClick={(it) => setVerifyItem(it)}
           onFoundThisClick={openFoundTip}

@@ -97,12 +97,13 @@
 /* Pop-ups open and close */
 .mobile-filter-sheet-backdrop, .mobile-more-backdrop { animation: appear 200ms ease-out backwards; }
 .modal-overlay, .details-overlay, .mobile-filter-sheet-backdrop, .mobile-more-popover { transition: opacity 160ms ease; }
-.modal-overlay > *, .details-panel, .mobile-filter-sheet { transition: transform 160ms ease-in; }
+.modal-overlay > *, .details-panel, .staff-details-panel, .mobile-filter-sheet { transition: transform 160ms ease-in; }
 .toast { animation: toast-in 260ms var(--ease-out) backwards; }
 .modal-overlay > .edit-report { animation: menu-in 240ms var(--ease-out) backwards; }
 .is-closing { opacity: 0; pointer-events: none; }
 .modal-overlay.is-closing > * { transform: scale(0.97); }
 .details-overlay.is-closing > * { transform: translateX(32px); }
+.staff-details.is-closing > * { transform: scale(0.97); }
 
 @media (max-width: 767px) {
   /* Opening a chat slides it in from the right; going back brings the list from the left */

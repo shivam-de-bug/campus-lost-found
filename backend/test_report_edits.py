@@ -32,9 +32,17 @@ def test_the_reporter_edits_and_everyone_sees_it(main):
     assert "Black Casio watch" in [i["description"] for i in seen]
 
 
-@pytest.mark.parametrize("who, role", [(BEN, "student"), ("g@iiitd.ac.in", "guard"), ("a@iiitd.ac.in", "admin")])
-def test_nobody_else_can_edit_it(main, who, role):
-    assert edit(main, "1_watch.jpg", auth(main, who, role)).status_code == 403
+@pytest.mark.parametrize("role", ["guard", "admin"])
+def test_staff_edit_any_item_and_only_its_words_change(main, role):
+    who = auth(main, f"{role}@iiitd.ac.in", role)
+    for name, status in (("1_watch.jpg", "held"), ("3_pen.jpg", "claimed"), ("4_cap.jpg", "disputed")):
+        assert edit(main, name, who).status_code == 200
+        saved = main.db.get_item_by_filename(name)
+        assert (saved["description"], saved["status"], saved["reported_by"]) == ("Black Casio watch", status, ANA)
+
+
+def test_another_student_cannot_edit_it(main):
+    assert edit(main, "1_watch.jpg", auth(main, BEN)).status_code == 403
     assert main.db.get_item_by_filename("1_watch.jpg")["description"] == "Watch"
 
 

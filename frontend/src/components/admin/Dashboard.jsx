@@ -5,7 +5,7 @@ import Numbers from "./Numbers";
 import API from "../../api/apiClient";
 import DeskRow from "../guard/DeskRow";
 import PageBanner from "../PageBanner";
-import { CheckCircleIcon, ClockIcon, GavelIcon, ShieldCheckIcon } from "../Icons";
+import { ArrowRightIcon, BoxIcon, CheckCircleIcon, ClockIcon, GavelIcon, PinIcon, ShieldCheckIcon } from "../Icons";
 import { isAnswered, isPending } from "../../utils/claimStatus";
 import { daysUntilRemoval, formatDay } from "../../utils/deskTime";
 import { formatLocation } from "../../utils/formatLocation";
@@ -89,13 +89,13 @@ export default function Dashboard({ items, records, claims, users, qrTags, loadi
 
       <div className="panels">
         <ActivityChart records={records} period={period} onPeriod={onPeriod} />
-        <section className="card panel">
-          <div className="panel-head"><h3>Latest items</h3><button type="button" onClick={() => onItems("all")}>View all</button></div>
+        <section className="card panel latest">
+          <div className="panel-head"><h3><BoxIcon size={22} />Latest Items</h3><button type="button" onClick={() => onItems("all")}>View All<ArrowRightIcon size={15} /></button></div>
           {latest.length === 0 ? <p className="panel-empty">{loading ? "Loading…" : "Nothing reported yet."}</p> : (
             <ul className="latest-items">
               {latest.map((item) => (
-                <DeskRow key={item.filename} filename={item.filename} title={nameOf(item)} onOpen={() => onOpen(item)} side={<ItemStatus status={item.status} />}>
-                  <p>{[formatLocation(item.location) || "Campus", item.timestamp && formatDay(item.timestamp)].filter(Boolean).join(" · ")}</p>
+                <DeskRow key={item.filename} filename={item.filename} title={nameOf(item)} onOpen={() => onOpen(item)} side={<ItemStatus withIcon status={item.status} />}>
+                  <p><PinIcon size={14} /><span>{formatLocation(item.location) || "Campus"}</span>{item.timestamp && <time>{formatDay(item.timestamp)}</time>}</p>
                 </DeskRow>
               ))}
             </ul>

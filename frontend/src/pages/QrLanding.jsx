@@ -94,6 +94,12 @@ export default function QrLanding() {
                 )}
               </div>
 
+              {item.owner_told && (
+                <p style={{ margin: "0 0 18px", padding: "10px 14px", borderRadius: 12, background: "var(--c-mint)", color: "var(--c-ink)", fontSize: "0.8125rem", lineHeight: 1.45 }}>
+                  We told the owner that you scanned this tag. Add where you found it so they can get it back.
+                </p>
+              )}
+
               <Form onSubmit={handleNotify} className="space-y-4">
                 <div>
                   <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, marginBottom: 6 }}>

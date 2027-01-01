@@ -8,7 +8,7 @@ import Sidebar from "../components/Sidebar";
 import CampusChat from "../components/CampusChat";
 import StaffAlerts from "../components/StaffAlerts";
 import StaffPanel from "../components/StaffPanel";
-import ItemOverviewModal from "../components/ItemOverviewModal";
+import StaffItemDetails from "../components/StaffItemDetails";
 import ConfirmModal from "../components/ConfirmModal";
 import Claims from "../components/guard/Claims";
 import Dashboard from "../components/admin/Dashboard";
@@ -149,6 +149,11 @@ export default function Admin() {
     }
   };
 
+  const showEdited = (item, changes) => {
+    setDetailItem((open) => open && { ...open, ...changes });
+    load(true);
+  };
+
   const resetData = async () => {
     try {
       await API.resetSiteData();
@@ -187,7 +192,7 @@ export default function Admin() {
       {section === "chat" && <main className="page-content"><CampusChat portalRole="admin" openWith={chatWith} /></main>}
 
       {detailItem && (
-        <ItemOverviewModal item={detailItem} role="admin" onClose={() => closeSmoothly(".details-overlay", () => setDetailItem(null))} onAdminDelete={setDeleting} onAdminPutBack={setPuttingBack} keptPlaces={keptPlaces} onKeptAt={saveKeptAt} />
+        <StaffItemDetails item={detailItem} onClose={() => closeSmoothly(".details-overlay", () => setDetailItem(null))} onDelete={setDeleting} onPutBack={setPuttingBack} onEdited={showEdited} keptPlaces={keptPlaces} onKeptAt={saveKeptAt} />
       )}
       {puttingBack && (
         <ConfirmModal title="Put it back at the desk?" message="The code stops working and others can claim the item again. We tell the student."

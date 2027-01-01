@@ -7,8 +7,8 @@ import Form, { FieldNote, SubmitButton } from "./Form";
 
 const CATEGORIES = ["Electronics", "Bottles", "ID Cards", "Bags", "Books", "Accessories", "Others"];
 
-// Corrects the words of one of the user's own open reports. The photo stays as it is.
-export default function EditReportModal({ item, onClose, onSaved }) {
+// Corrects the words of a report: the user's own open one, or any for staff. The photo stays as it is.
+export default function EditReportModal({ item, onClose, onSaved, staff = false }) {
   const toast = useToast();
   useBackCloses(onClose);
   const lost = item.status === "lost";
@@ -31,8 +31,8 @@ export default function EditReportModal({ item, onClose, onSaved }) {
     setSaving(true);
     try {
       await API.editReport(item.filename, form);
-      toast.success("Report updated");
-      onSaved();
+      toast.success(staff ? "Details updated" : "Report updated");
+      onSaved(form);
     } catch (err) {
       toast.failed("Could not save the changes", err);
       setSaving(false);
@@ -51,11 +51,11 @@ export default function EditReportModal({ item, onClose, onSaved }) {
         onKeyDown={(e) => { if (e.key === "Escape") onClose(); }}
       >
         <div className="edit-report-top">
-          <h3>Edit report</h3>
+          <h3>{staff ? "Edit details" : "Edit report"}</h3>
           <button type="button" className="details-close" onClick={onClose} aria-label="Close"><i className="fas fa-times"></i></button>
         </div>
         <label>Description<textarea {...field("description")} rows={3} maxLength={1000} required autoFocus /><FieldNote name="description">Describe the item</FieldNote></label>
-        <label>{lost ? "Where you lost it" : "Where you found it"}<input type="text" {...field("location")} maxLength={200} required /><FieldNote name="location">Enter the place</FieldNote></label>
+        <label>{staff ? "Location" : lost ? "Where you lost it" : "Where you found it"}<input type="text" {...field("location")} maxLength={200} required /><FieldNote name="location">Enter the place</FieldNote></label>
         <label>Category
           <select {...field("category")} required>
             <option value="">Select category</option>
@@ -63,9 +63,9 @@ export default function EditReportModal({ item, onClose, onSaved }) {
           </select>
           <FieldNote name="category">Choose a category</FieldNote>
         </label>
-        {lost && <label>When you lost it (optional)<input type="text" {...field("time_window")} maxLength={200} placeholder="E.g., Today 10:00 AM - 12:30 PM" /></label>}
+        {lost && <label>{staff ? "Time window (optional)" : "When you lost it (optional)"}<input type="text" {...field("time_window")} maxLength={200} placeholder="E.g., Today 10:00 AM - 12:30 PM" /></label>}
         <label>Contact<input type="text" {...field("contact")} maxLength={200} required /><FieldNote name="contact">Enter your phone number or email</FieldNote></label>
-        <p>To change the photo, remove this report and make a new one.</p>
+        {!staff && <p>To change the photo, remove this report and make a new one.</p>}
         <div className="edit-report-buttons">
           <button type="button" className="btn-secondary" onClick={onClose}>Cancel</button>
           <SubmitButton className="btn-primary" disabled={saving}>{saving ? "Saving..." : "Save changes"}</SubmitButton>

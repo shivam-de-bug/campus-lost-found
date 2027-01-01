@@ -447,3 +447,35 @@ export const PhoneIcon = (p) => (
     <path d="M7.5 3 10 8 7.8 10c1.2 2.6 3.5 5 6.2 6.2L16 14l5 2.5c-.2 2.8-2 4.5-4.5 4.5C9.5 21 3 14.5 3 7.5 3 5 4.7 3.2 7.5 3Z" fill="currentColor" stroke="none" />
   </Icon>
 );
+
+export const OutlinePhoneIcon = (p) => (
+  <Icon {...p}><path d="M7.5 3 10 8 7.8 10c1.2 2.6 3.5 5 6.2 6.2L16 14l5 2.5c-.2 2.8-2 4.5-4.5 4.5C9.5 21 3 14.5 3 7.5 3 5 4.7 3.2 7.5 3Z" /></Icon>
+);
+
+export const OutlinePinIcon = (p) => (
+  <Icon {...p}><path d="M12 22s7.5-7 7.5-12.5a7.5 7.5 0 0 0-15 0C4.5 15 12 22 12 22Z" /><circle cx="12" cy="9.5" r="2.5" /></Icon>
+);
+
+export const CalendarCheckIcon = (p) => (
+  <Icon {...p}><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 2.5V7M16 2.5V7M9 15.5l2 2 4-4" /></Icon>
+);
+
+export const UserIcon = (p) => (
+  <Icon {...p}><circle cx="12" cy="7.5" r="4" /><path d="M4.5 21v-1.5a5 5 0 0 1 5-5h5a5 5 0 0 1 5 5V21" /></Icon>
+);
+
+export const UserCheckIcon = (p) => (
+  <Icon {...p}><circle cx="9" cy="7.5" r="4" /><path d="M2 21v-1.5a5 5 0 0 1 5-5h4.5M14.5 18l2.5 2.5 5-5" /></Icon>
+);
+
+export const ZoomInIcon = (p) => (
+  <Icon {...p}><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4M11 8v6M8 11h6" /></Icon>
+);
+
+export const SwapIcon = (p) => (
+  <Icon {...p}><path d="M4 8h16M16 4l4 4-4 4M20 16H4M8 12l-4 4 4 4" /></Icon>
+);
+
+export const HandIcon = (p) => (
+  <Icon {...p}><path d="M11 14h2a2 2 0 0 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 16" /><path d="m7 20 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.8-2.9l-4.2 3.9M2 15l6 6" /></Icon>
+);

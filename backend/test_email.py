@@ -170,13 +170,21 @@ def test_telegram_does_not_wait_for_slow_emails(main, monkeypatch):
     free.set()
 
 
-def test_opening_a_tag_sends_nothing_but_the_message_is_emailed_to_its_owner(notifier, main):
+def test_a_scan_and_then_the_message_are_emailed_to_the_owner(notifier, main):
     from fastapi.testclient import TestClient
     from app_for_tests import auth
     site = TestClient(main.app)
     main.db.add_registry_item(dict(qr_token="tag", owner_email=ANA, owner_name="Ana", item_name="Bottle", category="Bottles", filename=None))
     finder = auth(main, "ravi@iiitd.ac.in")
-    assert site.get("/api/qr/tag", headers=finder).status_code == 200 and Gmail.mails == []
+    assert site.get("/api/qr/tag", headers=auth(main, ANA)).json()["owner_told"] is False and Gmail.mails == []  # her own tag
+    for _ in range(2):  # a reload is not another scan
+        assert site.get("/api/qr/tag", headers=finder).json()["owner_told"] is True
+    [mail] = Gmail.mails
+    assert f"To: {ANA}" in mail and "ravi@iiitd.ac.in" in mail and "scanned the QR tag" in mail
+    assert [n["title"] for n in main.db.get_notifications(ANA)] == ["QR Tag Scanned: Bottle"]
+    site.get("/api/qr/tag", headers=auth(main, "meera@iiitd.ac.in"))
+    assert len(Gmail.mails) == 2
+    Gmail.mails.clear()
     assert site.post("/api/qr/tag/notify", json={"location": "Library"}, headers=finder).status_code == 200
     [mail] = Gmail.mails
     assert f"To: {ANA}" in mail and "QR Tag Scanned: Bottle" in mail and "Library" in mail

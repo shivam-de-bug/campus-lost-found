@@ -1042,7 +1042,7 @@ def raise_item_dispute(filename: str, req: Optional[DisputeRequest] = None, user
 
 @app.put("/api/items/{filename}")
 def edit_report(filename: str, req: EditReportRequest, user: dict = Depends(get_current_user)):
-    """Lets the reporter correct the words of their own open report. The photo stays as it is."""
+    """Lets the reporter correct the words of their own open report, and staff those of any item. The photo stays as it is."""
     changes = {k: v.strip() for k, v in req.model_dump().items()}
     if not all(changes[k] for k in ("description", "location", "contact")):
         raise HTTPException(status_code=400, detail="Fill in the description, location and contact")
@@ -1050,9 +1050,10 @@ def edit_report(filename: str, req: EditReportRequest, user: dict = Depends(get_
         item = next((i for i in matcher.metadata if i["filename"] == filename), None)
         if not item:
             raise HTTPException(status_code=404, detail="Report not found")
-        if (item.get("reported_by") or "").strip().lower() != user["email"].strip().lower():
+        staff = user["role"] in STAFF_ROLES
+        if not staff and (item.get("reported_by") or "").strip().lower() != user["email"].strip().lower():
             raise HTTPException(status_code=403, detail="Only the person who made this report can edit it")
-        if item.get("status", "held") not in ("held", "lost"):
+        if not staff and item.get("status", "held") not in ("held", "lost"):
             raise HTTPException(status_code=409, detail="This report can no longer be edited")
         # A report without a photo is found by its words, so the search index must learn the new ones
         reindex = filename.startswith("no_image_") and any(
@@ -1623,13 +1624,37 @@ def get_qr_png(qr_token: str, base_url: Optional[str] = None, expires: Optional[
     return Response(content=buf.getvalue(), media_type="image/png")
 
 
+SAME_SCAN_SECONDS = 600  # reloading the page is not another scan
+_tag_scans: dict[tuple[str, str], float] = {}  # (tag, who) -> when its owner was told
+
+
+def _tell_owner_of_scan(reg: dict, user: dict) -> bool:
+    """Alerts the owner that this person scanned their tag. Returns whether the owner knows of it."""
+    if (reg["owner_email"] or "").strip().lower() == user["email"].strip().lower():
+        return False
+    now = time.time()
+    for scan, told_at in list(_tag_scans.items()):
+        if now - told_at > SAME_SCAN_SECONDS:
+            _tag_scans.pop(scan, None)
+    if _tag_scans.setdefault((reg["qr_token"], user["email"]), now) == now:
+        name = user.get("name") or user["email"]
+        notifier.notify_user(
+            user_email=reg["owner_email"],
+            title=f"QR Tag Scanned: {reg['item_name']}",
+            message=f"{name} ({user['email']}) scanned the QR tag on your '{reg['item_name']}'.",
+        )
+        storage.upload_soon(BASE_DIR)
+    return True
+
+
 @app.get("/api/qr/{qr_token}")
 def get_qr_landing_info(qr_token: str, user: dict = Depends(get_current_user)):
-    """QR scan landing endpoint: returns item info WITHOUT exposing owner email/phone."""
+    """What the finder sees after scanning a tag, without the owner's email or phone. The owner is told of the scan."""
     reg = db.get_registry_by_token(qr_token)
     if not reg:
         raise HTTPException(status_code=404, detail="QR tag not found")
     return {
+        "owner_told": _tell_owner_of_scan(reg, user),
         "qr_token": qr_token,
         "item_name": reg["item_name"],
         "category": reg["category"],

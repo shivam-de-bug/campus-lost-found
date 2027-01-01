@@ -20,7 +20,7 @@ import { useBackCloses, useBackSteps } from "../utils/back";
 import { readPickup } from "../utils/pickupQr";
 import { closeSmoothly } from "../utils/motion";
 import { NO_FILTERS } from "../utils/deskFilters";
-import ItemOverviewModal from "../components/ItemOverviewModal";
+import StaffItemDetails from "../components/StaffItemDetails";
 import { useLanguage } from "../components/LanguageContext";
 import useWide from "../utils/useWide";
 import { countWaiting, guardLinks } from "../utils/staffLinks";
@@ -41,7 +41,7 @@ export default function Guard() {
   const [handOverItem, setHandOverItem] = useState(null); // its form covers the open tab
   const [claimsFor, setClaimsFor] = useState(null); // show only this item's claims
   const [claimsTab, setClaimsTab] = useState("waiting");
-  const [deskView, setDeskView] = useState("held"); // held | ready
+  const [deskView, setDeskView] = useState("held"); // held | ready | saved
   const [keptPlaces, setKeptPlaces] = useState(null); // places used before; null if the server can't save them yet
   const [detailItem, setDetailItem] = useState(null);
   const itemToOpen = useRef(asked?.item); // from a shared link
@@ -223,6 +223,11 @@ export default function Guard() {
     }
   };
 
+  const showEdited = (item, changes) => {
+    setDetailItem((open) => open && { ...open, ...changes });
+    loadInventory(true);
+  };
+
   const go = (tab) => { setActiveTab(tab); setHandOverItem(null); setClaimsFor(null); setClaimsTab("waiting"); };
   useBackSteps(activeTab, go, true);
   useBackCloses(() => setHandOverItem(null), Boolean(handOverItem));
@@ -292,11 +297,11 @@ export default function Guard() {
       <Sidebar links={links} active={activeTab} onGo={go} collapsed={collapsed} onCollapse={() => setCollapsed((c) => !c)} />
 
       {detailItem && (
-        <ItemOverviewModal
+        <StaffItemDetails
           item={detailItem}
           onClose={() => closeSmoothly(".details-overlay", () => setDetailItem(null))}
-          role="guard"
-          onGuardHandover={startHandOver}
+          onHandOver={startHandOver}
+          onEdited={showEdited}
           keptPlaces={keptPlaces}
           onKeptAt={saveKeptAt}
         />
