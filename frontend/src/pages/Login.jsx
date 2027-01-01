@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import Form, { FieldNote, SubmitButton } from "../components/Form";
 import API, { clearReturnPath, getReturnPath } from "../api/apiClient";
+import { keepPush } from "../utils/push";
 import { useToast } from "../components/ToastContext";
 
 export default function Login() {
@@ -36,13 +37,15 @@ export default function Login() {
     }
   };
 
+  // In place of this page, so that Back does not show the sign-in form again
   const redirectUser = (userRole) => {
+    keepPush().catch(() => {});
     const returnPath = getReturnPath();
     clearReturnPath();
-    if (returnPath) navigate(returnPath);
-    else if (userRole === "admin") navigate("/admin");
-    else if (userRole === "guard") navigate("/guard");
-    else navigate("/");
+    if (returnPath) navigate(returnPath, { replace: true });
+    else if (userRole === "admin") navigate("/admin", { replace: true });
+    else if (userRole === "guard") navigate("/guard", { replace: true });
+    else navigate("/", { replace: true });
   };
 
   useEffect(() => {
@@ -128,7 +131,7 @@ export default function Login() {
         gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
         padding: 0,
         boxShadow: "0 20px 50px rgba(15, 23, 42, 0.1), 0 4px 14px rgba(4, 120, 87, 0.06)",
-        border: "1px solid #e2e8f0",
+        border: "1px solid var(--c-line)",
       }}>
         {/* Left Campus Image Panel */}
         <div className="login-photo">
@@ -148,11 +151,11 @@ export default function Login() {
         {/* Right Campus Sign-In Panel */}
         <div className="login-panel">
           <div style={{ marginBottom: 24 }}>
-            <h3 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.45rem", margin: "0 0 4px", color: "#1f2937" }}>
+            <h3 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.45rem", margin: "0 0 4px", color: "var(--c-ink)" }}>
               Sign in to 404 Found
             </h3>
             <p style={{ color: "var(--text-muted)", fontSize: "0.84rem", margin: 0 }}>
-              {getReturnPath() && "Sign in to tell the owner you found their item. "}
+              {getReturnPath() && (getReturnPath().startsWith("/qr/") ? "Sign in to tell the owner you found their item. " : "Sign in to see the shared item. ")}
               Use your @iiitd.ac.in Google account. Staff can use the Gmail address an admin added.
             </p>
           </div>
@@ -172,8 +175,8 @@ export default function Login() {
                     height: 44,
                     borderRadius: 10,
                     border: "1px solid var(--border)",
-                    background: "#ffffff",
-                    color: "#1f2937",
+                    background: "var(--c-surface)",
+                    color: "var(--c-ink)",
                     fontWeight: 600,
                     fontSize: "0.88rem",
                     display: "flex",
@@ -251,8 +254,8 @@ export default function Login() {
 
             {formError && (
               <div role="alert" style={{
-                padding: "10px 12px", borderRadius: 10, background: "#fef2f2",
-                border: "1px solid #fecaca", color: "#991b1b", fontSize: "0.82rem", fontWeight: 600,
+                padding: "10px 12px", borderRadius: 10, background: "var(--c-red-soft)",
+                border: "1px solid var(--c-line-red)", color: "var(--c-red)", fontSize: "0.82rem", fontWeight: 600,
                 display: "flex", alignItems: "flex-start", gap: 8,
               }}>
                 <i className="fas fa-circle-exclamation" style={{ marginTop: 2 }}></i>

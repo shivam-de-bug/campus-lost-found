@@ -1,6 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import API from "../api/apiClient";
 import useInstall from "../utils/useInstall";
+import { useBackCloses } from "../utils/back";
 import { closeSmoothly } from "../utils/motion";
 import CollapseButton from "./CollapseButton";
 import {
@@ -13,6 +14,7 @@ export default function StudentMenu({ active, onGo, unread, collapsed, onCollaps
   const user = API.getCurrentUser() || { name: "Demo Student" };
   const [install] = useInstall();
   const closeMore = () => closeSmoothly(".mobile-more-popover", () => onMore(false));
+  useBackCloses(closeMore, Boolean(showMore));
 
   return (
     <nav className={`bottom-nav ${collapsed ? "collapsed" : ""}`}>
@@ -20,7 +22,7 @@ export default function StudentMenu({ active, onGo, unread, collapsed, onCollaps
         <div className="flex items-center gap-2">
           <img src="/logo.png" alt="404 Found" style={{ width: 32, height: 32, borderRadius: 8, objectFit: "contain", flexShrink: 0 }} />
           <div className="sidebar-brand-text">
-            <h1 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.02rem", fontWeight: 800, margin: 0, color: "#0f172a" }}>
+            <h1 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.02rem", fontWeight: 800, margin: 0, color: "var(--c-ink)" }}>
               404 Found
             </h1>
             <span style={{ fontSize: "0.66rem", color: "var(--text-muted)", display: "block" }}>IIITD Lost &amp; Found</span>
@@ -61,8 +63,8 @@ export default function StudentMenu({ active, onGo, unread, collapsed, onCollaps
               fontWeight: 700,
               padding: "1px 6px",
               borderRadius: 999,
-              background: "#f0fdfa",
-              color: "#047857",
+              background: "var(--c-mint-soft)",
+              color: "var(--c-green)",
             }}>
               {unread}
             </span>
@@ -171,8 +173,8 @@ export default function StudentMenu({ active, onGo, unread, collapsed, onCollaps
             aria-label="Sign Out"
             style={{
               width: 36, height: 36, borderRadius: 10,
-              border: "1px solid var(--border)", background: "#fff",
-              color: "var(--danger)", cursor: "pointer",
+              border: "1px solid var(--border)", background: "var(--c-surface)",
+              color: "var(--c-red)", cursor: "pointer",
               display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0
             }}
           >

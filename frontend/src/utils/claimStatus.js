@@ -1,11 +1,11 @@
 const VERDICTS = {
-  accept: { label: "AI: PASSED", badge: "badge-success", color: "#059669" },
-  reject: { label: "AI: FAILED", badge: "badge-danger", color: "#dc2626" },
-  needs_more_review: { label: "AI: NOT SURE", badge: "badge-warning", color: "#b45309" },
+  accept: { label: "AI: PASSED", badge: "badge-success", color: "var(--c-green)" },
+  reject: { label: "AI: FAILED", badge: "badge-danger", color: "var(--c-red)" },
+  needs_more_review: { label: "AI: NOT SURE", badge: "badge-warning", color: "var(--c-amber)" },
 };
 // The same in the guards' chosen language (LanguageContext)
 export const VERDICT_KEYS = { accept: "aiPassed", reject: "aiFailed", needs_more_review: "aiNotSure" };
-const NOT_ANSWERED = { label: "NOT ANSWERED", badge: "badge-glass", color: "#5f6b7a" };
+const NOT_ANSWERED = { label: "NOT ANSWERED", badge: "badge-glass", color: "var(--c-ink-muted)" };
 
 // The server keeps "pending" until the claimant sends their answers.
 export const isAnswered = (claim) => Boolean(claim.recommendation) && claim.recommendation !== "pending";

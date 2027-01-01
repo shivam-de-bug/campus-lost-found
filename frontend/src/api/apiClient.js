@@ -31,14 +31,14 @@ const authFetch = async (url, options) => {
   return response;
 };
 
-// Someone who scanned a QR tag comes back to it after signing in.
+// Someone who scanned a QR tag or opened a shared item comes back to it after signing in.
 const RETURN_KEY = "returnTo";
 export const rememberReturnPath = () => {
-  if (window.location.pathname.startsWith("/qr/")) sessionStorage.setItem(RETURN_KEY, window.location.pathname);
+  if (/^\/(qr|item)\//.test(window.location.pathname)) sessionStorage.setItem(RETURN_KEY, window.location.pathname);
 };
 export const getReturnPath = () => {
   const path = sessionStorage.getItem(RETURN_KEY) || "";
-  return /^\/qr\/[\w-]+$/.test(path) ? path : "";
+  return /^\/(qr|item)\/[\w.-]+$/.test(path) ? path : "";
 };
 export const clearReturnPath = () => sessionStorage.removeItem(RETURN_KEY);
 
@@ -108,11 +108,45 @@ const API = {
   },
 
 
+  // `keepDrafts`: the login ran out, the same person will sign in again
   logout({ keepDrafts = false } = {}) {
     photoLinks.clear();
-    if (!keepDrafts) forgetDrafts();
+    if (!keepDrafts) {
+      forgetDrafts();
+      this.forgetDevice();
+    }
     localStorage.removeItem("token");
     localStorage.removeItem("user");
+  },
+
+  // No more notifications here after signing out. Headers are taken now, while there is a login.
+  async forgetDevice() {
+    const headers = this.getHeaders({ "Content-Type": "application/json" });
+    try {
+      const registration = await navigator.serviceWorker?.getRegistration();
+      const subscription = await registration?.pushManager?.getSubscription();
+      if (!subscription) return;
+      await Promise.allSettled([subscription.unsubscribe(), this.unsubscribeFromPush(subscription.endpoint, headers)]);
+    } catch { /* this browser has none */ }
+  },
+
+  async getPushKey() {
+    const response = await authFetch(`${this.baseURL}/api/push/key`, { headers: this.getHeaders() });
+    if (!response.ok) throw await problem(response, "The server cannot send notifications yet");
+    return response.json();
+  },
+
+  async subscribeToPush(subscription) {
+    const response = await authFetch(`${this.baseURL}/api/push/subscribe`, {
+      method: "POST",
+      headers: this.getHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(subscription),
+    });
+    if (!response.ok) throw await problem(response, "Could not turn on the notifications");
+  },
+
+  async unsubscribeFromPush(endpoint, headers = this.getHeaders({ "Content-Type": "application/json" })) {
+    await fetch(`${this.baseURL}/api/push/unsubscribe`, { method: "POST", headers, body: JSON.stringify({ endpoint }) });
   },
 
   getCurrentUser() {
@@ -594,20 +628,29 @@ const API = {
     return this.getImageUrl(filename);
   },
 
-  async sendChatMessage(threadId, body) {
+  async sendChatMessage(threadId, body, replyTo = null) {
     const response = await authFetch(`${this.baseURL}/api/chat/threads/${encodeURIComponent(threadId)}`, {
       method: "POST",
       headers: this.getHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify({ body }),
+      body: JSON.stringify({ body, reply_to: replyTo }),
     });
     if (!response.ok) throw await problem(response, "Failed to send message");
     return await response.json();
   },
 
-  async sendChatMedia(threadId, file, caption = "") {
+  async markChatSeen(threadId, lastId) {
+    await authFetch(`${this.baseURL}/api/chat/threads/${encodeURIComponent(threadId)}/seen`, {
+      method: "POST",
+      headers: this.getHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ last_id: lastId }),
+    });
+  },
+
+  async sendChatMedia(threadId, file, caption = "", replyTo = null) {
     const formData = new FormData();
     formData.append("file", file);
     formData.append("body", caption);
+    if (replyTo) formData.append("reply_to", replyTo);
     const response = await authFetch(`${this.baseURL}/api/chat/threads/${encodeURIComponent(threadId)}/upload`, {
       method: "POST",
       headers: this.getHeaders(),

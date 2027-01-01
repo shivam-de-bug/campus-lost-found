@@ -2,8 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import API from "../api/apiClient";
 import { formatLocation } from "../utils/formatLocation";
+import { useBackCloses } from "../utils/back";
 import KeptAt from "./KeptAt";
 import PickupCode from "./PickupCode";
+import { ShareIcon } from "./Icons";
+import { useToast } from "./ToastContext";
+import shareItem from "../utils/shareItem";
 
 const formatDay = (seconds) =>
   new Date(seconds * 1000).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" });
@@ -33,7 +37,16 @@ export default function ItemOverviewModal({
   onThank,
 }) {
   const [activeImage, setActiveImage] = useState(0);
+  const toast = useToast();
+  const share = async () => {
+    try {
+      if (await shareItem(item) === "copied") toast.success("Link copied. Paste it anywhere.");
+    } catch (err) {
+      toast.failed("Could not share the item", err);
+    }
+  };
   const closeRef = useRef(null);
+  useBackCloses(onClose);
   const onCloseRef = useRef(onClose);
   useEffect(() => { onCloseRef.current = onClose; });
 
@@ -95,6 +108,7 @@ export default function ItemOverviewModal({
       <div className="details-panel" role="dialog" aria-modal="true" aria-label="Item details" onClick={(e) => e.stopPropagation()}>
         <div className="details-top">
           <span>Item details</span>
+          {["lost", "held"].includes(statusRaw) && <button type="button" className="details-share" onClick={share}><ShareIcon size={17} />Share</button>}
           <button ref={closeRef} type="button" className="details-close" onClick={onClose} aria-label="Close">
             <i className="fas fa-times"></i>
           </button>
@@ -112,7 +126,7 @@ export default function ItemOverviewModal({
                   onError={(e) => { e.target.style.display = "none"; }}
                 />
               </div>
-              {!canViewImages && !item.pickup && (
+              {!canViewImages && !item.claimed_by_me && (
                 <p className="details-caption">The photo stays blurred. To claim this item, you answer questions about it.</p>
               )}
               {canViewImages && allImages.length > 1 && (
@@ -137,7 +151,7 @@ export default function ItemOverviewModal({
           <p className={`details-status ${statusRaw}`}>{statusLabel}</p>
           {title !== description && <p className="details-text">{description}</p>}
 
-          {item.pickup && <PickupCode pickup={item.pickup} onChat={onChat} />}
+          {item.pickup && <PickupCode pickup={item.pickup} filename={item.filename} onChat={onChat} />}
           {isAdminOrGuard && keptPlaces && item.status !== "lost" && item.status !== "claimed" && (
             <KeptAt key={item.kept_at || ""} value={item.kept_at} places={keptPlaces} onSave={(place) => onKeptAt(item, place)} />
           )}
@@ -171,7 +185,7 @@ export default function ItemOverviewModal({
                   I found this
                 </button>
               )}
-              {item.status !== "lost" && item.status !== "ready" && !(item.status === "claimed" && item.claimed_by_me) && !isOwner && onClaimClick && (
+              {item.status !== "lost" && item.status !== "ready" && !item.claimed_by_me && !isOwner && onClaimClick && (
                 <button
                   type="button"
                   onClick={() => {
@@ -192,7 +206,9 @@ export default function ItemOverviewModal({
                   Remove report
                 </button>
               )}
-              {!item.pickup && (["claimed", "held", "ready"].includes(item.status) || !item.status) && onRaiseDispute && (
+              {item.status === "claimed" && item.claimed_by_me && !item.can_thank && <p className="item-own">You collected this</p>}
+              {/* Only when it went, or is about to go, to somebody else */}
+              {["claimed", "ready"].includes(item.status) && !item.claimed_by_me && onRaiseDispute && (
                 <button
                   type="button"
                   className="flat-btn danger"

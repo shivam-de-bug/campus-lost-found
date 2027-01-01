@@ -1,4 +1,5 @@
 import { createPortal } from "react-dom";
+import { useBackCloses } from "../utils/back";
 
 export default function ConfirmModal({
   title,
@@ -8,6 +9,7 @@ export default function ConfirmModal({
   onConfirm,
   onCancel,
 }) {
+  useBackCloses(onCancel);
   return createPortal(
     <div className="modal-overlay" style={{ zIndex: 1250 }} onClick={onCancel}>
       <div className="edit-report confirm" role="alertdialog" aria-modal="true" aria-label={title}

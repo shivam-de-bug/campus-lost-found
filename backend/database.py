@@ -221,15 +221,39 @@ class DatabaseManager:
                     image_filename TEXT,
                     edited_at INTEGER,
                     is_deleted INTEGER DEFAULT 0,
+                    reply_to INTEGER,
                     created_at INTEGER NOT NULL
                 )
             """)
             self._ensure_columns(cursor, "chat_messages", {
+                "reply_to": "INTEGER",
                 "image_filename": "TEXT",
                 "edited_at": "INTEGER",
                 "is_deleted": "INTEGER DEFAULT 0",
             })
             cursor.execute("CREATE INDEX IF NOT EXISTS idx_chat_thread ON chat_messages (thread_id)")
+
+            # How far each person has read a chat
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS chat_seen (
+                    thread_id TEXT NOT NULL,
+                    user_email TEXT NOT NULL,
+                    role TEXT NOT NULL,
+                    last_id INTEGER NOT NULL,
+                    PRIMARY KEY (thread_id, user_email)
+                )
+            """)
+
+            # Browsers that asked for notifications
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS push_subscriptions (
+                    endpoint TEXT PRIMARY KEY,
+                    user_email TEXT NOT NULL,
+                    p256dh TEXT NOT NULL,
+                    auth TEXT NOT NULL,
+                    created_at INTEGER NOT NULL
+                )
+            """)
 
             # Notes of deleted messages that somebody removed from their own view
             cursor.execute("""
@@ -836,14 +860,14 @@ class DatabaseManager:
             conn.commit()
 
     # --- Chat Messages ---
-    def add_chat_message(self, thread_id, sender_email, sender_name, sender_role, body, image_filename=None):
+    def add_chat_message(self, thread_id, sender_email, sender_name, sender_role, body, image_filename=None, reply_to=None):
         with self.get_connection() as conn:
             cursor = conn.cursor()
             now = int(time.time())
             cursor.execute("""
-                INSERT INTO chat_messages (thread_id, sender_email, sender_name, sender_role, body, image_filename, edited_at, is_deleted, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, NULL, 0, ?)
-            """, (thread_id, sender_email, sender_name, sender_role, body, image_filename, now))
+                INSERT INTO chat_messages (thread_id, sender_email, sender_name, sender_role, body, image_filename, edited_at, is_deleted, reply_to, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, NULL, 0, ?, ?)
+            """, (thread_id, sender_email, sender_name, sender_role, body, image_filename, reply_to, now))
             conn.commit()
             return cursor.lastrowid
 
@@ -873,6 +897,40 @@ class DatabaseManager:
             )
             conn.commit()
             return cursor.rowcount > 0
+
+    def set_chat_seen(self, thread_id, user_email, role, last_id):
+        with self.get_connection() as conn:
+            conn.execute("""
+                INSERT INTO chat_seen (thread_id, user_email, role, last_id) VALUES (?, ?, ?, ?)
+                ON CONFLICT (thread_id, user_email) DO UPDATE SET role = excluded.role, last_id = MAX(last_id, excluded.last_id)
+            """, (thread_id, user_email, role, last_id))
+            conn.commit()
+
+    def get_chat_seen(self, thread_id):
+        with self.get_connection() as conn:
+            return [dict(r) for r in conn.execute("SELECT user_email, role, last_id FROM chat_seen WHERE thread_id = ?", (thread_id,))]
+
+    def save_push_subscription(self, endpoint, user_email, p256dh, auth):
+        """A browser belongs to whoever signed in on it last."""
+        with self.get_connection() as conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO push_subscriptions (endpoint, user_email, p256dh, auth, created_at) VALUES (?, ?, ?, ?, ?)",
+                (endpoint, user_email, p256dh, auth, int(time.time())),
+            )
+            conn.commit()
+
+    def get_push_subscriptions(self, user_email):
+        with self.get_connection() as conn:
+            rows = conn.execute("SELECT * FROM push_subscriptions WHERE LOWER(user_email) = LOWER(?)", (user_email,))
+            return [dict(r) for r in rows]
+
+    def delete_push_subscription(self, endpoint, user_email=None):
+        with self.get_connection() as conn:
+            conn.execute(
+                "DELETE FROM push_subscriptions WHERE endpoint = ? AND (? IS NULL OR LOWER(user_email) = LOWER(?))",
+                (endpoint, user_email, user_email),
+            )
+            conn.commit()
 
     def hide_chat_messages(self, user_email, msg_ids):
         with self.get_connection() as conn:
@@ -920,6 +978,7 @@ class DatabaseManager:
                 "notifications",
                 "chat_messages",
                 "chat_hidden",
+                "chat_seen",
             ):
                 cursor.execute(f"DELETE FROM {table}")
             conn.commit()

@@ -83,6 +83,22 @@ def block_reason(db, item: dict, user: dict) -> str | None:
     return None
 
 
+def dispute_block_reason(item: dict, user: dict) -> str | None:
+    """Why this user may not raise a dispute, or None if they may. A dispute says that an item went
+    to the wrong person, so somebody else must have been given it or approved to collect it."""
+    if item.get("status") in ("lost", "resolved"):
+        return "Only a found item can be disputed"
+    if item.get("status") == "disputed":
+        return "A dispute is already open for this item"
+    if user.get("role") in ("guard", "admin"):
+        return None
+    if was_handed_to(item, user):
+        return "This item is already yours, so there is nothing to dispute"
+    if item.get("status") not in ("claimed", "ready"):
+        return "Nobody has been given this item yet. If it is yours, claim it"
+    return None
+
+
 def is_contested(item: dict) -> bool:
     """Once an item has been promised or handed to someone, only a person can decide who it
     really belongs to."""

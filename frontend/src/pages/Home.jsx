@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import API from "../api/apiClient";
+import FirstGuide from "../components/FirstGuide";
 import { formatLocation } from "../utils/formatLocation";
 import { useToast } from "../components/ToastContext";
 import Form, { FieldNote, SubmitButton } from "../components/Form";
@@ -46,6 +47,8 @@ import {
   WatchIcon,
 } from "../components/Icons";
 import PageBanner from "../components/PageBanner";
+import { useBackCloses, useBackSteps } from "../utils/back";
+import { guideSeen, rememberGuide } from "../utils/guide";
 import { closeSmoothly } from "../utils/motion";
 import { readSaved, writeSaved } from "../utils/savedItems";
 import useWide from "../utils/useWide";
@@ -104,11 +107,12 @@ export default function Home() {
   const [myClaims, setMyClaims] = useState(null);
   const [claimsFailed, setClaimsFailed] = useState(false);
   const [mobileBarsHidden, setMobileBarsHidden] = useState(false);
+  const [showGuide, setShowGuide] = useState(() => !location.state?.item && !guideSeen());
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [confirmState, setConfirmState] = useState(null);
   const lastScrollY = useRef(0);
   const opened = useRef(false);
-  const itemToOpen = useRef(location.state?.item); // chosen on the Profile page
+  const itemToOpen = useRef(location.state?.item); // chosen on the Profile page, or a shared link
   const laptop = useWide();
   const beside = useWide(1000); // room for an open report next to the list
   const [chosenReport, setChosenReport] = useState(null);
@@ -233,7 +237,9 @@ export default function Home() {
       const data = await API.getAllFound();
       setFoundItems(data.items || []);
       if (itemToOpen.current) {
-        setDetailItem((data.items || []).find((i) => i.filename === itemToOpen.current) || null);
+        const item = (data.items || []).find((i) => i.filename === itemToOpen.current);
+        if (item) setDetailItem(item);
+        else toast.info("That item is no longer on the site");
         itemToOpen.current = null;
       }
     } catch (error) {
@@ -423,13 +429,14 @@ export default function Home() {
       </>
     );
     const handedOver = item.status === "claimed";
+    if (item.claimed_by_me && !item.can_thank) return <p className="item-own">{handedOver ? "You collected this" : "A guard is checking this"}</p>;
     return (
       <>
         {item.can_thank && <button type="button" className="btn-primary" onClick={() => setThankFor(item)}>Thank finder</button>}
-        {!own && !(handedOver && item.claimed_by_me) && (
+        {!own && !item.claimed_by_me && (
           <button type="button" className="btn-primary" onClick={() => setVerifyItem(item)}>{handedOver ? "Claim again" : "Claim item"}</button>
         )}
-        {handedOver && <button type="button" className="btn-secondary" onClick={() => handleFlagDispute(item.filename)}>Raise dispute</button>}
+        {handedOver && !item.claimed_by_me && <button type="button" className="btn-secondary" onClick={() => handleFlagDispute(item.filename)}>Raise dispute</button>}
       </>
     );
   };
@@ -468,6 +475,13 @@ export default function Home() {
   const closeFilters = () => closeSmoothly(".mobile-filter-sheet-backdrop", () => setShowFilterSheet(false));
 
   const goTo = (tab) => { if (tab === "report") setReportMode(null); setActiveTab(tab); };
+  useBackSteps(activeTab === "report" ? `report:${reportMode || ""}` : activeTab, (place) => {
+    const [tab, mode] = place.split(":");
+    setReportMode(mode || null);
+    setActiveTab(tab);
+  }, true);
+  useBackCloses(closeFilters, showFilterSheet);
+  useBackCloses(() => closeSmoothly(".modal-overlay", () => setFoundTipTarget(null)), Boolean(foundTipTarget));
 
   // Laptops only: fills the space beside a search, or an empty Alerts page, with what others handed in
   const handedIn = foundItems
@@ -632,9 +646,9 @@ export default function Home() {
               <div className="card" style={{ padding: "var(--space-4)" }}>
                 <div className="flex justify-between items-center mb-3">
                   <h3 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 700 }}>
-                    <i className="fas fa-bell mr-2" style={{ color: "var(--primary)" }}></i>My Alerts
+                    <i className="fas fa-bell mr-2" style={{ color: "var(--c-green)" }}></i>My Alerts
                   </h3>
-                  <button type="button" onClick={() => setActiveTab("alerts")} style={{ minHeight: 36, background: "none", color: "var(--primary)", fontSize: "0.8rem" }}>
+                  <button type="button" onClick={() => setActiveTab("alerts")} style={{ minHeight: 36, background: "none", color: "var(--c-green)", fontSize: "0.8rem" }}>
                     View All <ArrowRightIcon size={15} />
                   </button>
                 </div>
@@ -652,7 +666,7 @@ export default function Home() {
                 ) : (
                   <div className="space-y-2">
                     {notifications.slice(0, 3).map((n) => (
-                      <div key={n.id} style={{ padding: 10, borderRadius: 10, background: n.is_read ? "#f8fafc" : "#f0fdfa", border: "1px solid var(--border)" }}>
+                      <div key={n.id} style={{ padding: 10, borderRadius: 10, background: n.is_read ? "var(--c-soft)" : "var(--c-mint-soft)", border: "1px solid var(--border)" }}>
                         <p style={{ margin: 0, fontSize: "0.78rem", fontWeight: 700 }}>{n.title}</p>
                         {n.title === "Ready to collect" && listedItem(n)?.pickup
                           ? <div style={{ marginTop: 6 }}><PickupCode compact pickup={listedItem(n).pickup} /></div>
@@ -671,7 +685,7 @@ export default function Home() {
               {/* Quick Actions */}
               <div className="card" style={{ padding: "var(--space-4)" }}>
                 <h3 style={{ margin: "0 0 12px", fontSize: "0.95rem", fontWeight: 700 }}>
-                  <i className="fas fa-bolt mr-2" style={{ color: "var(--primary)" }}></i>Quick Actions
+                  <i className="fas fa-bolt mr-2" style={{ color: "var(--c-green)" }}></i>Quick Actions
                 </h3>
                 <div className="grid gap-2" style={{ gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)" }}>
                   <button
@@ -696,7 +710,7 @@ export default function Home() {
               {/* Campus Guidelines */}
               <div className="card" style={{ padding: "var(--space-4)" }}>
                 <h3 style={{ margin: "0 0 10px", fontSize: "0.95rem", fontWeight: 700 }}>
-                  <i className="fas fa-book-open mr-2" style={{ color: "var(--primary)" }}></i>Campus Guidelines
+                  <i className="fas fa-book-open mr-2" style={{ color: "var(--c-green)" }}></i>Campus Guidelines
                 </h3>
                 <ul style={{ margin: 0, paddingLeft: 18, fontSize: "0.76rem", color: "var(--text-secondary)", lineHeight: 1.6 }}>
                   <li>Do not upload items that are not found on campus.</li>
@@ -872,7 +886,7 @@ export default function Home() {
       {showFilterSheet && (
         <div className="mobile-filter-sheet-backdrop" onClick={closeFilters}>
           <div className="mobile-filter-sheet" onClick={(e) => e.stopPropagation()}>
-            <div style={{ width: 38, height: 4, borderRadius: 999, background: "#cbd5e1", margin: "0 auto 14px" }} />
+            <div style={{ width: 38, height: 4, borderRadius: 999, background: "var(--c-grey-strong)", margin: "0 auto 14px" }} />
             <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
               <h3 style={{ margin: 0, fontSize: "1.02rem", fontWeight: 700, fontFamily: "'Plus Jakarta Sans', sans-serif" }}>
                 Filter Items
@@ -887,7 +901,7 @@ export default function Home() {
                       setSortOrder("newest");
                       setListMode("all");
                     }}
-                    style={{ background: "none", border: "none", color: "#047857", fontSize: "0.8rem", fontWeight: 600, cursor: "pointer" }}
+                    style={{ background: "none", border: "none", color: "var(--c-green)", fontSize: "0.8rem", fontWeight: 600, cursor: "pointer" }}
                   >
                     Reset
                   </button>
@@ -1011,6 +1025,7 @@ export default function Home() {
       )}
 
       {/* I Found This Modal */}
+      {showGuide && <FirstGuide onClose={() => { rememberGuide(); closeSmoothly(".modal-overlay", () => setShowGuide(false)); }} />}
       {foundTipTarget && createPortal(
         <div className="modal-overlay" onClick={() => closeSmoothly(".modal-overlay", () => setFoundTipTarget(null))}>
           <div className="edit-report" role="dialog" aria-modal="true" aria-label="I found this item" onClick={(e) => e.stopPropagation()}>
@@ -1029,9 +1044,9 @@ export default function Home() {
                   style={{
                     padding: "10px 8px",
                     borderRadius: 10,
-                    border: tipHandoffType === "guard_desk" ? "2px solid #047857" : "1px solid var(--border)",
-                    background: tipHandoffType === "guard_desk" ? "#e6f4f1" : "#ffffff",
-                    color: tipHandoffType === "guard_desk" ? "#047857" : "#334155",
+                    border: tipHandoffType === "guard_desk" ? "2px solid var(--c-green)" : "1px solid var(--border)",
+                    background: tipHandoffType === "guard_desk" ? "var(--c-mint)" : "var(--c-surface)",
+                    color: tipHandoffType === "guard_desk" ? "var(--c-green)" : "var(--c-ink-strong)",
                     fontSize: "0.78rem",
                     fontWeight: 700,
                     cursor: "pointer",
@@ -1045,9 +1060,9 @@ export default function Home() {
                   style={{
                     padding: "10px 8px",
                     borderRadius: 10,
-                    border: tipHandoffType === "direct_connect" ? "2px solid #047857" : "1px solid var(--border)",
-                    background: tipHandoffType === "direct_connect" ? "#e6f4f1" : "#ffffff",
-                    color: tipHandoffType === "direct_connect" ? "#047857" : "#334155",
+                    border: tipHandoffType === "direct_connect" ? "2px solid var(--c-green)" : "1px solid var(--border)",
+                    background: tipHandoffType === "direct_connect" ? "var(--c-mint)" : "var(--c-surface)",
+                    color: tipHandoffType === "direct_connect" ? "var(--c-green)" : "var(--c-ink-strong)",
                     fontSize: "0.78rem",
                     fontWeight: 700,
                     cursor: "pointer",

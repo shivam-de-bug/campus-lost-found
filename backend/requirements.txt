@@ -15,5 +15,6 @@ ftfy
 huggingface_hub
 opencv-python-headless
 qrcode[pil]
+pywebpush
 httpx
 numpy

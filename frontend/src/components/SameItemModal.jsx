@@ -1,10 +1,12 @@
 import { createPortal } from "react-dom";
 import API from "../api/apiClient";
+import { useBackCloses } from "../utils/back";
 import { formatDay } from "../utils/deskTime";
 import { formatLocation } from "../utils/formatLocation";
 
 // "Is it this one?", before a found item that looks like a recent one is added
 export default function SameItemModal({ item, onAnswer }) {
+  useBackCloses(() => onAnswer("cancelled"));
   const photo = API.getPhotoUrl(item.filename);
   return createPortal(
     <div className="modal-overlay">

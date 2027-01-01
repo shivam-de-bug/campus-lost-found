@@ -32,6 +32,7 @@ from analytics import compute_analytics
 import claims
 import reminders
 import photos
+import push
 
 # No public API docs: they would list every endpoint to visitors who are not signed in
 app = FastAPI(title="404 Found - Smart Campus Lost & Found API", docs_url=None, redoc_url=None, openapi_url=None)
@@ -91,6 +92,7 @@ if not SECRET_KEY:
     SECRET_KEY = os.urandom(32).hex()
     print("SECURITY: JWT_SECRET_KEY is not set. Using a temporary key, so everyone is signed out on restart.")
 STAFF_ROLES = ("guard", "admin")
+notifier.push = push.PushSender(db, SECRET_KEY)
 ALLOWED_EMAIL_DOMAIN = os.environ.get("ALLOWED_EMAIL_DOMAIN", "iiitd.ac.in").strip().lower()
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
 GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
@@ -328,6 +330,25 @@ class QRNotifyRequest(BaseModel):
 
 class ChatMessageRequest(BaseModel):
     body: str
+    reply_to: Optional[int] = None
+
+
+class SeenRequest(BaseModel):
+    last_id: int
+
+
+class PushKeys(BaseModel):
+    p256dh: str = Field(max_length=200)
+    auth: str = Field(max_length=100)
+
+
+class PushSubscription(BaseModel):
+    endpoint: str = Field(max_length=1000)
+    keys: PushKeys
+
+
+class PushEndpoint(BaseModel):
+    endpoint: str = Field(max_length=1000)
 
 
 class HideMessagesRequest(BaseModel):
@@ -978,10 +999,9 @@ def raise_item_dispute(filename: str, req: Optional[DisputeRequest] = None, user
     item = db.get_item_by_filename(filename)
     if not item:
         raise HTTPException(status_code=404, detail="Item not found")
-    if item.get("status") in ("lost", "resolved"):
-        raise HTTPException(status_code=409, detail="Only a found item can be disputed")
-    if item.get("status") == "disputed":
-        raise HTTPException(status_code=409, detail="A dispute is already open for this item")
+    reason = claims.dispute_block_reason(item, user)
+    if reason:
+        raise HTTPException(status_code=409, detail=reason)
 
     db.update_item_status(
         filename,
@@ -2003,11 +2023,39 @@ def get_thread_messages(thread_id: str, user: dict = Depends(get_current_user)):
         raise HTTPException(status_code=403, detail="Access denied for this chat thread")
     messages = db.get_chat_messages(thread_id)
     hidden = db.get_hidden_chat_ids(user["email"])
+    readers = db.get_chat_seen(thread_id)
     for m in messages:
         m["hidden"] = m["id"] in hidden  # still sent, as unread messages are found by counting
+        m["seen"] = any(_has_seen(r, m, thread_id) for r in readers)
         name = m.get("image_filename")
         m["photo_links"] = {name: photos.signed_url(SECRET_KEY, "chat_media", name)} if name else {}
     return {"messages": messages}
+
+
+def _has_seen(reader: dict, message: dict, thread_id: str) -> bool:
+    if reader["last_id"] < message["id"] or reader["user_email"] == message["sender_email"]:
+        return False
+    # In a chat with a student, a guard reading another guard's message does not count
+    with_student = thread_id.startswith(("guard_", "admin_", "support_")) and thread_id != "admin_desk"
+    return not (with_student and reader["role"] in STAFF_ROLES and message["sender_role"] in STAFF_ROLES)
+
+
+def _reply_target(thread_id: str, reply_to: Optional[int]) -> Optional[int]:
+    """The message that is answered, if it is one of this chat."""
+    msg = db.get_chat_message(reply_to) if reply_to else None
+    return reply_to if msg and msg["thread_id"] == thread_id else None
+
+
+@app.post("/api/chat/threads/{thread_id}/seen")
+def mark_thread_seen(thread_id: str, req: SeenRequest, user: dict = Depends(get_current_user)):
+    """This person has the chat open and has read up to this message."""
+    if not _can_access_thread(thread_id, user):
+        raise HTTPException(status_code=403, detail="Access denied for this chat thread")
+    msg = db.get_chat_message(req.last_id)
+    if not msg or msg["thread_id"] != thread_id:
+        raise HTTPException(status_code=404, detail="Message not found")
+    db.set_chat_seen(thread_id, user["email"], user["role"], req.last_id)
+    return {"status": "success"}
 
 
 @app.post("/api/chat/threads/{thread_id}")
@@ -2017,7 +2065,7 @@ def post_thread_message(thread_id: str, req: ChatMessageRequest, user: dict = De
     body = req.body.strip()
     if not body:
         raise HTTPException(status_code=400, detail="Message cannot be empty")
-    msg_id = db.add_chat_message(thread_id, user["email"], user["name"], user["role"], body)
+    msg_id = db.add_chat_message(thread_id, user["email"], user["name"], user["role"], body, reply_to=_reply_target(thread_id, req.reply_to))
     _alert_new_message(thread_id, user)
     storage.upload_soon(BASE_DIR)
     return {"status": "success", "id": msg_id}
@@ -2028,6 +2076,7 @@ def upload_chat_media(
     thread_id: str,
     file: UploadFile = File(...),
     body: str = Form(""),
+    reply_to: Optional[int] = Form(None),
     user: dict = Depends(get_current_user),
 ):
     if not _can_access_thread(thread_id, user):
@@ -2040,7 +2089,7 @@ def upload_chat_media(
     save_path = os.path.join(CHAT_MEDIA_DIR, fname)
     with open(save_path, "wb") as buf:
         shutil.copyfileobj(file.file, buf)
-    msg_id = db.add_chat_message(thread_id, user["email"], user["name"], user["role"], (body or "").strip(), image_filename=fname)
+    msg_id = db.add_chat_message(thread_id, user["email"], user["name"], user["role"], (body or "").strip(), image_filename=fname, reply_to=_reply_target(thread_id, reply_to))
     _alert_new_message(thread_id, user)
     storage.upload_soon(BASE_DIR)
     return {"status": "success", "id": msg_id, "image_filename": fname}
@@ -2085,6 +2134,28 @@ def delete_chat_message(msg_id: int, user: dict = Depends(get_current_user)):
     if msg["sender_email"] != user["email"] and user.get("role") != "admin":
         raise HTTPException(status_code=403, detail="Not authorized to delete this message")
     db.delete_chat_message(msg_id)
+    storage.upload_soon(BASE_DIR)
+    return {"status": "success"}
+
+
+@app.get("/api/push/key")
+def get_push_key(user: dict = Depends(get_current_user)):
+    """What a browser needs to receive our notifications. Empty if the server cannot send any."""
+    return {"key": notifier.push.public_key}
+
+
+@app.post("/api/push/subscribe")
+def subscribe_to_push(req: PushSubscription, user: dict = Depends(get_current_user)):
+    if not push.is_push_service(req.endpoint):
+        raise HTTPException(status_code=400, detail="This browser's notifications are not supported")
+    db.save_push_subscription(req.endpoint, user["email"], req.keys.p256dh, req.keys.auth)
+    storage.upload_soon(BASE_DIR)
+    return {"status": "success"}
+
+
+@app.post("/api/push/unsubscribe")
+def unsubscribe_from_push(req: PushEndpoint, user: dict = Depends(get_current_user)):
+    db.delete_push_subscription(req.endpoint, user["email"])
     storage.upload_soon(BASE_DIR)
     return {"status": "success"}
 

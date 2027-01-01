@@ -4,6 +4,7 @@ import API from "../api/apiClient";
 import { useLanguage } from "./LanguageContext";
 import CollapseButton from "./CollapseButton";
 import { MoreHorizontalIcon } from "./Icons";
+import { useBackCloses } from "../utils/back";
 import { closeSmoothly } from "../utils/motion";
 
 // The staff menu: at the side on laptops, at the bottom on phones.
@@ -17,6 +18,7 @@ export default function Sidebar({ links, active, onGo, collapsed, onCollapse }) 
   const more = links.filter((l) => l.inMore);
 
   const closeMore = () => closeSmoothly(".mobile-more-popover", () => setShowMore(false));
+  useBackCloses(closeMore, showMore);
   const go = (id) => { setShowMore(false); onGo(id); };
   const signOut = () => { API.logout(); navigate("/login"); };
 
@@ -26,7 +28,7 @@ export default function Sidebar({ links, active, onGo, collapsed, onCollapse }) 
         <div className="flex items-center gap-2">
           <img src="/logo.png" alt="404 Found" style={{ width: 32, height: 32, borderRadius: 8, objectFit: "contain", flexShrink: 0 }} />
           <div className="sidebar-brand-text">
-            <h1 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.02rem", fontWeight: 800, margin: 0, color: "#0f172a" }}>404 Found</h1>
+            <h1 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.02rem", fontWeight: 800, margin: 0, color: "var(--c-ink)" }}>404 Found</h1>
             <span style={{ fontSize: "0.66rem", color: "var(--text-muted)", display: "block" }}>IIITD Lost &amp; Found</span>
           </div>
         </div>

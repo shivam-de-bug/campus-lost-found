@@ -2,10 +2,12 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import API from "../api/apiClient";
 import { useToast } from "./ToastContext";
+import { useBackCloses } from "../utils/back";
 
 // A note from the owner of a collected item to the student who found it
 export default function ThankFinderModal({ item, onClose, onSent }) {
   const toast = useToast();
+  useBackCloses(onClose);
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
 

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { createPortal } from "react-dom";
 import API from "../api/apiClient";
 import { useToast } from "./ToastContext";
+import { useBackCloses } from "../utils/back";
 import Form, { FieldNote, SubmitButton } from "./Form";
 
 const CATEGORIES = ["Electronics", "Bottles", "ID Cards", "Bags", "Books", "Accessories", "Others"];
@@ -9,6 +10,7 @@ const CATEGORIES = ["Electronics", "Bottles", "ID Cards", "Bags", "Books", "Acce
 // Corrects the words of one of the user's own open reports. The photo stays as it is.
 export default function EditReportModal({ item, onClose, onSaved }) {
   const toast = useToast();
+  useBackCloses(onClose);
   const lost = item.status === "lost";
   const [form, setForm] = useState({
     description: item.description || "",

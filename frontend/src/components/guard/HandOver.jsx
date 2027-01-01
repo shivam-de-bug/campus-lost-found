@@ -7,7 +7,8 @@ import PageBanner from "../PageBanner";
 import Form, { FieldNote, SubmitButton } from "../Form";
 import { useLanguage } from "../LanguageContext";
 import ConfirmModal from "../ConfirmModal";
-import { CheckCircleIcon, PinIcon } from "../Icons";
+import CameraView from "../CameraView";
+import { CheckCircleIcon, PinIcon, QrIcon } from "../Icons";
 import { closeSmoothly } from "../../utils/motion";
 import { formatLocation } from "../../utils/formatLocation";
 
@@ -22,9 +23,11 @@ function CodeInput({ value, onChange, label }) {
   );
 }
 
+const canUseCamera = Boolean(navigator.mediaDevices?.getUserMedia);
+
 // Gives an item to the person collecting it: with their code if it is waiting for them, else
 // with their ID card. Also settles a disputed item.
-export default function HandOver({ item, claims, busy, onBack, onConfirm, onPutBack, onSeeAnswers }) {
+export default function HandOver({ item, scannedCode, onScan, claims, busy, onBack, onConfirm, onPutBack, onSeeAnswers }) {
   const { t, tx } = useLanguage();
   const [name, setName] = useState("");
   const [roll, setRoll] = useState("");
@@ -32,7 +35,8 @@ export default function HandOver({ item, claims, busy, onBack, onConfirm, onPutB
   const waiting = item.status === "ready";
   const roomy = useWide(1100);
   const [byCode, setByCode] = useState(waiting);
-  const [code, setCode] = useState("");
+  const [code, setCode] = useState(scannedCode || "");
+  const [scanning, setScanning] = useState(false);
   const [asking, setAsking] = useState(false);
   const [enlarged, setEnlarged] = useState(false);
   const photo = API.getImageUrl(item.filename);
@@ -64,6 +68,7 @@ export default function HandOver({ item, claims, busy, onBack, onConfirm, onPutB
               <h3>{t("askCode")}</h3>
               <CodeInput value={code} onChange={setCode} label={t("askCode")} />
               <FieldNote name="pickup_code">{t("codeNote")}</FieldNote>
+              {canUseCamera && <button type="button" className="soft-btn scan-btn" onClick={() => setScanning(true)}><QrIcon size={18} />{t("scanCode")}</button>}
             </div>
           ) : <>
           <h3>{t("whoCollects")}</h3>
@@ -97,6 +102,7 @@ export default function HandOver({ item, claims, busy, onBack, onConfirm, onPutB
         <ConfirmModal title={t("putBackAsk")} message={t("putBackNote")} confirmLabel={t("putBack")}
           onCancel={() => closeSmoothly(".modal-overlay", () => setAsking(false))} onConfirm={() => { setAsking(false); onPutBack(item); }} />
       )}
+      {scanning && <CameraView hint={t("scanHint")} onScan={onScan} onClose={() => setScanning(false)}><p>{t("scanType")}</p></CameraView>}
       {enlarged && <ImageLightbox src={photo} onClose={() => setEnlarged(false)} />}
     </div>
   );

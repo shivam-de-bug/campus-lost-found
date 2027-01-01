@@ -4,6 +4,7 @@ import ClaimAnswers from "../ClaimAnswers";
 import ImageLightbox from "../ImageLightbox";
 import PageBanner from "../PageBanner";
 import { useLanguage } from "../LanguageContext";
+import { useBackCloses } from "../../utils/back";
 import useWide from "../../utils/useWide";
 import { GavelIcon, MessageIcon, ShieldCheckIcon } from "../Icons";
 import { aiVerdict, isAnswered, isPending, itemName, VERDICT_KEYS } from "../../utils/claimStatus";
@@ -31,6 +32,7 @@ export default function Claims({ items, claims, busy, only, initialTab = "waitin
   const shown = groups[tab].filter((c) => !only || c.filename === only);
   const chosen = shown.find((c) => c.id === openId);
   const open = chosen || shown[0]; // laptops always have a case open beside the list
+  useBackCloses(() => setOpenId(null), Boolean(phone && chosen));
   const back = phone && chosen ? { onBack: () => setOpenId(null), backLabel: t("back") } : {};
 
   const verdict = (c) => <span style={{ color: aiVerdict(c).color }}>{t(isAnswered(c) ? VERDICT_KEYS[c.recommendation] : "notAnswered")}</span>;

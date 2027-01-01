@@ -196,7 +196,7 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
                 )}
 
                 {vlmTags && (
-                  <div style={{ marginTop: 10, padding: "8px 12px", borderRadius: 8, background: "var(--info-subtle)", border: "1px solid #ccfbf1", fontSize: "0.74rem", color: "#1e40af" }}>
+                  <div style={{ marginTop: 10, padding: "8px 12px", borderRadius: 8, background: "var(--info-subtle)", border: "1px solid var(--c-line-green)", fontSize: "0.74rem", color: "var(--c-blue)" }}>
                     <strong>AI Auto-Tags:</strong> Brand: {vlmTags.brand} · Color: {vlmTags.color} · Condition: {vlmTags.condition}
                   </div>
                 )}

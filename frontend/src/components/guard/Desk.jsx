@@ -3,14 +3,15 @@ import DeskRow, { DeskRowsLoading } from "./DeskRow";
 import ItemFilters from "./ItemFilters";
 import PageBanner from "../PageBanner";
 import { useLanguage } from "../LanguageContext";
-import { BoxIcon, ClipboardCheckIcon, PlusCircleIcon } from "../Icons";
+import CameraView from "../CameraView";
+import { BoxIcon, ClipboardCheckIcon, PlusCircleIcon, QrIcon } from "../Icons";
 import { daysUntilRemoval, formatDay } from "../../utils/deskTime";
 import { formatLocation } from "../../utils/formatLocation";
 import { matchesFilters } from "../../utils/deskFilters";
 
 // Items at the security desk, with what is waiting for the guard on each, and those whose
 // approved owner is coming to collect them.
-export default function Desk({ items, view, onView, waitingFor, loading, filters, onFilters, locations, onAdd, onOpen, onHandOver, onReview }) {
+export default function Desk({ items, view, onView, waitingFor, loading, filters, onFilters, locations, onAdd, onOpen, onHandOver, onScan, onReview }) {
   const { t, tx } = useLanguage();
   const [now] = useState(() => Date.now() / 1000);
   const held = items.filter((i) => (i.status || "held") === "held");
@@ -21,11 +22,15 @@ export default function Desk({ items, view, onView, waitingFor, loading, filters
     const days = Math.floor((now - item.ready_at) / 86400);
     return days < 1 ? t("approvedToday") : days === 1 ? t("waitingDay") : t("waitingDays").replace("{n}", days);
   };
+  const [scanning, setScanning] = useState(false);
   const addButton = <button type="button" className="btn-primary desk-add" onClick={onAdd}><PlusCircleIcon size={19} />{t("addFoundItem")}</button>;
+  const scanButton = ready.length > 0 && navigator.mediaDevices?.getUserMedia && (
+    <button type="button" className="soft-btn desk-add scan-btn" onClick={() => setScanning(true)}><QrIcon size={19} />{t("scanCode")}</button>
+  );
 
   return (
     <div className="animate-slide-up">
-      <PageBanner scene="guard-desk" title={t("desk")} line={`${held.length} ${t("itemsHeld")}, ${handedOver} ${t("itemsHandedOver")}`} action={addButton} />
+      <PageBanner scene="guard-desk" title={t("desk")} line={`${held.length} ${t("itemsHeld")}, ${handedOver} ${t("itemsHandedOver")}`} action={<div className="desk-actions">{scanButton}{addButton}</div>} />
       {onView && (
         <div className="pill-row">
           {[["held", t("atDesk"), held], ["ready", t("readyToCollect"), ready]].map(([id, label, list]) => (
@@ -34,7 +39,8 @@ export default function Desk({ items, view, onView, waitingFor, loading, filters
         </div>
       )}
       <ItemFilters filters={filters} onChange={onFilters} locations={locations} placeholder={t("searchDesk")} />
-      <div className="desk-add-phone">{addButton}</div>
+      <div className="desk-add-phone">{scanButton}{addButton}</div>
+      {scanning && <CameraView hint={t("scanHint")} onScan={onScan} onClose={() => setScanning(false)}><p>{t("scanTypeDesk")}</p></CameraView>}
 
       {loading && items.length === 0 ? <DeskRowsLoading /> : shown.length === 0 ? (
         <div className="alerts-empty">

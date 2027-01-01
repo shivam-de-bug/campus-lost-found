@@ -37,9 +37,6 @@ export default function ItemCard({ item, onOpen, saved, onToggleSaved, blurPrevi
           ? <img src={imageUrl} alt="" className={addBlur ? "is-blurred" : undefined} onLoad={fadeInPhoto} onError={() => setFailedUrl(imageUrl)} />
           : <i className={`fas ${CATEGORY_ICONS[item.category] || "fa-cube"}`}></i>}
         <span className={`item-badge ${tone}`}>{badge}</span>
-        {blurPreview && imageUrl && (
-          <span className="item-protected" title="Protected preview: the photo stays blurred"><i className="fas fa-eye-slash"></i></span>
-        )}
       </div>
       {onToggleSaved && (
         <button

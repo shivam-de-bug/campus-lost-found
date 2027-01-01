@@ -55,13 +55,13 @@ export default function QrLanding() {
       boxSizing: "border-box",
     }}>
       <PageBanner scene="scan" as="h1" title="Found a Tagged Belonging?" />
-      <div className="card" style={{ maxWidth: 460, width: "100%", borderRadius: "var(--radius-2xl)", background: "#ffffff" }}>
+      <div className="card" style={{ maxWidth: 460, width: "100%", borderRadius: "var(--radius-2xl)", background: "var(--c-surface)" }}>
         <div className="card-body" style={{ padding: "22px 20px" }}>
           {loading ? (
             <p style={{ textAlign: "center", color: "var(--text-muted)" }}>Loading item details...</p>
           ) : error ? (
             <div style={{ textAlign: "center" }}>
-              <p style={{ color: "var(--danger)", marginBottom: 16 }}>{error}</p>
+              <p style={{ color: "var(--c-red)", marginBottom: 16 }}>{error}</p>
               <Link to="/" className="btn-primary" style={{ textDecoration: "none" }}>Go to 404 Found</Link>
             </div>
           ) : sent ? (
@@ -77,7 +77,7 @@ export default function QrLanding() {
             </div>
           ) : (
             <>
-              <div style={{ background: "#f8fafc", border: "1px solid var(--border)", borderRadius: "var(--radius-lg)", padding: 14, marginBottom: "var(--space-5)" }}>
+              <div style={{ background: "var(--c-soft)", border: "1px solid var(--border)", borderRadius: "var(--radius-lg)", padding: 14, marginBottom: "var(--space-5)" }}>
                 {item.filename && (
                   <img
                     src={API.getRegistryImageUrl(item.filename)}

@@ -4,13 +4,14 @@ import { useToast } from "./ToastContext";
 import Form, { FieldNote, SubmitButton } from "./Form";
 import PickupCode from "./PickupCode";
 import { CheckCircleIcon, SearchIcon } from "./Icons";
+import { useBackCloses } from "../utils/back";
 import { fadeInPhoto } from "../utils/motion";
 
 const HANDOVER_POINT = "Gate 1 Security Desk";
 
 // Shows who passed the check the clear photo and asks if the item is theirs.
 // "Yes" says where to collect it, "No" where to look next.
-function PhotoCheck({ claimId, photo, name, confirmed, pickup: known, onChat, onAnswered, onClose, onBrowse, onReportLost }) {
+function PhotoCheck({ claimId, filename, photo, name, confirmed, pickup: known, onChat, onAnswered, onClose, onBrowse, onReportLost }) {
   const toast = useToast();
   const [answer, setAnswer] = useState(confirmed ? "yes" : null);
   const [busy, setBusy] = useState(false);
@@ -49,7 +50,7 @@ function PhotoCheck({ claimId, photo, name, confirmed, pickup: known, onChat, on
       {answer === "yes" && pickup ? (
         <>
           <h4><CheckCircleIcon size={20} /> Ready to collect</h4>
-          <PickupCode pickup={pickup} onChat={onChat} />
+          <PickupCode pickup={pickup} filename={filename} onChat={onChat} />
           <div className="photo-check-buttons"><button type="button" className="btn-primary" onClick={onClose}>Got it</button></div>
         </>
       ) : answer === "yes" && pickup === null ? (
@@ -81,6 +82,7 @@ function PhotoCheck({ claimId, photo, name, confirmed, pickup: known, onChat, on
 // `resume` goes on with a claim that was started before, without the introduction.
 export default function ClaimVerifyModal({ item, resume = false, onClose, onSubmitted, onChat, onBrowse, onReportLost }) {
   const toast = useToast();
+  useBackCloses(onClose);
   const [step, setStep] = useState("init"); // init -> questions -> photo | result | blocked
   const [blockedReason, setBlockedReason] = useState("");
   const [claimId, setClaimId] = useState(null);
@@ -243,7 +245,7 @@ export default function ClaimVerifyModal({ item, resume = false, onClose, onSubm
 
           {step === "blocked" && (
             <div className="space-y-4">
-              <div style={{ padding: 16, borderRadius: 12, background: "#fef2f2", border: "1px solid #fecaca", color: "#991b1b" }}>
+              <div style={{ padding: 16, borderRadius: 12, background: "var(--c-red-soft)", border: "1px solid var(--c-line-red)", color: "var(--c-red)" }}>
                 <p style={{ margin: 0, fontWeight: 700, fontSize: "0.95rem" }}>
                   <i className="fas fa-user-shield mr-2"></i>Claim this item in person
                 </p>
@@ -259,7 +261,7 @@ export default function ClaimVerifyModal({ item, resume = false, onClose, onSubm
           )}
 
           {step === "photo" && (
-            <PhotoCheck claimId={claimId} photo={result.clearPhoto} name={item.description || "The item"} confirmed={result.confirmed} pickup={result.pickup} onChat={onChat} onAnswered={onSubmitted} onClose={onClose} onBrowse={onBrowse} onReportLost={onReportLost} />
+            <PhotoCheck claimId={claimId} filename={item.filename} photo={result.clearPhoto} name={item.description || "The item"} confirmed={result.confirmed} pickup={result.pickup} onChat={onChat} onAnswered={onSubmitted} onClose={onClose} onBrowse={onBrowse} onReportLost={onReportLost} />
           )}
 
           {step === "result" && result && (
@@ -267,10 +269,10 @@ export default function ClaimVerifyModal({ item, resume = false, onClose, onSubm
               <div style={{
                 padding: 14,
                 borderRadius: 12,
-                background: verified ? "var(--success-subtle)" : result.recommendation === "reject" ? "#fef2f2" : "rgba(59,130,246,0.1)",
-                border: verified ? "1px solid var(--success)" : result.recommendation === "reject" ? "1px solid #fecaca" : "1px solid rgba(59,130,246,0.3)"
+                background: verified ? "var(--success-subtle)" : result.recommendation === "reject" ? "var(--c-red-soft)" : "rgba(59,130,246,0.1)",
+                border: verified ? "1px solid var(--success)" : result.recommendation === "reject" ? "1px solid var(--c-line-red)" : "1px solid rgba(59,130,246,0.3)"
               }}>
-                <p style={{ margin: 0, fontWeight: 700, color: verified ? "#065f46" : result.recommendation === "reject" ? "#991b1b" : "#1e3a8a" }}>
+                <p style={{ margin: 0, fontWeight: 700, color: verified ? "var(--c-green-deep)" : result.recommendation === "reject" ? "var(--c-red)" : "var(--c-blue)" }}>
                   {verified
                     ? "Your answers match this item"
                     : result.recommendation === "reject"
@@ -279,8 +281,8 @@ export default function ClaimVerifyModal({ item, resume = false, onClose, onSubm
                 </p>
               </div>
 
-              <div style={{ padding: 12, borderRadius: 12, background: "#f8fafc", border: "1px solid var(--border)", fontSize: "0.85rem", color: "var(--text-secondary)", lineHeight: 1.5 }}>
-                <strong style={{ color: "#0f172a" }}>Next step: </strong>
+              <div style={{ padding: 12, borderRadius: 12, background: "var(--c-soft)", border: "1px solid var(--border)", fontSize: "0.85rem", color: "var(--text-secondary)", lineHeight: 1.5 }}>
+                <strong style={{ color: "var(--c-ink)" }}>Next step: </strong>
                 {verified
                   ? <>visit the {HANDOVER_POINT} with your student ID to collect the item.</>
                   : result.recommendation === "reject"

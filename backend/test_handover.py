@@ -93,6 +93,13 @@ def test_dispute_keeps_the_handover_record_and_alerts_staff(main, client):
     assert main.db.get_notifications(GUARD) and main.db.get_notifications(ADMIN)
 
 
+def test_the_person_who_has_the_item_cannot_dispute_it(main, client):
+    name = add(main)
+    hand_over(main, client, name)
+    assert client.post(f"/api/items/{name}/dispute", json={}, headers=auth(main, OWNER)).status_code == 409
+    assert main.db.get_item_by_filename(name)["status"] == "claimed" and main.db.get_notifications(ADMIN) == []
+
+
 def test_second_claim_is_never_approved_automatically(main, client, monkeypatch):
     name = add(main)
     hand_over(main, client, name)
@@ -297,6 +304,8 @@ def test_disputes_are_only_for_found_items_and_alert_staff_once(main, client):
     name, lost = add(main), add(main, "lost_7_bag.jpg", status="lost")
     who = auth(main, OTHER)
     assert client.post(f"/api/items/{lost}/dispute", json={}, headers=who).status_code == 409
+    assert client.post(f"/api/items/{name}/dispute", json={}, headers=who).status_code == 409  # nobody has it yet
+    hand_over(main, client, name)
     assert client.post(f"/api/items/{name}/dispute", json={}, headers=who).status_code == 200
     assert client.post(f"/api/items/{name}/dispute", json={}, headers=who).status_code == 409
     assert len(main.db.get_notifications(GUARD)) == 1

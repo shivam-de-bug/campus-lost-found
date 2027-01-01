@@ -59,8 +59,8 @@ export default function TelegramConnect() {
     <div className="card mb-3" style={{ borderRadius: 16, padding: "14px 16px" }}>
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div style={{ flex: "1 1 220px", minWidth: 0 }}>
-          <h3 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 700, color: "#0f172a" }}>Telegram</h3>
-          <p style={{ margin: "4px 0 0", fontSize: "0.82rem", color: "#475569" }}>
+          <h3 style={{ margin: 0, fontSize: "0.95rem", fontWeight: 700, color: "var(--c-ink)" }}>Telegram</h3>
+          <p style={{ margin: "4px 0 0", fontSize: "0.82rem", color: "var(--c-ink-soft)" }}>
             {connected
               ? "Connected. Alerts are also sent to your Telegram chat."
               : "Get alerts, report and search items from Telegram."}
@@ -78,7 +78,7 @@ export default function TelegramConnect() {
       </div>
 
       {link && !connected && (
-        <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid var(--border)", fontSize: "0.84rem", color: "#334155" }}>
+        <div style={{ marginTop: 14, paddingTop: 14, borderTop: "1px solid var(--border)", fontSize: "0.84rem", color: "var(--c-ink-strong)" }}>
           {link.url && (
             <a href={link.url} target="_blank" rel="noopener noreferrer" className="btn-primary" style={{ textDecoration: "none" }}>
               Open Telegram and tap Start
@@ -86,14 +86,14 @@ export default function TelegramConnect() {
           )}
           <p style={{ margin: link.url ? "12px 0 0" : 0 }}>
             {link.url ? "Or send this to the bot: " : "Send this to the 404 Found bot: "}
-            <code style={{ fontWeight: 700, color: "#0f172a", userSelect: "all", overflowWrap: "anywhere" }}>/link {link.code}</code>
+            <code style={{ fontWeight: 700, color: "var(--c-ink)", userSelect: "all", overflowWrap: "anywhere" }}>/link {link.code}</code>
           </p>
-          <p style={{ margin: "6px 0 0", fontSize: "0.78rem", color: "#5f6b7a" }}>
+          <p style={{ margin: "6px 0 0", fontSize: "0.78rem", color: "var(--c-ink-muted)" }}>
             Works once, for 10 minutes. Don&apos;t share it: it connects a chat to your account.
           </p>
         </div>
       )}
-      {error && <p role="alert" style={{ margin: "10px 0 0", fontSize: "0.82rem", color: "#b91c1c" }}>{error}</p>}
+      {error && <p role="alert" style={{ margin: "10px 0 0", fontSize: "0.82rem", color: "var(--c-red)" }}>{error}</p>}
     </div>
   );
 }

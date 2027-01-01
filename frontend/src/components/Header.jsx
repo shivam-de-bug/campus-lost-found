@@ -108,7 +108,7 @@ export default function Header({ title, alerts, setAlerts, onOpenAlerts, alertsO
                   borderRadius: 10,
                   background: alertsOpen ? "var(--mint)" : "var(--bg-elevated)",
                   border: "1px solid var(--border)",
-                  color: alertsOpen ? "#047857" : "var(--text-secondary)",
+                  color: alertsOpen ? "var(--c-green)" : "var(--text-secondary)",
                   position: "relative",
                   display: "flex",
                   alignItems: "center",

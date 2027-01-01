@@ -37,6 +37,7 @@ class NotificationService:
         self._email_client = httpx.Client(timeout=httpx.Timeout(30.0, connect=8.0))
         self._said_no_email = False
         self.telegram = None  # the bot sets itself here
+        self.push = None  # main.py sets it (push.py)
         # Email and Telegram can take many seconds, so nobody waits for them, nor one for the other
         self.run_later = ThreadPoolExecutor(4, thread_name_prefix="notify").submit
         self.email_later = ThreadPoolExecutor(3, thread_name_prefix="email").submit
@@ -170,6 +171,8 @@ class NotificationService:
                 "is_read": 0,
                 "created_at": int(time.time()),
             })
+            if self.push:
+                self.run_later(self.push.send, user_email, title, message)
 
     def _deliver_email(self, user_email, title, message):
         try:

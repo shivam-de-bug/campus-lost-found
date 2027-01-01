@@ -20,6 +20,16 @@
       href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
       referrerpolicy="no-referrer"
     />
+    <!-- Before anything is drawn, so that the dark theme does not flash white -->
+    <script>
+      try {
+        var theme = localStorage.getItem("theme");
+        if (theme === "dark" || (theme === "auto" && matchMedia("(prefers-color-scheme: dark)").matches)) {
+          document.documentElement.dataset.theme = "dark";
+          document.documentElement.style.background = "#0f1715";
+        }
+      } catch (e) { /* light */ }
+    </script>
   </head>
   <body>
     <div id="root"></div>

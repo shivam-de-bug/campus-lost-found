@@ -18,6 +18,7 @@ import Reports from "../components/admin/Reports";
 import ResetData from "../components/admin/ResetData";
 import { adminLinks, countWaiting } from "../utils/staffLinks";
 import { downloadCsv, reportRows } from "../utils/csvReports";
+import { useBackSteps } from "../utils/back";
 import { closeSmoothly } from "../utils/motion";
 import useFreshClaims from "../utils/useFreshClaims";
 import useAlerts from "../utils/useAlerts";
@@ -49,6 +50,7 @@ export default function Admin() {
   const [reports, setReports] = useState(READY_REPORTS);
   const [detailItem, setDetailItem] = useState(null);
   const [keptPlaces, setKeptPlaces] = useState(null); // places used before; null if the server can't save them yet
+  const itemToOpen = useRef(asked?.item); // from a shared link
   const [deleting, setDeleting] = useState(null);
   const [puttingBack, setPuttingBack] = useState(null);
 
@@ -63,7 +65,15 @@ export default function Admin() {
       if (!quietly) toast.failed("Could not load everything on this page", err, () => load());
     });
     await Promise.all([
-      part(API.getAllFound(), (d) => { setItems(d.items || []); setKeptPlaces(d.kept_places || null); }),
+      part(API.getAllFound(), (d) => {
+        setItems(d.items || []);
+        setKeptPlaces(d.kept_places || null);
+        if (!itemToOpen.current) return;
+        const item = (d.items || []).find((i) => i.filename === itemToOpen.current);
+        itemToOpen.current = null;
+        if (item) setDetailItem(item);
+        else toast.info("That item is no longer on the site");
+      }),
       part(API.getItemArchive(), (d) => setErased(d.items || [])),
       part(API.getUsers(), (d) => setUsers(d.users || [])),
       part(API.getClaims(), (d) => setClaims(d.claims || [])),
@@ -87,6 +97,7 @@ export default function Admin() {
   const waiting = countWaiting(claims, items);
 
   const go = (id) => { setSection(id); setItemsTab("all"); setClaimsTab("waiting"); setChatWith(null); };
+  useBackSteps(section, go, true);
 
   useEffect(() => {
     // The page asked for is open now; a reload should start on the dashboard again

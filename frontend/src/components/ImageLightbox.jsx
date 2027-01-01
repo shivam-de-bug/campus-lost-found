@@ -1,7 +1,9 @@
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
+import { useBackCloses } from "../utils/back";
 
 export default function ImageLightbox({ src, alt, onClose }) {
+  useBackCloses(onClose);
   useEffect(() => {
     const handleKey = (e) => {
       if (e.key === "Escape") onClose();

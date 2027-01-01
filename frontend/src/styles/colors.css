@@ -1,0 +1,96 @@
+/* Every colour of the site by its use, for the light and the dark theme (html[data-theme]) */
+:root {
+  color-scheme: light;
+  --c-surface-rgb: 255 255 255;
+  --c-surface: #ffffff;
+  --c-soft: #f8fafc;
+  --c-grey: #f1f5f9;
+  --c-grey-strong: #e2e8f0;
+  --c-mint-soft: #edf7f3;
+  --c-mint: #e6f4f1;
+  --c-mint-strong: #d3f1e4;
+  --c-red-soft: #fef2f2;
+  --c-red-tint: #fee2e2;
+  --c-amber-tint: #fef6e0;
+  --c-amber-strong: #fdecb8;
+  --c-blue-tint: #e8f2fc;
+  --c-ink: #0f172a;
+  --c-ink-strong: #334155;
+  --c-ink-soft: #475569;
+  --c-ink-muted: #5f6b7a;
+  --c-ink-faint: #8a96a3;
+  --c-green: #047857;
+  --c-green-deep: #085041;
+  --c-red: #b42318;
+  --c-amber: #8a4b08;
+  --c-blue: #1e4b8f;
+  --c-line: #e8eeec;
+  --c-line-strong: #cbd5e1;
+  --c-line-green: #a9d5c5;
+  --c-line-red: #fecaca;
+  --c-line-amber: #fde68a;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --c-surface-rgb: 24 34 31;
+  --c-surface: #18221f;
+  --c-soft: #1d2925;
+  --c-grey: #25322e;
+  --c-grey-strong: #34443f;
+  --c-mint-soft: #1b2f28;
+  --c-mint: #213a31;
+  --c-mint-strong: #245143;
+  --c-red-soft: #33211f;
+  --c-red-tint: #4a2a27;
+  --c-amber-tint: #352c18;
+  --c-amber-strong: #4d3f1c;
+  --c-blue-tint: #1e2f42;
+  --c-ink: #eaf1ee;
+  --c-ink-strong: #d3ddd9;
+  --c-ink-soft: #b9c6c1;
+  --c-ink-muted: #9dada7;
+  --c-ink-faint: #84958f;
+  --c-green: #52cba0;
+  --c-green-deep: #a8e5ce;
+  --c-red: #ff9f95;
+  --c-amber: #f2c46d;
+  --c-blue: #a3c8f7;
+  --c-line: #2b3a35;
+  --c-line-strong: #45564f;
+  --c-line-green: #2f5f4e;
+  --c-line-red: #6e3c38;
+  --c-line-amber: #5f4d20;
+
+  --bg-base: #0f1715;
+  --bg-surface: #18221f;
+  --bg-elevated: #1d2925;
+  --bg-card: #18221f;
+  --bg-input: #1d2925;
+  --bg-hover: #25322e;
+  --bg-modal-overlay: rgba(0, 0, 0, 0.66);
+  --border: #2b3a35;
+  --border-hover: #45564f;
+  --border-active: #52cba0;
+  --border-subtle: #25322e;
+  --text-primary: #eaf1ee;
+  --text-secondary: #b9c6c1;
+  --text-muted: #9dada7;
+  --primary-subtle: #1b2f28;
+  --info-subtle: #1b2f28;
+  --success-subtle: #213a31;
+  --danger-subtle: #4a2a27;
+  --warning-subtle: #352c18;
+  --premium-ink: #eaf1ee;
+  --premium-border: rgba(255, 255, 255, 0.08);
+  --mint: #213a31;
+  --soft-shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 10px 26px -14px rgba(0, 0, 0, 0.6);
+}
+
+
+/* What a changed colour alone does not settle */
+[data-theme="dark"] .page:has(.page-banner), [data-theme="dark"] .min-h-screen:has(> .page-banner) { background: linear-gradient(180deg, #16302a 0, #132520 180px, #0f1715 460px) !important; }
+[data-theme="dark"] .campus-chat { --chat-paper: linear-gradient(180deg, #1a2433, #141c29); }
+[data-theme="dark"] select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b9c6c1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important; }
+[data-theme="dark"] img[src="/logo.png"] { padding: 2px; background: #ffffff; } /* its navy would not show */
+[data-theme="dark"] .chat-bubble.is-theirs { background: #303c4f !important; }

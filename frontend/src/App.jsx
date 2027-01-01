@@ -1,12 +1,16 @@
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { useEffect } from "react";
+import { BrowserRouter, Routes, Route, Navigate, useNavigate } from "react-router-dom";
 import { ToastProvider } from "./components/ToastContext";
 import { LanguageProvider } from "./components/LanguageContext";
 import Toast from "./components/Toast";
+import { keepPush } from "./utils/push";
+import OfflineBar from "./components/OfflineBar";
 import Progress from "./components/Progress";
 import Home from "./pages/Home";
 import Admin from "./pages/Admin";
 import Guard from "./pages/Guard";
 import Login from "./pages/Login";
+import ItemLink from "./pages/ItemLink";
 import QrLanding from "./pages/QrLanding";
 import Profile from "./pages/Profile";
 import Notifications from "./pages/Notifications";
@@ -17,15 +21,29 @@ import "./styles/details.css";
 import "./styles/staff.css";
 import "./styles/motion.css";
 
+// A tapped notification opens its page here, when the site is already open
+function OpenFromNotification() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    keepPush().catch(() => {}); // it is tried again the next time
+    const onMessage = (e) => { if (e.data?.open === "/notifications") navigate("/notifications"); };
+    navigator.serviceWorker?.addEventListener("message", onMessage);
+    return () => navigator.serviceWorker?.removeEventListener("message", onMessage);
+  }, [navigate]);
+  return null;
+}
+
 function App() {
   return (
     <LanguageProvider>
       <ToastProvider>
       <BrowserRouter>
+        <OpenFromNotification />
         <Routes>
           {/* Login, and the QR tag page for any signed-in user */}
           <Route path="/login" element={<Login />} />
           <Route path="/qr/:token" element={<ProtectedRoute><QrLanding /></ProtectedRoute>} />
+          <Route path="/item/:filename" element={<ProtectedRoute><ItemLink /></ProtectedRoute>} />
 
           {/* User / Student Home route */}
           <Route
@@ -79,6 +97,7 @@ function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
+      <OfflineBar />
       <Toast />
       <Progress />
     </ToastProvider>

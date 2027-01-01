@@ -9,10 +9,12 @@ import ConfirmModal from "./ConfirmModal";
 import PhotoChoice from "./PhotoChoice";
 import PhotoWays from "./PhotoWays";
 import QrSlides from "./QrSlides";
+import { useBackCloses, useBackSteps } from "../utils/back";
 import useWide from "../utils/useWide";
 import {
   ArrowRightIcon, ChevronRightIcon, DownloadIcon, LayersIcon, QrIcon, ScanIcon, ShareIcon, TagIcon, TrashIcon,
 } from "./Icons";
+import { readQr, watchQr } from "../utils/readQr";
 import { closeSmoothly } from "../utils/motion";
 
 const STICKER_SIZES = [[20, "Keys / Buds", "fa-key"], [25, "Bottle / Card", "fa-bottle-water"], [40, "Laptop / Bag", "fa-laptop"]];
@@ -56,6 +58,7 @@ export default function RegistryPanel() {
   const [lockAspect, setLockAspect] = useState(true);
   const [includeLabel, setIncludeLabel] = useState(true);
 
+
   const closeSticker = () => closeSmoothly(".modal-overlay", () => setStickerItem(null));
 
   // Checked when leaving the box, not while the number is still being typed
@@ -77,6 +80,7 @@ export default function RegistryPanel() {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const scanningRef = useRef(false); // the camera may only be ready after the window was closed
+  const stopReading = useRef(() => {});
   const [removing, setRemoving] = useState(null);
   const laptop = useWide(1000);
 
@@ -116,6 +120,7 @@ export default function RegistryPanel() {
 
   const stopCamera = () => {
     scanningRef.current = false;
+    stopReading.current();
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
@@ -130,8 +135,8 @@ export default function RegistryPanel() {
   };
 
   // Any other QR code, such as a payment one, is ignored
-  const openTag = (codes) => {
-    const raw = codes.map((c) => c.rawValue).find((v) => v.includes("/qr/"));
+  const openTag = (texts) => {
+    const raw = texts.find((v) => v.includes("/qr/"));
     const token = raw && extractToken(raw);
     if (!token) return false;
     stopCamera();
@@ -144,9 +149,9 @@ export default function RegistryPanel() {
     setCameraError("");
     try {
       const image = await createImageBitmap(picture);
-      const codes = await new window.BarcodeDetector({ formats: ["qr_code"] }).detect(image);
+      const texts = await readQr(image);
       image.close();
-      if (!openTag(codes)) setCameraError("No 404 Found tag in that picture. Try a closer, sharper one.");
+      if (!openTag(texts)) setCameraError("No 404 Found tag in that picture. Try a closer, sharper one.");
     } catch {
       setCameraError("That picture could not be read. Try another one.");
     }
@@ -157,10 +162,6 @@ export default function RegistryPanel() {
     setCameraError("");
     setManualToken("");
     scanningRef.current = true;
-    if (!("BarcodeDetector" in window)) {
-      setCameraError("This browser cannot read QR codes here. Scan the tag with your phone's camera app, or paste its link below.");
-      return;
-    }
     try {
       if (!navigator.mediaDevices?.getUserMedia) {
         setCameraError("No camera here. Choose a picture of the tag, or paste its link.");
@@ -176,20 +177,7 @@ export default function RegistryPanel() {
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
       }
-      if ("BarcodeDetector" in window) {
-        const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
-        const tick = async () => {
-          if (!streamRef.current || !videoRef.current) return;
-          try {
-            const codes = await detector.detect(videoRef.current);
-            if (!streamRef.current || openTag(codes)) return;
-          } catch {}
-          requestAnimationFrame(tick);
-        };
-        requestAnimationFrame(tick);
-      } else {
-        setCameraError("Live auto-decode is supported on Chrome/Android/Edge. You can also enter the QR code token below.");
-      }
+      stopReading.current = watchQr(videoRef.current, openTag, () => setCameraError("The scanner could not be loaded. Paste the tag's link instead."));
     } catch {
       setCameraError("The camera is blocked or not available. Allow it in your browser, choose a picture from your gallery, or paste the tag's link.");
     }
@@ -347,6 +335,9 @@ export default function RegistryPanel() {
 
   const scansOf = (token) => allScans.filter((s) => s.qr_token === token);
   const goTo = (next) => { setView(next); window.scrollTo(0, 0); };
+  useBackSteps(view, goTo);
+  useBackCloses(closeSticker, Boolean(stickerItem));
+  useBackCloses(() => { stopCamera(); setScannerOpen(false); }, scannerOpen);
 
   const shareQr = async (reg) => {
     const url = `${window.location.origin}/qr/${reg.qr_token}`;
@@ -529,9 +520,9 @@ export default function RegistryPanel() {
             style={{
               width: "100%",
               maxWidth: 440,
-              background: "#ffffff",
+              background: "var(--c-surface)",
               borderRadius: 20,
-              border: "1px solid #e2e8f0",
+              border: "1px solid var(--c-line)",
               boxShadow: "0 24px 60px rgba(15, 23, 42, 0.18)",
               overflow: "hidden",
             }}
@@ -553,10 +544,10 @@ export default function RegistryPanel() {
               }}
             >
               <div style={{ position: "relative", padding: 14, width: "100%", maxWidth: "min(270px, 35vh)" }}>
-                <span style={{ position: "absolute", top: 0, left: 0, width: 16, height: 16, borderTop: "2px solid #99f6e4", borderLeft: "2px solid #99f6e4", borderTopLeftRadius: 6 }} />
-                <span style={{ position: "absolute", top: 0, right: 0, width: 16, height: 16, borderTop: "2px solid #99f6e4", borderRight: "2px solid #99f6e4", borderTopRightRadius: 6 }} />
-                <span style={{ position: "absolute", bottom: 0, left: 0, width: 16, height: 16, borderBottom: "2px solid #99f6e4", borderLeft: "2px solid #99f6e4", borderBottomLeftRadius: 6 }} />
-                <span style={{ position: "absolute", bottom: 0, right: 0, width: 16, height: 16, borderBottom: "2px solid #99f6e4", borderRight: "2px solid #99f6e4", borderBottomRightRadius: 6 }} />
+                <span style={{ position: "absolute", top: 0, left: 0, width: 16, height: 16, borderTop: "2px solid var(--c-line-green)", borderLeft: "2px solid var(--c-line-green)", borderTopLeftRadius: 6 }} />
+                <span style={{ position: "absolute", top: 0, right: 0, width: 16, height: 16, borderTop: "2px solid var(--c-line-green)", borderRight: "2px solid var(--c-line-green)", borderTopRightRadius: 6 }} />
+                <span style={{ position: "absolute", bottom: 0, left: 0, width: 16, height: 16, borderBottom: "2px solid var(--c-line-green)", borderLeft: "2px solid var(--c-line-green)", borderBottomLeftRadius: 6 }} />
+                <span style={{ position: "absolute", bottom: 0, right: 0, width: 16, height: 16, borderBottom: "2px solid var(--c-line-green)", borderRight: "2px solid var(--c-line-green)", borderBottomRightRadius: 6 }} />
 
                 <div
                   className="qr-scanner-frame"
@@ -593,26 +584,26 @@ export default function RegistryPanel() {
                   gap: 6,
                   padding: "5px 14px",
                   borderRadius: 999,
-                  background: "#ffffff",
-                  border: "1px solid #e2e8f0",
+                  background: "var(--c-surface)",
+                  border: "1px solid var(--c-line)",
                   fontSize: "0.74rem",
                   fontWeight: 600,
-                  color: "#475569",
+                  color: "var(--c-ink-soft)",
                 }}
               >
-                <i className="fas fa-user-check" style={{ color: "#047857" }}></i>
+                <i className="fas fa-user-check" style={{ color: "var(--c-green)" }}></i>
                 Your campus identity is shared on scan
               </span>
             </div>
 
             {/* Bottom Controls */}
-            <div style={{ padding: "16px 20px", borderTop: "1px solid #f1f5f9" }} className="space-y-3">
+            <div style={{ padding: "16px 20px", borderTop: "1px solid var(--c-line)" }} className="space-y-3">
               {cameraError && (
-                <p style={{ fontSize: "0.78rem", color: "#b45309", background: "#fffbeb", border: "1px solid #fde68a", padding: "8px 12px", borderRadius: 10, margin: 0 }}>
+                <p style={{ fontSize: "0.78rem", color: "var(--c-amber)", background: "var(--c-amber-tint)", border: "1px solid var(--c-line-amber)", padding: "8px 12px", borderRadius: 10, margin: 0 }}>
                   {cameraError}
                 </p>
               )}
-              {"BarcodeDetector" in window && <PhotoWays fullSize camera={false} gallery="Scan a picture from gallery" onPick={scanPicture} />}
+              <PhotoWays fullSize camera={false} gallery="Scan a picture from gallery" onPick={scanPicture} />
               <form
                 onSubmit={(e) => {
                   e.preventDefault();

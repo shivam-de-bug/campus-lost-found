@@ -2,6 +2,10 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import API from "../api/apiClient";
 import Header from "../components/Header";
+import FirstGuide from "../components/FirstGuide";
+import PushSwitch from "../components/PushSwitch";
+import ThemeChoice from "../components/ThemeChoice";
+import { closeSmoothly } from "../utils/motion";
 import TelegramConnect from "../components/TelegramConnect";
 import PageBanner from "../components/PageBanner";
 import useAlerts from "../utils/useAlerts";
@@ -49,6 +53,7 @@ export default function Profile() {
   const { t } = useLanguage();
   const [items, setItems] = useState([]);
   const [claims, setClaims] = useState([]);
+  const [showGuide, setShowGuide] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const email = (user.email || "").trim().toLowerCase();
   const isStudent = user.role !== "admin" && user.role !== "guard";
@@ -164,12 +169,12 @@ export default function Profile() {
                   fontSize: "1.45rem",
                   fontWeight: 800,
                   margin: 0,
-                  color: "#0f172a",
+                  color: "var(--c-ink)",
                 }}
               >
                 {user.name || "Campus Member"}
               </h1>
-              <p style={{ margin: "4px 0 0", fontSize: "0.86rem", color: "#475569", overflowWrap: "anywhere" }}>
+              <p style={{ margin: "4px 0 0", fontSize: "0.86rem", color: "var(--c-ink-soft)", overflowWrap: "anywhere" }}>
                 {user.email || "No email"}
               </p>
             </div>
@@ -179,14 +184,14 @@ export default function Profile() {
         {/* Activity Stats */}
         <div className="grid gap-3 mb-3" style={{ gridTemplateColumns: "repeat(3, minmax(0, 1fr))" }}>
           <div className="card" style={{ borderRadius: 14, padding: "12px 14px" }}>
-            <div style={{ fontSize: "0.7rem", fontWeight: 600, color: "#5f6b7a" }}>My Reports</div>
-            <div style={{ fontSize: "1.35rem", fontWeight: 800, color: "#0f172a", marginTop: 2 }}>
+            <div style={{ fontSize: "0.7rem", fontWeight: 600, color: "var(--c-ink-muted)" }}>My Reports</div>
+            <div style={{ fontSize: "1.35rem", fontWeight: 800, color: "var(--c-ink)", marginTop: 2 }}>
               {loading ? "—" : stats.reports}
             </div>
           </div>
           <div className="card" style={{ borderRadius: 14, padding: "12px 14px" }}>
-            <div style={{ fontSize: "0.7rem", fontWeight: 600, color: "#5f6b7a" }}>QR Tags</div>
-            <div style={{ fontSize: "1.35rem", fontWeight: 800, color: "#047857", marginTop: 2 }}>
+            <div style={{ fontSize: "0.7rem", fontWeight: 600, color: "var(--c-ink-muted)" }}>QR Tags</div>
+            <div style={{ fontSize: "1.35rem", fontWeight: 800, color: "var(--c-green)", marginTop: 2 }}>
               {loading ? "—" : stats.qrTags}
             </div>
           </div>
@@ -195,23 +200,27 @@ export default function Profile() {
             onClick={() => navigate("/notifications")}
             style={{ borderRadius: 14, padding: "12px 14px", cursor: "pointer" }}
           >
-            <div style={{ fontSize: "0.7rem", fontWeight: 600, color: "#5f6b7a" }}>Alerts</div>
-            <div style={{ fontSize: "1.35rem", fontWeight: 800, color: unreadAlerts > 0 ? "#dc2626" : "#0f172a", marginTop: 2 }}>
+            <div style={{ fontSize: "0.7rem", fontWeight: 600, color: "var(--c-ink-muted)" }}>Alerts</div>
+            <div style={{ fontSize: "1.35rem", fontWeight: 800, color: unreadAlerts > 0 ? "var(--c-red)" : "var(--c-ink)", marginTop: 2 }}>
               {loading ? "—" : unreadAlerts}
             </div>
           </div>
         </div>
 
-        <div className="card profile-language">
+        <div className="card settings">
+        <div className="setting-row">
           <p><strong>{user.role === "guard" ? t("language") : "Language"}</strong>{user.role === "guard" ? t("languageLine") : "For the messages in your chats"}</p>
           <LanguageToggle />
         </div>
 
+        <ThemeChoice />
+        <PushSwitch />
+        </div>
         <TelegramConnect />
 
         {/* Account Actions */}
         <div className="card" style={{ borderRadius: 16, padding: "14px 16px" }}>
-          <h3 style={{ margin: "0 0 12px", fontSize: "0.95rem", fontWeight: 700, color: "#0f172a" }}>
+          <h3 style={{ margin: "0 0 12px", fontSize: "0.95rem", fontWeight: 700, color: "var(--c-ink)" }}>
             {laptop ? "Account" : <>Account &amp; Quick Links</>}
           </h3>
           <div className="space-y-3">
@@ -223,9 +232,9 @@ export default function Profile() {
               style={{ justifyContent: "space-between", minHeight: 46, padding: "0 14px" }}
             >
               <span>
-                <i className="fas fa-bell mr-2" style={{ color: "#047857" }}></i>View Notifications
+                <i className="fas fa-bell mr-2" style={{ color: "var(--c-green)" }}></i>View Notifications
               </span>
-              <i className="fas fa-chevron-right" style={{ fontSize: "0.75rem", color: "#5f6b7a" }}></i>
+              <i className="fas fa-chevron-right" style={{ fontSize: "0.75rem", color: "var(--c-ink-muted)" }}></i>
             </button>
 
             <button
@@ -235,23 +244,31 @@ export default function Profile() {
               style={{ justifyContent: "space-between", minHeight: 46, padding: "0 14px" }}
             >
               <span>
-                <i className="fas fa-compass mr-2" style={{ color: "#047857" }}></i>Open Main Dashboard
+                <i className="fas fa-compass mr-2" style={{ color: "var(--c-green)" }}></i>Open Main Dashboard
               </span>
-              <i className="fas fa-chevron-right" style={{ fontSize: "0.75rem", color: "#5f6b7a" }}></i>
+              <i className="fas fa-chevron-right" style={{ fontSize: "0.75rem", color: "var(--c-ink-muted)" }}></i>
             </button>
             </>}
 
+            {isStudent && (
+              <button type="button" onClick={() => setShowGuide(true)} className="btn-secondary btn-full" style={{ justifyContent: "space-between", minHeight: 46, padding: "0 14px" }}>
+                <span>
+                  <i className="fas fa-circle-question mr-2" style={{ color: "var(--c-green)" }}></i>How It Works
+                </span>
+                <i className="fas fa-chevron-right" style={{ fontSize: "0.75rem", color: "var(--c-ink-muted)" }}></i>
+              </button>
+            )}
             {install && (
               <button type="button" onClick={install} className="btn-secondary btn-full" style={{ justifyContent: "space-between", minHeight: 46, padding: "0 14px" }}>
                 <span>
-                  <i className="fas fa-mobile-screen mr-2" style={{ color: "#047857" }}></i>Install the App
+                  <i className="fas fa-mobile-screen mr-2" style={{ color: "var(--c-green)" }}></i>Install the App
                 </span>
-                <i className="fas fa-chevron-right" style={{ fontSize: "0.75rem", color: "#5f6b7a" }}></i>
+                <i className="fas fa-chevron-right" style={{ fontSize: "0.75rem", color: "var(--c-ink-muted)" }}></i>
               </button>
             )}
             {showAppleSteps && (
-              <p style={{ margin: 0, fontSize: "0.82rem", lineHeight: 1.5, color: "#475569" }}>
-                <i className="fas fa-mobile-screen mr-2" style={{ color: "#047857" }}></i>
+              <p style={{ margin: 0, fontSize: "0.82rem", lineHeight: 1.5, color: "var(--c-ink-soft)" }}>
+                <i className="fas fa-mobile-screen mr-2" style={{ color: "var(--c-green)" }}></i>
                 To install the app, tap Share in Safari, then &quot;Add to Home Screen&quot;.
               </p>
             )}
@@ -307,6 +324,7 @@ export default function Profile() {
         {laptop && <CampusArt />}
       </main>
       {laptop && menu}
+      {showGuide && <FirstGuide onClose={() => closeSmoothly(".modal-overlay", () => setShowGuide(false))} />}
     </div>
   );
 }

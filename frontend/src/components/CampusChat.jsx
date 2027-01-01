@@ -4,10 +4,11 @@ import { UNDO_MS, useToast } from "./ToastContext";
 import { useLanguage } from "./LanguageContext";
 import PageBanner from "./PageBanner";
 import ItemRows from "./ItemRows";
+import { useBackCloses } from "../utils/back";
 import useWide from "../utils/useWide";
 import shrinkPhoto from "../utils/shrinkPhoto";
 import {
-  ArrowLeftIcon, CheckCircleIcon, CheckIcon, ChevronRightIcon, CloseIcon, CopyIcon, ImageIcon, InfoIcon, LockIcon, PencilIcon, PhoneIcon, QuestionIcon, SearchIcon, SmileIcon, TrashIcon,
+  ArrowLeftIcon, CheckCircleIcon, CheckIcon, ChevronRightIcon, CloseIcon, CopyIcon, ImageIcon, InfoIcon, LockIcon, PencilIcon, PhoneIcon, QuestionIcon, ReplyIcon, SearchIcon, SmileIcon, TrashIcon,
 } from "./Icons";
 
 // What an empty chat shows, by the start of its thread id
@@ -33,9 +34,9 @@ const HOLD_MS = 450; // press and hold on a message for its menu
 const HOLD_MOVES = 10; // px; a finger that moves further is scrolling
 const COMMON_QUESTIONS = ["Where do I collect my item?", "Has my item been found?", "My claim was not approved"];
 
-const newDraft = (threadId, body, user, role) => ({
+const newDraft = (threadId, body, user, role, replyTo) => ({
   id: `sending-${Date.now()}-${Math.random()}`,
-  threadId, body, sending: true, created_at: Date.now() / 1000,
+  threadId, body, reply_to: replyTo, sending: true, created_at: Date.now() / 1000,
   sender_email: user.email, sender_name: user.name, sender_role: user.role || role,
 });
 
@@ -45,6 +46,20 @@ const placeMenu = (menu) => {
   const room = menu.closest(".chat-messages-area").getBoundingClientRect().bottom - menu.parentElement.getBoundingClientRect().bottom;
   menu.classList.toggle("opens-up", room < menu.offsetHeight + 12);
 };
+
+const goToMessage = (id) => {
+  const row = document.getElementById(`message-${id}`);
+  row?.scrollIntoView({ behavior: "smooth", block: "center" });
+  row?.animate?.([{ background: "rgba(4, 120, 87, 0.28)", borderRadius: "12px" }, { background: "transparent", borderRadius: "12px" }], { duration: 1400 });
+};
+
+// Above the typing box: which message is being changed or answered
+const AboutMessage = ({ title, text, label, onStop }) => (
+  <div className="chat-about">
+    <div><strong>{title}</strong><span>{text}</span></div>
+    <button type="button" aria-label={label} onClick={onStop}><CloseIcon size={18} /></button>
+  </div>
+);
 
 // `openWith` is { email, name } of someone to write to straight away (staff only).
 // `openItems` is [[item, its status in words]] that a student may ask about, shown on laptops.
@@ -72,6 +87,7 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
   const [attachedFile, setAttachedFile] = useState(null);
   const [attachedPreview, setAttachedPreview] = useState("");
   const [editingMsg, setEditingMsg] = useState(null);
+  const [replyingTo, setReplyingTo] = useState(null);
   const [openMenuId, setOpenMenuId] = useState(null);
   const [selected, setSelected] = useState(null); // ids of the picked messages, while several are being picked
   const [deleting, setDeleting] = useState([]); // shown as deleted, can still be undone
@@ -87,6 +103,7 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
     }
   });
 
+  const isOwn = (m) => (m.sender_email || "").trim().toLowerCase() === (currentUser.email || "").trim().toLowerCase();
   const laptop = useWide(); // the list and the open chat are side by side
   const lastChatKey = `chat_last_${currentUser.email}`;
   const openedLast = useRef(false);
@@ -116,6 +133,15 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
   useEffect(() => {
     activeThreadRef.current = activeThread;
   }, [activeThread]);
+
+  // Tells the other side what was read, but only while the chat is really on the screen
+  const newestTheirs = chatMessages.findLast((m) => !isOwn(m))?.id || 0;
+  const toldSeen = useRef({});
+  useEffect(() => {
+    if (!activeThread || !newestTheirs || document.hidden || (toldSeen.current[activeThread] || 0) >= newestTheirs) return;
+    toldSeen.current[activeThread] = newestTheirs;
+    API.markChatSeen(activeThread, newestTheirs).catch(() => { toldSeen.current[activeThread] = 0; });
+  }, [activeThread, newestTheirs, chatMessages]); // also with every refresh, for a page that was in the background
 
   const showMessages = (threadId, messages) => {
     cache.messages.set(threadId, messages);
@@ -247,6 +273,7 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
     setShowInfo(false);
     setShowEmojis(false);
     setEditingMsg(null);
+    setReplyingTo(null);
     setOpenMenuId(null);
     setSelected(null);
     const tObj = chatThreads.find((t) => t.thread_id === threadId);
@@ -282,6 +309,12 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
     setSelected(null);
     setMobileChatView("list");
   };
+
+  useBackCloses(() => setShowUserPicker(false), showUserPicker);
+  useBackCloses(backToList, Boolean(!laptop && activeThread));
+  useBackCloses(() => setSelected(null), Boolean(selected));
+  useBackCloses(() => setOpenMenuId(null), Boolean(openMenuId));
+  useBackCloses(() => setLightboxUrl(""), Boolean(lightboxUrl));
 
   const handleFilePick = async (e) => {
     const picked = e.target.files?.[0];
@@ -344,9 +377,17 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
 
   const startEdit = (m) => {
     setEditingMsg(m);
+    setReplyingTo(null);
     setChatInput(m.body || "");
     setOpenMenuId(null);
     clearAttachment();
+  };
+
+  const startReply = (m) => {
+    if (editingMsg) { setEditingMsg(null); setChatInput(""); }
+    setReplyingTo(m);
+    setOpenMenuId(null);
+    inputRef.current?.focus();
   };
 
   // Messages disappear at once, and are deleted on the server when the time for "Undo" is over.
@@ -357,6 +398,7 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
     const live = messages.filter((m) => !m.is_deleted).map((m) => m.id);
     setOpenMenuId(null);
     setSelected(null);
+    if (live.includes(replyingTo?.id)) setReplyingTo(null);
     if (live.includes(editingMsg?.id)) { setEditingMsg(null); setChatInput(""); }
     const request = () => Promise.allSettled([
       ...live.map((id) => API.deleteChatMessage(id)),
@@ -432,13 +474,14 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
     const body = chatInput.trim();
     if (!body && !attachedFile) return;
     if (!attachedFile) {
-      sendText(activeThread, body);
+      sendText(activeThread, body, replyingTo);
       return;
     }
     setSendingChat(true);
     try {
-      await API.sendChatMedia(activeThread, attachedFile, body);
+      await API.sendChatMedia(activeThread, attachedFile, body, replyingTo?.id);
       clearAttachment();
+      setReplyingTo(null);
       setChatInput("");
       const d = await API.getChatMessages(activeThread);
       showMessages(activeThread, d.messages || []);
@@ -451,19 +494,23 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
   };
 
   // The message appears at once and is sent behind it, one after another to keep the order.
-  const sendText = (threadId, body) => {
-    const draft = newDraft(threadId, body, currentUser, effectiveRole);
+  const sendText = (threadId, body, answered = null) => {
+    const draft = newDraft(threadId, body, currentUser, effectiveRole, answered?.id);
     setChatInput("");
+    setReplyingTo(null);
     setOutgoing((prev) => [...prev, draft]);
     unsentRef.current += 1;
     sendQueueRef.current = sendQueueRef.current.then(async () => {
       try {
-        const { id } = await API.sendChatMessage(threadId, body);
+        const { id } = await API.sendChatMessage(threadId, body, answered?.id);
         const before = cache.messages.get(threadId) || [];
         if (!before.some((m) => m.id === id)) showMessages(threadId, [...before, { ...draft, id, sending: false }]);
       } catch (err) {
         toast.failed("Could not send the message", err);
-        if (activeThreadRef.current === threadId) setChatInput((text) => text || body); // to try again
+        if (activeThreadRef.current === threadId) { // to try again
+          setChatInput((text) => text || body);
+          setReplyingTo((m) => m || answered);
+        }
       } finally {
         syncVersionRef.current += 1; // drop answers that were on their way
         unsentRef.current -= 1;
@@ -477,7 +524,8 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
   // In a chat between two sides the header already says who writes
   const namesOnMessages = /^lost_tip_|_desk$/.test(activeThread || "");
   const studentEmail = isStaff && !namesOnMessages ? (activeThread || "").replace(/^(guard|admin|support)_/, "") : "";
-  const isOwn = (m) => (m.sender_email || "").trim().toLowerCase() === (currentUser.email || "").trim().toLowerCase();
+  const writerOf = (m) => (isOwn(m) ? "You" : m.sender_name);
+  const wordsOf = (m) => (m.is_deleted || deleting.includes(m.id) ? "Deleted message" : m.body ? tx(m.body) : "Photo");
   // Notes of deleted messages can be removed by anyone, from their own view
   const canDelete = (m) => Boolean(m.is_deleted) || isOwn(m) || effectiveRole === "admin";
   const shownMessages = [...chatMessages, ...outgoing.filter((m) => m.threadId === activeThread)]
@@ -560,14 +608,14 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
 
           {showUserPicker && isStaff ? (
             <div className="chat-picker">
-              <div style={{ padding: "10px 12px", borderBottom: "1px solid #e9edef" }}>
+              <div style={{ padding: "10px 12px", borderBottom: "1px solid var(--c-line)" }}>
                 <input
                   type="text"
                   aria-label="Search students"
                   placeholder="Name, email or roll number"
                   value={userSearch}
                   onChange={(e) => setUserSearch(e.target.value)}
-                  style={{ padding: "10px 12px", borderRadius: 10, background: "#f0f2f5" }}
+                  style={{ padding: "10px 12px", borderRadius: 10, background: "var(--c-grey)" }}
                 />
               </div>
               <div style={{ flex: 1, overflowY: "auto" }}>
@@ -587,7 +635,7 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
                       key={u.email}
                       onClick={() => startChatWithUser(u)}
                       className="flex items-center gap-3"
-                      style={{ padding: "10px 14px", cursor: "pointer", borderBottom: "1px solid #f0f2f5" }}
+                      style={{ padding: "10px 14px", cursor: "pointer", borderBottom: "1px solid var(--c-line)" }}
                     >
                       <div style={{
                         width: 38, height: 38, borderRadius: "50%", background: "#047857", color: "#fff",
@@ -596,8 +644,8 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
                         {(u.name || u.email || "U").charAt(0).toUpperCase()}
                       </div>
                       <div style={{ minWidth: 0, flex: 1 }}>
-                        <div className="truncate" style={{ fontWeight: 700, fontSize: "0.84rem", color: "#111b21" }}>{u.name || u.email}</div>
-                        <div className="truncate" style={{ fontSize: "0.72rem", color: "#54656f" }}>
+                        <div className="truncate" style={{ fontWeight: 700, fontSize: "0.84rem", color: "var(--c-ink)" }}>{u.name || u.email}</div>
+                        <div className="truncate" style={{ fontSize: "0.72rem", color: "var(--c-ink-muted)" }}>
                           {u.email}
                         </div>
                       </div>
@@ -673,16 +721,16 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
               alignItems: "center",
               justifyContent: "center",
               padding: 32,
-              background: "#f8fafc",
+              background: "var(--c-soft)",
               textAlign: "center",
-              color: "#5f6b7a",
+              color: "var(--c-ink-muted)",
             }}>
               <div style={{
                 width: 64,
                 height: 64,
                 borderRadius: "50%",
-                background: "#e6f4ee",
-                color: "#047857",
+                background: "var(--c-mint)",
+                color: "var(--c-green)",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -691,7 +739,7 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
               }}>
                 <i className="fas fa-comments"></i>
               </div>
-              <h3 style={{ margin: "0 0 6px", fontSize: "1.05rem", fontWeight: 700, color: "#0f172a" }}>
+              <h3 style={{ margin: "0 0 6px", fontSize: "1.05rem", fontWeight: 700, color: "var(--c-ink)" }}>
                 Select a conversation
               </h3>
               <p style={{ margin: 0, fontSize: "0.82rem", maxWidth: 280 }}>
@@ -779,6 +827,7 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
                 const isPicked = Boolean(selected?.includes(m.id));
                 const dayLabel = formatDayLabel(m.created_at);
                 const prevDayLabel = idx > 0 ? formatDayLabel(shownMessages[idx - 1].created_at) : null;
+                const answered = m.reply_to && !m.is_deleted && chatMessages.find((o) => o.id === m.reply_to);
                 const showDatePill = dayLabel !== prevDayLabel;
 
                 return (
@@ -786,8 +835,8 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
                     {showDatePill && (
                       <div style={{ display: "flex", justifyContent: "center", margin: "6px 0" }}>
                         <span style={{
-                          background: "#ffffff",
-                          color: "#54656f",
+                          background: "var(--c-surface)",
+                          color: "var(--c-ink-muted)",
                           fontSize: "0.7rem",
                           fontWeight: 600,
                           padding: "4px 12px",
@@ -800,6 +849,7 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
                     )}
 
                     <div
+                      id={`message-${m.id}`}
                       className={`chat-row ${selected && pickable ? "is-picking" : ""} ${isPicked ? "is-picked" : ""}`}
                       onClickCapture={selected && pickable ? (e) => { e.stopPropagation(); toggleSelected(m.id); } : undefined}
                     >
@@ -815,8 +865,8 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
                       style={{
                         position: "relative",
                         marginLeft: isMine ? "auto" : 0,
-                        background: isMine ? "#d3f1e4" : "#ffffff",
-                        color: "#111b21",
+                        background: isMine ? "var(--c-mint-strong)" : "var(--c-surface)",
+                        color: "var(--c-ink)",
                         padding: "7px 11px 6px",
                         borderRadius: isMine ? "12px 3px 12px 12px" : "3px 12px 12px 12px",
                         maxWidth: "78%",
@@ -825,7 +875,7 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
                     >
                       {/* Incoming Sender Name */}
                       {!isMine && namesOnMessages && (
-                        <div style={{ fontSize: "0.68rem", fontWeight: 700, color: "#047857", marginBottom: 2, paddingRight: 18 }}>
+                        <div style={{ fontSize: "0.68rem", fontWeight: 700, color: "var(--c-green)", marginBottom: 2, paddingRight: 18 }}>
                           {m.sender_name}{m.sender_role !== "student" && ` · ${m.sender_role}`}
                         </div>
                       )}
@@ -843,10 +893,10 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
                             position: "absolute",
                             top: 5,
                             right: 6,
-                            background: isMine ? "rgba(211, 241, 228, 0.9)" : "rgba(255, 255, 255, 0.9)",
+                            background: isMine ? "var(--c-mint-strong)" : "var(--c-surface)",
                             border: "none",
                             borderRadius: 999,
-                            color: "#54656f",
+                            color: "var(--c-ink-muted)",
                             cursor: "pointer",
                             padding: "2px 4px",
                             fontSize: "0.68rem",
@@ -866,6 +916,7 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
                           className={`chat-msg-menu ${isMine ? "is-mine" : ""}`}
                           onClick={(e) => e.stopPropagation()}
                         >
+                          {!m.is_deleted && <button type="button" onClick={() => startReply(m)}><ReplyIcon size={16} /> Reply</button>}
                           {m.body && <button type="button" onClick={() => copyMessages([m])}><CopyIcon size={16} /> Copy</button>}
                           {m.image_filename && (
                             <button type="button" onClick={() => { setOpenMenuId(null); setLightboxUrl(API.getChatMediaUrl(m.image_filename)); }}><ImageIcon size={16} /> Open photo</button>
@@ -880,14 +931,20 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
                         </div>
                       )}
 
+                      {answered && (
+                        <button type="button" className="chat-answered" onClick={() => goToMessage(answered.id)}>
+                          <strong>{writerOf(answered)}</strong><span>{wordsOf(answered)}</span>
+                        </button>
+                      )}
+
                       {/* Message Content + Inline Meta (WhatsApp style) */}
                       {m.is_deleted ? (
                         <div style={{ display: "inline-flex", flexWrap: "wrap", alignItems: "flex-end", gap: 8 }}>
-                          <span style={{ fontSize: "0.82rem", fontStyle: "italic", color: "#54656f" }}>
+                          <span style={{ fontSize: "0.82rem", fontStyle: "italic", color: "var(--c-ink-muted)" }}>
                             <i className="fas fa-ban mr-1" style={{ fontSize: "0.72rem" }}></i>
                             This message was deleted
                           </span>
-                          <span style={{ fontSize: "0.62rem", color: "#54656f", whiteSpace: "nowrap", marginLeft: "auto" }}>
+                          <span style={{ fontSize: "0.62rem", color: "var(--c-ink-soft)", whiteSpace: "nowrap", marginLeft: "auto" }}>
                             {new Date(m.created_at * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                           </span>
                         </div>
@@ -921,7 +978,7 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
                             )}
                             <span style={{
                               fontSize: "0.62rem",
-                              color: "#54656f",
+                              color: "var(--c-ink-soft)",
                               display: "inline-flex",
                               alignItems: "center",
                               gap: 4,
@@ -932,7 +989,7 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
                               {m.edited_at && <span style={{ fontStyle: "italic" }}>edited</span>}
                               {new Date(m.created_at * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
                               {isMine && (
-                                <i className={`fas ${m.sending ? "fa-clock" : "fa-check-double"}`} style={{ fontSize: "0.62rem", color: "#047857" }}></i>
+                                <i className={`fas ${m.sending ? "fa-clock" : m.seen ? "fa-check-double" : "fa-check"}`} role="img" aria-label={m.sending ? "Sending" : m.seen ? "Seen" : "Sent"} style={{ fontSize: "0.62rem", color: "var(--c-green)" }}></i>
                               )}
                             </span>
                           </div>
@@ -949,35 +1006,17 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
 
           {/* Editing / Attachment Preview Bars */}
           {editingMsg && (
-            <div style={{
-              padding: "8px 14px",
-              background: "#ffffff",
-              borderTop: "1px solid #e3eae8",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 10,
-            }}>
-              <div style={{ borderLeft: "3px solid #047857", paddingLeft: 10, minWidth: 0, flex: 1 }}>
-                <div style={{ fontSize: "0.7rem", fontWeight: 700, color: "#047857" }}>Editing message</div>
-                <div className="truncate" style={{ fontSize: "0.76rem", color: "#54656f" }}>{editingMsg.body}</div>
-              </div>
-              <button
-                type="button"
-                aria-label="Stop editing"
-                onClick={() => { setEditingMsg(null); setChatInput(""); }}
-                style={{ width: 36, height: 36, flexShrink: 0, background: "none", color: "#54656f" }}
-              >
-                <i className="fas fa-times"></i>
-              </button>
-            </div>
+            <AboutMessage title="Editing message" text={editingMsg.body} label="Stop editing" onStop={() => { setEditingMsg(null); setChatInput(""); }} />
+          )}
+          {replyingTo && (
+            <AboutMessage title={`Replying to ${isOwn(replyingTo) ? "yourself" : replyingTo.sender_name}`} text={wordsOf(replyingTo)} label="Stop replying" onStop={() => setReplyingTo(null)} />
           )}
 
           {attachedPreview && (
             <div style={{
               padding: "8px 14px",
-              background: "#ffffff",
-              borderTop: "1px solid #e3eae8",
+              background: "var(--c-surface)",
+              borderTop: "1px solid var(--c-line)",
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
@@ -986,15 +1025,15 @@ export default function CampusChat({ portalRole = "", openWith = null, openItems
               <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                 <img src={attachedPreview} alt="Preview" style={{ width: 44, height: 44, borderRadius: 8, objectFit: "cover" }} />
                 <div>
-                  <div style={{ fontSize: "0.76rem", fontWeight: 600, color: "#111b21" }}>Photo ready to send</div>
-                  <div style={{ fontSize: "0.68rem", color: "#54656f" }}>Add a caption below or hit send</div>
+                  <div style={{ fontSize: "0.76rem", fontWeight: 600, color: "var(--c-ink)" }}>Photo ready to send</div>
+                  <div style={{ fontSize: "0.68rem", color: "var(--c-ink-muted)" }}>Add a caption below or hit send</div>
                 </div>
               </div>
               <button
                 type="button"
                 aria-label="Remove the photo"
                 onClick={clearAttachment}
-                style={{ width: 36, height: 36, flexShrink: 0, background: "none", color: "#dc2626" }}
+                style={{ width: 36, height: 36, flexShrink: 0, background: "none", color: "var(--c-red)" }}
               >
                 <i className="fas fa-times"></i>
               </button>

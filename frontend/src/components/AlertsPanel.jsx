@@ -113,7 +113,7 @@ export default function AlertsPanel({ notifications, setNotifications, items = [
     return (
       <>
         <p>{n.title === "Ready to collect" ? `Your claim for ${itemName(items, n.found_filename)} was approved.` : `${itemName(items, n.found_filename)} is still waiting for you.`}</p>
-        <PickupCode pickup={pickup} onChat={onOpenChat} />
+        <PickupCode pickup={pickup} filename={n.found_filename || n.lost_filename} onChat={onOpenChat} />
       </>
     );
   };

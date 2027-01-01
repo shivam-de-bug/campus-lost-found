@@ -16,6 +16,8 @@ import HandedOver from "../components/guard/HandedOver";
 import { isAnswered, isPending } from "../utils/claimStatus";
 import useFreshClaims from "../utils/useFreshClaims";
 import useAlerts from "../utils/useAlerts";
+import { useBackCloses, useBackSteps } from "../utils/back";
+import { readPickup } from "../utils/pickupQr";
 import { closeSmoothly } from "../utils/motion";
 import { NO_FILTERS } from "../utils/deskFilters";
 import ItemOverviewModal from "../components/ItemOverviewModal";
@@ -42,6 +44,8 @@ export default function Guard() {
   const [deskView, setDeskView] = useState("held"); // held | ready
   const [keptPlaces, setKeptPlaces] = useState(null); // places used before; null if the server can't save them yet
   const [detailItem, setDetailItem] = useState(null);
+  const itemToOpen = useRef(asked?.item); // from a shared link
+  const [scan, setScan] = useState({ code: "", times: 0 }); // for the item that is being handed over
   const [deskFilters, setDeskFilters] = useState(NO_FILTERS);
 
   useEffect(() => { window.scrollTo(0, 0); }, [activeTab, handOverItem]);
@@ -76,6 +80,12 @@ export default function Guard() {
       setItems(data.items || []);
       setKeptPlaces(data.kept_places || null);
       setClaims(claimsData.claims || []);
+      if (itemToOpen.current) {
+        const item = (data.items || []).find((i) => i.filename === itemToOpen.current);
+        itemToOpen.current = null;
+        if (item) setDetailItem(item);
+        else toast.info("That item is no longer on the site");
+      }
     } catch (error) {
       console.error("Error loading items:", error);
       if (!quietly) toast.failed("Could not load the items", error, () => loadInventory());
@@ -171,6 +181,24 @@ export default function Guard() {
     } finally { setBusy(false); }
   };
 
+  // A student's QR code opens the item they collect, with their code filled in
+  const openScanned = async (texts) => {
+    const scanned = texts.map(readPickup).find(Boolean);
+    if (!scanned) return t("scanOther");
+    const isIt = (i) => i.filename === scanned.filename && i.status === "ready";
+    let item = items.find(isIt);
+    if (!item) { // approved after this page was loaded, or handed over already
+      const data = await API.getAllFound().catch(() => ({}));
+      item = (data.items || []).find(isIt);
+      if (!item) return t("scanNotReady");
+      setItems(data.items);
+    }
+    setScan((last) => ({ code: scanned.code, times: last.times + 1 }));
+    setHandOverItem(item);
+    return true;
+  };
+  const startHandOver = (item) => { setScan({ code: "", times: 0 }); setHandOverItem(item); };
+
   const putBack = async (item) => {
     setBusy(true);
     try {
@@ -196,6 +224,8 @@ export default function Guard() {
   };
 
   const go = (tab) => { setActiveTab(tab); setHandOverItem(null); setClaimsFor(null); setClaimsTab("waiting"); };
+  useBackSteps(activeTab, go, true);
+  useBackCloses(() => setHandOverItem(null), Boolean(handOverItem));
   useEffect(() => {
     // The page asked for is open now; a reload should start on the desk again
     if (asked) navigate("/guard", { replace: true, state: null });
@@ -214,7 +244,7 @@ export default function Guard() {
 
       <main className="page-content">
         {showing === "handover" && (
-          <HandOver key={handOverItem.filename} item={handOverItem} claims={claims.filter((c) => c.item_filename === handOverItem.filename)} busy={busy} onBack={() => setHandOverItem(null)} onConfirm={confirmHandOver}
+          <HandOver key={`${handOverItem.filename} ${scan.times}`} item={handOverItem} scannedCode={scan.code} onScan={openScanned} claims={claims.filter((c) => c.item_filename === handOverItem.filename)} busy={busy} onBack={() => setHandOverItem(null)} onConfirm={confirmHandOver}
             onPutBack={putBack} onSeeAnswers={(item) => { go("claims"); setClaimsTab("decided"); setClaimsFor(item.filename); }} />
         )}
         {showing === "desk" && (
@@ -229,7 +259,8 @@ export default function Guard() {
             locations={locations}
             onAdd={() => go("add")}
             onOpen={setDetailItem}
-            onHandOver={setHandOverItem}
+            onHandOver={startHandOver}
+            onScan={openScanned}
             onReview={(item) => { go("claims"); setClaimsFor(item.filename); }}
           />
         )}
@@ -248,7 +279,7 @@ export default function Guard() {
             initialTab={claimsTab}
             onShowAll={() => setClaimsFor(null)}
             onDecide={handleDecideClaim}
-            onResolve={setHandOverItem}
+            onResolve={startHandOver}
             onOpenItem={setDetailItem}
           />
         )}
@@ -265,7 +296,7 @@ export default function Guard() {
           item={detailItem}
           onClose={() => closeSmoothly(".details-overlay", () => setDetailItem(null))}
           role="guard"
-          onGuardHandover={setHandOverItem}
+          onGuardHandover={startHandOver}
           keptPlaces={keptPlaces}
           onKeptAt={saveKeptAt}
         />
