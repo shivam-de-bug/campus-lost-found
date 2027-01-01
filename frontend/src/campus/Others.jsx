@@ -25,8 +25,12 @@ function glide(o, dt, highAt) {
 }
 // Puts a name above its figure
 function place(el, o, camera, size) {
+  if (o?.isInside) { // the own words, seen through the own eyes
+    el.style.visibility = "visible"; el.style.transform = `translate(${size.width / 2}px, ${size.height * 0.68}px) translate(-50%, -100%)`;
+    return;
+  }
   if (o && o.high !== null) point.set(o.at[0], o.high + (o.ride === "foot" ? 2.9 : 3.1), -o.at[1]).project(camera);
-  const isSeen = Boolean(o) && o.high !== null && Math.abs(point.x) < 1.1 && Math.abs(point.y) < 1.1;
+  const isSeen = Boolean(o) && o.high !== null && point.z < 1 && Math.abs(point.x) < 1.1 && Math.abs(point.y) < 1.1;
   el.style.visibility = isSeen ? "visible" : "hidden";
   if (!isSeen) return;
   let x = ((point.x + 1) / 2) * size.width, y = ((1 - point.y) / 2) * size.height;
@@ -68,7 +72,7 @@ export default function Others({ game }) {
 
   useFrame(({ camera, size }) => { // the names above them, after the camera has moved
     for (const [id, el] of live.tags) {
-      place(el, id === live.view.me ? { at: game.me.at, high: game.me.high, ride: game.view.ride } : live.others.get(id), camera, size);
+      place(el, id === live.view.me ? { at: game.me.at, high: game.me.high, ride: game.view.ride, isInside: game.view.look === "eyes" } : live.others.get(id), camera, size);
     }
   });
 

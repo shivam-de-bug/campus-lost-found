@@ -29,11 +29,11 @@ export default memo(function Movers({ colours, moves }) {
     movers.current ??= Object.entries(COUNT).flatMap(([kind, count]) => Array.from({ length: count }, () => newMover(kind, KINDS[kind].walks ? Math.random() * 0.25 : 0)))
       .map((m, i, all) => (m.kind === "person" && i % 4 === 1 && all[i - 1].kind === "person" ? { ...m, mate: all[i - 1] } : m));
     const all = movers.current, m = parts.current, point = new Vector3();
-    const isSeen = ({ at }) => { const p = point.set(at[0], 3, -at[1]).project(get().camera); return Math.abs(p.x) < 1.15 && Math.abs(p.y) < 1.2; };
+    const isSeen = ({ at }) => { const p = point.set(at[0], 3, -at[1]).project(get().camera); return get().camera.isPerspectiveCamera ? p.z < 0.99995 && Math.abs(p.x) < 1.6 : Math.abs(p.x) < 1.15 && Math.abs(p.y) < 1.2; };
     const still = !moves;
     crowd.list = all;
     const draw = () => {
-      const zoom = get().camera.zoom, used = Object.fromEntries(Object.keys(COUNT).map((n) => [n, 0]));
+      const zoom = get().camera.isPerspectiveCamera ? 10 : get().camera.zoom, used = Object.fromEntries(Object.keys(COUNT).map((n) => [n, 0]));
       const big = { person: Math.min(1.6, Math.max(1.05, 6 / zoom)), other: Math.min(1.25, Math.max(1, 4 / zoom)) };
       let shades = 0;
       all.forEach((o) => {

@@ -181,7 +181,7 @@ const beginGame = () => { const game = newGame(); game.live = newLive(game); ret
 // open at first. With `onPick` it is for choosing a place, which gets its id. `part`: a part of a page that has its own
 // search and filters, so the map shows none. With `exact` also a floor and a spot can be chosen.
 export default function CampusMap({ items, staff = false, admin = false, start = {}, part = false, exact = false, onOpenItem, onPick }) {
-  const laptop = useWide(900);
+  const laptop = useWide("(min-width: 900px) and (min-height: 501px)"); // a phone held sideways is none
   const wide = laptop && !part;
   const toast = useToast();
   // In 3D, except for choosing, and among the items on phones, where flat opens faster

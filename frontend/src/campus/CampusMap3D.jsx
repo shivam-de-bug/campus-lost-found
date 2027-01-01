@@ -22,13 +22,15 @@ import { tintWhite } from "./gait";
 import { TILT as GAME_TILT } from "./explore";
 import Explorer from "./Explorer";
 import Others from "./Others";
+import Street from "./Street";
+import { SEES } from "./streetCamera";
 import Movers from "./Movers";
 import { keepNear, nearCopies, nearTriangles } from "./near";
 import { cutHole } from "./seeThrough";
 import { parkedVehicles } from "./vehicles3d";
 import { heightOf, isIn, placeById, places, wall } from "./places";
 
-const COLOURS = ["land", "road", "road-edge", "foot", "garden", "pitch", "court", "apron", "strip", "parking", "rock", "boulder", "tuft", "sand", "paved", "stone", "sandstone", "brown", "blush", "coral", "cream", "concrete", "glass", "window", "opening", "frame", "trim", "step", "line", "accent", "sail", "solar", "cell", "entry", "lit", "glow", "flood", "rail", "lawn", "shade", "side", "mown", "mark", "joint", "redstone", "sign", "ink", "brand", "fence", "tree", "trunk", "shrub", "sun", "sky", "bounce", "teaching", "life", "living", "sports", "services", "pick", "name", "roof", "ring", "route", "bloom", "flower", "lamp", "heat-low", "heat-high", "cold"];
+const COLOURS = ["air", "zenith", "land", "road", "road-edge", "foot", "garden", "pitch", "court", "apron", "strip", "parking", "rock", "boulder", "tuft", "sand", "paved", "stone", "sandstone", "brown", "blush", "coral", "cream", "concrete", "glass", "window", "opening", "frame", "trim", "step", "line", "accent", "sail", "solar", "cell", "entry", "lit", "glow", "flood", "rail", "lawn", "shade", "side", "mown", "mark", "joint", "redstone", "sign", "ink", "brand", "fence", "tree", "trunk", "shrub", "sun", "sky", "bounce", "teaching", "life", "living", "sports", "services", "pick", "name", "roof", "ring", "route", "bloom", "flower", "lamp", "heat-low", "heat-high", "cold"];
 const GROUP_COLOUR = { "student-life": "life" };
 const readColours = (el) => {
   const css = getComputedStyle(el);
@@ -238,6 +240,12 @@ function clearestTurn(line, { turn, tilt }) {
   return sides.find(([, h]) => h <= least + 30)[0];
 }
 
+// They belong to the camera of the map, also while the game looks through another one
+function Controls(more) {
+  const get = useThree((s) => s.get), [camera] = useState(() => get().camera);
+  return <MapControls camera={camera} {...more} />;
+}
+
 // Moves the camera, and after each drawn picture puts the names where their places are
 function Director({ control, game, room, homeTurn, selectedId, counts, here, spot, names, onView, onMoved, onReady, onShown }) {
   const get = useThree((s) => s.get);
@@ -356,7 +364,8 @@ function Director({ control, game, room, homeTurn, selectedId, counts, here, spo
     const stands = `${camera.matrixWorld.elements.map((n) => n.toFixed(4))} ${camera.zoom} ${size.width} ${size.height}`, time = state.clock.elapsedTime;
     if (!g && !fresh.current && seen.current && stands === settled.current.key && time - settled.current.time < 1) return;
     const looking = camera.getWorldDirection(new Vector3());
-    const onScreen = (x, h, y) => { point.set(x, h, -y).project(camera); return [((point.x + 1) / 2) * size.width, ((1 - point.y) / 2) * size.height]; };
+    const isStreet = Boolean(camera.isPerspectiveCamera);
+    const onScreen = (x, h, y) => { point.set(x, h, -y).project(camera); return isStreet && point.z > 1 ? [-9999, -9999] : [((point.x + 1) / 2) * size.width, ((1 - point.y) / 2) * size.height]; };
     // Names keep clear of the panel and buttons that lie on the map; where those are is looked up now and then
     if (state.clock.elapsedTime - covers.current.time > 0.25) {
       const own = state.gl.domElement.getBoundingClientRect();
@@ -367,14 +376,14 @@ function Director({ control, game, room, homeTurn, selectedId, counts, here, spo
     }
     const taken = [...covers.current.boxes];
     const spots = new Map(labels.map((l) => {
-      const { at: [east, north], high } = nameOf(l.place), at = onScreen(east, high, north);
+      const { at: [east, north], high } = nameOf(l.place), isNear = !isStreet || Math.hypot(east - camera.position.x, north + camera.position.z) < SEES * 0.75, at = isNear ? onScreen(east, isStreet ? Math.min(high, levelAt([east, north]) + 5) : high, north) : [-9999, -9999]; // from the street a name is not up on the roof
       if (l.pin) taken.push([at[0] - 11, at[1] - 11, at[0] + 11, at[1] + 11]);
       return [l.place.id, at];
     }));
     // A name is not written on the building that hides its place; the signs of gates and parking stay, but faded
     // Looked up again when a glide has ended, so that names do not come and go on the way
     // (now and then only while the map follows the player)
-    if (!glide.current && (!f || time - lookedAt.current > 0.3)) { lookedAt.current = time; behindNow.current = new Set(labels.filter((l) => isBehind(l.place.at, height3d(l.place), looking)).map((l) => l.place.id)); }
+    if (!glide.current && (!f || time - lookedAt.current > 0.3)) { lookedAt.current = time; behindNow.current = new Set(isStreet ? [] : labels.filter((l) => isBehind(l.place.at, height3d(l.place), looking)).map((l) => l.place.id)); }
     const hidden = behindNow.current, ease = 1 - Math.exp(-Math.min(delta, 0.05) * 11);
     let settling = false;
     const stems = []; // the lines from raised names down to their roofs
@@ -536,11 +545,12 @@ export default function CampusMap3D({ ref: control, room, homeTurn, selectedId, 
           {!calm && <Animals colours={colours} treeMeshes={treeMeshes} moves={moves || Boolean(game)} />}
           {game && <Explorer game={game} colours={colours} />}
           {game?.live && <Others game={game} />}
+          {game && <Street game={game} colours={colours} />}
           {game && <Pace sharp={sharp} onSharp={setSharp} />}
           {route && <Route line={route.line} colours={colours} />}
           <Details colours={colours} />
           <Buildings colours={colours} heat={heat} selectedId={selectedId} onPick={pick} />
-          <MapControls makeDefault enabled={!game} rotateSpeed={0.7} enableDamping dampingFactor={0.12} zoomToCursor maxZoom={game ? 40 : MAX_ZOOM} minPolarAngle={0.02} maxPolarAngle={LOWEST}
+          <Controls makeDefault enabled={!game} rotateSpeed={0.7} enableDamping dampingFactor={0.12} zoomToCursor maxZoom={game ? 40 : MAX_ZOOM} minPolarAngle={0.02} maxPolarAngle={LOWEST}
             mouseButtons={{ LEFT: MOUSE.ROTATE, MIDDLE: MOUSE.PAN, RIGHT: MOUSE.PAN }} touches={{ ONE: TOUCH.ROTATE, TWO: TOUCH.DOLLY_PAN }} />
           <Director control={stage} game={game} room={room} homeTurn={homeTurn} selectedId={selectedId} counts={counts} here={here} spot={spot} names={names} onView={showView} onMoved={setMoved} onReady={onReady} onShown={show} />
         </Canvas>

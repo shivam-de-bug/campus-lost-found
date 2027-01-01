@@ -9,7 +9,8 @@ import { baseOf, levelAt } from "./levels";
 import { placeById } from "./places";
 import { closeHole, moveHole } from "./seeThrough";
 import { showNear } from "./near";
-import { PLAYERS, THINGS, bagAt } from "./vehicles3d";
+import { SEES } from "./streetCamera";
+import { COCKPITS, PLAYERS, THINGS, bagAt } from "./vehicles3d";
 
 const shade = new CylinderGeometry(0.5, 0.5, 0.01, 16), halo = new RingGeometry(1.25, 1.6, 32).rotateX(-Math.PI / 2), beam = new CylinderGeometry(0.9, 0.9, 9, 20, 1, true).translate(0, 4.5, 0);
 const arrow = new ConeGeometry(0.7, 1.5, 3).rotateZ(-Math.PI / 2).scale(1, 0.15, 1);
@@ -86,7 +87,7 @@ export default function Explorer({ game, colours }) {
     // Bends down for what lies on the ground, holds out what is handed over, and breathes
     const { act } = game.me, t = act ? act.t : 0, moves = looks.current.foot.children[0].geometry.attributes.act, calm = 1 - Math.min(1, gait);
     moves.setXYZ(0, act?.takes ? part(t, 0, 0.3) * (1 - part(t, 0.42, 0.75)) : 0, act ? (act.takes ? part(t, 0, 0.3) : part(t, 0.15, 0.45)) * (1 - part(t, 0.6, 0.95)) : 0, Math.sin(time.current * 2.1) * 0.035 * calm); moves.needsUpdate = true;
-    for (const [name, el] of Object.entries(looks.current)) if (el) el.visible = name === ride;
+    for (const [name, el] of Object.entries(looks.current)) if (el) el.visible = name === (game.look.isInside ? `in ${ride}` : ride);
     under.current.position.set(at[0], high + 0.03, -at[1]); under.current.rotation.y = turn; under.current.scale.set(SHADE[ride][0], 1, SHADE[ride][1]);
 
     const { aim } = game, far = aim ? Math.hypot(aim[0] - at[0], aim[1] - at[1]) : 0;
@@ -119,8 +120,9 @@ export default function Explorer({ game, colours }) {
 
   const area = useRef(null);
   useFrame((state) => { // after the camera has moved
-    moveHole(state, game.me.at, game.me.high);
-    const now = groundSeen(state.camera, game.me.high), last = area.current;
+    const isStreet = state.camera.isPerspectiveCamera;
+    if (isStreet) closeHole(); else moveHole(state, game.me.at, game.me.high);
+    const now = isStreet ? { at: [state.camera.position.x, state.camera.position.z], r: SEES } : groundSeen(state.camera, game.me.high), last = area.current;
     if (now.r > SPREAD) { if (last) { area.current = null; showNear(null); } } else if (!last || Math.hypot(now.at[0] - last.at[0], now.at[1] - last.at[1]) > 8 || now.r > last.r + 4 || now.r < last.r - 20) { area.current = now; showNear(now); }
   });
 
@@ -133,6 +135,9 @@ export default function Explorer({ game, colours }) {
             <instancedMesh args={[geometry, undefined, 1]} frustumCulled={false} renderOrder={8} raycast={() => null}><meshBasicMaterial onBeforeCompile={ride === "foot" ? acts : tintWhite} color={SHIRT} transparent opacity={0.55} depthFunc={GreaterDepth} depthWrite={false} /></instancedMesh>
             <instancedMesh ref={(el) => { el?.setColorAt(0, ride === "auto" ? PLAIN : OWN); }} args={[geometry, undefined, 1]} frustumCulled={false} renderOrder={9} raycast={() => null}><meshLambertMaterial onBeforeCompile={ride === "foot" ? acts : tintWhite} vertexColors transparent /></instancedMesh>
           </group>
+        ))}
+        {Object.entries(COCKPITS).map(([ride, geometry]) => (
+          <instancedMesh key={ride} ref={(el) => { looks.current[`in ${ride}`] = el; el?.setColorAt(0, OWN); }} args={[geometry, undefined, 1]} visible={false} frustumCulled={false} raycast={() => null}><meshLambertMaterial onBeforeCompile={tintWhite} vertexColors /></instancedMesh>
         ))}
       </group>
       <mesh ref={under} geometry={shade} raycast={() => null}><meshBasicMaterial color="#000000" transparent opacity={0.25} depthWrite={false} /></mesh>

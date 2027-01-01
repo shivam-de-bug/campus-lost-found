@@ -82,12 +82,13 @@ export function playTrack(name) { wanted = name; follow(); }
 
 /* The sounds, made of simple tones */
 const note = (key) => 440 * 2 ** ((key - 69) / 12);
+let through = null; // where the sound goes, if not straight to the speaker
 function tone(key, { at = 0, long = 0.3, loud = 0.2, type = "sine", to, soft = 0.006 }) {
   const t = ctx.currentTime + at, o = ctx.createOscillator(), g = ctx.createGain();
   o.type = type; o.frequency.setValueAtTime(note(key), t);
   if (to) o.frequency.exponentialRampToValueAtTime(note(to), t + long * 0.8);
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(loud, t + soft); g.gain.exponentialRampToValueAtTime(0.0001, t + long);
-  o.connect(g).connect(out.sounds);
+  o.connect(g).connect(through || out.sounds);
   o.onended = () => g.disconnect();
   o.start(t); o.stop(t + long + 0.02);
 }
@@ -98,14 +99,27 @@ const SOUNDS = {
   click: { make: () => tone(76, { long: 0.07, loud: 0.12, to: 69 }) },
   bump: { make: () => { tone(45, { long: 0.22, loud: 0.3, to: 40, soft: 0.015 }); tone(52, { at: 0.02, long: 0.14, loud: 0.08, to: 45, soft: 0.015 }); } },
   horn: { make: () => [0, 0.2].forEach((at) => { tone(67, { at, long: 0.15, loud: 0.07, type: "triangle", soft: 0.015 }); tone(71, { at, long: 0.15, loud: 0.06, type: "triangle", soft: 0.015 }); }) },
+  car: { make: () => [62, 66].forEach((k) => { tone(k, { long: 0.42, loud: 0.1, type: "sawtooth", soft: 0.02 }); tone(k + 12, { long: 0.4, loud: 0.05, type: "square", soft: 0.02 }); }) },
+  motorbike: { make: () => [0, 0.17].forEach((at) => [71, 75].forEach((k) => tone(k, { at, long: 0.14, loud: 0.09, type: "square", soft: 0.01 }))) },
+  auto: { make: () => [0, 0.2, 0.34].forEach((at) => { tone(64, { at, long: 0.17, loud: 0.16, type: "sawtooth", to: 61, soft: 0.02 }); }) },
+  bell: { make: () => [0, 0.09, 0.3, 0.39].forEach((at) => bell(96, at, 0.5, 0.13)) },
   found: { hush: 1.1, make: () => [79, 83, 86, 91].forEach((k, i) => bell(k, i * 0.075, 1.1 - i * 0.1)) },
   collect: { hush: 0.7, make: () => [74, 78, 81, 86].forEach((k, i) => { tone(k, { at: i * 0.09, long: 0.28, loud: 0.17, type: "triangle" }); }) },
   done: { hush: 1.9, make: () => { [69, 74, 78, 81].forEach((k, i) => tone(k, { at: i * 0.11, long: 0.34, loud: 0.15, type: "triangle" })); [74, 78, 81, 86].forEach((k, i) => bell(k, 0.5 + i * 0.02, 1.7, 0.1)); } },
 };
-export function playSound(name) {
+// `loud` and `pan` (-1 left, 1 right) are for what sounds from somewhere on the map
+export function playSound(name, { loud = 1, pan = 0 } = {}) {
   if (!ctx || !isOn || ctx.state !== "running" || !levels.sounds) return;
   const { hush, make } = SOUNDS[name], t = ctx.currentTime;
+  if (loud < 1 || pan) {
+    const gain = ctx.createGain(), side = ctx.createStereoPanner?.();
+    gain.gain.value = loud;
+    if (side) { side.pan.value = Math.min(1, Math.max(-1, pan)); gain.connect(side).connect(out.sounds); } else gain.connect(out.sounds);
+    through = gain;
+    setTimeout(() => (side || gain).disconnect(), 3000);
+  }
   make();
+  through = null;
   if (!hush || t + hush < ends) return;
   ends = t + hush;
   const { gain } = out.duck;

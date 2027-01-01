@@ -97,7 +97,7 @@ export default memo(function Animals({ colours, treeMeshes, moves }) {
     life.current ??= { monkeys: Array.from({ length: MONKEYS }, newMonkey), groups: Array.from({ length: GROUPS }, (_, i) => newGroup(i)), flock: newFlock(), leaves: [], shaken: new Set() };
     const { monkeys, groups, flock, leaves, shaken } = life.current, m = parts.current, point = new Vector3();
     const all = SETS.map((n) => m[n]);
-    const onScreen = ([x, y], high, edge = 1) => { const p = point.set(x, high || levelAt([x, y]), -y).project(get().camera); return Math.abs(p.x) < edge && Math.abs(p.y) < edge; };
+    const onScreen = ([x, y], high, edge = 1) => { const p = point.set(x, high || levelAt([x, y]), -y).project(get().camera); return p.z < 1 && Math.abs(p.x) < edge && Math.abs(p.y) < edge; };
     const eyes = {
       isSeen: (at, high) => onScreen(at, high, 1.05),
       reach: (list) => {
@@ -124,7 +124,7 @@ export default memo(function Animals({ colours, treeMeshes, moves }) {
     const shadeOf = (tree) => { const i = trees.indexOf(tree); return shadeNow.set(colours[crownAt[i].name]).multiply(crownTint(i)); };
     const draw = () => {
       // A little larger when the whole campus is in the picture, so that they can be seen
-      const { zoom } = get().camera, big = 0.8 * Math.min(1.7, Math.max(1, 6 / zoom)), grown = Math.min(2.2, Math.max(1, 34 / zoom));
+      const { camera } = get(), zoom = camera.isPerspectiveCamera ? 34 : camera.zoom, big = 0.8 * Math.min(1.7, Math.max(1, 6 / zoom)), grown = Math.min(2.2, Math.max(1, 34 / zoom));
       const used = Object.fromEntries(Object.keys(BODIES).map((n) => [n, 0]));
       let wingsUsed = 0, shadesUsed = MONKEYS;
       const bird = (kind, tint, b, size) => {

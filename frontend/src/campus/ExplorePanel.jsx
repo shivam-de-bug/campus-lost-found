@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { LOST, RIDES } from "./explore";
+import { LOOKS, LOST, RIDES } from "./explore";
 import { CloseButton, Icon } from "./Icon";
+import { useLiveView } from "./live";
 import { LiveNames, LiveRow } from "./LivePlayers";
 import { places } from "./places";
 import { playSound, setLevel, useLevels, useSound } from "./sound";
+import Talk from "./Talk";
 
 const RIDE_ICONS = {
   foot: "M13 4.5a1.5 1.5 0 1 0 0-.01M9 21l2.5-6.5L9.5 12l1-4.5 3 .5 2 3 2.5 1M10.5 7.5 7.5 9v3.5M11.5 14.5l3 2.5.5 4",
@@ -13,24 +15,50 @@ const RIDE_ICONS = {
   car: "M3 17v-4l2-1 2-5h9l3 5 2 1v4h-2M9 17h6M3 17h2M5 12h14M7 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM17 19a2 2 0 1 0 0-4 2 2 0 0 0 0 4z",
 };
 const SPEAKER = "M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z", WAVES = "M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11", CROSS = "M16 9.5l5 5M21 9.5l-5 5";
+const CAMERA = "M4 7.5h3.2L8.8 5h6.4l1.6 2.5H20a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8.500a1 1 0 0 1 1-1zM12 16.500a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7z", SPEECH = "M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-9l-5 4v-4H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z";
+const LARGE = "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5", SMALL = "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5", HORN = "M14 7.500v9L6.500 14H4.500a1.500 1.500 0 0 1-1.500-1.500v-1A1.500 1.500 0 0 1 4.500 10h2zM6.500 14l1.200 5h2.600L9.500 15M17.500 9.500l3-2M18 12h3.500M17.500 14.500l3 2", BELL = "M12 4v1.500M5 17h14c-1.300-1.200-1.800-2.800-1.800-5.200a5.200 5.200 0 0 0-10.400 0C6.800 14.200 6.300 15.800 5 17zM10 20h4";
 const KEYS = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], KeyW: [0, 1], KeyS: [0, -1], KeyA: [-1, 0], KeyD: [1, 0] };
 const REACH = 40; // px that the stick goes from its middle
 const QUARTER = Math.PI / 4;
+const isTouch = window.matchMedia("(pointer: coarse)").matches;
+const HINTS = { top: isTouch ? "Drag anywhere to move" : "Drag anywhere, or use the arrow keys", street: isTouch ? "Left thumb moves, right thumb looks around" : "Arrow keys move, drag to look around" };
+
+// Whether a phone is held sideways: then little is high enough to stay open
+const low = window.matchMedia("(max-height: 500px) and (orientation: landscape)");
+const useLow = () => useSyncExternalStore((f) => { low.addEventListener("change", f); return () => low.removeEventListener("change", f); }, () => low.matches);
+const useFull = () => useSyncExternalStore((f) => { document.addEventListener("fullscreenchange", f); return () => document.removeEventListener("fullscreenchange", f); }, () => Boolean(document.fullscreenElement));
+// The whole screen, and on phones sideways. iPhones allow neither, so there the person turns the phone.
+async function goLarge(game) {
+  if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
+  const turnIt = () => { if (isTouch && window.innerHeight > window.innerWidth) game.tell("Turn your phone sideways", "If nothing happens, switch off the rotation lock of your phone"); };
+  try { await document.documentElement.requestFullscreen({ navigationUI: "hide" }); } catch { turnIt(); return; }
+  if (isTouch) try { await window.screen.orientation.lock("landscape"); } catch { turnIt(); }
+}
 
 // What lies on the map while somebody plays: the errand if they want one, the places found, what to ride, and the field to steer on
 export default function ExplorePanel({ game, onLeave }) {
-  const { ride, errand, metres, note, found, errands } = useSyncExternalStore(game.subscribe, () => game.view);
+  const { ride, look, errand, metres, note, found, errands } = useSyncExternalStore(game.subscribe, () => game.view);
+  const { state, count, near } = useLiveView(game.live);
   const [stick, setStick] = useState(null); // where the finger went down and how far it has moved
+  const eye = useRef(null); // the finger or mouse that looks around
   const [listOpen, setListOpen] = useState(false);
-  const [whoOpen, setWhoOpen] = useState(false);
+  const [talks, setTalks] = useState(false);
   const [loudOpen, setLoudOpen] = useState(false); // how loud music and sounds are
+  const isLow = useLow(), isLarge = useFull();
+  const [card, setCard] = useState({ isLow, isOpen: !isLow });
+  if (card.isLow !== isLow) setCard({ isLow, isOpen: !isLow });
   const levels = useLevels();
   useSound(game);
   useEffect(() => { game.live.join(); return () => game.live.leave(); }, [game]);
+  useEffect(() => () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }, []);
   const [hint, setHint] = useState(true); // until the first move
   const [gone, setGone] = useState(0); // the last note that has been shown long enough
   const leave = useRef(onLeave);
   useEffect(() => { leave.current = onLeave; });
+  const isStreet = look !== "top", talkOpen = talks && state === "on";
+  const changeLook = () => { const order = Object.keys(LOOKS), next = order[(order.indexOf(game.view.look) + 1) % order.length]; game.setLook(next); game.tell(LOOKS[next], next === "top" ? HINTS.top : HINTS.street); };
+  const changes = useRef(changeLook);
+  useEffect(() => { changes.current = changeLook; });
 
   useEffect(() => {
     const held = new Set();
@@ -42,12 +70,14 @@ export default function ExplorePanel({ game, onLeave }) {
       if (e.ctrlKey || e.metaKey || e.altKey || e.target.type === "text") return; // typing a message
       if (e.code === "Escape") leave.current();
       if (!e.repeat && (e.code === "KeyQ" || e.code === "KeyE")) game.spinBy(e.code === "KeyQ" ? -QUARTER : QUARTER);
+      if (!e.repeat && e.code === "KeyH") game.live.honk();
+      if (!e.repeat && e.code === "KeyV") changes.current();
       if (!KEYS[e.code]) return;
       e.preventDefault();
       held.add(e.code); steer(); setHint(false);
     };
     const release = (e) => { if (held.delete(e.code)) steer(); };
-    const stop = () => { held.clear(); game.steer(0, 0); setStick(null); };
+    const stop = () => { held.clear(); game.steer(0, 0); setStick(null); eye.current = null; };
     window.addEventListener("keydown", press); window.addEventListener("keyup", release); window.addEventListener("blur", stop);
     return () => { window.removeEventListener("keydown", press); window.removeEventListener("keyup", release); window.removeEventListener("blur", stop); };
   }, [game]);
@@ -59,20 +89,37 @@ export default function ExplorePanel({ game, onLeave }) {
   }, [note]);
 
   const down = (e) => {
+    const own = e.currentTarget.getBoundingClientRect(), at = [e.clientX - own.left, e.clientY - own.top];
+    setListOpen(false); setLoudOpen(false);
+    if (isStreet && (e.pointerType === "mouse" || at[0] > own.width * 0.45)) {
+      if (eye.current) return;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      eye.current = { id: e.pointerId, at: [e.clientX, e.clientY] };
+      return;
+    }
     if (stick) return;
-    const own = e.currentTarget.getBoundingClientRect();
     e.currentTarget.setPointerCapture(e.pointerId);
-    setStick({ id: e.pointerId, at: [e.clientX - own.left, e.clientY - own.top], from: [e.clientX, e.clientY], off: [0, 0] });
-    setListOpen(false); setWhoOpen(false); setLoudOpen(false);
+    setStick({ id: e.pointerId, at, from: [e.clientX, e.clientY], off: [0, 0] });
   };
   const move = (e) => {
+    if (eye.current?.id === e.pointerId) {
+      const { at } = eye.current, by = e.pointerType === "mouse" ? 0.0045 : 0.0065;
+      game.lookBy((e.clientX - at[0]) * by, (e.clientY - at[1]) * by);
+      eye.current.at = [e.clientX, e.clientY];
+      return;
+    }
     if (stick?.id !== e.pointerId) return;
     const x = e.clientX - stick.from[0], y = e.clientY - stick.from[1], far = Math.hypot(x, y), k = far > REACH ? REACH / far : 1;
     setStick({ ...stick, off: [x * k, y * k] });
     if (far > 6) { game.steer((x * k) / REACH, (-y * k) / REACH); setHint(false); } else game.steer(0, 0);
   };
-  const up = (e) => { if (stick?.id === e.pointerId) { setStick(null); game.steer(0, 0); } };
-  const told = note && note.key !== gone ? note : hint ? { key: "hint", title: "Drag anywhere to move", text: "Or use the arrow keys. Errands are only for fun, and nothing here is a real report." } : null;
+  const up = (e) => {
+    if (eye.current?.id === e.pointerId) eye.current = null;
+    if (stick?.id === e.pointerId) { setStick(null); game.steer(0, 0); }
+  };
+  const told = note && note.key !== gone ? note : hint ? { key: "hint", title: HINTS[isStreet ? "street" : "top"], text: isTouch && !isLow ? "Hold your phone sideways for a wider view" : "Errands are for fun, nothing here is real" } : null;
+  const press = (act) => () => { playSound("click"); act(); };
+  const others = state === "on" && count > 1 ? `${count} on the map · ` : "";
 
   return (
     <>
@@ -80,27 +127,34 @@ export default function ExplorePanel({ game, onLeave }) {
         {stick && <span className="cm-stick" style={{ left: stick.at[0], top: stick.at[1] }}><i style={{ transform: `translate(${stick.off[0]}px, ${stick.off[1]}px)` }} /></span>}
       </div>
       <LiveNames live={game.live} />
-      <section className="cm-game-card" aria-label="Explore game">
-        <div className="cm-game-now">
-          {errand ? <div><strong>{errand.title}</strong><p>{errand.text}{metres !== null && <> · <b>{metres} m</b></>}</p></div>
-            : <div><strong>Explore freely</strong><p>Walk or ride anywhere you like{errands > 0 && ` · ${errands} ${errands === 1 ? "errand" : "errands"} done`}</p></div>}
-          <CloseButton onClick={onLeave} />
-        </div>
-        {errand && <p className={`cm-game-bag${errand.has ? " is-full" : ""}`}><Icon d="M6 21h12a1 1 0 0 0 1-1v-8a7 7 0 0 0-14 0v8a1 1 0 0 0 1 1zM9.5 5.5V4a1.5 1.5 0 0 1 1.5-1h2a1.5 1.5 0 0 1 1.5 1v1.5M8.5 21v-6h7v6M8.5 11h7" />{errand.has ? <>In your bag: <b>{errand.kind === "parcel" ? "parcel" : LOST[errand.thing]}</b></> : "Your bag is empty"}</p>}
-        <div className="cm-game-row">
-          <button type="button" aria-expanded={listOpen} onClick={() => { playSound("click"); setLoudOpen(false); setWhoOpen(false); setListOpen(!listOpen); }}>{found.length} of {places.length} places<Icon d="M6 9l6 6 6-6" /></button>
-          {errand ? (
-            <span>
-              <button type="button" onClick={() => { playSound("click"); game.startErrand(); }}>Another</button>
-              <button type="button" onClick={() => { playSound("click"); game.endErrand(); }}>End errand</button>
-            </span>
-          ) : <button type="button" className="cm-game-go" onClick={() => { playSound("click"); game.startErrand(); }}>Start an errand</button>}
-        </div>
-        <LiveRow live={game.live} isOpen={whoOpen} onOpen={(open) => { setListOpen(false); setLoudOpen(false); setWhoOpen(open); }} />
-        <div className="cm-game-bar"><i style={{ width: `${(found.length / places.length) * 100}%` }} /></div>
-        {listOpen && <ul className="cm-game-places">{places.map((p) => <li key={p.id} className={found.includes(p.id) ? "is-found" : ""}><Icon d="M4 12l5 5L20 6" />{p.name}</li>)}</ul>}
-      </section>
-      <div aria-live="polite">{told && !listOpen && !whoOpen && !loudOpen && <p key={told.key} className="cm-game-note"><strong>{told.title}</strong>{told.text}</p>}</div>
+      {talkOpen ? <Talk live={game.live} onClose={() => setTalks(false)} /> : (
+        <section className={`cm-game-card${card.isOpen ? "" : " is-folded"}`} aria-label="Explore game">
+          <div className="cm-game-now">
+            {errand ? <div><strong>{errand.title}</strong><p>{errand.text}{metres !== null && <> · <b>{metres} m</b></>}</p></div>
+              : <div><strong>Explore freely</strong><p>{card.isOpen ? <>Walk or ride anywhere you like{errands > 0 && ` · ${errands} ${errands === 1 ? "errand" : "errands"} done`}</> : `${others}${found.length} of ${places.length} places`}</p></div>}
+            <button type="button" className="cm-icon-btn cm-game-fold" aria-expanded={card.isOpen} aria-label={card.isOpen ? "Show less" : "Show more"} onClick={press(() => { setListOpen(false); setCard({ isLow, isOpen: !card.isOpen }); })}><Icon d="M6 9l6 6 6-6" /></button>
+            <CloseButton onClick={onLeave} />
+          </div>
+          {card.isOpen && (
+            <>
+              {errand && <p className={`cm-game-bag${errand.has ? " is-full" : ""}`}><Icon d="M6 21h12a1 1 0 0 0 1-1v-8a7 7 0 0 0-14 0v8a1 1 0 0 0 1 1zM9.5 5.5V4a1.5 1.5 0 0 1 1.5-1h2a1.5 1.5 0 0 1 1.5 1v1.5M8.5 21v-6h7v6M8.5 11h7" />{errand.has ? <>In your bag: <b>{errand.kind === "parcel" ? "parcel" : LOST[errand.thing]}</b></> : "Your bag is empty"}</p>}
+              <div className="cm-game-row">
+                <button type="button" aria-expanded={listOpen} onClick={press(() => { setLoudOpen(false); setListOpen(!listOpen); })}>{found.length} of {places.length} places<Icon d="M6 9l6 6 6-6" /></button>
+                {errand ? (
+                  <span>
+                    <button type="button" onClick={press(game.startErrand)}>Another</button>
+                    <button type="button" onClick={press(game.endErrand)}>End errand</button>
+                  </span>
+                ) : <button type="button" className="cm-game-go" onClick={press(game.startErrand)}>Start an errand</button>}
+              </div>
+              <LiveRow live={game.live} />
+              <div className="cm-game-bar"><i style={{ width: `${(found.length / places.length) * 100}%` }} /></div>
+              {listOpen && <ul className="cm-game-places">{places.map((p) => <li key={p.id} className={found.includes(p.id) ? "is-found" : ""}><Icon d="M4 12l5 5L20 6" />{p.name}</li>)}</ul>}
+            </>
+          )}
+        </section>
+      )}
+      <div aria-live="polite">{told && !listOpen && !loudOpen && !talkOpen && <p key={told.key} className="cm-game-note"><strong>{told.title}</strong>{told.text}</p>}</div>
       {loudOpen && (
         <div className="cm-game-loud" role="group" aria-label="Sound">
           {[["music", "Music"], ["sounds", "Sounds"]].map(([id, name]) => (
@@ -111,10 +165,16 @@ export default function ExplorePanel({ game, onLeave }) {
           ))}
         </div>
       )}
+      <div className="cm-game-side">
+        {state === "on" && <button type="button" aria-expanded={talkOpen} aria-label={near.length ? "Talk to who is near" : "Say hi"} title={near.length ? "Talk" : "Say hi"} className={near.length ? "has-near" : ""} onClick={press(() => { setLoudOpen(false); setListOpen(false); setTalks(!talkOpen); })}><Icon d={SPEECH} /></button>}
+        <button type="button" aria-label={`Change the view, now: ${LOOKS[look]}`} title="Change the view" onClick={press(changeLook)}><Icon d={CAMERA} /></button>
+        {!isStreet && <button type="button" aria-label="Turn the view" title="Turn the view" onClick={press(() => game.spinBy(QUARTER))}><Icon d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7" /></button>}
+        {(isTouch || document.fullscreenEnabled) && <button type="button" aria-pressed={isLarge} aria-label={isLarge ? "Leave full screen" : "Full screen"} title={isLarge ? "Leave full screen" : "Full screen"} onClick={press(() => goLarge(game))}><Icon d={isLarge ? SMALL : LARGE} /></button>}
+        <button type="button" aria-expanded={loudOpen} aria-label="Sound" title="Sound" onClick={press(() => { setListOpen(false); setLoudOpen(!loudOpen); })}><Icon d={`${SPEAKER}${levels.music || levels.sounds ? WAVES : CROSS}`} /></button>
+      </div>
+      {ride !== "foot" && <button type="button" className="cm-game-horn" aria-label={ride === "cycle" ? "Ring the bell" : "Honk"} title={ride === "cycle" ? "Ring the bell" : "Honk"} onPointerDown={(e) => { e.preventDefault(); game.live.honk(); }} onClick={(e) => { if (!e.detail) game.live.honk(); }}><Icon d={ride === "cycle" ? BELL : HORN} /></button>}
       <div className="cm-game-tools">
-        {Object.entries(RIDES).map(([id, { name }]) => <button key={id} type="button" aria-pressed={ride === id} aria-label={name} title={name} onClick={() => { playSound("click"); game.choose(id); }}><Icon d={RIDE_ICONS[id]} /></button>)}
-        <button type="button" className="cm-game-turn" aria-label="Turn the view" title="Turn the view" onClick={() => { playSound("click"); game.spinBy(QUARTER); }}><Icon d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7" /></button>
-        <button type="button" aria-expanded={loudOpen} aria-label="Sound" title="Sound" onClick={() => { playSound("click"); setListOpen(false); setWhoOpen(false); setLoudOpen(!loudOpen); }}><Icon d={`${SPEAKER}${levels.music || levels.sounds ? WAVES : CROSS}`} /></button>
+        {Object.entries(RIDES).map(([id, { name }]) => <button key={id} type="button" aria-pressed={ride === id} aria-label={name} title={name} onClick={press(() => game.choose(id))}><Icon d={RIDE_ICONS[id]} /></button>)}
       </div>
     </>
   );

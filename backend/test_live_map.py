@@ -59,17 +59,43 @@ def test_players_see_each_other_and_nothing_private(main, client):
         a.send_json({"token": token(main, "asha@iiitd.ac.in"), "name": True})
         until(a, lambda s: names(s) == ["Asha"])
         b.send_json({"token": token(main, "ben@iiitd.ac.in", "2023504 ben kumar")})
-        said = until(a, lambda s: len(names(s)) == 2)
-        assert names(said) == ["Asha", "Player 2"]
+        assert names(until(a, lambda s: s.get("count") == 2)) == ["Asha"]  # only how many there are
         b.send_json({"at": [10.123, -20, 1.5, "cycle"]})
+        a.send_json({"at": [60, -20, 0, "foot"]})
+        until(a, lambda s: len(s.get("where", [])) == 2)
         b.send_json({"emoji": 2})
         seen = until(a, lambda s: s.get("emojis"))
-        assert seen == {"where": [[2, 10.12, -20.0, 1.5, 1]], "emojis": [[2, 2, 1]]}
+        assert seen == {"where": [[1, 60.0, -20.0, 0.0, 0], [2, 10.12, -20.0, 1.5, 1]], "emojis": [[2, 2, 1]]}
+        a.send_json({"at": [25, -20, 0, "foot"]})  # close enough to see who it is
+        assert names(until(a, lambda s: len(names(s)) == 2)) == ["Asha", "Player 2"]
         b.send_json({"name": True})
         said = until(a, lambda s: names(s)[1:] == ["Ben"])
-        assert set(said) == {"you", "who", "muted"} and said["you"] == 1
+        assert set(said) == {"you", "count", "who", "muted"} and said["you"] == 1
+        a.send_json({"at": [60, -20, 0, "foot"]})
+        assert until(a, lambda s: names(s) == ["Asha"])["count"] == 2
         b.close()
-        until(a, lambda s: names(s) == ["Asha"])
+        until(a, lambda s: s.get("count") == 1)
+
+
+def test_horn_reaches_who_is_near(main, client, monkeypatch):
+    import live_map
+    monkeypatch.setattr(live_map, "HONK_PAUSE", 0)
+    with client.websocket_connect("/ws/map") as a, client.websocket_connect("/ws/map") as b, client.websocket_connect("/ws/map") as far:
+        for ws, who, x, ride in ((a, "asha", 0, "car"), (b, "ben", 30, "foot"), (far, "far", 90, "foot")):
+            ws.send_json({"token": token(main, f"{who}@iiitd.ac.in")})
+            until(ws, names)
+            ws.send_json({"at": [x, 0, 0, ride]})
+        until(far, lambda s: len(s.get("where", [])) == 3)
+        b.send_json({"honk": True})  # on foot: nothing to honk with
+        a.send_json({"honk": "yes"})
+        a.send_json({"honk": True})
+        seen = []
+        until(b, lambda s: seen.append(s) or "honk" in s)
+        assert [s["honk"] for s in seen if "honk" in s] == [1]
+        b.send_json({"emoji": 1})
+        seen = []
+        until(far, lambda s: seen.append(s) or s.get("emojis"))
+        assert not any("honk" in s for s in seen)
 
 
 def test_messages_reach_only_who_is_near(main, client, monkeypatch):
@@ -124,6 +150,8 @@ def test_same_person_twice_and_same_name(main, client):
             until(old, lambda s: False)
         assert gone.value.code == 4409
         other.send_json({"token": token(main, "asha2@iiitd.ac.in"), "name": True})
+        new.send_json({"at": [0, 0, 0, "foot"]})
+        other.send_json({"at": [5, 0, 0, "foot"]})
         assert names(until(new, lambda s: len(names(s)) == 2)) == ["Asha", "Asha 2"]
 
 
