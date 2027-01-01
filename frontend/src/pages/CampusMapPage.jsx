@@ -8,7 +8,9 @@ import { forMap } from "../utils/places";
 
 let lastPlace; // the place whose item was opened, to come back to
 
-// The campus map on its own page. ?place=library opens a place, and ?to=library the way there.
+// The campus map on its own page. ?place=library opens a place, and ?to=library the way there,
+// from where somebody is or from &from=canteen.
+// ?found=library&at=student-centre&lost=... shows the journey of an item, for its owner.
 // &spot=latitude,longitude marks a spot, ?play starts the game, and ?show=hotspots is for staff.
 // Without signing in it shows the places and the ways only, and asks the server for nothing.
 export default function CampusMapPage() {
@@ -19,7 +21,7 @@ export default function CampusMapPage() {
   const [asked] = useSearchParams();
   const [role] = useState(() => (localStorage.getItem("token") ? API.getCurrentUser()?.role : undefined));
   const staff = role === "guard" || role === "admin";
-  const [start] = useState(() => ({ place: (cameBack && lastPlace) || asked.get("to") || asked.get("place"), way: asked.has("to"), spot: asked.get("spot"), hot: asked.get("show") === "hotspots", play: asked.has("play") }));
+  const [start] = useState(() => ({ place: (cameBack && lastPlace) || asked.get("to") || asked.get("place"), way: asked.has("to"), from: asked.get("from"), journey: asked.has("found") ? { lost: asked.get("lost"), found: asked.get("found"), at: asked.get("at") } : null, spot: asked.get("spot"), hot: asked.get("show") === "hotspots", play: asked.has("play") }));
   const [items, setItems] = useState([]);
 
   useEffect(() => {

@@ -18,6 +18,8 @@ import ItemHistory from "./ItemHistory";
 import KeptAt from "./KeptAt";
 import { useToast } from "./ToastContext";
 import OnMap from "./OnMap";
+import { placeName } from "../utils/places";
+import { visitedOf } from "../utils/yourItems";
 
 const STATUS = {
   held: ["At the Desk", ShieldCheckIcon], ready: ["Ready to Collect", CalendarCheckIcon], claimed: ["Handed Over", SwapIcon],
@@ -72,6 +74,7 @@ export default function StaffItemDetails({ item, onClose, onReceived, onHandOver
   const facts = [
     [OutlinePinIcon, "Location", formatLocation(item.location) || "Campus", "good"],
     [CalendarIcon, "Reported", item.timestamp ? formatMoment(item.timestamp) : "Recently"],
+    visitedOf(item).length > 0 && [OutlinePinIcon, "Also went to", visitedOf(item).map(placeName).join(", ")],
     item.time_window && [ClockIcon, "Time window", item.time_window],
     status === "claimed" && item.claimed_at && [HandIcon, "Handed over on", formatDay(item.claimed_at), "good"],
     status === "claimed" && item.erase_at && [CalendarCheckIcon, "Will be removed on", formatDay(item.erase_at), "warn"],

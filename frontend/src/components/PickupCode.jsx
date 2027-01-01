@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { MapIcon, PinIcon } from "./Icons";
 import { drawQr, pickupText } from "../utils/pickupQr";
-import { placeOf } from "../utils/places";
+import { deskId } from "../utils/places";
 
 function PickupQr({ filename, code }) {
   const { size, path } = useMemo(() => drawQr(pickupText(filename, code)), [filename, code]);
@@ -16,7 +16,7 @@ function PickupQr({ filename, code }) {
 // What the owner of an approved item shows the guard (a QR code to scan, or four digits), and where to go.
 export default function PickupCode({ pickup, filename, compact = false, onChat }) {
   const navigate = useNavigate();
-  const placeId = pickup.place === "Security Desk" ? "student-centre" : placeOf(pickup.place); // the first is from an older server
+  const placeId = deskId(pickup.place);
   if (compact) return <p className="pickup-line">Your code <strong>{pickup.code}</strong><span>{pickup.place}</span></p>;
   return (
     <div className="pickup">

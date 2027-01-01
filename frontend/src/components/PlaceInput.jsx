@@ -9,7 +9,7 @@ import { placeOf, withPlace } from "../utils/places";
 const CampusMap = lazy(() => import("../campus/CampusMap"));
 
 // The campus map over the whole window, to choose a place from its list or by tapping it
-function PlaceWindow({ title, onClose, ...map }) {
+export function PlaceWindow({ title, onClose, ...map }) {
   useBackCloses(onClose);
   return createPortal(
     // What happens in here must not reach the form or window it was opened from

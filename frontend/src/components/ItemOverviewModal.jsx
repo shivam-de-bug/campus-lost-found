@@ -8,7 +8,8 @@ import { ShareIcon } from "./Icons";
 import { useToast } from "./ToastContext";
 import shareItem from "../utils/shareItem";
 import { extraPhotos, formatDay, formatMoment, titleOf, useDetailsFocus } from "../utils/itemDetails";
-import { MAIN_DESK } from "../utils/places";
+import { MAIN_DESK, placeName } from "../utils/places";
+import { visitedOf } from "../utils/yourItems";
 import { formatLocation } from "../utils/formatLocation";
 import OnMap from "./OnMap";
 
@@ -23,6 +24,8 @@ export default function ItemOverviewModal({
   onRaiseDispute,
   onChat,
   onThank,
+  onShareLost, // for the person's own lost report: as a picture
+  journey, // for the owner of an approved item
 }) {
   const [activeImage, setActiveImage] = useState(0);
   const toast = useToast();
@@ -39,6 +42,7 @@ export default function ItemOverviewModal({
   if (!item) return null;
 
   const isOwner = Boolean(currentUserEmail) && (item.reported_by || "").trim().toLowerCase() === currentUserEmail.trim().toLowerCase();
+  const shareIt = isOwner && item.status === "lost" && onShareLost ? () => onShareLost(item) : share;
   const canViewImages = item.status === "lost" || isOwner;
 
   const statusRaw = (item.status || "held").toLowerCase();
@@ -52,6 +56,7 @@ export default function ItemOverviewModal({
 
   const facts = [
     ["Location", formatLocation(item.location) || "Campus"],
+    visitedOf(item).length > 0 && ["Also went to", visitedOf(item).map(placeName).join(", ")],
     ["Reported", item.timestamp ? formatMoment(item.timestamp) : "Recently"],
     ["Category", item.category || "Others"],
     item.time_window && ["Time window", item.time_window],
@@ -66,7 +71,7 @@ export default function ItemOverviewModal({
       <div className="details-panel" role="dialog" aria-modal="true" aria-label="Item details" onClick={(e) => e.stopPropagation()}>
         <div className="details-top">
           <span>Item details</span>
-          {["lost", "held"].includes(statusRaw) && <button type="button" className="details-share" onClick={share}><ShareIcon size={17} />Share</button>}
+          {["lost", "held"].includes(statusRaw) && <button type="button" className="details-share" onClick={shareIt}><ShareIcon size={17} />Share</button>}
           <button ref={closeRef} type="button" className="details-close" onClick={onClose} aria-label="Close">
             <i className="fas fa-times"></i>
           </button>
@@ -122,7 +127,7 @@ export default function ItemOverviewModal({
               </div>
             ))}
           </dl>
-          <OnMap item={item} />
+          <OnMap item={item} journey={journey} />
         </div>
 
         {/* Actions */}

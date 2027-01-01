@@ -40,6 +40,20 @@ def floor_of(text: str | None) -> int | None:
     return _FLOORS.index(match[1]) if match[1] else int(match[2] or match[3])
 
 
+MOST_VISITED = 8
+
+
+def clean_visited(text: str | None) -> str | None:
+    """The ids of the places a person went to, without unknown ones."""
+    ids = [i for i in dict.fromkeys(part.strip() for part in (text or "").split(",")) if i in PLACE_BY_ID]
+    return ",".join(ids[:MOST_VISITED]) or None
+
+
+def was_at(item: dict, place_id: str | None) -> bool:
+    """Whether a lost report names this place among the others the person went to."""
+    return bool(place_id) and place_id in (item.get("visited") or "").split(",")
+
+
 CAMPUS = (28.5456, 77.2732)  # about the middle, only to refuse a spot that is somewhere else
 
 

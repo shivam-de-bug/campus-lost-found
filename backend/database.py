@@ -81,6 +81,7 @@ class DatabaseManager:
                 "not_received": "INTEGER",  # 1 while a student still has it: no guard has confirmed it is at the desk
                 "handin_asked_at": "INTEGER",  # when that student was last asked to hand it in
                 "spot": "TEXT",  # exactly where, if the reporter marked it on the map: "latitude,longitude"
+                "visited": "TEXT",  # lost reports: the other places the person went to, as ids "library,canteen"
                 "restored_at": "INTEGER",  # when an admin last brought it back from the deleted ones
             })
 
@@ -308,6 +309,17 @@ class DatabaseManager:
                 )
             """)
 
+            # "Tell me when a wallet, or anything from the Library, is found". An empty text means any
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS watches (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_email TEXT NOT NULL,
+                    what TEXT NOT NULL,
+                    place_id TEXT NOT NULL,
+                    created_at INTEGER NOT NULL
+                )
+            """)
+
             # Notes of deleted messages that somebody removed from their own view
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS chat_hidden (
@@ -478,9 +490,9 @@ class DatabaseManager:
                     filename, location, contact, description, category, status,
                     timestamp, reported_by, claimed_by, claimed_by_name, handed_over_by,
                     vlm_tags, hidden_detail, extra_photos, time_window, claimed_at,
-                    telegram_chat_id, privacy_blurred, kept_at, not_received, spot
+                    telegram_chat_id, privacy_blurred, kept_at, not_received, spot, visited
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 item_dict["filename"], item_dict["location"], item_dict["contact"],
                 item_dict.get("description", ""), item_dict.get("category", ""),
@@ -490,7 +502,7 @@ class DatabaseManager:
                 vlm_tags, item_dict.get("hidden_detail"), extra_photos,
                 item_dict.get("time_window"), item_dict.get("claimed_at"),
                 item_dict.get("telegram_chat_id"), int(item_dict.get("privacy_blurred", 0)),
-                item_dict.get("kept_at"), int(item_dict.get("not_received") or 0), item_dict.get("spot")
+                item_dict.get("kept_at"), int(item_dict.get("not_received") or 0), item_dict.get("spot"), item_dict.get("visited")
             ))
             conn.commit()
 
@@ -1112,6 +1124,26 @@ class DatabaseManager:
             )
             conn.commit()
 
+    def add_watch(self, user_email, what, place_id, most):
+        """Returns its id, the id of the same one if there is one already, or None if the person has `most`."""
+        with self.get_connection() as conn:
+            own = conn.execute("SELECT * FROM watches WHERE LOWER(user_email) = LOWER(?)", (user_email,)).fetchall()
+            same = next((w["id"] for w in own if w["what"].lower() == what.lower() and w["place_id"] == place_id), None)
+            if same or len(own) >= most:
+                return same
+            return conn.execute(
+                "INSERT INTO watches (user_email, what, place_id, created_at) VALUES (?, ?, ?, ?)", (user_email, what, place_id, int(time.time()))
+            ).lastrowid
+
+    def get_watches(self, user_email=None):
+        with self.get_connection() as conn:
+            return [dict(r) for r in conn.execute(
+                "SELECT * FROM watches WHERE ? IS NULL OR LOWER(user_email) = LOWER(?) ORDER BY id", (user_email, user_email))]
+
+    def delete_watch(self, watch_id, user_email):
+        with self.get_connection() as conn:
+            return conn.execute("DELETE FROM watches WHERE id = ? AND LOWER(user_email) = LOWER(?)", (watch_id, user_email)).rowcount > 0
+
     def hide_chat_messages(self, user_email, msg_ids):
         with self.get_connection() as conn:
             conn.executemany(
@@ -1162,6 +1194,7 @@ class DatabaseManager:
                 "chat_messages",
                 "chat_hidden",
                 "chat_seen",
+                "watches",
             ):
                 cursor.execute(f"DELETE FROM {table}")
             conn.commit()

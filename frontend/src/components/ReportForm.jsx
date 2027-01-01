@@ -7,10 +7,11 @@ import { PlacePicks } from "./KeptAt";
 import PhotoWays from "./PhotoWays";
 import { readDraft, writeDraft } from "../utils/reportDraft";
 import PlaceInput from "./PlaceInput";
+import VisitedPlaces from "./VisitedPlaces";
 
 const MAX_EXTRA = 2;
 
-export default function ReportForm({ onSubmit, loading, onCancel, initialType = "found", hideHeader = false, keptPlaces = null }) {
+export default function ReportForm({ onSubmit, loading, onCancel, initialType = "found", hideHeader = false, keptPlaces = null, items, onOpenItem }) {
   const currentUser = API.getCurrentUser();
   const defaultContact = currentUser?.role === "guard" ? "111111111" : (currentUser?.email || "");
   const defaultLocation = currentUser?.role === "guard" ? "Main Gate" : "";
@@ -25,6 +26,7 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
     time_window: "",
     kept_at: "",
     spot: "",
+    visited: "",
   };
   const email = currentUser?.email || "";
   const [draft] = useState(() => readDraft(email, initialType));
@@ -313,6 +315,11 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
                 </div>
               )}
             </div>
+
+            {reportType === "lost" && items && (
+              <VisitedPlaces location={formData.location} value={formData.visited} items={items} onOpenItem={onOpenItem}
+                onChange={(visited, place) => setFormData((prev) => ({ ...prev, visited, ...(place && { location: place, spot: "" }) }))} />
+            )}
 
             <p style={{ margin: "12px 0 0", fontSize: "0.8rem", color: "var(--text-secondary)" }}>
               Only report items lost or found on campus, and describe them accurately.

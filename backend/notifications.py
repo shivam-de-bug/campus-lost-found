@@ -7,14 +7,37 @@ import asyncio
 import smtplib
 from concurrent.futures import ThreadPoolExecutor
 from email.message import EmailMessage
+import re
 import httpx
+
+import places
 
 
 SAME_ITEM_SCORE = 0.75  # of 1; on dataset/ this finds 2 of 3 photo pairs of one item, and under 1% of others
 SAME_ITEM_DAYS = 7
 EMAIL_RETRY_AFTER = (3, 15)  # seconds
+SAME_KIND = ("", "others")  # categories that say nothing about an item
 NOT_CONNECTED = (httpx.ConnectError, httpx.ConnectTimeout, ConnectionRefusedError, smtplib.SMTPConnectError)
 MAYBE_SENT = (httpx.ReadTimeout, httpx.ReadError, httpx.RemoteProtocolError)
+
+
+def fits_watch(watch: dict, item: dict) -> bool:
+    """Whether a found item is what somebody asked to hear about. It goes by what every student can read
+    about the item, never by the AI's notes: those are the answers to the ownership questions."""
+    if watch["place_id"] and watch["place_id"] != places.place_of(item.get("location")):
+        return False
+    words = [_root(w) for w in _words(watch["what"])]
+    said = [_root(w) for w in _words(f"{item.get('category') or ''} {item.get('description') or ''}")]
+    return not words or any(said[i:i + len(words)] == words for i in range(len(said)))
+
+
+def _words(text: str) -> list[str]:
+    return re.findall(r"\w+", text.lower())
+
+
+def _root(word: str) -> str:
+    """Bottles and bottle, keys and key are the same thing."""
+    return word[:-1] if len(word) > 3 and word.endswith("s") and not word.endswith("ss") else word
 
 
 class NotificationService:
@@ -222,16 +245,31 @@ class NotificationService:
         Proactively compares a newly logged found item against:
           1) All open 'lost' reports
           2) All registered belongings in registry_items
-        Notifies owners when hybrid score >= threshold.
+        Notifies owners when hybrid score >= threshold. Then tells those who only asked to hear about such items.
         """
         alerts = []
+        place, finder = places.place_of(found_item.get("location")), (found_item.get("reported_by") or "").strip().lower()
         # 1. Open lost reports
         for item in matcher.metadata:
             if item.get("status") != "lost":
                 continue
-            score = matcher.score_pair(found_item, item, base_dir=base_dir)
+            was_there, owner_email = places.was_at(item, place), item.get("reported_by")
+            # Every place the person went to counts as much as the first one
+            score = matcher.score_pair(found_item, {**item, "location": found_item["location"], "spot": None} if was_there else item, base_dir=base_dir)
+            kind = (item.get("category") or "").strip().lower()
+            same_kind = kind not in SAME_KIND and kind == (found_item.get("category") or "").strip().lower()
+            if score < threshold and was_there and same_kind and (owner_email or "").strip().lower() != finder:
+                self.notify_user(
+                    user_email=owner_email,
+                    title="Possible match where you went",
+                    message=f"'{found_item.get('description') or found_item.get('category')}' was found at {places.PLACE_BY_ID[place]['name']}, one of the places "
+                            f"in your report '{item.get('description') or item.get('category')}'. Is it yours?",
+                    found_filename=found_item.get("filename"),
+                    lost_filename=item.get("filename"),
+                    match_score=score,
+                )
+                alerts.append({"type": "lost_report", "owner": owner_email, "score": score, "lost_filename": item.get("filename")})
             if score >= threshold:
-                owner_email = item.get("reported_by")
                 title = "Possible Match Found"
                 msg = (
                     f"A newly found item near '{found_item.get('location')}' "
@@ -275,6 +313,18 @@ class NotificationService:
                 )
                 alerts.append({"type": "registry_item", "owner": reg.get("owner_email"), "score": score, "qr_token": reg.get("qr_token")})
 
+        told = {(a["owner"] or "").strip().lower() for a in alerts} | {finder}
+        for watch in self.db.get_watches():
+            email = watch["user_email"].strip().lower()
+            if email in told or not fits_watch(watch, found_item):
+                continue
+            told.add(email)
+            self.notify_user(
+                user_email=watch["user_email"],
+                title="Found: something you asked about",
+                message=f"'{found_item.get('description') or found_item.get('category') or 'An item'}' was found at {found_item.get('location')}. If it is yours, you can claim it.",
+                found_filename=found_item.get("filename"),
+            )
         return alerts
 
     def check_lost_against_found(self, lost_item: dict, matcher, base_dir: str, threshold: float = 0.60) -> list:
@@ -285,7 +335,8 @@ class NotificationService:
         for item in matcher.metadata:
             if item.get("status", "held") in ("claimed", "lost", "resolved"):
                 continue
-            score = matcher.score_pair(lost_item, item, base_dir=base_dir)
+            was_there = places.was_at(lost_item, places.place_of(item.get("location")))
+            score = matcher.score_pair({**lost_item, "location": item["location"], "spot": None} if was_there else lost_item, item, base_dir=base_dir)
             if score >= threshold:
                 matches.append({
                     "filename": item.get("filename"),

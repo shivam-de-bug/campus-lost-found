@@ -30,6 +30,9 @@ import CampusChat from "../components/CampusChat";
 import CustomSelect from "../components/CustomSelect";
 import ConfirmModal from "../components/ConfirmModal";
 import PhotoChoice from "../components/PhotoChoice";
+import ShareLostModal from "../components/ShareLostModal";
+import TellMeWhen from "../components/TellMeWhen";
+import YourItems from "../components/YourItems";
 import ThankFinderModal from "../components/ThankFinderModal";
 import {
   FileTextIcon,
@@ -55,6 +58,7 @@ import { useBackCloses, useBackSteps } from "../utils/back";
 import { guideSeen, rememberGuide } from "../utils/guide";
 import { closeSmoothly } from "../utils/motion";
 import { readSaved, writeSaved } from "../utils/savedItems";
+import { journeyOf, yourItems } from "../utils/yourItems";
 import useWide from "../utils/useWide";
 import useReportFound from "../utils/useReportFound";
 import useStillMissing from "../utils/useStillMissing";
@@ -277,6 +281,7 @@ export default function Home() {
 
   const [sendFound, sameItemModal] = useReportFound(setLoading);
   const answerStillMissing = useStillMissing(() => loadFoundItems(true));
+  const [shareLost, setShareLost] = useState(null); // the own lost report being shared as a picture
   const [thankFor, setThankFor] = useState(null); // the collected item whose finder is being thanked
 
   // Returns whether it was sent, so the form keeps what was typed if not
@@ -292,8 +297,9 @@ export default function Home() {
       if (formData.hidden_detail) form.append("hidden_detail", formData.hidden_detail);
       if (formData.vlm_tags) form.append("vlm_tags", formData.vlm_tags);
       (formData.extraFiles || []).forEach((ef) => form.append("extra_files", ef));
-    } else if (formData.time_window) {
-      form.append("time_window", formData.time_window);
+    } else {
+      if (formData.time_window) form.append("time_window", formData.time_window);
+      if (formData.visited) form.append("visited", formData.visited);
     }
     setLoading(true);
     try {
@@ -391,7 +397,8 @@ export default function Home() {
   const claimRows = myClaims && !(loading && foundItems.length === 0) ? myClaimRows(myClaims, foundItems) : null;
   const visibleMyReports = reportGroups[reportFilter];
   const openReport = visibleMyReports.find((i) => i.filename === chosenReport) || visibleMyReports[0];
-  const reportActions = { onOpen: setDetailItem, onEdit: setEditItem, onRemove: (f) => handleRemoveReport(f), onDispute: (f) => handleFlagDispute(f), onStillMissing: answerStillMissing };
+  const reportActions = { onOpen: setDetailItem, onEdit: setEditItem, onRemove: (f) => handleRemoveReport(f), onDispute: (f) => handleFlagDispute(f), onStillMissing: answerStillMissing, onShare: setShareLost };
+  const mine = yourItems(foundItems, currentEmail, notifications);
 
   const [savedItems, setSavedItems] = useState(() => readSaved(currentEmail));
   const toggleSaved = (filename) => {
@@ -590,6 +597,8 @@ export default function Home() {
                 ))}
               </div>
 
+              {!laptop && !browseFiltered && !onMap && <YourItems entries={mine} onOpen={setDetailItem} />}
+
               <div className="section-line">
                 <h3>{onMap ? `${withPlace} on the map${mapItems.length > withPlace && !browseFiltered ? `, ${mapItems.length - withPlace} elsewhere` : ""}` : browseFiltered ? `${visibleFoundItems.length} ${visibleFoundItems.length === 1 ? "item" : "items"}` : showAllItems ? "All Items" : "Recently Reported"}</h3>
                 {browseFiltered
@@ -657,6 +666,8 @@ export default function Home() {
                 </button>
               </div>
 
+              {laptop && <YourItems rail entries={mine} onOpen={setDetailItem} onViewAll={() => { setShowClaims(false); setReportFilter("all"); setActiveTab("my-reports"); }} />}
+
               {/* My Alerts */}
               <div className="card" style={{ padding: "var(--space-4)" }}>
                 <div className="flex justify-between items-center mb-3">
@@ -697,42 +708,6 @@ export default function Home() {
                 )}
               </div>
 
-              {/* Quick Actions */}
-              <div className="card" style={{ padding: "var(--space-4)" }}>
-                <h3 style={{ margin: "0 0 12px", fontSize: "0.95rem", fontWeight: 700 }}>
-                  <i className="fas fa-bolt mr-2" style={{ color: "var(--c-green)" }}></i>Quick Actions
-                </h3>
-                <div className="grid gap-2" style={{ gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)" }}>
-                  <button
-                    onClick={() => setActiveTab("registry")}
-                    className="quick-action-btn"
-                  >
-                    <i className="fas fa-qrcode"></i>
-                    <span className="qa-title">Register Belonging</span>
-                    <span className="qa-sub">Get a QR sticker</span>
-                  </button>
-                  <button
-                    onClick={() => setActiveTab("chat")}
-                    className="quick-action-btn"
-                  >
-                    <i className="fas fa-users"></i>
-                    <span className="qa-title">Contact Security</span>
-                    <span className="qa-sub">Chat with Desk</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Campus Guidelines */}
-              <div className="card" style={{ padding: "var(--space-4)" }}>
-                <h3 style={{ margin: "0 0 10px", fontSize: "0.95rem", fontWeight: 700 }}>
-                  <i className="fas fa-book-open mr-2" style={{ color: "var(--c-green)" }}></i>Campus Guidelines
-                </h3>
-                <ul style={{ margin: 0, paddingLeft: 18, fontSize: "0.76rem", color: "var(--text-secondary)", lineHeight: 1.6 }}>
-                  <li>Do not upload items that are not found on campus.</li>
-                  <li>Provide accurate and honest descriptions.</li>
-                  <li>Claim items only if you can verify ownership.</li>
-                </ul>
-              </div>
             </div>
           </div>
           </div>
@@ -778,6 +753,7 @@ export default function Home() {
                 >
                   <i className="fas fa-flag mr-1"></i> Report it as lost
                 </button>
+                <TellMeWhen simple />
               </div>
             )}
             {!searching && !(hasSearched && searchResults.length > 0) && handedInLately(3)}
@@ -789,6 +765,8 @@ export default function Home() {
         {activeTab === "report" && (reportMode ? (
           <ReportForm
             initialType={reportMode}
+            items={handedIn}
+            onOpenItem={setDetailItem}
             onSubmit={handleReport}
             loading={loading}
             onCancel={() => setReportMode(null)}
@@ -810,6 +788,7 @@ export default function Home() {
         {activeTab === "alerts" && (
           <div className="animate-slide-up">
             <PageBanner scene="alerts" title="Alerts" />
+            <TellMeWhen />
             <AlertsPanel
               notifications={notifications}
               setNotifications={setNotifications}
@@ -1035,6 +1014,8 @@ export default function Home() {
           onRaiseDispute={(it) => handleFlagDispute(it.filename)}
           onChat={() => { setDetailItem(null); setActiveTab("chat"); }}
           onThank={setThankFor}
+          onShareLost={setShareLost}
+          journey={journeyOf(detailItem, foundItems, currentEmail, notifications)}
         />
       )}
 
@@ -1150,6 +1131,7 @@ export default function Home() {
       )}
 
       {sameItemModal}
+      {shareLost && <ShareLostModal item={shareLost} onClose={() => setShareLost(null)} />}
       {thankFor && (
         <ThankFinderModal item={thankFor} onClose={() => closeSmoothly(".modal-overlay", () => setThankFor(null))} onSent={() => { setThankFor(null); loadFoundItems(true); }} />
       )}

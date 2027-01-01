@@ -380,6 +380,11 @@ class PushSubscription(BaseModel):
     keys: PushKeys
 
 
+class WatchRequest(BaseModel):
+    what: str = Field("", max_length=40)
+    place_id: str = Field("", max_length=60)
+
+
 class PushEndpoint(BaseModel):
     endpoint: str = Field(max_length=1000)
 
@@ -1436,6 +1441,7 @@ def report_lost(
     category: str = Form(""),
     time_window: str = Form(""),
     spot: str = Form("", max_length=40),
+    visited: str = Form("", max_length=400),
     file: UploadFile = File(None),
     user: dict = Depends(get_current_user),
 ):
@@ -1463,6 +1469,7 @@ def report_lost(
             item_meta["claimed_by_name"] = None
             item_meta["time_window"] = time_window
             item_meta["spot"] = places.clean_spot(spot)
+            item_meta["visited"] = places.clean_visited(visited)
 
             db.add_item(item_meta)
             matcher.save(path=BASE_DIR)
@@ -1567,7 +1574,7 @@ def item_for(item: dict, viewer: dict) -> dict:
             item.pop(key, None)
         if item.get("status") != "lost":
             item.pop("vlm_tags", None)
-        for key in ("asked_at", "still_missing_at", "handin_asked_at"):
+        for key in ("asked_at", "still_missing_at", "handin_asked_at", "visited"):
             item.pop(key, None)
     if viewer.get("role") not in ("guard", "admin"):
         for key in ("hidden_detail", "kept_at", "ready_claim_id"):
@@ -2446,6 +2453,39 @@ def subscribe_to_push(req: PushSubscription, user: dict = Depends(get_current_us
 @app.post("/api/push/unsubscribe")
 def unsubscribe_from_push(req: PushEndpoint, user: dict = Depends(get_current_user)):
     db.delete_push_subscription(req.endpoint, user["email"])
+    storage.upload_soon(BASE_DIR)
+    return {"status": "success"}
+
+
+MOST_WATCHES = 5
+
+
+@app.get("/api/watches")
+def list_watches(user: dict = Depends(get_current_user)):
+    return {"watches": [{k: w[k] for k in ("id", "what", "place_id")} for w in db.get_watches(user["email"])], "most": MOST_WATCHES}
+
+
+@app.post("/api/watches")
+def add_watch(req: WatchRequest, user: dict = Depends(get_current_user)):
+    """An alert for every new found item of a kind, from a place, or both, without a lost report."""
+    what = " ".join(req.what.split())
+    if not what and not req.place_id:
+        raise HTTPException(status_code=400, detail="Choose an item, a place, or both")
+    if what and not any(c.isalnum() for c in what):
+        raise HTTPException(status_code=400, detail="Write what the item is, for example wallet")
+    if req.place_id and req.place_id not in places.PLACE_BY_ID:
+        raise HTTPException(status_code=400, detail="That place is not on the campus map")
+    watch_id = db.add_watch(user["email"], what, req.place_id, MOST_WATCHES)
+    if not watch_id:
+        raise HTTPException(status_code=409, detail=f"You can have {MOST_WATCHES} of these. Remove one first.")
+    storage.upload_soon(BASE_DIR)
+    return {"id": watch_id}
+
+
+@app.delete("/api/watches/{watch_id}")
+def remove_watch(watch_id: int, user: dict = Depends(get_current_user)):
+    if not db.delete_watch(watch_id, user["email"]):
+        raise HTTPException(status_code=404, detail="This one is already removed")
     storage.upload_soon(BASE_DIR)
     return {"status": "success"}
 

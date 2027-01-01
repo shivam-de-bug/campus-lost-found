@@ -163,15 +163,15 @@ const Details = memo(({ colours }) => details.map(({ colour, geometry }) => (
   <mesh key={colour} geometry={geometry} castShadow={colour === "entry"} receiveShadow raycast={() => null}><meshLambertMaterial onBeforeCompile={cutHole} color={colours[colour]} emissive={colour === "lit" ? colours.glow : "#000000"} /></mesh>
 )));
 
-// The walking route: seen through buildings too, but faintly
-function Route({ line, colours }) {
-  const [edge, middle] = useMemo(() => [ribbon(line, 3.6, 0.66), ribbon(line, 2.1, 0.7)], [line]);
+// The walking route: seen through buildings too, but faintly. While it is walked, a narrow line on the ground
+function Route({ line, colours, isWalked }) {
+  const [edge, middle] = useMemo(() => (isWalked ? [ribbon(line, 0.9, 0.62), ribbon(line, 0.6, 0.64)] : [ribbon(line, 3.6, 0.66), ribbon(line, 2.1, 0.7)]), [line, isWalked]);
   useEffect(() => () => { edge.dispose(); middle.dispose(); }, [edge, middle]);
   return (
     <>
       <mesh geometry={edge} raycast={() => null}><meshBasicMaterial color={colours.trim} /></mesh>
       <mesh geometry={middle} raycast={() => null}><meshBasicMaterial color={colours.route} /></mesh>
-      <mesh geometry={middle} raycast={() => null} renderOrder={5}><meshBasicMaterial color={colours.route} transparent opacity={0.6} depthTest={false} depthWrite={false} /></mesh>
+      {!isWalked && <mesh geometry={middle} raycast={() => null} renderOrder={5}><meshBasicMaterial color={colours.route} transparent opacity={0.6} depthTest={false} depthWrite={false} /></mesh>}
     </>
   );
 }
@@ -546,7 +546,7 @@ export default function CampusMap3D({ ref: control, room, homeTurn, selectedId, 
           {game?.live && <Others game={game} />}
           {game && <Street game={game} colours={colours} />}
           {game && <Pace sharp={sharp} onSharp={setSharp} />}
-          {route && <Route line={route.line} colours={colours} />}
+          {route && <Route line={route.line} colours={colours} isWalked={Boolean(game)} />}
           <Details colours={colours} />
           <Buildings colours={colours} heat={heat} selectedId={selectedId} onPick={pick} />
           <Controls makeDefault enabled={!game} rotateSpeed={0.7} enableDamping dampingFactor={0.12} zoomToCursor maxZoom={game ? 40 : MAX_ZOOM} minPolarAngle={0.02} maxPolarAngle={LOWEST}

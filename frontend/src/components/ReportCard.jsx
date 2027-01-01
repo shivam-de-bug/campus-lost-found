@@ -4,7 +4,7 @@ import API from "../api/apiClient";
 import { formatLocation } from "../utils/formatLocation";
 import { reportStatus } from "../utils/reportStatus";
 import { notHandedIn } from "../utils/handIn";
-import { CalendarIcon, PencilIcon, PinIcon, TrashIcon } from "./Icons";
+import { CalendarIcon, PencilIcon, PinIcon, ShareIcon, TrashIcon } from "./Icons";
 
 // The three steps of a report, and how many of them are finished.
 const progress = (status) => {
@@ -16,7 +16,7 @@ const progress = (status) => {
 };
 
 // One of the user's own reports. `large` is the open one beside the list on laptops.
-export default function ReportCard({ item, large = false, onOpen, onEdit, onRemove, onDispute, onStillMissing }) {
+export default function ReportCard({ item, large = false, onOpen, onEdit, onRemove, onDispute, onStillMissing, onShare }) {
   const [photoFailed, setPhotoFailed] = useState(false);
   const photo = API.getPhotoUrl(item.filename);
   const status = reportStatus(item);
@@ -68,6 +68,7 @@ export default function ReportCard({ item, large = false, onOpen, onEdit, onRemo
         ) : (
           <>
             {editable && <button type="button" onClick={() => onEdit(item)}><PencilIcon size={15} />Edit</button>}
+            {item.status === "lost" && onShare && <button type="button" onClick={() => onShare(item)}><ShareIcon size={15} />Share</button>}
             <button type="button" className="danger" onClick={() => onRemove(item.filename)}><TrashIcon />Remove</button>
           </>
         )}

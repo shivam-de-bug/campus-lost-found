@@ -586,6 +586,28 @@ const API = {
   createTelegramLink() { return this.telegramLink("POST"); },
   removeTelegramLink() { return this.telegramLink("DELETE"); },
 
+  // "Tell me when a wallet is found"
+  async getWatches() {
+    const response = await authFetch(`${this.baseURL}/api/watches`, { headers: this.getHeaders() });
+    if (!response.ok) throw await problem(response, "Please try again");
+    return response.json();
+  },
+
+  async addWatch(watch) {
+    const response = await authFetch(`${this.baseURL}/api/watches`, {
+      method: "POST",
+      headers: this.getHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(watch),
+    });
+    if (!response.ok) throw await problem(response, "Please try again");
+    return response.json();
+  },
+
+  async removeWatch(id) {
+    const response = await authFetch(`${this.baseURL}/api/watches/${id}`, { method: "DELETE", headers: this.getHeaders() });
+    if (!response.ok && response.status !== 404) throw await problem(response, "Please try again");
+  },
+
   getNotificationStreamUrl() {
     const token = localStorage.getItem("token") || "";
     return `${this.baseURL}/api/notifications/stream?token=${encodeURIComponent(token)}`;

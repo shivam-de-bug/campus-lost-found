@@ -8,6 +8,8 @@ export const GROUPS = [
 ];
 export const MAIN_DESK = "Student Centre security desk"; // where students collect items, unless staff keep one elsewhere
 
+export const MAX_VISITED = 8; // places that a lost report can name besides its own; the server takes as many
+
 export const mapPlaces = places;
 const byId = new Map(places.map((p) => [p.id, p]));
 const patterns = terms.map(([term, id]) => [new RegExp(`\\b${term}\\b`, "g"), id]);
@@ -28,6 +30,8 @@ export function placeOf(text) {
   return read.get(plain);
 }
 
+// The place on the map of a desk by its name; without one the main desk
+export const deskId = (desk) => (!desk || desk === "Security Desk" ? "student-centre" : placeOf(desk)); // "Security Desk" is from an older server
 export const placeName = (id) => byId.get(id)?.name;
 export const placeIdOf = (item) => item.place_id ?? placeOf(item.location);
 // What the lists and filters call the place of an item: its name on the map, or else what was written
