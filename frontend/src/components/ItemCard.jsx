@@ -23,7 +23,7 @@ const badgeFor = ({ status, pickup, claimed_by_me }) => {
 
 // A lost or found item. Tapping it opens the details; its buttons (children) sit at the bottom.
 export default function ItemCard({ item, onOpen, saved, onToggleSaved, blurPreview = false, children }) {
-  const photoUrl = item.image_url || API.getPhotoUrl(item.filename);
+  const photoUrl = item.image_url || API.getSmallPhotoUrl(item.filename);
   const [failedUrl, setFailedUrl] = useState(null);
   const imageUrl = photoUrl && photoUrl !== failedUrl ? photoUrl : null;
   const addBlur = blurPreview && !API.isBlurredCopy(imageUrl);
@@ -34,7 +34,7 @@ export default function ItemCard({ item, onOpen, saved, onToggleSaved, blurPrevi
     <article className="card item-card">
       <div className="item-photo">
         {imageUrl
-          ? <img src={imageUrl} alt="" className={addBlur ? "is-blurred" : undefined} onLoad={fadeInPhoto} onError={() => setFailedUrl(imageUrl)} />
+          ? <img src={imageUrl} loading="lazy" decoding="async" alt="" className={addBlur ? "is-blurred" : undefined} onLoad={fadeInPhoto} onError={() => setFailedUrl(imageUrl)} />
           : <i className={`fas ${CATEGORY_ICONS[item.category] || "fa-cube"}`}></i>}
         <span className={`item-badge ${tone}`}>{badge}</span>
       </div>

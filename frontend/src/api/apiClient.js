@@ -369,6 +369,12 @@ const API = {
     return photoLinks.has(filename) ? `${this.baseURL}${photoLinks.get(filename)}` : null;
   },
 
+  // The same photo in a size for cards and lists. An older server sends it in full size.
+  getSmallPhotoUrl(filename) {
+    const url = this.getPhotoUrl(filename);
+    return url && !this.isBlurredCopy(url) ? `${url}&small=1` : url; // blurred copies are small already
+  },
+
   // True when the server already sent a blurred copy, so the page must not blur it again.
   isBlurredCopy(url) {
     return Boolean(url) && url.includes("blurred=1");

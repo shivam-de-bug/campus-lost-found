@@ -20,7 +20,7 @@ export default function StudentMenu({ active, onGo, unread, collapsed, onCollaps
     <nav className={`bottom-nav ${collapsed ? "collapsed" : ""}`}>
       <div className="sidebar-brand" style={{ alignItems: "center", justifyContent: "space-between", gap: 8 }}>
         <div className="flex items-center gap-2">
-          <img src="/logo.png" alt="404 Found" style={{ width: 32, height: 32, borderRadius: 8, objectFit: "contain", flexShrink: 0 }} />
+          <img src="/logo-small.webp" alt="404 Found" style={{ width: 32, height: 32, borderRadius: 8, objectFit: "contain", flexShrink: 0 }} />
           <div className="sidebar-brand-text">
             <h1 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.02rem", fontWeight: 800, margin: 0, color: "var(--c-ink)" }}>
               404 Found
@@ -128,7 +128,7 @@ export default function StudentMenu({ active, onGo, unread, collapsed, onCollaps
       <div className="sidebar-user">
         <div style={{ padding: "4px 6px" }}>
           <img
-            src="/campus-sketch.png"
+            src="/campus-sketch.webp"
             alt="IIIT Delhi Campus"
             style={{ width: "100%", height: "auto", objectFit: "contain", marginBottom: 6, opacity: 0.92 }}
           />

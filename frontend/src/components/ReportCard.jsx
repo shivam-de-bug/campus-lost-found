@@ -18,7 +18,7 @@ const progress = (status) => {
 // One of the user's own reports. `large` is the open one beside the list on laptops.
 export default function ReportCard({ item, large = false, onOpen, onEdit, onRemove, onDispute, onStillMissing, onShare }) {
   const [photoFailed, setPhotoFailed] = useState(false);
-  const photo = API.getPhotoUrl(item.filename);
+  const photo = API.getSmallPhotoUrl(item.filename);
   const status = reportStatus(item);
   const { steps, done } = notHandedIn(item) ? { steps: ["Submitted", "Take to the desk", "Handed over"], done: 1 } : progress(item.status);
   const editable = !item.status || item.status === "held" || item.status === "lost";
@@ -28,7 +28,7 @@ export default function ReportCard({ item, large = false, onOpen, onEdit, onRemo
       <button type="button" className="report-main" onClick={() => onOpen(item)}>
         <span className="report-photo">
           {photo && !photoFailed
-            ? <img src={photo} alt="" onLoad={fadeInPhoto} onError={() => setPhotoFailed(true)} />
+            ? <img src={photo} loading="lazy" decoding="async" alt="" onLoad={fadeInPhoto} onError={() => setPhotoFailed(true)} />
             : <i className="fas fa-box-open"></i>}
         </span>
         <span className="report-info">

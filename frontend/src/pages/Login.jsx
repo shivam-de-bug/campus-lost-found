@@ -137,7 +137,7 @@ export default function Login() {
         {/* Left Campus Image Panel */}
         <div className="login-photo">
           <img
-            src="/iiitd-campus.jpg"
+            src="/iiitd-campus.webp"
             alt="IIIT Delhi Campus"
             style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: "center", display: "block" }}
           />

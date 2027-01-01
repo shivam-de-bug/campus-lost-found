@@ -26,7 +26,7 @@ export default function Sidebar({ links, active, onGo, collapsed, onCollapse }) 
     <nav className={`bottom-nav ${collapsed ? "collapsed" : ""}`}>
       <div className="sidebar-brand" style={{ alignItems: "center", justifyContent: "space-between", gap: 8 }}>
         <div className="flex items-center gap-2">
-          <img src="/logo.png" alt="404 Found" style={{ width: 32, height: 32, borderRadius: 8, objectFit: "contain", flexShrink: 0 }} />
+          <img src="/logo-small.webp" alt="404 Found" style={{ width: 32, height: 32, borderRadius: 8, objectFit: "contain", flexShrink: 0 }} />
           <div className="sidebar-brand-text">
             <h1 style={{ fontFamily: "'Plus Jakarta Sans', sans-serif", fontSize: "1.02rem", fontWeight: 800, margin: 0, color: "var(--c-ink)" }}>404 Found</h1>
             <span style={{ fontSize: "0.66rem", color: "var(--text-muted)", display: "block" }}>IIITD Lost &amp; Found</span>

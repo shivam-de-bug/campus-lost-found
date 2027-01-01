@@ -4,6 +4,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, RedirectResponse, StreamingResponse
 import asyncio
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel, Field
 import shutil, os, sys, time, logging, io, uuid
@@ -43,6 +44,15 @@ from live_map import LiveMap
 
 # No public API docs: they would list every endpoint to visitors who are not signed in
 app = FastAPI(title="404 Found - Smart Campus Lost & Found API", docs_url=None, redoc_url=None, openapi_url=None)
+
+class SmallerAnswers(GZipMiddleware):
+    """Lists are sent packed, about a tenth of the size. Photos are packed already, and live connections must not wait."""
+    async def __call__(self, scope, receive, send):
+        photo = re.match(r"/(found_items|lost_items|registry_items|chat_media)/", scope.get("path", ""))
+        await (self.app if photo or scope.get("path", "").endswith("/stream") else super().__call__)(scope, receive, send)
+
+
+app.add_middleware(SmallerAnswers, minimum_size=1000, compresslevel=6)
 
 # Add CORS Middleware
 app.add_middleware(
@@ -216,13 +226,20 @@ async def live_map_socket(ws: WebSocket):
 # ======================================================================
 # Uploaded files: only through the signed links that signed-in API responses contain
 # ======================================================================
-def _serve_photo(directory: str, folder: str, filename: str, expires, sig):
+def _send_photo(path: str, small: bool):
+    """The file as it is, or its copy in the size of a card. Only after the link was checked."""
+    headers = {"Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff"}
+    copy = photos.small_copy(path) if small else None
+    return Response(copy, media_type="image/jpeg", headers=headers) if copy else FileResponse(path, headers=headers)
+
+
+def _serve_photo(directory: str, folder: str, filename: str, expires, sig, small: bool = False):
     if folder == "found_items" and photos.is_valid(SECRET_KEY, f"unedited/{folder}", filename, expires, sig):
         # Older items may have no separate upload; staff then get the usual copy
         raw = photos.safe_file(FOUND_RAW_DIR, filename) or photos.safe_file(directory, filename)
         if not raw:
             raise HTTPException(status_code=404, detail="Photo not found")
-        return FileResponse(raw, headers={"Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff"})
+        return _send_photo(raw, small)
     if folder == "found_items" and photos.is_valid(SECRET_KEY, f"clean/{folder}", filename, expires, sig):
         raw = photos.safe_file(FOUND_RAW_DIR, filename) or photos.safe_file(directory, filename)
         clean = photos.clean_copy(raw) if raw else None
@@ -236,7 +253,7 @@ def _serve_photo(directory: str, folder: str, filename: str, expires, sig):
     if not path:
         raise HTTPException(status_code=404, detail="Photo not found")
     if original:
-        return FileResponse(path, headers={"Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff"})
+        return _send_photo(path, small)
     blurred = photos.blurred_copy(path)
     if blurred is None:
         raise HTTPException(status_code=404, detail="Photo not found")
@@ -244,13 +261,13 @@ def _serve_photo(directory: str, folder: str, filename: str, expires, sig):
 
 
 @app.get("/found_items/{filename}")
-def found_photo(filename: str, expires: Optional[str] = None, sig: Optional[str] = None):
-    return _serve_photo(FOUND_DIR, "found_items", filename, expires, sig)
+def found_photo(filename: str, expires: Optional[str] = None, sig: Optional[str] = None, small: bool = False):
+    return _serve_photo(FOUND_DIR, "found_items", filename, expires, sig, small)
 
 
 @app.get("/lost_items/{filename}")
-def lost_photo(filename: str, expires: Optional[str] = None, sig: Optional[str] = None):
-    return _serve_photo(LOST_DIR, "lost_items", filename, expires, sig)
+def lost_photo(filename: str, expires: Optional[str] = None, sig: Optional[str] = None, small: bool = False):
+    return _serve_photo(LOST_DIR, "lost_items", filename, expires, sig, small)
 
 
 @app.get("/registry_items/{filename}")

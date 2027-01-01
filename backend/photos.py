@@ -21,6 +21,7 @@ LINK_HOURS = 12
 BLUR_DETAIL = 20
 PREVIEW_SIZE = 320
 CLEAN_SIZE = 1600
+SMALL_SIZE = 640  # for cards and lists
 
 
 def _signature(secret: str, folder: str, filename: str, expires: int) -> str:
@@ -141,6 +142,28 @@ def clean_copy(path: str) -> bytes | None:
     except Exception as e:
         print(f"PHOTO: could not copy {os.path.basename(path)}: {e}")
         return None
+
+
+def small_copy(path: str) -> bytes | None:
+    """JPEG bytes of the photo in the size of a card, without metadata, or None if it cannot be read."""
+    try:
+        return _small(path, os.path.getmtime(path))
+    except Exception as e:
+        print(f"PHOTO: could not shrink {os.path.basename(path)}: {e}")
+        return None
+
+
+@lru_cache(maxsize=512)
+def _small(path: str, _mtime: float) -> bytes:
+    with Image.open(path) as src:
+        src.draft("RGB", (SMALL_SIZE * 2, SMALL_SIZE * 2))  # large JPEGs are read faster that way
+        img = ImageOps.exif_transpose(src).convert("RGBA")
+    img.thumbnail((SMALL_SIZE, SMALL_SIZE))
+    base = Image.new("RGB", img.size, "white")
+    base.paste(img, mask=img.getchannel("A"))
+    buf = io.BytesIO()
+    base.save(buf, "JPEG", quality=80)
+    return buf.getvalue()
 
 
 @lru_cache(maxsize=512)

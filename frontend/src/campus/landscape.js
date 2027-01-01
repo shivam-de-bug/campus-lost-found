@@ -1,7 +1,7 @@
 // Greenery and ground details for both maps, in metres. None of it is surveyed: trees and shrubs fill the free ground
 // beside mapped roads, gardens and courts, and the lines on the courts are the usual ones. Everything keeps clear of
 // mapped roads, paths, buildings and entrances, and comes out the same every time.
-import { edge, isIn, paths, places, toEdge, widthOf } from "./places";
+import { edge, isFar, isIn, paths, places, toEdge, widthOf } from "./places";
 import { bayLines, lots, planters, shades } from "./parking";
 import { isOnBank } from "./banks";
 import { fence, isOnWall } from "./sports";
@@ -38,8 +38,8 @@ const grounds = places.filter((p) => p.ring && p.kind !== "building" && p !== sp
 const gardens = grounds.filter((p) => p.kind === "garden"), courts = grounds.filter((p) => p.kind !== "garden");
 const pins = places.filter((p) => !p.ring), gates = pins.filter((p) => p.kind === "gate");
 const doors = buildings.flatMap((p) => p.entrances.map(({ at, out }) => [at[0] + out[0] * 3, at[1] + out[1] * 3]));
-const awayFrom = (p, list, metres) => list.every((ring) => !isIn(p, ring) && toEdge(p, ring) > metres);
-const onPath = (p, spare, list = paths) => list.some((q) => toEdge(p, q.line) < widthOf(q) / 2 + spare);
+const awayFrom = (p, list, metres) => list.every((ring) => isFar(p, ring, metres) || (!isIn(p, ring) && toEdge(p, ring) > metres));
+const onPath = (p, spare, list = paths) => list.some((q) => !isFar(p, q.line, widthOf(q) / 2 + spare) && toEdge(p, q.line) < widthOf(q) / 2 + spare);
 
 // The two parks by the faculty homes: an oval play area, and around the larger one a walk. Asked for by the project owner; not surveyed.
 const oval = ({ at: [x, y], rx, ry }, far = 0, steps = 40) => Array.from({ length: steps + 1 }, (_, i) => { const w = (i * 2 * Math.PI) / steps; return [x + (rx + far) * Math.cos(w), y + (ry + far) * Math.sin(w)]; });
@@ -60,7 +60,7 @@ export const aprons = [
 const plots = [...aprons];
 aprons.push(...lots.map((ring) => ({ colour: "parking", ring })), ...[...planters, ...shades].map((ring) => ({ colour: "garden", ring, high: 0.14 })), ...(rocky ? [{ colour: "rock", ring: rocky }] : []), ...rockyPatches.map((ring) => ({ colour: "rock", ring, high: 0.09 })),
   ...(rack ? [{ colour: "paved", ring: [[-3.9, 1.5], [3.9, 1.5], [3.9, 4.7], [-3.9, 4.7], [-3.9, 1.5]].map(([u, v]) => rack.at(u, v)), high: 0.12 }] : []));
-const onLot = (p, spare) => [...lots, ...shades].some((ring) => isIn(p, ring) || toEdge(p, ring) < spare);
+const onLot = (p, spare) => [...lots, ...shades].some((ring) => !isFar(p, ring, spare) && (isIn(p, ring) || toEdge(p, ring) < spare));
 const bare = [rocky, ...rockyPatches].filter(Boolean);
 const onRock = (p) => bare.some((ring) => isIn(p, ring));
 // Kept clear, as the project owner says: the ground between the Sports Block and the football ground. Also the hostel's entry and the plates.
@@ -69,7 +69,7 @@ const isKept = (p, r) => isIn(p, fieldSide) || toEdge(p, fieldSide) < r * 0.6 ||
 // Around the hostels stand few trees, but for rows at their entrances
 const hostels = places.filter((p) => ["girls-hostel", "old-boys-hostel", "new-boys-hostel"].includes(p.id));
 const byHostel = (p) => !(grove && isIn(p, grove)) && hostels.some((h) => p[0] > h.box.left - 15 && p[0] < h.box.right + 15 && p[1] > h.box.bottom - 15 && p[1] < h.box.top + 15 && (isIn(p, h.ring) || toEdge(p, h.ring) < 15));
-const onApron = (p, spare) => plots.some((a) => isIn(p, a.ring) || toEdge(p, a.ring) < spare);
+const onApron = (p, spare) => plots.some((a) => !isFar(p, a.ring, spare) && (isIn(p, a.ring) || toEdge(p, a.ring) < spare));
 
 const isFree = (p, r) => !isKept(p, r) && isIn(p, edge.ring) && toEdge(p, edge.ring) > r + 0.6 && awayFrom(p, rings, r + 0.9)
   && courts.every((c) => awayFrom(p, [c.ring], r + (c.kind === "pitch" ? 0.4 : 2.5))) && !inPark(p, r + 3) && !onApron(p, r * 0.5) && !isOnWall(p, r * 0.4) && !onLot(p, r * 0.4) && !onPath(p, r + 0.5) && pins.every((q) => apart(q.at, p) > 7) && doors.every((d) => apart(d, p) > 6);

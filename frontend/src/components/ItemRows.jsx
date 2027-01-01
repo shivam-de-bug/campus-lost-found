@@ -2,10 +2,10 @@ import { useState } from "react";
 import API from "../api/apiClient";
 
 function RowPhoto({ item }) {
-  const url = item && API.getPhotoUrl(item.filename);
+  const url = item && API.getSmallPhotoUrl(item.filename);
   const [failed, setFailed] = useState(null);
   return url && url !== failed
-    ? <img src={url} alt="" onError={() => setFailed(url)} />
+    ? <img src={url} loading="lazy" decoding="async" alt="" onError={() => setFailed(url)} />
     : <span className="row-photo"><i className="fas fa-cube"></i></span>;
 }
 

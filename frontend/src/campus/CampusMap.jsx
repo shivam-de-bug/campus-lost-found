@@ -45,11 +45,16 @@ const COLLECT = {
   building: "Lost items of this building are kept at its own collection point.",
 };
 
-let drawable; // whether this device can show 3D, found out once
+// Whether this device can show 3D. Finding out takes a moment, so a yes is kept for the next visit; if it fails then, `fail` shows 2D
+const DRAWS = "campus-3d";
+const kept3D = (yes) => { try { if (yes === undefined) return localStorage.getItem(DRAWS) === "yes"; if (yes) localStorage.setItem(DRAWS, "yes"); else localStorage.removeItem(DRAWS); } catch { /* found out every time */ } return false; };
+let drawable;
 const can3D = () => {
+  if (drawable === undefined && window.WebGL2RenderingContext && kept3D()) drawable = true;
   if (drawable === undefined) {
     const gl = window.WebGL2RenderingContext && document.createElement("canvas").getContext("webgl2");
     drawable = Boolean(gl);
+    kept3D(drawable);
     gl?.getExtension("WEBGL_lose_context")?.loseContext();
   }
   return drawable;
@@ -320,7 +325,7 @@ export default function CampusMap({ items, staff = false, admin = false, start =
     onReset: () => { close(); map.current?.reset(); },
     onReady: () => { if (route) fitLine(route.line, true); else if (trail?.ids.length) changeTrail(trail); else if (selected) map.current?.goTo(selected, cover, true); else if (kind === "hot") fitCampus(true); },
   };
-  const fail = () => { playing?.leave(); setGame(null); setWalking(null); setNo3D(true); setMode("2d"); };
+  const fail = () => { kept3D(false); playing?.leave(); setGame(null); setWalking(null); setNo3D(true); setMode("2d"); };
   const info = trail ? <TrailInfo trail={trail} found={trailFound} onChange={changeTrail} visiting={Boolean(visit)} onDone={visit && (() => visit.onDone(trail.ids))} onOpenItem={onOpenItem} onClose={close} /> : stops ? (
     <JourneyInfo stops={stops} onClose={close} onWay={(id) => { setStops(null); setSelectedId(id); setWay({ from: "" }); map.current?.goTo(placeById.get(id), cover); }} />
   ) : nearby ? <NearYou here={here} hours={hours} onClose={close} onOpen={(id) => choose(id, true)} onGo={(id) => showWay(ME, here, id)} /> : selected && onPick ? (

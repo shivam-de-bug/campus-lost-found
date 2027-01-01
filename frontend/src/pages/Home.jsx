@@ -23,10 +23,8 @@ import AlertsPanel from "../components/AlertsPanel";
 import CampusArt from "../components/CampusArt";
 import { SkeletonItemGrid } from "../components/Skeleton";
 import StudentMenu from "../components/StudentMenu";
-import RegistryPanel from "../components/RegistryPanel";
 import ClaimVerifyModal from "../components/ClaimVerifyModal";
 import ItemOverviewModal from "../components/ItemOverviewModal";
-import CampusChat from "../components/CampusChat";
 import CustomSelect from "../components/CustomSelect";
 import ConfirmModal from "../components/ConfirmModal";
 import PhotoChoice from "../components/PhotoChoice";
@@ -52,9 +50,11 @@ import {
   SearchIcon,
   WatchIcon,
 } from "../components/Icons";
+import Later from "../components/Later";
 import Optional from "../components/Optional";
 import PageBanner from "../components/PageBanner";
 import { useBackCloses, useBackSteps } from "../utils/back";
+import soon from "../utils/later";
 import { guideSeen, rememberGuide } from "../utils/guide";
 import { closeSmoothly } from "../utils/motion";
 import { readSaved, writeSaved } from "../utils/savedItems";
@@ -65,6 +65,8 @@ import useStillMissing from "../utils/useStillMissing";
 import { MAIN_DESK, forMap, isAtPlace, placeIdOf, placeLabels } from "../utils/places";
 
 const CampusMap = lazy(() => import("../campus/CampusMap"));
+const loadChat = () => import("../components/CampusChat"), loadRegistry = () => import("../components/RegistryPanel");
+const CampusChat = lazy(loadChat), RegistryPanel = lazy(loadRegistry);
 
 // Shown in the phone's top bar once the page title has scrolled away
 const PAGE_TITLES = { lost: "AI Search", report: "Report", registry: "QR Registry", alerts: "Alerts", "my-reports": "My Reports", chat: "Chat & Support" };
@@ -128,6 +130,8 @@ export default function Home() {
   const [onMap, setOnMap] = useState(false); // Browse shows its items on the campus map
   const beside = useWide(1000); // room for an open report next to the list
   const [chosenReport, setChosenReport] = useState(null);
+
+  useEffect(() => soon(loadChat, loadRegistry), []);
 
   useEffect(() => {
     setMobileBarsHidden(false);
@@ -782,7 +786,7 @@ export default function Home() {
         ))}
 
         {/* === QR REGISTRY TAB (Panel 5) === */}
-        {activeTab === "registry" && <RegistryPanel />}
+        {activeTab === "registry" && <Later><RegistryPanel /></Later>}
 
         {/* === ALERTS TAB (Panel 6) === */}
         {activeTab === "alerts" && (
@@ -860,7 +864,7 @@ export default function Home() {
         )}
 
         {/* === CHAT & SUPPORT TAB (Panel 4) === */}
-        {activeTab === "chat" && <CampusChat portalRole="student" openItems={chatItems} />}
+        {activeTab === "chat" && <Later><CampusChat portalRole="student" openItems={chatItems} /></Later>}
 
         <CampusArt />
       </main>

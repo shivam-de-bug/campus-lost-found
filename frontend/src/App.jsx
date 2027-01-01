@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect } from "react";
+import { lazy, useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from "react-router-dom";
 import { ToastProvider } from "./components/ToastContext";
 import { LanguageProvider } from "./components/LanguageContext";
@@ -7,19 +7,25 @@ import { keepPush } from "./utils/push";
 import OfflineBar from "./components/OfflineBar";
 import Progress from "./components/Progress";
 import Home from "./pages/Home";
-import Admin from "./pages/Admin";
-import Guard from "./pages/Guard";
 import Login from "./pages/Login";
 import ItemLink from "./pages/ItemLink";
-import QrLanding from "./pages/QrLanding";
-import Profile from "./pages/Profile";
-import Notifications from "./pages/Notifications";
 import ProtectedRoute from "./components/ProtectedRoute";
+import Later from "./components/Later";
+import API from "./api/apiClient";
+import soon from "./utils/later";
 import "./App.css";
 import "./styles/shell.css";
 import "./styles/details.css";
 import "./styles/staff.css";
 import "./styles/motion.css";
+
+// Students need not wait for the pages of the staff, nor anybody for those that are opened now and then
+const load = { guard: () => import("./pages/Guard"), admin: () => import("./pages/Admin"), profile: () => import("./pages/Profile"), alerts: () => import("./pages/Notifications") };
+const Guard = lazy(load.guard), Admin = lazy(load.admin), Profile = lazy(load.profile), Notifications = lazy(load.alerts);
+const QrLanding = lazy(() => import("./pages/QrLanding"));
+const role = localStorage.getItem("token") && API.getCurrentUser()?.role;
+if (role === "guard" || role === "admin") load[role]().catch(() => {}); // staff at once, not only after the first drawing
+if (role) soon(load.profile, load.alerts);
 
 // Loaded only when the map is opened. Anybody may see the buildings; the page itself keeps the items for those signed in
 const CampusMapPage = lazy(() => import("./pages/CampusMapPage"));
@@ -45,10 +51,10 @@ function App() {
         <Routes>
           {/* Login, and the QR tag page for any signed-in user */}
           <Route path="/login" element={<Login />} />
-          <Route path="/qr/:token" element={<ProtectedRoute><QrLanding /></ProtectedRoute>} />
+          <Route path="/qr/:token" element={<ProtectedRoute><Later><QrLanding /></Later></ProtectedRoute>} />
           <Route path="/item/:filename" element={<ProtectedRoute><ItemLink /></ProtectedRoute>} />
 
-          <Route path="/campus-map" element={<Suspense fallback={null}><CampusMapPage /></Suspense>} />
+          <Route path="/campus-map" element={<Later><CampusMapPage /></Later>} />
 
           {/* User / Student Home route */}
           <Route
@@ -65,7 +71,7 @@ function App() {
             path="/guard"
             element={
               <ProtectedRoute allowedRoles={["guard", "admin"]}>
-                <Guard />
+                <Later><Guard /></Later>
               </ProtectedRoute>
             }
           />
@@ -75,7 +81,7 @@ function App() {
             path="/admin"
             element={
               <ProtectedRoute allowedRoles={["admin"]}>
-                <Admin />
+                <Later><Admin /></Later>
               </ProtectedRoute>
             }
           />
@@ -85,7 +91,7 @@ function App() {
             path="/profile"
             element={
               <ProtectedRoute allowedRoles={["student", "guard", "admin"]}>
-                <Profile />
+                <Later><Profile /></Later>
               </ProtectedRoute>
             }
           />
@@ -93,7 +99,7 @@ function App() {
             path="/notifications"
             element={
               <ProtectedRoute allowedRoles={["student", "guard", "admin"]}>
-                <Notifications />
+                <Later><Notifications /></Later>
               </ProtectedRoute>
             }
           />

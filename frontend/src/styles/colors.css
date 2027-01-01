@@ -96,7 +96,7 @@
 [data-theme="dark"] .page:has(.page-banner), [data-theme="dark"] .min-h-screen:has(> .page-banner) { background: linear-gradient(180deg, #1a1a1a 0, #101010 180px, #000000 460px) !important; }
 [data-theme="dark"] .campus-chat { --chat-paper: linear-gradient(180deg, #1d1d1f, #121214); }
 [data-theme="dark"] select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23c2c2c2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important; }
-[data-theme="dark"] img[src="/logo.png"] { padding: 2px; background: #ffffff; } /* its navy would not show */
+[data-theme="dark"] img[src="/logo-small.webp"] { padding: 2px; background: #ffffff; } /* its navy would not show */
 [data-theme="dark"] .chat-bubble.is-theirs { background: #35353a !important; }
 [data-theme="dark"] .chat-msg-menu { border: 1px solid #3a3a3a; }
 [data-theme="dark"] .btn-primary { background: #08805a !important; } /* plain green, no teal */

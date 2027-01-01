@@ -17,6 +17,13 @@ const boxOf = (points) => {
   return { left: Math.min(...xs), right: Math.max(...xs), bottom: Math.min(...ys), top: Math.max(...ys) };
 };
 
+// Whether a point is so far from the box around a line that it is not within `metres` of it: quick, and asked first
+const boxes = new WeakMap();
+export function isFar(p, ring, metres) {
+  let box = boxes.get(ring);
+  if (!box) { box = boxOf(ring); boxes.set(ring, box); }
+  return p[0] < box.left - metres || p[0] > box.right + metres || p[1] < box.bottom - metres || p[1] > box.top + metres;
+}
 // Plain loops, because the 3D map asks these two many thousand times
 export function isIn(p, ring) {
   const x = p[0], y = p[1];
@@ -105,9 +112,9 @@ const edgeRing = (() => {
       let push = 0;
       for (let s = 0; s <= 10; s += 0.25) {
         const q = [p[0] + n[0] * s, p[1] + n[1] * s];
-        if (inside.some((road) => toEdge(q, road.line) < widthOf(road) / 2 + 1.8)) push = s + 0.25;
+        if (inside.some((road) => !isFar(q, road.line, widthOf(road) / 2 + 1.8) && toEdge(q, road.line) < widthOf(road) / 2 + 1.8)) push = s + 0.25;
       }
-      for (let s = 0; s <= 18; s += 0.25) if (parkingRims.some((rim) => toEdge([p[0] + n[0] * s, p[1] + n[1] * s], rim) < 2.9)) push = Math.max(push, s + 0.25);
+      if (parkingRims.some((rim) => !isFar(p, rim, 21))) for (let s = 0; s <= 18; s += 0.25) if (parkingRims.some((rim) => toEdge([p[0] + n[0] * s, p[1] + n[1] * s], rim) < 2.9)) push = Math.max(push, s + 0.25);
       out.push([p[0] + n[0] * push, p[1] + n[1] * push]);
     }
   });

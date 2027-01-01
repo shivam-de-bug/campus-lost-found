@@ -60,7 +60,7 @@ export default function Header({ title, alerts, setAlerts, onOpenAlerts, alertsO
       <div className="app-header-inner">
         {/* Brand logo (shown on mobile/tablet; desktop uses left sidebar brand) */}
         <Link to={getDashboardLink()} className="flex items-center gap-2 no-underline header-brand-mobile" style={{ textDecoration: "none" }}>
-          <img src="/logo.png" alt="404 Found Logo" style={{
+          <img src="/logo-small.webp" alt="404 Found Logo" style={{
             width: 30,
             height: 30,
             borderRadius: 8,

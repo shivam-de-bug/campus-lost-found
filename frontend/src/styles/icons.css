@@ -1,0 +1,49 @@
+/* Made by scripts/make-icons.py: run it after using a new icon.
+   Font Awesome Free 6.4.0 by @fontawesome - https://fontawesome.com - Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT */
+@font-face { font-family: "Site icons"; font-weight: 900; font-display: block; src: url("../assets/icons.woff2") format("woff2"); }
+.fas { display: inline-block; font-family: "Site icons"; font-style: normal; font-variant: normal; font-weight: 900; line-height: 1; text-rendering: auto; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+.fa-ban::before { content: "\f05e"; }
+.fa-bell::before { content: "\f0f3"; }
+.fa-book::before { content: "\f02d"; }
+.fa-bottle-water::before { content: "\e4c5"; }
+.fa-box-open::before { content: "\f49e"; }
+.fa-briefcase::before { content: "\f0b1"; }
+.fa-check::before { content: "\f00c"; }
+.fa-check-circle::before { content: "\f058"; }
+.fa-check-double::before { content: "\f560"; }
+.fa-chevron-down::before { content: "\f078"; }
+.fa-chevron-right::before { content: "\f054"; }
+.fa-circle-check::before { content: "\f058"; }
+.fa-circle-exclamation::before { content: "\f06a"; }
+.fa-circle-notch::before { content: "\f1ce"; }
+.fa-circle-question::before { content: "\f059"; }
+.fa-clock::before { content: "\f017"; }
+.fa-comments::before { content: "\f086"; }
+.fa-compass::before { content: "\f14e"; }
+.fa-cube::before { content: "\f1b2"; }
+.fa-download::before { content: "\f019"; }
+.fa-eye::before { content: "\f06e"; }
+.fa-eye-slash::before { content: "\f070"; }
+.fa-flag::before { content: "\f024"; }
+.fa-gauge::before { content: "\f624"; }
+.fa-glasses::before { content: "\f530"; }
+.fa-id-card::before { content: "\f2c2"; }
+.fa-image::before { content: "\f03e"; }
+.fa-key::before { content: "\f084"; }
+.fa-laptop::before { content: "\f109"; }
+.fa-lock::before { content: "\f023"; }
+.fa-lock-open::before { content: "\f3c1"; }
+.fa-mobile-screen::before { content: "\f3cf"; }
+.fa-paper-plane::before { content: "\f1d8"; }
+.fa-plus::before { content: "\2b"; }
+.fa-print::before { content: "\f02f"; }
+.fa-search::before { content: "\f002"; }
+.fa-shield-halved::before { content: "\f3ed"; }
+.fa-sign-in-alt::before { content: "\f2f6"; }
+.fa-sign-out-alt::before { content: "\f2f5"; }
+.fa-times::before { content: "\f00d"; }
+.fa-triangle-exclamation::before { content: "\f071"; }
+.fa-user-check::before { content: "\f4fc"; }
+.fa-user-circle::before { content: "\f2bd"; }
+.fa-user-shield::before { content: "\f505"; }
+.fa-wifi::before { content: "\f1eb"; }

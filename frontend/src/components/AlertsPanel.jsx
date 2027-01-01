@@ -30,12 +30,12 @@ const timeOf = (seconds) => new Date(seconds * 1000).toLocaleString("en-US",
 
 // The item an alert is about, for the open alert on laptops
 function AlertItem({ item, hidePhoto }) {
-  const url = API.getPhotoUrl(item.filename);
+  const url = API.getSmallPhotoUrl(item.filename);
   const [failed, setFailed] = useState(null);
   return (
     <div className="alert-item">
       {url && url !== failed && (
-        <div className="item-photo"><img src={url} alt="" className={hidePhoto && !API.isBlurredCopy(url) ? "is-blurred" : undefined} onError={() => setFailed(url)} /></div>
+        <div className="item-photo"><img src={url} loading="lazy" decoding="async" alt="" className={hidePhoto && !API.isBlurredCopy(url) ? "is-blurred" : undefined} onError={() => setFailed(url)} /></div>
       )}
       <div>
         <strong>{item.description || item.category || "Unnamed item"}</strong>
