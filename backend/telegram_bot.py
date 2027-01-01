@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 import httpx
 
 import claims
+import places
 
 
 # Telegram waits about a minute for our answer to a webhook call, so a reply that is ready by
@@ -71,6 +72,16 @@ CATEGORY_INLINE = {
 SKIP_INLINE = {
     "inline_keyboard": [[{"text": "⏭ Skip this step", "callback_data": "val:skip"}]]
 }
+
+# Common places, two in a row. Typing one works too, with a room or floor
+PLACE_BUTTONS = [
+    {"text": places.PLACE_BY_ID[p]["name"], "callback_data": f"val:{places.PLACE_BY_ID[p]['name']}"}
+    for p in ("library", "lecture-hall-complex", "old-academic-block", "rd-block", "student-centre", "sports-block",
+              "girls-hostel", "old-boys-hostel", "new-boys-hostel", "football-ground")
+]
+PLACE_ROWS = [PLACE_BUTTONS[i:i + 2] for i in range(0, len(PLACE_BUTTONS), 2)]
+PLACE_INLINE = {"inline_keyboard": PLACE_ROWS}
+PLACE_OR_SKIP_INLINE = {"inline_keyboard": PLACE_ROWS + SKIP_INLINE["inline_keyboard"]}
 
 SAME_INLINE = {
     "inline_keyboard": [[
@@ -426,8 +437,8 @@ class TelegramBotHandler:
                 })
                 return self._reply(
                     chat_id,
-                    f"<b>Search Found Items (Step 2/3)</b>\nQuery: <i>{html.escape(arg)}</i>\n\nEnter approximate <b>Location</b> (e.g. Library, LHC):",
-                    inline_markup=SKIP_INLINE,
+                    f"<b>Search Found Items (Step 2/3)</b>\nQuery: <i>{html.escape(arg)}</i>\n\nTap or type the approximate <b>Location</b>:",
+                    inline_markup=PLACE_OR_SKIP_INLINE,
                 )
             self.db.set_telegram_state(chat_id, {"mode": "search", "step": "query", "data": {}})
             return self._reply(
@@ -537,7 +548,7 @@ class TelegramBotHandler:
             data["category"] = tags.get("suggested_category", "Others") if text.lower() == "skip" or not text else text
             state.update({"step": "location", "data": data})
             self.db.set_telegram_state(chat_id, state)
-            return self._reply(chat_id, "<b>Step 4/5:</b> Where did you find it? (e.g. <i>Library 2nd floor, LHC C01</i>)")
+            return self._reply(chat_id, "<b>Step 4/5:</b> Where did you find it? Tap a place, or type it with the room (e.g. <i>Library 2nd floor, LHC C01</i>):", inline_markup=PLACE_INLINE)
 
         if step in ("location", "contact"):  # "contact": a report begun when the bot still asked for it
             if step == "location":
@@ -557,7 +568,7 @@ class TelegramBotHandler:
                 self.db.set_telegram_state(chat_id, {})
                 return self._reply(
                     chat_id,
-                    "Thanks! It is already on the list, so I did not add it again. If you have the item, please hand it in at the Security Desk.",
+                    "Thanks! It is already on the list, so I did not add it again. If you have the item, please hand it in at the Student Centre security desk.",
                     inline_markup=START_INLINE,
                 )
             if answer not in ("different", "no"):
@@ -608,7 +619,7 @@ class TelegramBotHandler:
                 f"• <b>Category:</b> {html.escape(data['category'])}\n"
                 f"• <b>Location:</b> {html.escape(data['location'])}\n"
                 f"• <b>Proactive alerts sent:</b> {len(alerts)}"
-                + ("" if by_staff else "\n\nPlease hand it in at the Security Desk, so its owner can collect it."),
+                + ("" if by_staff else "\n\nPlease hand it in at the Student Centre security desk, so its owner can collect it."),
                 inline_markup=START_INLINE,
             )
 
@@ -652,7 +663,7 @@ class TelegramBotHandler:
             data["category"] = "Others" if text.lower() == "skip" or not text else text
             state.update({"step": "location", "data": data})
             self.db.set_telegram_state(chat_id, state)
-            return self._reply(chat_id, "<b>Step 4/5:</b> Where did you approximately lose it? (e.g. <i>LHC, Library</i>)")
+            return self._reply(chat_id, "<b>Step 4/5:</b> Where did you approximately lose it? Tap a place, or type it (e.g. <i>LHC C01</i>):", inline_markup=PLACE_INLINE)
 
         if step == "location":
             data["location"] = text or "Campus"
@@ -723,8 +734,8 @@ class TelegramBotHandler:
             self.db.set_telegram_state(chat_id, state)
             return self._reply(
                 chat_id,
-                "<b>Step 2/3:</b> Type approximate <b>Location</b> lost (or tap Skip):",
-                inline_markup=SKIP_INLINE,
+                "<b>Step 2/3:</b> Tap or type the approximate <b>Location</b> where you lost it, or tap Skip:",
+                inline_markup=PLACE_OR_SKIP_INLINE,
             )
 
         if step == "location":
@@ -817,9 +828,9 @@ class TelegramBotHandler:
         if ready:
             result = f"<b>AI check: Passed</b>\n{html.escape(message, quote=False)}"
         elif approved:  # someone else was approved, or a dispute was raised, a moment ago
-            result = "<b>AI check: Passed</b>\nA guard has to check who the item belongs to. Please visit the Security Desk with your student ID."
+            result = "<b>AI check: Passed</b>\nA guard has to check who the item belongs to. Please visit the Student Centre security desk with your student ID."
         elif eval_res["recommendation"] == "reject":
-            result = "<b>AI check: Not confirmed</b>\nPlease visit the Security Desk with your student ID. A guard will check it with you in person."
+            result = "<b>AI check: Not confirmed</b>\nPlease visit the Student Centre security desk with your student ID. A guard will check it with you in person."
         else:
             result = "<b>AI check: A guard will decide</b>\nA guard will review your answers. You'll get a message when it's decided."
         return self._reply(chat_id, f"<b>Answers submitted!</b>\n\n{result}", inline_markup=START_INLINE)

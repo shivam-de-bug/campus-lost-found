@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { Suspense, lazy, useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate, useNavigate } from "react-router-dom";
 import { ToastProvider } from "./components/ToastContext";
 import { LanguageProvider } from "./components/LanguageContext";
@@ -20,6 +20,9 @@ import "./styles/shell.css";
 import "./styles/details.css";
 import "./styles/staff.css";
 import "./styles/motion.css";
+
+// Loaded only when the map is opened
+const CampusMapPage = lazy(() => import("./pages/CampusMapPage"));
 
 // A tapped notification opens its page here, when the site is already open
 function OpenFromNotification() {
@@ -44,6 +47,8 @@ function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/qr/:token" element={<ProtectedRoute><QrLanding /></ProtectedRoute>} />
           <Route path="/item/:filename" element={<ProtectedRoute><ItemLink /></ProtectedRoute>} />
+
+          <Route path="/campus-map" element={<ProtectedRoute><Suspense fallback={null}><CampusMapPage /></Suspense></ProtectedRoute>} />
 
           {/* User / Student Home route */}
           <Route

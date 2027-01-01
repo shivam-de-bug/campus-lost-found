@@ -5,7 +5,7 @@ import { useBackCloses } from "../utils/back";
 import { closeSmoothly } from "../utils/motion";
 import CollapseButton from "./CollapseButton";
 import {
-  AiIcon, BellIcon, ChatIcon, DownloadIcon, FileTextIcon, HomeIcon, MoreHorizontalIcon, PlusCircleIcon, QrIcon,
+  AiIcon, BellIcon, ChatIcon, DownloadIcon, FileTextIcon, HomeIcon, MapIcon, MoreHorizontalIcon, PlusCircleIcon, QrIcon,
 } from "./Icons";
 
 // The student menu: at the side on laptops, at the bottom on phones, where `showMore` opens the rest.
@@ -73,6 +73,9 @@ export default function StudentMenu({ active, onGo, unread, collapsed, onCollaps
         <button onClick={() => onGo("my-reports")} data-tooltip="My Reports" className={`nav-item nav-desktop-only ${active === "my-reports" ? "active" : ""}`}>
           <FileTextIcon /><span>My Reports</span>
         </button>
+        <button onClick={() => navigate("/campus-map")} data-tooltip="Campus Map" className="nav-item nav-desktop-only">
+          <MapIcon /><span>Campus Map</span>
+        </button>
 
         {/* Mobile "More" button */}
         <button
@@ -107,6 +110,10 @@ export default function StudentMenu({ active, onGo, unread, collapsed, onCollaps
             >
               <FileTextIcon />
               <span>My Reports</span>
+            </button>
+            <button type="button" onClick={() => { onMore(false); navigate("/campus-map"); }} className="mobile-more-item">
+              <MapIcon />
+              <span>Campus Map</span>
             </button>
             {install && (
               <button type="button" className="mobile-more-item" onClick={() => { onMore(false); install(); }}>

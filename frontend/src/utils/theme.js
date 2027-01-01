@@ -10,7 +10,7 @@ const apply = (choice) => {
   const dark = choice === "dark" || (choice === "auto" && device.matches);
   document.documentElement.dataset.theme = dark ? "dark" : "light";
   document.documentElement.style.background = ""; // set by index.html
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0f1715" : "#f6f8f9");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#000000" : "#f6f8f9");
 };
 
 export const setTheme = (choice) => {

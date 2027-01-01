@@ -4,6 +4,7 @@ import API from "../api/apiClient";
 import { useToast } from "./ToastContext";
 import { useBackCloses } from "../utils/back";
 import Form, { FieldNote, SubmitButton } from "./Form";
+import PlaceInput from "./PlaceInput";
 
 const CATEGORIES = ["Electronics", "Bottles", "ID Cards", "Bags", "Books", "Accessories", "Others"];
 
@@ -55,7 +56,7 @@ export default function EditReportModal({ item, onClose, onSaved, staff = false 
           <button type="button" className="details-close" onClick={onClose} aria-label="Close"><i className="fas fa-times"></i></button>
         </div>
         <label>Description<textarea {...field("description")} rows={3} maxLength={1000} required autoFocus /><FieldNote name="description">Describe the item</FieldNote></label>
-        <label>{staff ? "Location" : lost ? "Where you lost it" : "Where you found it"}<input type="text" {...field("location")} maxLength={200} required /><FieldNote name="location">Enter the place</FieldNote></label>
+        <label>{staff ? "Location" : lost ? "Where you lost it" : "Where you found it"}<PlaceInput name="location" value={form.location} onChange={(location) => setForm((prev) => ({ ...prev, location }))} maxLength={200} required /><FieldNote name="location">Enter the place</FieldNote></label>
         <label>Category
           <select {...field("category")} required>
             <option value="">Select category</option>

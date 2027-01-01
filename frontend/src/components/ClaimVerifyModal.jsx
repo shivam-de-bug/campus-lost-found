@@ -6,8 +6,7 @@ import PickupCode from "./PickupCode";
 import { CheckCircleIcon, SearchIcon } from "./Icons";
 import { useBackCloses } from "../utils/back";
 import { fadeInPhoto } from "../utils/motion";
-
-const HANDOVER_POINT = "Gate 1 Security Desk";
+import { MAIN_DESK } from "../utils/places";
 
 // Shows who passed the check the clear photo and asks if the item is theirs.
 // "Yes" says where to collect it, "No" where to look next.
@@ -66,12 +65,12 @@ function PhotoCheck({ claimId, filename, photo, name, confirmed, pickup: known, 
       ) : answer === "yes" && pickup === null ? (
         <>
           <h4>A guard will check your claim</h4>
-          <p>Your answers match, but someone else has asked for this item too. Visit the {HANDOVER_POINT} with your student ID.</p>
+          <p>Your answers match, but someone else has asked for this item too. Visit the {MAIN_DESK} with your student ID.</p>
           <div className="photo-check-buttons"><button type="button" className="btn-primary" onClick={onClose}>Got it</button></div>
         </>
       ) : answer === "yes" ? (
         <>
-          <h4><CheckCircleIcon size={20} /> Collect it from the {HANDOVER_POINT}</h4>
+          <h4><CheckCircleIcon size={20} /> Collect it from the {MAIN_DESK}</h4>
           <p>Bring your student ID. A guard will make a final check and hand it over.</p>
           <div className="photo-check-buttons"><button type="button" className="btn-primary" onClick={onClose}>Got it</button></div>
         </>
@@ -264,7 +263,7 @@ export default function ClaimVerifyModal({ item, resume = false, onClose, onSubm
                 </p>
               </div>
               <p style={{ fontSize: "0.85rem", color: "var(--text-secondary)", margin: 0 }}>
-                <strong>Next step:</strong> go to the {HANDOVER_POINT} with your student ID. A guard will hand it over.
+                <strong>Next step:</strong> go to the {MAIN_DESK} with your student ID. A guard will hand it over.
               </p>
               <button onClick={onClose} className="btn-primary btn-full" style={{ background: "#047857" }}>Close</button>
             </div>
@@ -294,9 +293,9 @@ export default function ClaimVerifyModal({ item, resume = false, onClose, onSubm
               <div style={{ padding: 12, borderRadius: 12, background: "var(--c-soft)", border: "1px solid var(--border)", fontSize: "0.85rem", color: "var(--text-secondary)", lineHeight: 1.5 }}>
                 <strong style={{ color: "var(--c-ink)" }}>Next step: </strong>
                 {verified
-                  ? <>visit the {HANDOVER_POINT} with your student ID to collect the item.</>
+                  ? <>visit the {MAIN_DESK} with your student ID to collect the item.</>
                   : result.recommendation === "reject"
-                  ? <>visit the {HANDOVER_POINT} with your student ID. A guard will verify it with you in person.</>
+                  ? <>visit the {MAIN_DESK} with your student ID. A guard will verify it with you in person.</>
                   : <>a guard will review your answers. You'll get a notification when it's decided.</>}
               </div>
 

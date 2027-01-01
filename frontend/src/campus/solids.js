@@ -1,0 +1,94 @@
+// Small drawing kit for the 3D buildings. Points are metres east and north, heights are metres up.
+import { BufferGeometry, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Path, Shape, SphereGeometry, Vector2 } from "three";
+
+export const between = (a, b, part) => [a[0] + (b[0] - a[0]) * part, a[1] + (b[1] - a[1]) * part];
+const length = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
+// The point `metres` from a on the way to b
+export const along = (a, b, metres) => between(a, b, metres / length(a, b));
+
+const isLeftTurning = (ring) => ring.reduce((s, [x, y], i) => { const [p, q] = ring[(i + 1) % ring.length]; return s + x * q - p * y; }, 0) > 0;
+
+export const prism = (ring, low, high) => new ExtrudeGeometry(new Shape(ring.map(([x, y]) => new Vector2(x, y))), { depth: high - low, bevelEnabled: false })
+  .rotateX(-Math.PI / 2).translate(0, low, 0);
+
+// The raised edge around a flat roof
+export function parapet(ring, top, high = 0.6, thick = 0.45) {
+  const turn = isLeftTurning(ring) ? 1 : -1, n = ring.length;
+  const inward = (a, b) => { const long = length(a, b); return [(-(b[1] - a[1]) / long) * turn, ((b[0] - a[0]) / long) * turn]; };
+  const inner = ring.map((p, i) => {
+    const a = inward(ring[(i + n - 1) % n], p), b = inward(p, ring[(i + 1) % n]), k = thick / Math.max(0.3, 1 + a[0] * b[0] + a[1] * b[1]);
+    return new Vector2(p[0] + (a[0] + b[0]) * k, p[1] + (a[1] + b[1]) * k);
+  });
+  const shape = new Shape(ring.map(([x, y]) => new Vector2(x, y)));
+  shape.holes.push(new Path(inner));
+  return new ExtrudeGeometry(shape, { depth: high, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, top, 0);
+}
+
+// Collects flat pieces by colour, so that all buildings together are only a few meshes
+export function makePieces() {
+  const byColour = new Map();
+  const add = (colour, corners, normal) => {
+    if (!byColour.has(colour)) byColour.set(colour, { at: [], normal: [] });
+    const own = byColour.get(colour);
+    for (const i of [0, 1, 2, 0, 2, 3]) { own.at.push(...corners[i]); own.normal.push(...normal); }
+  };
+  const addGeometry = (colour, geometry) => {
+    const g = geometry.index ? geometry.toNonIndexed() : geometry;
+    if (!byColour.has(colour)) byColour.set(colour, { at: [], normal: [] });
+    const own = byColour.get(colour);
+    for (const v of g.attributes.position.array) own.at.push(v);
+    for (const v of g.attributes.normal.array) own.normal.push(v);
+  };
+  // A flat face between four points of the 3D map, seen from above
+  const face = (colour, corners) => {
+    const [a, b, , d] = corners, u = b.map((v, i) => v - a[i]), w = d.map((v, i) => v - a[i]);
+    const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], long = Math.hypot(...n), up = n[1] > 0 ? 1 : -1;
+    add(colour, up > 0 ? corners : [...corners].reverse(), n.map((v) => (v / long) * up));
+  };
+  return {
+    // A row of solar panels between two lines, low at its southern side, with its frame and cells
+    solarRow([p0, p1], [q0, q1], low) {
+      const [[a, b], [c, d]] = p0[1] + p1[1] < q0[1] + q1[1] ? [[p0, p1], [q0, q1]] : [[q0, q1], [p0, p1]];
+      const rise = length(a, c) * 0.42, long = length(a, b), count = Math.max(1, Math.round(long / 1.1));
+      const at = (u, t, off = 0) => { const p = between(between(a, b, u), between(c, d, u), t); return [p[0], low + 0.35 + rise * t + off, -p[1]]; };
+      const piece = (colour, u0, u1, t0, t1, off) => face(colour, [at(u0, t0, off), at(u1, t0, off), at(u1, t1, off), at(u0, t1, off)]);
+      const edge = 0.07 / long, rim = 0.07 / length(a, c);
+      piece("solar", 0, 1, 0, 1, 0);
+      for (let i = 0; i <= count; i += 1) piece("cell", Math.max(0, i / count - edge), Math.min(1, i / count + edge), 0, 1, 0.04);
+      for (const t of [0, 0.25, 0.5, 0.75, 1]) piece("cell", 0, 1, Math.max(0, t - rim * (t % 1 ? 0.5 : 1)), Math.min(1, t + rim * (t % 1 ? 0.5 : 1)), 0.05);
+      // The back and the sides, so that the row is no floating sheet
+      const down = (p) => [p[0], low, p[2]], back = [at(1, 1), at(0, 1)], out = [(c[0] - a[0]) / length(a, c), 0, -(c[1] - a[1]) / length(a, c)];
+      add("frame", [back[0], back[1], down(back[1]), down(back[0])], out); add("frame", [down(back[0]), down(back[1]), back[1], back[0]], out);
+    },
+    solid: (colour, ring, low, high) => addGeometry(colour, prism(ring, low, high)),
+    drum: (colour, [x, y], r, low, high) => addGeometry(colour, new CylinderGeometry(r, r, high - low, 20).translate(x, (low + high) / 2, -y)),
+    dome: (colour, [x, y], r, low) => addGeometry(colour, new SphereGeometry(r, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2).translate(x, low, -y)),
+    // One wall of a ring, drawn on from the outside. `u` runs along the wall, `d` is how far a piece stands out.
+    wall(ring, i) {
+      const a = ring[i], b = ring[(i + 1) % ring.length], long = length(a, b), t = [(b[0] - a[0]) / long, (b[1] - a[1]) / long];
+      const n = isLeftTurning(ring) ? [t[1], -t[0]] : [-t[1], t[0]];
+      const at = (u, h, d) => [a[0] + t[0] * u + n[0] * d, h, -(a[1] + t[1] * u + n[1] * d)];
+      const turned = (corners) => (isLeftTurning(ring) ? corners : [...corners].reverse());
+      const face = [n[0], 0, -n[1]], side = [t[0], 0, -t[1]];
+      const panel = (colour, u0, u1, h0, h1, d = 0.08) => add(colour, turned([at(u0, h0, d), at(u1, h0, d), at(u1, h1, d), at(u0, h1, d)]), face);
+      return {
+        long, panel,
+        // `from`: where the piece starts, for one that stands free of the wall, such as a railing
+        block(colour, u0, u1, h0, h1, d, from = 0) {
+          panel(colour, u0, u1, h0, h1, d);
+          if (from) add(colour, turned([at(u1, h0, from), at(u0, h0, from), at(u0, h1, from), at(u1, h1, from)]), face.map((v) => -v));
+          add(colour, turned([at(u0, h1, d), at(u1, h1, d), at(u1, h1, from), at(u0, h1, from)]), [0, 1, 0]);
+          add(colour, turned([at(u0, h0, from), at(u1, h0, from), at(u1, h0, d), at(u0, h0, d)]), [0, -1, 0]);
+          add(colour, turned([at(u1, h0, d), at(u1, h0, from), at(u1, h1, from), at(u1, h1, d)]), side);
+          add(colour, turned([at(u0, h0, from), at(u0, h0, d), at(u0, h1, d), at(u0, h1, from)]), side.map((v) => -v));
+        },
+      };
+    },
+    geometries: () => [...byColour].map(([colour, { at, normal }]) => {
+      const geometry = new BufferGeometry();
+      geometry.setAttribute("position", new Float32BufferAttribute(at, 3));
+      geometry.setAttribute("normal", new Float32BufferAttribute(normal, 3));
+      return { colour, geometry };
+    }),
+  };
+}

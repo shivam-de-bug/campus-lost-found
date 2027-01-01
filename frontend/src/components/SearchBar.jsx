@@ -4,6 +4,7 @@ import PhotoWays from "./PhotoWays";
 import {
   BackpackIcon, BottleIcon, HeadphonesIcon, IdCardIcon, ImageIcon, LaptopIcon, SearchIcon, SparklesIcon, WatchIcon,
 } from "./Icons";
+import PlaceInput from "./PlaceInput";
 
 const IDEAS = [
   ["Backpack", BackpackIcon], ["Headphones", HeadphonesIcon], ["Watch", WatchIcon],
@@ -69,7 +70,7 @@ export default function SearchBar({ onSearch, loading, children }) {
         <details className="search-more">
           <summary>Narrow by place or category</summary>
           <div>
-            <input type="text" aria-label="Place" placeholder="Place, e.g. Library" value={location} onChange={(e) => setLocation(e.target.value)} />
+            <PlaceInput aria-label="Place" placeholder="Place" value={location} onChange={setLocation} />
             <select aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value)}>
               <option value="">All categories</option>
               {CATEGORIES.map((c) => <option key={c}>{c}</option>)}

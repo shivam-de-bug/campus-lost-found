@@ -8,8 +8,8 @@ import { useBackCloses } from "../utils/back";
 import { closeSmoothly } from "../utils/motion";
 
 // The staff menu: at the side on laptops, at the bottom on phones.
-// `links` is [{ id, label, Icon, count, inMore, inHeader }]. Phones keep those with `inMore` behind
-// the More button, and leave out those with `inHeader`, which have a button at the top.
+// `links` is [{ id, label, Icon, count, inMore, inHeader, inProfile, to }]. Phones keep those with `inMore` behind
+// the More button, and leave out those with a button at the top or on the Profile page. `to` is a page of its own.
 export default function Sidebar({ links, active, onGo, collapsed, onCollapse }) {
   const navigate = useNavigate();
   const { t } = useLanguage();
@@ -19,7 +19,7 @@ export default function Sidebar({ links, active, onGo, collapsed, onCollapse }) 
 
   const closeMore = () => closeSmoothly(".mobile-more-popover", () => setShowMore(false));
   useBackCloses(closeMore, showMore);
-  const go = (id) => { setShowMore(false); onGo(id); };
+  const go = ({ id, to }) => { setShowMore(false); if (to) navigate(to); else onGo(id); };
   const signOut = () => { API.logout(); navigate("/login"); };
 
   return (
@@ -36,8 +36,8 @@ export default function Sidebar({ links, active, onGo, collapsed, onCollapse }) 
       </div>
 
       <div className="sidebar-nav-links">
-        {links.map(({ id, label, Icon, count = 0, inMore, inHeader }) => (
-          <button key={id} type="button" onClick={() => go(id)} data-tooltip={label} className={`nav-item ${inMore || inHeader ? "nav-desktop-only" : ""} ${active === id ? "active" : ""}`}>
+        {links.map(({ id, label, Icon, count = 0, inMore, inHeader, inProfile, to }) => (
+          <button key={id} type="button" onClick={() => go({ id, to })} data-tooltip={label} className={`nav-item ${inMore || inHeader || inProfile ? "nav-desktop-only" : ""} ${active === id ? "active" : ""}`}>
             <Icon />
             <span>{label}</span>
             {count > 0 && <span className="nav-count">{count}</span>}
@@ -56,8 +56,8 @@ export default function Sidebar({ links, active, onGo, collapsed, onCollapse }) 
         <>
           <div className="mobile-more-backdrop" onClick={closeMore} />
           <div className="mobile-more-popover" role="menu">
-            {more.map(({ id, label, Icon }) => (
-              <button key={id} type="button" role="menuitem" onClick={() => go(id)} className={`mobile-more-item ${active === id ? "active" : ""}`}>
+            {more.map(({ id, label, Icon, to }) => (
+              <button key={id} type="button" role="menuitem" onClick={() => go({ id, to })} className={`mobile-more-item ${active === id ? "active" : ""}`}>
                 <Icon /><span>{label}</span>
               </button>
             ))}

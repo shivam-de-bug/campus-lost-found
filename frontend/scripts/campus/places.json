@@ -1,0 +1,51 @@
+{
+  "about": "What each OpenStreetMap shape is called on campus, and where that comes from. Names follow OpenStreetMap, gates follow the Odyssey map, both as decided by the project owner. `collection` marks where lost items are collected. To correct something, edit this file and run: node scripts/campus/build-campus.mjs",
+  "sources": {
+    "osm": "OpenStreetMap contributors (ODbL)",
+    "plan": "Labelled site plan, IIITD growth study 2023, page 6",
+    "press2018": "IIITD press release on the Phase II inauguration, August 2018",
+    "odyssey": "Campus map of the Odyssey fest, odyssey.iiitd.edu.in/map",
+    "owner": "Added by the project owner",
+    "photo": "Photographs in the IIITD Phase II architect notice"
+  },
+  "ignore": ["Ground floor", "Ground flr"],
+  "places": [
+    {"id": "old-academic-block", "osm": ["way/228747534", "way/461947251"], "name": "Old Academic Block", "also": ["Administrative Block", "Admin"], "words": ["Old Acad", "Old Academic"], "kind": "building", "group": "teaching", "levels": 6, "levelsFrom": "osm", "collection": "building", "wing": {"type": "rectangle", "centre": [77.2721659, 28.544617], "length": 35, "width": 9.2, "bearing": 0, "from": "photo"}, "entrances": [{"at": [77.2721659, 28.5447749], "from": "owner"}, {"at": [77.2721659, 28.5444591], "from": "owner"}]},
+    {"id": "lecture-hall-complex", "osm": ["way/1385562818"], "name": "Lecture Hall Complex", "also": ["LHC", "Lecture halls", "Academic Block", "New Academic Block"], "words": ["Lecture hall", "Lecture hall block", "New Acad", "C01", "C02", "C11", "C21", "C101", "C102"], "kind": "building", "group": "teaching", "levels": 6, "levelsFrom": "osm", "collection": "building", "entrances": [{"at": [77.2730727, 28.5451536], "from": "owner"}]},
+    {"id": "rd-block", "osm": ["way/672268149"], "name": "R&D Block", "also": ["Research and Development Block"], "words": ["R&D", "RnD", "R&D building"], "kind": "building", "group": "teaching", "levels": 7, "levelsFrom": "osm", "collection": "building", "entrances": [{"at": [77.2718083, 28.5438681], "from": "owner"}, {"at": [77.2717071, 28.5436813], "from": "owner"}]},
+    {"id": "library", "osm": ["way/1292565172"], "name": "Library", "also": ["Library and Information Centre"], "words": ["Lib", "Reading room"], "kind": "building", "group": "teaching", "levels": 4, "levelsFrom": "photo", "collection": "building"},
+    {"id": "service-block", "name": "Service Block", "also": [], "kind": "building", "group": "services", "levels": 3, "shapeFrom": "plan", "shape": {"type": "rectangle", "centre": [77.272765, 28.544302], "length": 38, "width": 12, "bearing": 18.4}, "levelsFrom": "photo", "collection": "building"},
+    {"id": "bio-waste", "name": "Bio Waste Manager", "also": [], "kind": "building", "group": "services", "levels": 1, "levelsFrom": "owner", "height": 3.5, "shapeFrom": "owner", "shape": {"type": "rectangle", "centre": [77.2742423, 28.5486999], "length": 10, "width": 6, "bearing": 58}},
+    {"id": "student-centre", "osm": ["way/228747533"], "name": "Student Centre", "also": ["Dining Block", "Mess", "Student Activity Centre", "Student Center"], "words": ["Canteen"], "kind": "building", "group": "student-life", "levels": 4, "levelsFrom": "osm", "collection": "main", "entrances": [{"at": [77.2731132, 28.5461121], "from": "owner"}, {"at": [77.2732, 28.5463485], "from": "owner"}, {"at": [77.2733339, 28.546372], "from": "owner"}, {"at": [77.2731995, 28.5460228], "from": "owner"}]},
+    {"id": "girls-hostel", "osm": ["way/228747532"], "name": "Girls Hostel", "also": [], "words": ["Girls' hostel"], "kind": "building", "group": "living", "levels": 5, "levelsFrom": "osm", "collection": "building", "entrances": [{"at": [77.2736588, 28.5468488], "from": "owner"}, {"at": [77.2735919, 28.5468619], "from": "owner"}]},
+    {"id": "old-boys-hostel", "osm": ["way/228772270"], "name": "Old Boys Hostel", "also": ["Boys Hostel"], "words": ["Old Boys", "Boys' hostel"], "kind": "building", "group": "living", "levels": 6, "levelsFrom": "osm", "collection": "building", "entrances": [{"at": [77.2738305, 28.547388], "from": "owner"}, {"at": [77.2738724, 28.5473374], "from": "owner"}]},
+    {"id": "new-boys-hostel", "osm": ["way/1062065612"], "name": "New Boys Hostel", "also": ["Hostel H1", "Hostel H2", "H1", "H2"], "words": ["New Boys"], "kind": "building", "group": "living", "levels": 10, "levelsFrom": "osm", "collection": "building", "entrances": [{"at": [77.2740737, 28.5478761], "from": "owner"}, {"at": [77.2739511, 28.5481856], "from": "owner"}]},
+    {"id": "faculty-residence", "osm": ["way/1074415656"], "name": "Faculty Residence", "also": ["Faculty house", "Faculty tower"], "kind": "building", "group": "living", "levels": 12, "levelsFrom": "press2018", "collection": "building"},
+    {"id": "old-faculty-residence", "osm": ["way/1074415657"], "name": "Old Faculty Residence", "also": ["Old faculty house"], "kind": "building", "group": "living", "levels": 12, "levelsFrom": "photo", "collection": "building"},
+    {"id": "sports-block", "osm": ["way/1061973882"], "name": "Sports Block", "also": ["Guest House", "Gym", "Swimming pool"], "words": ["Sports complex"], "kind": "building", "group": "sports", "levels": 3, "levelsFrom": "osm", "collection": "building", "height": 15, "entrances": [{"at": [77.2725496, 28.5474457], "from": "owner"}, {"at": [77.2722436, 28.547545], "from": "owner"}]},
+    {"id": "nescafe", "osm": ["way/1425292733"], "name": "Nescafe (Hostels)", "also": ["Cafe"], "words": ["Nescafe near hostels"], "kind": "building", "group": "student-life", "levels": 1, "levelsFrom": "odyssey"},
+    {"id": "nescafe-library", "name": "Nescafe (Library)", "also": ["Cafe"], "kind": "building", "group": "student-life", "levels": 1, "levelsFrom": "owner", "shapeFrom": "owner", "shape": {"type": "rectangle", "centre": [77.2725154, 28.5441343], "length": 10, "width": 6, "bearing": 109}},
+    {"id": "tapri", "name": "Tapri", "also": ["Tea shop", "Snack shop", "Chai"], "kind": "building", "group": "student-life", "levels": 1, "levelsFrom": "owner", "height": 2.8, "shapeFrom": "owner", "shape": {"type": "rectangle", "centre": [77.2725869, 28.5437517], "length": 6, "width": 3.5, "bearing": 16.3}},
+    {"id": "football-ground", "osm": ["way/380063022"], "name": "Football Ground", "also": ["Ground"], "words": ["Football field"], "kind": "pitch", "group": "sports"},
+    {"id": "basketball-court", "osm": ["way/1061973883"], "name": "Basketball Court", "also": [], "words": ["Basketball"], "kind": "court", "group": "sports"},
+    {"id": "tennis-court", "osm": ["way/1062914860"], "name": "Tennis Courts", "also": [], "words": ["Tennis court", "Lawn tennis"], "kind": "court", "group": "sports"},
+    {"id": "cricket-nets", "osm": ["way/1062914862"], "name": "Cricket Nets", "also": ["Cricket Ground"], "words": ["Cricket"], "kind": "pitch", "group": "sports"},
+    {"id": "badminton-court", "osm": ["way/1488820305"], "name": "Badminton Court", "also": ["Open Badminton Court"], "words": ["Badminton"], "kind": "court", "group": "sports"},
+    {"id": "volleyball-court", "name": "Volleyball Courts", "also": ["Volleyball Court"], "words": ["Volleyball"], "kind": "sand", "group": "sports", "shapeFrom": "osm", "shape": {"type": "notch", "way": "way/380063022", "metres": 30}},
+    {"id": "amphitheatre", "osm": ["way/1348654479"], "name": "Amphitheatre", "also": ["Open Air Theatre", "OAT"], "kind": "paved", "group": "student-life", "shapeFrom": "owner", "shape": {"type": "outline", "points": [[77.272274, 28.5441622], [77.2722783, 28.5441266], [77.2722756, 28.544091], [77.272266, 28.5440563], [77.2722498, 28.5440235], [77.2722276, 28.5439937], [77.2721998, 28.5439677], [77.2721674, 28.5439463], [77.2721313, 28.5439301], [77.2720927, 28.5439197], [77.2720525, 28.5439152], [77.2720121, 28.5439169], [77.2719726, 28.5439246], [77.2719352, 28.5439383], [77.271901, 28.5439574], [77.2718711, 28.5439814], [77.2718462, 28.5440095], [77.2719529, 28.5442544], [77.2719494, 28.5442751], [77.2719511, 28.5442961], [77.2719582, 28.5443162], [77.2719701, 28.5443344], [77.2719862, 28.5443498], [77.2720059, 28.5443616], [77.2720281, 28.5443693], [77.2720516, 28.5443724], [77.2720753, 28.5443709], [77.2720981, 28.5443647], [77.2721187, 28.5443542], [77.2721361, 28.5443399], [77.2721495, 28.5443225], [77.2721582, 28.5443029], [77.272274, 28.5441622]]}},
+    {"id": "rd-park", "osm": ["way/1074445605"], "name": "R&D Park", "also": [], "kind": "garden", "group": "gardens"},
+    {"id": "academic-park", "osm": ["way/1074445606"], "name": "Academic Park", "also": [], "kind": "garden", "group": "gardens"},
+    {"id": "faculty-park", "osm": ["way/1074415658"], "name": "Faculty Park", "also": [], "kind": "garden", "group": "gardens"},
+    {"id": "north-gate", "osm": ["node/1740130343"], "name": "North Gate", "also": ["Main Gate", "Main entry"], "kind": "gate", "group": "gates", "nameFrom": "odyssey"},
+    {"id": "gate-1", "osm": ["node/1740130349"], "name": "Gate 1", "also": [], "kind": "gate", "group": "gates", "nameFrom": "odyssey"},
+    {"id": "new-gate", "name": "New Gate", "also": [], "kind": "gate", "group": "gates", "shapeFrom": "odyssey", "shape": {"type": "point", "at": [77.2711874, 28.5449531]}},
+    {"id": "gate-5", "name": "Gate 5", "also": [], "kind": "gate", "group": "gates", "shapeFrom": "odyssey", "shape": {"type": "point", "at": [77.2733181, 28.5453751]}},
+    {"id": "east-gate", "osm": ["node/13051305470"], "name": "East Gate", "also": [], "kind": "gate", "group": "gates", "nameFrom": "odyssey"},
+    {"id": "parking-main", "osm": ["node/2415850180"], "name": "Parking", "also": [], "kind": "parking", "group": "parking"},
+    {"id": "parking-lecture-halls", "osm": ["node/3084298457"], "name": "Lecture Hall Parking", "also": ["Academic Block Parking"], "kind": "parking", "group": "parking"},
+    {"id": "parking-hostel", "osm": ["node/3084298459"], "name": "Hostel Parking", "also": [], "kind": "parking", "group": "parking"}
+  ],
+  "paths": [
+    {"id": "new-gate-road", "kind": "road", "from": "odyssey", "at": [["way/461944544", 5], ["new-gate"], ["way/812408441", 16]]}
+  ]
+}

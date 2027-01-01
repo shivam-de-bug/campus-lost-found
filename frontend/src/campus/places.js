@@ -1,0 +1,134 @@
+// The campus in metres, ready to draw. Shared by the 2D and the 3D map, and free of any lost or found data.
+import campus from "./campus.geo.json";
+import { makeProjection } from "./projection";
+
+const { toMetres } = makeProjection(campus.origin);
+
+const areaOf = (ring) => Math.abs(ring.slice(1).reduce((s, [x, y], i) => s + ring[i][0] * y - x * ring[i][1], 0)) / 2;
+const boxOf = (points) => {
+  const xs = points.map((p) => p[0]), ys = points.map((p) => p[1]);
+  return { left: Math.min(...xs), right: Math.max(...xs), bottom: Math.min(...ys), top: Math.max(...ys) };
+};
+
+export const isIn = ([x, y], ring) => ring.slice(1).reduce((inside, [x2, y2], i) => {
+  const [x1, y1] = ring[i];
+  return (y1 > y) !== (y2 > y) && x < ((x2 - x1) * (y - y1)) / (y2 - y1) + x1 ? !inside : inside;
+}, false);
+export const toEdge = ([x, y], ring) => Math.min(...ring.slice(1).map(([x2, y2], i) => {
+  const [x1, y1] = ring[i], dx = x2 - x1, dy = y2 - y1;
+  const t = Math.min(1, Math.max(0, ((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(x - x1 - t * dx, y - y1 - t * dy);
+}));
+
+// The roomiest spot inside a shape, so a name sits on the building even when it is bent or has a courtyard
+function middleOf(ring) {
+  const box = boxOf(ring), cx = (box.left + box.right) / 2, cy = (box.bottom + box.top) / 2;
+  let best = { at: [cx, cy], room: -Infinity };
+  for (let x = box.left + 1; x < box.right; x += 2) {
+    for (let y = box.bottom + 1; y < box.top; y += 2) {
+      if (!isIn([x, y], ring)) continue;
+      const room = toEdge([x, y], ring) - Math.hypot(x - cx, y - cy) * 0.12;
+      if (room > best.room) best = { at: [x, y], room };
+    }
+  }
+  return best.at;
+}
+
+// Puts an entrance on the nearest wall of its building: which wall of which ring, how far along it, and which way is out
+function onWall(entrance, rings) {
+  const p = toMetres(entrance.at);
+  const walls = rings.flatMap((ring) => ring.slice(1).map((b, i) => {
+    const a = ring[i], long = Math.hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / long, (b[1] - a[1]) / long];
+    const u = Math.min(long, Math.max(0, (p[0] - a[0]) * t[0] + (p[1] - a[1]) * t[1]));
+    const at = [a[0] + t[0] * u, a[1] + t[1] * u], out = [t[1], -t[0]];
+    return { ring, wall: i, along: u, at, out: isIn([at[0] + out[0] * 0.2, at[1] + out[1] * 0.2], ring) ? out.map((n) => -n) : out };
+  }));
+  const far = ({ at }) => Math.hypot(at[0] - p[0], at[1] - p[1]);
+  return { ...entrance, ...walls.reduce((best, w) => (far(w) < far(best) ? w : best)) };
+}
+
+const shapes = campus.features.map(({ id, properties, geometry }) => {
+  if (geometry.type === "Point") {
+    const at = toMetres(geometry.coordinates);
+    return { ...properties, id, at, box: boxOf([at]) };
+  }
+  if (geometry.type === "LineString") return { ...properties, id, line: geometry.coordinates.map(toMetres) };
+  const ring = geometry.coordinates[0].map(toMetres);
+  const wing = properties.wing?.map(toMetres);
+  return { ...properties, id, ring, wing, box: boxOf(ring), area: Math.round(areaOf(ring)), entrances: (properties.entrances || []).map((e) => onWall(e, wing ? [ring, wing] : [ring])) };
+});
+
+// Real heights are not published. A floor is taken as 3.9 m in halls and offices and 3.1 m in hostels and homes.
+const FLOOR = { living: 3.1 };
+export const heightOf = (place) => place.height || place.levels * (FLOOR[place.group] || 3.9);
+// Widths are mostly not in OpenStreetMap: a campus lane is drawn 5 m wide and a footpath 2.2 m
+export const widthOf = (path) => path.width || (path.kind === "footpath" ? 2.2 : 5);
+
+export const wall = shapes.find((s) => s.kind === "wall");
+export const neighbour = shapes.find((s) => s.kind === "neighbour");
+export const paths = shapes.filter((s) => s.line);
+
+// Roads through a gate lead far out of the campus; the others belong inside it
+const isWayOut = (path) => path.line.some((p) => !isIn(p, wall.ring) && toEdge(p, wall.ring) > 7);
+const inside = paths.filter((p) => !p.outside && !isWayOut(p));
+// OpenStreetMap's wall cuts through a few campus roads. The land is drawn a little wider there, so that every road lies on it.
+const edgeRing = (() => {
+  const ring = wall.ring, turn = ring.slice(1).reduce((s, [x, y], i) => s + ring[i][0] * y - x * ring[i][1], 0) > 0 ? 1 : -1;
+  const out = [];
+  ring.slice(1).forEach((b, i) => {
+    const a = ring[i], long = Math.hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / long, (b[1] - a[1]) / long], n = [t[1] * turn, -t[0] * turn];
+    const steps = Math.ceil(long / 2);
+    for (let k = 0; k <= steps; k += 1) {
+      const p = [a[0] + (t[0] * long * k) / steps, a[1] + (t[1] * long * k) / steps];
+      let push = 0;
+      for (let s = 0; s <= 10; s += 0.25) {
+        const q = [p[0] + n[0] * s, p[1] + n[1] * s];
+        if (inside.some((road) => toEdge(q, road.line) < widthOf(road) / 2 + 1.8)) push = s + 0.25;
+      }
+      out.push([p[0] + n[0] * push, p[1] + n[1] * push]);
+    }
+  });
+  // At inner corners the widened sides cross: cut off the small loop behind the crossing
+  for (let i = 1; i < out.length; i += 1) {
+    for (let j = Math.min(out.length - 1, i + 14); j > i + 1; j -= 1) {
+      const [p, q, r, s] = [out[i - 1], out[i], out[j - 1], out[j]], ux = q[0] - p[0], uy = q[1] - p[1], vx = s[0] - r[0], vy = s[1] - r[1], d = ux * vy - uy * vx;
+      const k = ((r[0] - p[0]) * vy - (r[1] - p[1]) * vx) / d, m = ((r[0] - p[0]) * uy - (r[1] - p[1]) * ux) / d;
+      if (!(k > 0 && k < 1 && m > 0 && m < 1)) continue;
+      out.splice(i, j - i, [p[0] + ux * k, p[1] + uy * k]);
+      break;
+    }
+  }
+  // Without the points that change nothing
+  const kept = [out[0]];
+  for (let i = 1, from = 0; i < out.length; i += 1) {
+    if (i === out.length - 1) { kept.push(out[0]); break; }
+    if (out.slice(from + 1, i + 1).some((p) => toEdge(p, [out[from], out[i + 1]]) > 0.15)) { kept.push(out[i]); from = i; }
+  }
+  return kept;
+})();
+export const edge = { ring: edgeRing, box: boxOf(edgeRing) };
+// Where a road leaves the campus: the piece of the edge it crosses, with the land on its left. The 3D map ends the road there.
+const crossing = (path) => {
+  const i = edgeRing.slice(1).findIndex((b, n) => path.line.slice(1).some((q, k) => {
+    const a = edgeRing[n], p = path.line[k], side = (u, v, w) => (v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0]);
+    return side(a, b, p) * side(a, b, q) < 0 && side(p, q, a) * side(p, q, b) < 0;
+  }));
+  if (i < 0) return null;
+  const [a, b] = [edgeRing[i], edgeRing[i + 1]], long = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [-(b[1] - a[1]) / long, (b[0] - a[0]) / long];
+  return isIn([(a[0] + b[0]) / 2 + n[0] * 0.05, (a[1] + b[1]) / 2 + n[1] * 0.05], edgeRing) ? [a, b] : [b, a];
+};
+export const waysOut = new Map(paths.filter((p) => !p.outside && isWayOut(p)).map((p) => [p, crossing(p)]));
+export const places = shapes.filter((s) => s.name && s !== neighbour)
+  .map((s) => (s.ring ? { ...s, at: middleOf(s.ring) } : s));
+export const placeById = new Map(places.map((p) => [p.id, p]));
+export const { osmDate, attribution, sources } = campus;
+
+const plain = (s) => s.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, " ").trim();
+export function findPlaces(text) {
+  const words = plain(text).split(" ").filter(Boolean);
+  if (!words.length) return places;
+  return places.filter((p) => {
+    const names = plain([p.name, ...p.also].join(" ")).split(" ");
+    return words.every((w) => names.some((n) => n.startsWith(w)));
+  });
+}

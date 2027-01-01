@@ -20,6 +20,7 @@ import StudentMenu from "../components/StudentMenu";
 import Sidebar from "../components/Sidebar";
 import ItemRows from "../components/ItemRows";
 import CampusArt from "../components/CampusArt";
+import { ChevronRightIcon, MapIcon } from "../components/Icons";
 
 const SAVED_SHOWN = 4;
 const ACTIVITY_SHOWN = 4;
@@ -206,6 +207,12 @@ export default function Profile() {
             </div>
           </div>
         </div>
+
+        <button type="button" className="card map-card" onClick={() => navigate("/campus-map")}>
+          <span><MapIcon size={22} /></span>
+          <span><strong>Campus Map</strong>Explore the campus in 3D and find your way</span>
+          <ChevronRightIcon size={18} />
+        </button>
 
         <div className="card settings">
         <div className="setting-row">

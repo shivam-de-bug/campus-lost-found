@@ -1,5 +1,6 @@
 import { aiVerdict } from "./claimStatus";
 import { notHandedIn } from "./handIn";
+import { isAtPlace } from "./places";
 
 const REPORTS = {
   inventory: "Inventory report",
@@ -28,7 +29,7 @@ export function reportRows(type, { category, location, days }, records, claims, 
   const since = days === "all" ? 0 : now - Number(days) * 86400;
   const itemOk = (i) =>
     (category === "All" || (i.category || "Others") === category) &&
-    (location === "All" || (i.location || "").trim().toLowerCase() === location.toLowerCase());
+    (location === "All" || isAtPlace(i, location));
   const matching = records.filter(itemOk);
   const reported = matching.filter((i) => (i.timestamp || 0) >= since);
 

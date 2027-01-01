@@ -1,5 +1,10 @@
 import { useState, useRef, useEffect } from "react";
 
+// A list with long names must not leave the window on the right
+const keepInside = (menu) => {
+  if (menu && menu.getBoundingClientRect().right > document.documentElement.clientWidth - 8) Object.assign(menu.style, { left: "auto", right: 0 });
+};
+
 export default function CustomSelect({ value, onChange, options, placeholder = "Select...", minWidth = 138 }) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef(null);
@@ -42,6 +47,7 @@ export default function CustomSelect({ value, onChange, options, placeholder = "
 
       {open && (
         <div
+          ref={keepInside}
           className="custom-select-menu"
           role="listbox"
           onWheel={(e) => {

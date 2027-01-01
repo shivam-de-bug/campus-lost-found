@@ -335,6 +335,8 @@
 .staff-details-facts dd small { display: block; color: var(--c-ink-muted); font-size: 0.75rem; font-weight: 400; }
 .staff-details-facts span.warn { background: var(--c-amber-strong); color: var(--c-amber); }
 .staff-details-facts button { display: grid; flex-shrink: 0; place-items: center; width: 36px; height: 36px; margin-right: -8px; border: none; border-radius: 9px; background: none; color: var(--c-ink-soft); cursor: pointer; }
+.staff-details-facts .map-link { display: inline-block; width: auto; height: auto; margin: -7px 0 -7px 8px; color: var(--c-green); }
+.staff-details-facts .map-link:hover { background: none; text-decoration: underline; }
 .staff-details-facts button:hover { background: var(--c-mint); color: var(--c-green); }
 .staff-details-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; padding: 14px 0 12px; }
 .staff-details-actions button { display: inline-flex; flex: 1 1 140px; align-items: center; justify-content: center; gap: 9px; min-height: 44px; padding: 0 12px; border-radius: 13px; font-size: 0.875rem; font-weight: 600; white-space: nowrap; }
@@ -342,7 +344,7 @@
 .staff-details-actions .is-danger:hover { background: var(--c-red-tint); }
 /* The drawing takes the room that is left, and goes when there is none */
 .staff-details-art { flex: 0 1 150px; min-height: 0; overflow: hidden; container-type: size; pointer-events: none; }
-.staff-details-art img { display: block; width: 100%; height: 100%; object-fit: contain; object-position: right bottom; }
+.staff-details-art img { display: block; height: 100%; margin-left: auto; -webkit-mask-image: linear-gradient(90deg, transparent, #000 32%, #000); mask-image: linear-gradient(90deg, transparent, #000 32%, #000); }
 @container (max-height: 50px) { .staff-details-art img { display: none; } }
 
 @media (max-width: 767px) {

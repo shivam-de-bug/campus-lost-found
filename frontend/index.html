@@ -26,7 +26,7 @@
         var theme = localStorage.getItem("theme");
         if (theme === "dark" || (theme === "auto" && matchMedia("(prefers-color-scheme: dark)").matches)) {
           document.documentElement.dataset.theme = "dark";
-          document.documentElement.style.background = "#0f1715";
+          document.documentElement.style.background = "#000000";
         }
       } catch (e) { /* light */ }
     </script>

@@ -260,7 +260,7 @@ def test_yes_to_the_photo_keeps_the_item_for_its_owner(main, client, monkeypatch
     again = start(client, main, name).json()
     assert (again["claim_id"], again["check_photo"], again["confirmed"]) == (claim_id, True, False)
     assert confirm(client, main, claim_id, True) == 200
-    assert "Security Desk" in main.db.get_notifications(OTHER)[0]["message"]
+    assert "Student Centre security desk" in main.db.get_notifications(OTHER)[0]["message"]
     assert start(client, main, name).json()["confirmed"] is True
     assert confirm(client, main, claim_id, False) == 409
     claim = main.db.get_claim_verification(claim_id)

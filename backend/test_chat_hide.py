@@ -1,4 +1,4 @@
-"""Notes of deleted messages can be removed from one's own view of a chat.
+"""Any message can be deleted from one's own view of a chat, without touching what others see.
 Run: python -m pytest test_chat_hide.py"""
 import pytest
 from fastapi.testclient import TestClient
@@ -37,11 +37,19 @@ def test_removed_only_for_the_person_who_asked(main):
     assert view(main, guard) == ("🚫 This message was deleted", 2, [False, False])
 
 
-def test_only_deleted_messages_of_own_chats(main):
+def test_message_of_the_other_side_stays_for_them(main):
+    ana, guard = auth(main, ANA), auth(main, GUARD, "guard")
+    main.db.add_chat_message(THREAD, ANA, "Ana", "student", "hi")
+    theirs = main.db.add_chat_message(THREAD, GUARD, "G", "guard", "hello")
+    assert main.client.delete(f"/api/chat/messages/{theirs}", headers=ana).status_code == 403  # not for everyone
+    assert hide(main, ana, theirs) == 200
+    assert view(main, ana) == ("hi", 2, [False, True])
+    assert view(main, guard) == ("hello", 2, [False, False])
+
+
+def test_only_messages_of_own_chats(main):
     ana, ben = auth(main, ANA), auth(main, BEN)
     live = main.db.add_chat_message(THREAD, ANA, "Ana", "student", "hi")
-    assert hide(main, ana, live) == 400
-    main.db.delete_chat_message(live)
     assert hide(main, ben, live) == 404
     assert hide(main, ana, live, 9999) == 404
     assert main.db.get_hidden_chat_ids(ANA) == set()

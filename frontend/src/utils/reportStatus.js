@@ -1,4 +1,5 @@
 import { notHandedIn } from "./handIn";
+import { MAIN_DESK } from "./places";
 
 const STATUS = {
   claimed: { label: "Handed over", tone: "done", next: "It has been given to its owner. The entry is removed two weeks after that." },
@@ -9,7 +10,7 @@ const STATUS = {
 };
 const HELD = { label: "Held at security", tone: "held", next: "It stays with security until its owner claims it." };
 
-const BRING = "Please take it to the Security Desk. This changes as soon as a guard has received it.";
+const BRING = `Please take it to the ${MAIN_DESK}. This changes as soon as a guard has received it.`;
 const COMING = { label: "Hand it in", tone: "alert", next: BRING };
 const WANTED = { label: "Owner waiting", tone: "alert", next: `The owner was found and is waiting. ${BRING}` };
 

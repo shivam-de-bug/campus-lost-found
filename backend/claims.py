@@ -3,6 +3,7 @@ import json
 import secrets
 
 import history
+import places
 from vlm_service import asks_where_or_when
 
 ALREADY_TRIED = (
@@ -78,7 +79,7 @@ def block_reason(db, item: dict, user: dict) -> str | None:
         if was_handed_to(item, user):
             return "This item is waiting for you. Show the code from your Alerts to a guard to collect it"
         return ("Someone else has been approved to collect this item. If it is yours, raise a dispute "
-                "or talk to a guard at the Security Desk")
+                "or talk to a guard at the Student Centre security desk")
     if already_tried(db, item["filename"], user["email"]):
         return ALREADY_TRIED
     return None
@@ -150,7 +151,7 @@ READY_TITLE = "Ready to collect"
 
 def pickup_place(item: dict | None) -> str:
     """Where to go. The rest of "Gate 1, shelf B" is only for staff."""
-    return ((item or {}).get("kept_at") or "").split(",")[0].strip() or "Security Desk"
+    return ((item or {}).get("kept_at") or "").split(",")[0].strip() or places.MAIN_DESK
 
 
 def ready_message(item: dict) -> str:
@@ -179,7 +180,7 @@ def ask_finder(db, notifier, item: dict, now: int):
     notifier.notify_user(
         user_email=item["reported_by"],
         title=HAND_IN_TITLE,
-        message=f"{start} Please take it to the Security Desk. If you already did, ask the guard to mark it as received.",
+        message=f"{start} Please take it to the Student Centre security desk. If you already did, ask the guard to mark it as received.",
         found_filename=item["filename"],
     )
 

@@ -6,8 +6,8 @@ import { useToast } from "./ToastContext";
 
 const SCREENS = [
   { art: "report", title: "Report it", text: "Lost or found something? Add a photo and where it was. You get an alert when something similar turns up." },
-  { art: "search", title: "Claim it", text: "Photos of found items are blurred. Tap the one that looks like yours and answer a few questions only the owner can." },
-  { art: "campus", title: "Collect it", text: "Once approved, you get a QR code. Show it at the security desk with your college ID and take your item home." },
+  { art: "guide-claim", title: "Claim it", text: "Photos of found items are blurred. Tap the one that looks like yours and answer a few questions only the owner can." },
+  { art: "guide-collect", title: "Collect it", text: "Once approved, you get a QR code. Show it at the security desk with your college ID and take your item home." },
 ];
 
 // How the site works, in three short screens

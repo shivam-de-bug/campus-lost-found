@@ -175,12 +175,17 @@
 /* The campus drawing closes each page, just above the phone menu */
 .page-content:has(> .campus-art) { display: flex; flex-direction: column; min-height: 100svh; padding-bottom: 0 !important; }
 .page-content:has(> .campus-art) > * { width: 100%; }
-.page-content > .campus-art { flex-shrink: 0; align-self: flex-end; width: min(560px, 100%); margin-top: auto; padding-top: 28px; -webkit-mask-image: linear-gradient(90deg, transparent, #000 30%, #000 86%, transparent); mask-image: linear-gradient(90deg, transparent, #000 30%, #000 86%, transparent); pointer-events: none; }
+.page-content > .campus-art { flex-shrink: 0; align-self: flex-end; width: min(560px, 100%); margin-top: auto; padding-top: 28px; pointer-events: none; }
 .campus-art img { display: block; width: 100%; height: auto; }
+html[data-theme="dark"] :is(.campus-art, .staff-details-art) img[src*="campus-iiitd"], html[data-theme="dark"] .chat-scene { filter: brightness(0.7); }
 @media (min-width: 768px) {
   /* Only fills space that is left over, so the drawing never makes a page scroll */
-  .page-content > .campus-art { flex: 1 1 0; max-height: 266px; container-type: size; }
-  .campus-art img { height: 100%; object-fit: contain; object-position: right bottom; }
+  .page-content > .campus-art { flex: 1 1 0; max-height: 300px; container-type: size; }
+  /* Right into the window's corner, past the page's margin */
+  .page-content > .campus-art { --menu: 204px; margin-right: calc(-32px - max(0px, (100vw - var(--menu) - 1280px) / 2)); }
+  .sidebar-collapsed > .page-content > .campus-art { --menu: 68px; }
+  .page:has(.campus-art) { overflow-x: clip; }
+  .campus-art img { width: auto; height: 100%; margin-left: auto; -webkit-mask-image: linear-gradient(90deg, transparent, #000 32%, #000); mask-image: linear-gradient(90deg, transparent, #000 32%, #000); }
   @container (max-height: 110px) { .campus-art img { display: none; } }
 }
 
@@ -376,7 +381,8 @@
 .chat-starters { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .chat-starters button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border: none; border-radius: 999px; background: var(--c-surface); color: var(--c-ink-soft); font: inherit; font-size: 0.75rem; font-weight: 500; box-shadow: var(--soft-shadow); cursor: pointer; }
 .chat-scene { flex: 0 1 auto; align-self: flex-end; width: min(100%, 520px); min-height: 0; object-fit: contain; object-position: right bottom; -webkit-mask-image: linear-gradient(90deg, transparent, #000 35%); mask-image: linear-gradient(90deg, transparent, #000 35%); }
-/* Edit and Delete for a message, like the site's other drop-down lists */
+.chat-scene[src*="campus-iiitd"] { width: auto; max-width: 100%; max-height: 240px; }
+/* What can be done with a held message, like the site's other drop-down lists */
 .chat-bubble { -webkit-touch-callout: none; transition: box-shadow 160ms ease; }
 .chat-bubble.is-held { box-shadow: inset 0 0 0 999px rgba(15, 23, 42, 0.07) !important; } /* not a filter, which would dim the menu too */
 .chat-msg-menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 20; display: grid; gap: 2px; min-width: 148px; padding: 6px; border-radius: 14px; background: #111111; box-shadow: 0 12px 30px rgba(15, 23, 42, 0.28); }
@@ -389,12 +395,12 @@
 .chat-row { display: flex; align-items: center; gap: 10px; }
 .chat-row.is-picking { cursor: pointer; }
 .chat-row.is-picking .chat-bubble { pointer-events: none; }
+.chat-row.is-picking .chat-msg-menu { pointer-events: auto; cursor: default; }
 .chat-row.is-picked { margin: 0 -8px; padding: 3px 8px; border-radius: 12px; background: rgba(4, 120, 87, 0.16); }
 .chat-check { display: grid; flex-shrink: 0; place-items: center; width: 24px; height: 24px; padding: 0; border: 2px solid var(--c-line-strong); border-radius: 50%; background: var(--c-surface); color: #ffffff; cursor: pointer; }
 .chat-check[aria-checked="true"] { border-color: #047857; background: #047857; }
 .chat-check:disabled { visibility: hidden; }
 .chat-picked { flex: 1; min-width: 0; color: var(--c-ink); font-size: 0.95rem; line-height: 1.25; }
-.chat-picked span { display: block; color: var(--c-ink-muted); font-size: 0.75rem; }
 .chat-head .chat-icon-btn.is-danger { color: var(--c-red); }
 .chat-head .chat-icon-btn:disabled { opacity: 0.4; cursor: default; }
 .chat-emojis { display: grid; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); padding: 8px; border-top: 1px solid var(--c-line); background: var(--c-surface); }
@@ -511,7 +517,7 @@
 
 @media (max-width: 767px) {
   .page-content:has(> .campus-art) { min-height: calc(100svh - 125px); } /* the top bar and the menu */
-  .page-content > .campus-art { width: calc(100% + 24px); max-width: none; margin-inline: -12px; padding-top: 0; -webkit-mask-image: none; mask-image: none; }
+  .page-content > .campus-art { width: calc(100% + 24px); max-width: none; margin-inline: -12px; padding-top: 0; }
   .page:has(.campus-art) { padding-bottom: 60px !important; } /* the drawing runs down to the menu's rounded corners */
   /* All filters share one line; they wrap only if big numbers leave no room */
   .pill-row { flex-wrap: wrap; gap: 5px; overflow: visible; }
@@ -872,3 +878,16 @@ input:autofill { animation: autofilled 1ms; }
 .switch[aria-checked="true"] { background: #047857; }
 .switch[aria-checked="true"] span { transform: translateX(20px); }
 .switch:disabled { opacity: 0.5; cursor: default; }
+
+/* A box for a place, with the button that opens the campus map */
+.place-input { position: relative; display: block; }
+.place-input input { width: 100%; padding-right: 48px !important; }
+.search-more .place-input input { height: 100%; }
+.place-input > button { position: absolute; top: 50%; right: 4px; display: grid; place-items: center; width: 38px; height: 38px; border: none; border-radius: 10px; background: none; color: var(--c-green); transform: translateY(-50%); cursor: pointer; }
+.place-input > button:hover { background: var(--c-mint); }
+.map-link { display: inline-block; margin: -7px 0 -7px 8px; padding: 7px 0; border: none; background: none; color: var(--c-green); font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.pickup .pickup-way { margin: 8px 0 4px; }
+.map-card { display: flex; align-items: center; gap: 14px; width: 100%; margin-bottom: 16px; padding: 14px 16px; border-radius: 16px; color: var(--c-ink-muted); font: inherit; font-size: 0.78rem; line-height: 1.4; text-align: left; cursor: pointer; }
+.map-card > span:first-child { display: grid; flex-shrink: 0; place-items: center; width: 44px; height: 44px; border-radius: 13px; background: var(--c-mint); color: var(--c-green); }
+.map-card > span:nth-child(2) { flex: 1; min-width: 0; }
+.map-card strong { display: block; color: var(--c-ink); font-size: 0.95rem; font-weight: 700; }

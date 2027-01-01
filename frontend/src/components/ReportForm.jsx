@@ -5,6 +5,7 @@ import PageBanner from "./PageBanner";
 import { PlacePicks } from "./KeptAt";
 import PhotoWays from "./PhotoWays";
 import { readDraft, writeDraft } from "../utils/reportDraft";
+import PlaceInput from "./PlaceInput";
 
 const MAX_EXTRA = 2;
 
@@ -254,11 +255,11 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
                 <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, color: "var(--text-primary)", marginBottom: 6 }}>
                   {reportType === "found" ? "Location Found *" : "Approximate Location *"}
                 </label>
-                <input
-                  type="text"
+                <PlaceInput
                   name="location"
+                  title={reportType === "found" ? "Where you found it" : "Where you lost it"}
                   value={formData.location}
-                  onChange={handleChange}
+                  onChange={(location) => setFormData((prev) => ({ ...prev, location }))}
                   placeholder="E.g., Library, LHC C01"
                   style={{ height: 44 }}
                   required

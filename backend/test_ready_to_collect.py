@@ -116,7 +116,7 @@ def test_second_person_to_pass_goes_to_a_guard(main, client):
     name = add(main)
     first, second = (new_claim(main, name, e, "accept") for e in (OWNER, OTHER))
     yes = lambda c, e: client.post(f"/api/claims/{c}/confirm", json={"is_mine": True}, headers=auth(main, e))
-    assert yes(first, OWNER).json()["pickup"]["place"] == "Security Desk"
+    assert yes(first, OWNER).json()["pickup"]["place"] == "Student Centre security desk"
     assert yes(second, OTHER).status_code == 409
     assert main.db.get_item_by_filename(name)["claimed_by"] == OWNER
 

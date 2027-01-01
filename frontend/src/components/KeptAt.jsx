@@ -33,7 +33,7 @@ export default function KeptAt({ value, places, onSave }) {
   return (
     <form className="kept-at is-open" onSubmit={save}>
       <label>Where is it kept?
-        <input type="text" value={draft} maxLength={80} placeholder="E.g., Gate 1, shelf B" autoFocus onChange={(e) => setDraft(e.target.value)} />
+        <input type="text" value={draft} maxLength={80} placeholder="E.g., Student Centre, shelf B" autoFocus onChange={(e) => setDraft(e.target.value)} />
       </label>
       <PlacePicks places={places} value={draft} onPick={setDraft} />
       <div>

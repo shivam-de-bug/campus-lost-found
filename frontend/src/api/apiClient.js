@@ -736,7 +736,7 @@ const API = {
     return await response.json();
   },
 
-  // Takes notes of deleted messages out of one's own view
+  // Deletes messages for oneself only; the others still see them
   async hideChatMessages(ids) {
     const response = await authFetch(`${this.baseURL}/api/chat/messages/hide`, {
       method: "POST",

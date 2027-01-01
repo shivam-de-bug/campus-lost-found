@@ -1,5 +1,5 @@
 import {
-  BellIcon, BoxIcon, ChatIcon, ClipboardCheckIcon, DashboardIcon, FileTextIcon, PlusCircleIcon, ShieldCheckIcon, TrendingUpIcon, UsersIcon,
+  BellIcon, BoxIcon, ChatIcon, ClipboardCheckIcon, DashboardIcon, FileTextIcon, MapIcon, PlusCircleIcon, ShieldCheckIcon, TrendingUpIcon, UsersIcon,
 } from "../components/Icons";
 import { isAnswered, isPending } from "./claimStatus";
 
@@ -15,6 +15,7 @@ export const adminLinks = (waiting, unread) => [
   { id: "trends", label: "Trends", Icon: TrendingUpIcon, inMore: true },
   { id: "reports", label: "Reports", Icon: FileTextIcon, inMore: true },
   { id: "chat", label: "Chat", Icon: ChatIcon },
+  { id: "map", label: "Campus Map", Icon: MapIcon, inMore: true, to: "/campus-map" },
   { id: "staff", label: "Staff", Icon: UsersIcon, inMore: true },
   { id: "alerts", label: "Alerts", Icon: BellIcon, count: unread, inHeader: true },
 ];
@@ -25,5 +26,6 @@ export const guardLinks = (t, waiting, unread) => [
   { id: "claims", label: t("claims"), Icon: ShieldCheckIcon, count: waiting },
   { id: "given", label: t("handedOver"), Icon: ClipboardCheckIcon },
   { id: "chat", label: t("chat"), Icon: ChatIcon },
+  { id: "map", label: t("campusMap"), Icon: MapIcon, inProfile: true, to: "/campus-map" },
   { id: "alerts", label: t("alerts"), Icon: BellIcon, count: unread, inHeader: true },
 ];

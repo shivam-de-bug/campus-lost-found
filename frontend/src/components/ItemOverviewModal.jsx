@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import API from "../api/apiClient";
-import { formatLocation } from "../utils/formatLocation";
 import { useBackCloses } from "../utils/back";
 import PickupCode from "./PickupCode";
 import { comingForMe, notHandedIn } from "../utils/handIn";
@@ -9,6 +8,8 @@ import { ShareIcon } from "./Icons";
 import { useToast } from "./ToastContext";
 import shareItem from "../utils/shareItem";
 import { extraPhotos, formatDay, formatMoment, titleOf, useDetailsFocus } from "../utils/itemDetails";
+import { MAIN_DESK } from "../utils/places";
+import OnMap from "./OnMap";
 
 // Everything about one item, for students. Guards and admins have StaffItemDetails.
 export default function ItemOverviewModal({
@@ -49,7 +50,7 @@ export default function ItemOverviewModal({
   const allImages = [item.filename, ...extraPhotos(item)].filter((f) => f && API.getPhotoUrl(f));
 
   const facts = [
-    ["Location", formatLocation(item.location) || "Campus"],
+    ["Location", <OnMap key="place" item={item} />],
     ["Reported", item.timestamp ? formatMoment(item.timestamp) : "Recently"],
     ["Category", item.category || "Others"],
     item.time_window && ["Time window", item.time_window],
@@ -110,7 +111,7 @@ export default function ItemOverviewModal({
           {item.pickup && <PickupCode pickup={item.pickup} filename={item.filename} onChat={onChat} />}
 
           {comingForMe(item) && <p className="details-text">Its finder hasn&apos;t handed it in yet. We&apos;ll tell you when you can collect it.</p>}
-          {isOwner && notHandedIn(item) && <p className="details-text">Please take it to the Security Desk, so its owner can collect it.</p>}
+          {isOwner && notHandedIn(item) && <p className="details-text">Please take it to the {MAIN_DESK}, so its owner can collect it.</p>}
 
           <dl className="details-facts">
             {facts.map(([label, value]) => (

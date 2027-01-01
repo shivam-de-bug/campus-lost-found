@@ -55,6 +55,7 @@ import { readSaved, writeSaved } from "../utils/savedItems";
 import useWide from "../utils/useWide";
 import useReportFound from "../utils/useReportFound";
 import useStillMissing from "../utils/useStillMissing";
+import { MAIN_DESK, isAtPlace, placeLabels } from "../utils/places";
 
 // Shown in the phone's top bar once the page title has scrolled away
 const PAGE_TITLES = { lost: "AI Search", report: "Report", registry: "QR Registry", alerts: "Alerts", "my-reports": "My Reports", chat: "Chat & Support" };
@@ -209,7 +210,7 @@ export default function Home() {
       await API.submitLostTip(form);
       toast.success(
         tipHandoffType === "guard_desk"
-          ? "Owner notified. Please drop the item at the Gate 1 Security Desk."
+          ? `Owner notified. Please drop the item at the ${MAIN_DESK}.`
           : "Request sent. The owner can now accept and chat with you."
       );
       setFoundTipTarget(null);
@@ -293,14 +294,14 @@ export default function Home() {
         const res = await sendFound(form);
         if (res.status === "cancelled") return false;
         if (res.status === "same_item") {
-          toast.info("It is already on the list. If you have it, please hand it in at the Security Desk.");
+          toast.info(`It is already on the list. If you have it, please hand it in at the ${MAIN_DESK}.`);
           setActiveTab("home");
           return true;
         }
         toast.success(
           res.proactive_alerts > 0
-            ? "Item reported. We told someone who may have lost it. Please take it to the Security Desk."
-            : "Item reported. Please take it to the Security Desk."
+            ? `Item reported. We told someone who may have lost it. Please take it to the ${MAIN_DESK}.`
+            : `Item reported. Please take it to the ${MAIN_DESK}.`
         );
       } else {
         const res = await API.reportLost(form);
@@ -398,15 +399,7 @@ export default function Home() {
     (listMode === "all" || (listMode === "saved" ? savedItems.includes(i.filename) : (i.status === "lost") === (listMode === "lost")))
   );
 
-  const uniqueLocations = useMemo(() => {
-    // Keyed case-insensitively so "Hotel" and "hotel" are one option (the filter ignores case too).
-    const byKey = new Map();
-    foundItems.forEach((i) => {
-      const loc = (i.location || "").trim();
-      if (loc && !byKey.has(loc.toLowerCase())) byKey.set(loc.toLowerCase(), loc);
-    });
-    return Array.from(byKey.values());
-  }, [foundItems]);
+  const uniqueLocations = useMemo(() => placeLabels(foundItems), [foundItems]);
 
   const isOwnReport = (item) => currentEmail && (item.reported_by || "").trim().toLowerCase() === currentEmail;
 
@@ -451,7 +444,7 @@ export default function Home() {
         feedCategory === "All" ||
         (item.category || "Others").toLowerCase() === feedCategory.toLowerCase();
       const matchesLoc =
-        !locationFilter || (item.location || "").toLowerCase() === locationFilter.toLowerCase();
+        !locationFilter || isAtPlace(item, locationFilter);
       const q = feedFilter.trim().toLowerCase();
       const matchesQ =
         !q ||

@@ -16,6 +16,7 @@ import { daysUntilRemoval, formatDay } from "../../utils/deskTime";
 import { formatLocation } from "../../utils/formatLocation";
 import { readSaved } from "../../utils/savedItems";
 import API from "../../api/apiClient";
+import { placeLabels } from "../../utils/places";
 
 const STATUSES = [
   { value: "all", label: "All statuses" }, { value: "held", label: "At the desk" }, { value: "coming", label: "Not handed in" }, { value: "lost", label: "Lost" },
@@ -46,7 +47,7 @@ export default function Items({ items, loading, tab, onTab, onOpen, onDelete, de
     leaving: ["Expiring", (i) => daysLeft(i) !== null],
     ...(items.some((i) => saved.includes(i.filename)) || tab === "saved" ? { saved: ["Saved", (i) => saved.includes(i.filename)] } : {}),
   };
-  const locations = Array.from(new Set(items.map((i) => (i.location || "").trim()).filter(Boolean)));
+  const locations = placeLabels(items);
   const shown = items
     .filter((i) => tabs[tab][1](i) && (status === "all" || stateOf(i) === status) && matchesFilters(i, filters, [i.reported_by, i.kept_at, i.claimed_by_name]))
     .sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));

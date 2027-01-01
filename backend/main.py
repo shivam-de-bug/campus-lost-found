@@ -37,6 +37,7 @@ import claims
 import history
 import reminders
 import photos
+import places
 import push
 
 # No public API docs: they would list every endpoint to visitors who are not signed in
@@ -958,7 +959,7 @@ def update_item_status(filename: str, req: StatusRequest, user: dict = Depends(g
         notifier.notify_user(
             user_email=waiting["claimed_by"],
             title="No longer kept for you",
-            message=f"'{claims.item_name(waiting)}' was not {'handed in' if waiting.get('not_received') else 'collected'}, so others can claim it again. If it is yours, visit the Security Desk with your college ID.",
+            message=f"'{claims.item_name(waiting)}' was not {'handed in' if waiting.get('not_received') else 'collected'}, so others can claim it again. If it is yours, visit the Student Centre security desk with your college ID.",
             found_filename=filename,
         )
 
@@ -991,7 +992,7 @@ def undo_handover(filename: str, user: dict = Depends(get_current_user)):
             user_email=receiver["email"],
             title=claims.READY_TITLE if waiting else "Handover taken back",
             message=f"'{name}' was marked as collected by mistake. " + (
-                claims.ready_message(item) if waiting else "It is back at the desk. If you do have it, talk to a guard at the Security Desk."),
+                claims.ready_message(item) if waiting else "It is back at the desk. If you do have it, talk to a guard at the Student Centre security desk."),
             found_filename=filename,
         )
     finder = db.get_user_by_email(item.get("reported_by") or "")
@@ -1156,7 +1157,7 @@ def raise_item_dispute(filename: str, req: Optional[DisputeRequest] = None, user
         notifier.notify_user(
             user_email=item["claimed_by"],
             title="Collection on hold",
-            message=f"Someone else says '{claims.item_name(item)}' is theirs, so you cannot collect it for now. Talk to a guard at the Security Desk.",
+            message=f"Someone else says '{claims.item_name(item)}' is theirs, so you cannot collect it for now. Talk to a guard at the Student Centre security desk.",
             found_filename=filename,
         )
 
@@ -1533,6 +1534,7 @@ def item_for(item: dict, viewer: dict) -> dict:
     item = dict(item)
     reported_by = item.get("reported_by")
     item["claimed_by_me"] = claims.was_handed_to(item, viewer)
+    item["place_id"] = places.place_of(item.get("location"))  # for the campus map
     item.pop("pickup_code", None)  # not even for staff: the owner has to show it
     is_reporter = (item.get("reported_by") or "").strip().lower() == (viewer.get("email") or "-").strip().lower()
     if viewer.get("role") not in ("guard", "admin") and not is_reporter:
@@ -1581,11 +1583,11 @@ def all_found(viewer: dict = Depends(get_current_user)):
 
     reply = {"items": safe_items, "total": len(safe_items)}
     if is_privileged:  # the places used last, to pick from
-        places = {}
+        used = {}
         for item in sorted(raw_items, key=lambda i: i.get("timestamp") or 0, reverse=True):
             if item.get("kept_at"):
-                places.setdefault(item["kept_at"].lower(), item["kept_at"])
-        reply["kept_places"] = list(places.values())[:4]
+                used.setdefault(item["kept_at"].lower(), item["kept_at"])
+        reply["kept_places"] = list(used.values())[:4]
     return JSONResponse(reply)
 
 
@@ -1671,7 +1673,7 @@ def confirm_claim(claim_id: int, req: ClaimConfirmRequest, background: Backgroun
         raise HTTPException(status_code=404, detail="Claim not found")
     item = db.get_item_by_filename(claim["item_filename"])
     if not item or not claims.passed(item, claim["recommendation"]):
-        raise HTTPException(status_code=409, detail="This claim is now with a guard. Please visit the Security Desk")
+        raise HTTPException(status_code=409, detail="This claim is now with a guard. Please visit the Student Centre security desk")
     if not db.confirm_claim(claim_id, req.is_mine, user["email"]):
         raise HTTPException(status_code=409, detail="You already answered this, or a guard has decided the claim")
     ready = None
@@ -1683,7 +1685,7 @@ def confirm_claim(claim_id: int, req: ClaimConfirmRequest, background: Backgroun
         title, message = claims.approved_news(ready) if ready else (
             "A guard will check your claim",
             f"Your answers for '{claims.item_name(item)}' match, but someone else has asked for it too. "
-            "Please visit the Security Desk with your college ID.")
+            "Please visit the Student Centre security desk with your college ID.")
         notifier.notify_user(
             user_email=user["email"],
             title=title,
@@ -1746,7 +1748,7 @@ def decide_claim(claim_id: int, req: ClaimDecisionRequest, user: dict = Depends(
         notifier.notify_user(
             user_email=claim["claimant_email"],
             title="Claim Not Approved",
-            message=f"Your ownership claim for '{name}' could not be verified. You can still visit the Security Desk with your student ID.",
+            message=f"Your ownership claim for '{name}' could not be verified. You can still visit the Student Centre security desk with your student ID.",
             found_filename=claim["item_filename"],
         )
 
@@ -2091,7 +2093,7 @@ def _alert_new_message(thread_id: str, sender: dict):
 
 def _format_thread_label(tid: str) -> str:
     if tid == "gate_desk":
-        return "Gate 1 Guard Desk"
+        return places.MAIN_DESK
     if tid == "admin_desk":
         return "Campus Admin Desk"
     if tid.startswith("lost_tip_"):
@@ -2165,7 +2167,7 @@ def create_lost_tip(
             notifier.notify_user(
                 user_email=owner_email,
                 title="Lost Item Dropped at Security Desk!",
-                message=f"Someone found '{claims.item_name(item)}' and left it at the Security Desk. Note: {clean_note[:160]}",
+                message=f"Someone found '{claims.item_name(item)}' and left it at the Student Centre security desk. Note: {clean_note[:160]}",
                 found_filename=lost_filename,
             )
         else:
@@ -2337,13 +2339,11 @@ def upload_chat_media(
 
 @app.post("/api/chat/messages/hide")
 def hide_chat_messages(req: HideMessagesRequest, user: dict = Depends(get_current_user)):
-    """Takes notes of deleted messages out of this person's own view."""
+    """Deletes messages for this person only. Everyone else in the chat still sees them."""
     for msg_id in req.ids:
         msg = db.get_chat_message(msg_id)
         if not msg or not _can_access_thread(msg["thread_id"], user):
             raise HTTPException(status_code=404, detail="Message not found")
-        if not msg.get("is_deleted"):
-            raise HTTPException(status_code=400, detail="Only deleted messages can be removed")
     db.hide_chat_messages(user["email"], req.ids)
     storage.upload_soon(BASE_DIR)
     return {"status": "success"}

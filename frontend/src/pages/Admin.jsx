@@ -22,6 +22,7 @@ import { useBackSteps } from "../utils/back";
 import { closeSmoothly } from "../utils/motion";
 import useFreshClaims from "../utils/useFreshClaims";
 import useAlerts from "../utils/useAlerts";
+import { placeLabels } from "../utils/places";
 
 const EVERYTHING = { category: "All", location: "All", days: "all" };
 const READY_REPORTS = [
@@ -96,7 +97,7 @@ export default function Admin() {
     const known = new Set(items.map((i) => i.filename));
     return [...items, ...erased.filter((i) => !known.has(i.filename)).map((i) => ({ ...i, status: i.status === "unclaimed" ? "unclaimed (removed)" : "claimed" }))];
   }, [items, erased]);
-  const locations = useMemo(() => Array.from(new Set(items.map((i) => (i.location || "").trim()).filter(Boolean))), [items]);
+  const locations = useMemo(() => placeLabels(items), [items]);
   const waiting = countWaiting(claims, items);
 
   const go = (id) => { setSection(id); setItemsTab("all"); setClaimsTab("waiting"); setChatWith(null); };

@@ -1,0 +1,128 @@
+import { memo, useEffect, useImperativeHandle, useMemo, useRef } from "react";
+import { PinMark } from "./Icon";
+import MapTools from "./MapTools";
+import { COUNT_WIDE, firstSelected, isClear, labels } from "./labels";
+import { dashes, marks, playGround, trees, walks } from "./landscape";
+import { usePanZoom } from "./usePanZoom";
+import { edge, isIn, neighbour, paths, places, wall, widthOf } from "./places";
+
+const at = ([x, y]) => `${x.toFixed(2)} ${(-y).toFixed(2)}`; // up on the screen is north
+const outline = (ring) => `M${ring.slice(0, -1).map(at).join("L")}Z`;
+const line = (points) => `M${points.map(at).join("L")}`;
+
+const ORDER = { garden: 0, pitch: 1, court: 2, sand: 2, paved: 3, building: 4 };
+const areas = places.filter((p) => p.ring).sort((a, b) => ORDER[a.kind] - ORDER[b.kind]);
+const grounds = areas.filter((p) => p.kind !== "building");
+const buildings = areas.filter((p) => p.kind === "building");
+
+const Area = ({ place, selected }) => (
+  <path
+    d={outline(place.ring) + (place.wing ? outline(place.wing) : "")}
+    data-place={place.id}
+    className={`cm-${place.kind} cm-g-${place.group}${selected ? " is-selected" : ""}`}
+  />
+);
+
+const treeShapes = trees.map(({ at: [x, y], r }) => `M${(x - r).toFixed(1)} ${(-y).toFixed(1)}a${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(r * 2).toFixed(1)} 0a${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(-r * 2).toFixed(1)} 0`).join("");
+const markShapes = marks.map(line).join(""), dashShapes = dashes.map(line).join("");
+
+// A small arrow outside the wall, pointing in
+const Entrance = ({ at: [x, y], out: [e, n] }) => {
+  const p = (away, side) => [x + e * away - n * side, y + n * away + e * side];
+  return <path d={outline([p(0.4, 0), p(5, 3), p(5, -3), p(0.4, 0)])} className="cm-entrance" />;
+};
+
+const Land = memo(function Land({ selectedId }) {
+  return (
+    <>
+      <path d={outline(neighbour.ring)} className="cm-neighbour" />
+      <path d={outline(edge.ring)} className="cm-campus" />
+      {paths.filter((p) => p.outside).map((p) => <path key={p.id} d={line(p.line)} className="cm-road is-outside" strokeWidth={widthOf(p)} />)}
+      {grounds.map((p) => <Area key={p.id} place={p} selected={p.id === selectedId} />)}
+      {paths.filter((p) => !p.outside).map((p) => <path key={p.id} d={line(p.line)} className="cm-road-edge" strokeWidth={widthOf(p) + 1.2} />)}
+      {paths.filter((p) => !p.outside).map((p) => <path key={p.id} d={line(p.line)} className={`cm-${p.kind}`} strokeWidth={widthOf(p)} />)}
+      <path d={playGround.map(outline).join("")} className="cm-play" /><path d={walks.map((q) => outline([...q, q[0]])).join("")} className="cm-walk" />
+      <path d={markShapes} className="cm-marks" /><path d={dashShapes} className="cm-dashes" /><path d={treeShapes} className="cm-trees" />
+      <path d={outline(edge.ring)} className="cm-wall" />
+      {buildings.map((p) => <Area key={p.id} place={p} selected={p.id === selectedId} />)}
+      {buildings.flatMap((p) => p.entrances.map((e) => <Entrance key={`${p.id} ${e.at}`} {...e} />))}
+    </>
+  );
+});
+
+// Where the name of the college next door goes: the middle of its land
+const beyond = [(neighbour.box.left + neighbour.box.right) / 2, (neighbour.box.bottom + neighbour.box.top) / 2];
+
+// A name sits on its place where it can, otherwise right beside it, never on a different place.
+// `margin` is how far, in pixels, names may reach past the campus before the screen would cut them off.
+const SLIDES = [-48, -36, -24, -12, 0, 12, 24, 36, 48].flatMap((dy) => [-27, -18, -9, 0, 9, 18, 27].map((dx) => [dx, dy]))
+  .sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+const ACROSS = [-0.45, -0.2, 0, 0.2, 0.45];
+function namesThatFit(k, selectedId, margin, counts) {
+  const shown = [];
+  const taken = labels.filter((l) => l.pin).map(({ place: { at: [x, y] } }) => [x * k - 10, -y * k - 10, x * k + 10, -y * k + 10]);
+  const clear = (b) => b[0] >= wall.box.left * k - margin && b[2] <= wall.box.right * k + margin
+    && isClear(b, taken);
+  for (const l of firstSelected(selectedId)) {
+    const count = counts?.get(l.place.id) || 0, wide = l.wide + (count ? COUNT_WIDE : 0), { tall } = l, { at: [mx, my], box, ring } = l.place, x = mx * k, y = -my * k;
+    const half = l.pin ? 11 : ((box.right - box.left) / 2) * k + 2, high = l.pin ? 11 : ((box.top - box.bottom) / 2) * k + 2;
+    const [cx, cy] = ring ? [((box.left + box.right) / 2 - mx) * k, (my - (box.bottom + box.top) / 2) * k] : [0, 0];
+    const beside = [[0, high + tall / 2], [-half - wide / 2, 0], [half + wide / 2, 0], [0, -high - tall / 2]].map(([dx, dy]) => [cx + dx, cy + dy])
+      .filter(([dx, dy]) => !areas.some((a) => a !== l.place && ACROSS.some((f) => isIn([mx + (dx + f * wide) / k, my - dy / k], a.ring))));
+    const on = ring ? SLIDES.filter(([dx, dy]) => isIn([mx + dx / k, my - dy / k], ring)) : [];
+    const boxAt = ([dx, dy]) => [x + dx - wide / 2, y + dy - tall / 2, x + dx + wide / 2, y + dy + tall / 2];
+    const spot = [...on, ...beside].find((s) => clear(boxAt(s)));
+    if (!spot) continue;
+    taken.push(boxAt(spot));
+    shown.push({ ...l, spot, count });
+  }
+  return shown;
+}
+
+export default function CampusMap2D({ ref: control, room, selectedId, counts, route, onSelect, onReset, onReady }) {
+  const map = usePanZoom(wall.box, room);
+  const { ref, size, view, handlers, wasDragged, side } = map;
+  useImperativeHandle(control, () => ({ goTo: map.goTo, reset: map.reset }));
+  const names = useMemo(() => namesThatFit(view.k, selectedId, side - 4, counts), [view.k, selectedId, side, counts]);
+  const begin = useRef(onReady);
+  useEffect(() => { if (size) { begin.current?.(); begin.current = null; } }, [size]);
+  const w = size?.w || 0, h = size?.h || 0;
+  const left = w / 2 - view.x * view.k, top = h / 2 + view.y * view.k;
+  const pick = (e) => {
+    if (wasDragged()) return;
+    onSelect(e.target.closest("[data-place]")?.dataset.place || null);
+  };
+
+  return (
+    <>
+    <div className="cm-canvas" ref={ref} {...handlers} onClick={pick}>
+      {size && (
+        <svg width={w} height={h} role="img" aria-label="Map of the IIIT-Delhi campus, north at the top. The same places are in the list.">
+          <g transform={`translate(${left} ${top}) scale(${view.k})`}><Land selectedId={selectedId} />
+            {route && <><path d={line(route.line)} className="cm-route-edge" /><path d={line(route.line)} className="cm-route" /></>}
+          </g>
+          <g transform={`translate(${left} ${top})`}>
+            {labels.filter((l) => l.pin).map(({ place }) => (
+              <g key={place.id} data-place={place.id} className={`cm-pin cm-pin-${place.kind}${place.id === selectedId ? " is-selected" : ""}`}
+                transform={`translate(${place.at[0] * view.k} ${-place.at[1] * view.k})`}>
+                <circle r="20" className="cm-touch" /><circle r="9" /><PinMark kind={place.kind} />
+              </g>
+            ))}
+            <text textAnchor="middle" className="cm-name cm-name-neighbour" transform={`translate(${beyond[0] * view.k} ${-beyond[1] * view.k})`}>{neighbour.name}</text>
+            {names.map(({ place, lines, spot, count, wide }) => (
+              <g key={place.id} data-place={place.id}
+                transform={`translate(${place.at[0] * view.k + spot[0]} ${-place.at[1] * view.k + spot[1]})`}>
+                <text textAnchor="middle" className={`cm-name cm-name-${place.kind}${place.id === selectedId ? " is-selected" : ""}`}>
+                  {lines.map((t, i) => <tspan key={t} x={count ? -COUNT_WIDE / 2 : 0} y={(i - (lines.length - 1) / 2) * 14 + 4}>{t}</tspan>)}
+                </text>
+                {count > 0 && <g className="cm-count2d" transform={`translate(${wide / 2} 0)`}><circle r="9" /><text textAnchor="middle" y="3.8">{count}</text></g>}
+              </g>
+            ))}
+          </g>
+        </svg>
+      )}
+    </div>
+    {size && <MapTools k={view.k} onZoom={map.zoomBy} onReset={onReset} resetOff={map.isWhole && !selectedId} />}
+    </>
+  );
+}

@@ -12,6 +12,8 @@ import torch.nn.functional as F
 from PIL import Image
 from transformers import SiglipProcessor, SiglipModel
 
+from places import place_of
+
 
 DEFAULT_HYBRID_WEIGHTS = {
     "emb": 0.50,
@@ -149,6 +151,9 @@ class LostAndFoundMatcher:
             return 0.5
         if l1 == l2:
             return 1.0
+        p1, p2 = place_of(l1), place_of(l2)
+        if p1 and p1 == p2:
+            return 0.95
         z1, z2 = cls._zone_for(l1), cls._zone_for(l2)
         if z1 and z2 and z1 == z2:
             return 0.9

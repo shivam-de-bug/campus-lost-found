@@ -28,6 +28,7 @@ import { useLanguage } from "../components/LanguageContext";
 import { stateOf } from "../utils/handIn";
 import useWide from "../utils/useWide";
 import { countWaiting, guardLinks } from "../utils/staffLinks";
+import { placeLabels } from "../utils/places";
 
 export default function Guard() {
   const toast = useToast();
@@ -267,7 +268,7 @@ export default function Guard() {
     if (asked) navigate("/guard", { replace: true, state: null });
   }, [asked, navigate]);
 
-  const locations = Array.from(new Set(items.map((i) => (i.location || "").trim()).filter(Boolean)));
+  const locations = placeLabels(items);
   const toDecide = claims.filter((c) => isPending(c) && isAnswered(c));
   // Since the last visit, and not by this guard
   const isNew = (i) => ["held", "ready"].includes(i.status || "held") && i.timestamp > lastVisit && i.reported_by !== me;

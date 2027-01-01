@@ -4,6 +4,7 @@ import API from "../api/apiClient";
 import PageBanner from "../components/PageBanner";
 import Form, { FieldNote, SubmitButton } from "../components/Form";
 import { useToast } from "../components/ToastContext";
+import PlaceInput from "../components/PlaceInput";
 
 export default function QrLanding() {
   const { token } = useParams();
@@ -105,12 +106,12 @@ export default function QrLanding() {
                   <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, marginBottom: 6 }}>
                     Where did you find it? *
                   </label>
-                  <input
-                    type="text"
+                  <PlaceInput
                     name="location"
+                    title="Where you found it"
                     required
                     value={location}
-                    onChange={(e) => setLocation(e.target.value)}
+                    onChange={setLocation}
                     placeholder="e.g. Library 2nd Floor / Guard Desk"
                   />
                   <FieldNote name="location">Say where you found it</FieldNote>

@@ -17,6 +17,8 @@ import ImageLightbox from "./ImageLightbox";
 import ItemHistory from "./ItemHistory";
 import KeptAt from "./KeptAt";
 import { useToast } from "./ToastContext";
+import { placeIdOf } from "../utils/places";
+import { MapLink } from "./OnMap";
 
 const STATUS = {
   held: ["At the Desk", ShieldCheckIcon], ready: ["Ready to Collect", CalendarCheckIcon], claimed: ["Handed Over", SwapIcon],
@@ -125,7 +127,7 @@ export default function StaffItemDetails({ item, onClose, onReceived, onHandOver
               {facts.map(([Icon, label, value, look, toCopy]) => (
                 <div key={label}>
                   <dt><Icon size={19} />{label}</dt>
-                  <dd><span className={look || undefined}>{value}</span></dd>
+                  <dd><span className={look || undefined}>{value}</span>{label === "Location" && placeIdOf(item) && <MapLink id={placeIdOf(item)} />}</dd>
                   {toCopy && <button type="button" onClick={() => copy(toCopy)} aria-label={`Copy: ${label}`}><CopyIcon size={17} /></button>}
                 </div>
               ))}
@@ -144,7 +146,7 @@ export default function StaffItemDetails({ item, onClose, onReceived, onHandOver
             </div>
           </section>
         </div>
-        <div className="staff-details-art"><img src="/banners/campus.webp" alt="" /></div>
+        <div className="staff-details-art"><img src="/banners/campus-iiitd.webp" alt="" /></div>
       </div>
 
       {enlarged && <ImageLightbox src={API.getImageUrl(photos[shown])} alt={title} onClose={() => setEnlarged(false)} />}

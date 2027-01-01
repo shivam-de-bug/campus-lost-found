@@ -1,3 +1,4 @@
+import { MAIN_DESK } from "./places";
 import { comingForMe } from "./handIn";
 
 const VERDICTS = {
@@ -47,7 +48,7 @@ export const claimAnswers = (claim) => {
 
 // A student's own claim: { label, tone, next, action }. "action" goes on with an unfinished one.
 const myClaimState = (claim, item) => {
-  const desk = "visit the Security Desk with your college ID";
+  const desk = `visit the ${MAIN_DESK} with your college ID`;
   if (item?.pickup) return { label: "Ready to collect", tone: "done" };
   if (comingForMe(item)) return { label: "Approved", tone: "done", next: "Its finder hasn't handed it in yet. We'll tell you when you can collect it." };
   if (item?.status === "claimed" && item.claimed_by_me) return { label: "Collected", tone: "done", next: "You have this item back." };

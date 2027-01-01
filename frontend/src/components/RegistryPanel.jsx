@@ -512,7 +512,7 @@ export default function RegistryPanel() {
       {scannerOpen && createPortal(
         <div
           className="modal-overlay"
-          style={{ background: "rgba(15, 23, 42, 0.48)", backdropFilter: "blur(3px)" }}
+          style={{ background: "var(--bg-modal-overlay)", backdropFilter: "blur(3px)" }}
           onClick={() => { stopCamera(); setScannerOpen(false); }}
         >
           <div

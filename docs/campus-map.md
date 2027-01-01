@@ -1,0 +1,132 @@
+# Campus map: data report (phases 1 to 5)
+
+OpenStreetMap data taken 1 January 2027. No map service is contacted when the map opens; the data is part of the site.
+
+## How it was checked
+
+1. Shapes come from OpenStreetMap through the Overpass API, unchanged.
+2. The labelled site plan in IIITD's 2023 growth study was laid over them using only four corners of the campus wall. The 11 mapped buildings on that plan then landed 0 to 6 m from their OpenStreetMap position, with a middle value of about 3 m, measured in 2 m steps. Much of that is the plan itself: it is a small drawing, and even the wall corners are 2 to 10 m off.
+3. The outlines were compared by eye with satellite pictures, which were used for looking only.
+4. The mapped wall encloses 21.9 acres. IIITD's 2025 notice says 22.4 of its 25 acres are in its clear possession.
+
+## Decided by the project owner
+
+- Names and shapes follow OpenStreetMap, with two exceptions asked for by the owner: its "Academic Block" is called Lecture Hall Complex, as on IIITD's plan, and its cricket ground is called Cricket Nets. The old names still work in search.
+- Gate names follow the Odyssey map, without its West Gate.
+- Students collect items from security in the Student Centre. Every other building has its own collection point for lost items.
+- The estimates below are accepted. More footpaths and parking outlines are not needed, and there are no bridges. Greenery was asked for later and is decorative (see below).
+- Building entrances are added only where the project owner marks them.
+- The cricket place is no full ground: it has two practice nets side by side.
+
+## Buildings
+
+Heights are estimates: no source gives them. A floor is taken as 3.9 m in halls and offices and 3.1 m in hostels and homes.
+
+| Place | Map id | Floors | Floors from | Height |
+|---|---|---|---|---|
+| Lecture Hall Complex | `lecture-hall-complex` | 6 | OpenStreetMap | 23.4 m |
+| Old Academic Block | `old-academic-block` | 6 | OpenStreetMap | 23.4 m |
+| R&D Block | `rd-block` | 7 | OpenStreetMap (IIITD 2018 says 8) | 27.3 m |
+| Library | `library` | 4, estimated | Photograph in the IIITD architect notice; Odyssey also says 4 | 15.6 m |
+| Service Block | `service-block` | 3, estimated | Photograph (Odyssey says 2) | 11.7 m |
+| Student Centre | `student-centre` | 4 | OpenStreetMap (IIITD 2014 says 3) | 15.6 m |
+| Girls Hostel | `girls-hostel` | 5 | OpenStreetMap | 15.5 m |
+| Old Boys Hostel | `old-boys-hostel` | 6 | OpenStreetMap | 18.6 m |
+| New Boys Hostel (H1, H2) | `new-boys-hostel` | 10 | OpenStreetMap (IIITD 2018 says 11) | 31.0 m |
+| Faculty Residence | `faculty-residence` | 12 | IIITD 2018 | 37.2 m |
+| Old Faculty Residence | `old-faculty-residence` | 12, estimated | Photographs (Odyssey says 4) | 37.2 m |
+| Sports Block | `sports-block` | 3 | OpenStreetMap (IIITD 2018 says 4) | 15 m, from a photograph |
+| Nescafe (Hostels) | `nescafe` | 1, estimated | Odyssey map; it is a kiosk | 3.9 m |
+| Nescafe (Library) | `nescafe-library` | 1, estimated | Project owner; it is a kiosk | 3.9 m |
+| Tapri | `tapri` | 1, estimated | Project owner; it is a small stall | 2.8 m |
+| Bio Waste Manager | `bio-waste` | 1, estimated | Project owner | 3.5 m |
+
+The ground is drawn flat, because no source gives slopes. The height is that of the main roof. Lower wings and higher towers follow photographs, so their heights are estimates.
+
+## Building details
+
+The outlines stay OpenStreetMap's. What stands on them follows photographs in IIITD's gallery and building documents. Window numbers and sizes, tower heights and colours are estimates.
+
+| Building | Taken from photographs | Not seen, or a guess |
+|---|---|---|
+| Old Academic Block | Six-floor slab with sunshades, tower with sign, lower south wing with solar panels, low front wing | The front wing is not in OpenStreetMap; its position and size are estimates |
+| Lecture Hall Complex | Curved glass and stone front, colonnade, higher end blocks | Back, towards the boundary wall |
+| R&D Block | Glass and stone north front, thin roof, solar panels, west end | South and east sides |
+| Library | Three blank stone arms with glass between, raised north arm, water tank | Back wall |
+| Service Block | Grey stone, window rows, chimneys | Exact place of the chimneys |
+| Student Centre | Green sails, brown stone, two domes, stair tower | That the sails face west |
+| Girls and Old Boys Hostels | Brown walls with cream floor lines, open stairs at the arm ends | Which arm end has the stair drawn here |
+| New Boys Hostel | Ribs between windows, upper band, stair towers | Sides not in the photographs |
+| Faculty Residence, Old Faculty Residence | Balconies, white strips and stair towers | Which of the two photographed towers stands on which outline |
+| Sports Block | Terracotta frame, stepped seating, yellow entrance | Other three sides |
+
+Sides not seen have plain rows of windows, one row for each floor.
+
+## Entrances
+
+Marked by the project owner on pictures of the 3D map, so each may be a few metres off along its wall. They are kept as `entrances` in `places.json`. The 3D map draws a door under a green canopy and the flat map a small green arrow; these are markers, not how the real doors look.
+
+- **Lecture Hall Complex:** the long back wall facing the boundary road, just north of the step in it, south of Gate 5.
+- **Student Centre:** the narrow side with green sails, facing the Lecture Hall Complex, near its inner corner; the opposite side, facing the Girls Hostel; and the middle of the two walls that stand out next to these, one on each side. All four are for entry and exit. The owner's picture shows only the one towards the Girls Hostel; the other was taken as its counterpart.
+- **Old Academic Block:** both ends of the low front wing.
+- **R&D Block:** middle of the glass front, where the footpath on the map meets it, and middle of the back.
+- **Sports Block:** the yellow doorway on the football side, with a balcony above it, and the inner corner facing North Gate.
+- **Girls Hostel:** middle of the long wall facing the boundary road, and middle of the back wall of its courtyard.
+- **Old Boys Hostel:** middle of the long wall facing the boundary road, and middle of the back wall of its courtyard.
+- **New Boys Hostel:** middle of the long wall facing the boundary road, and the wall facing the Cricket Nets, about 8 m from the stair tower.
+
+## Estimated
+
+- **Front wing of the Old Academic Block:** not in OpenStreetMap. Placed from photographs as a 35 x 9.2 m rectangle across the west end.
+- **Service Block:** not in OpenStreetMap. Placed from the official plan as a 38 x 12 m rectangle beside the east wall. It may be a few metres off.
+- **Nescafe (Library):** not in OpenStreetMap. The project owner says it stands between the Old Academic Block and the Library. Drawn in the middle of that gap, 10 x 6 m like the other Nescafe; its exact spot and size are not measured.
+- **Tapri:** the snacks and tea stall, not in OpenStreetMap. The project owner says it stands behind the Library, near the footpath at the south end. Drawn there as a 6 x 3.5 m stall; its exact spot and size are not measured.
+- **Bio Waste Manager:** not in OpenStreetMap. The project owner says it stands in the empty northern tip, beyond the Cricket Nets. Drawn as a 10 x 6 m building; its exact spot, size and height are not measured. No collection point is given for it.
+- **Amphitheatre:** the outline replaces OpenStreetMap's. The project owner drew on a picture of the 3D map where the seats begin and end and where the stage is. The drawn line fits a circle of 23 m radius to about 1 m, and clears every mapped footpath. The look follows a drawing chosen by the owner: four broad curved terraces with stairs between the blocks. Sizes and heights (terraces 2.5 m deep and 0.85 m high each) are estimates.
+- **Amphitheatre stage:** follows the owner's photograph: a round stone platform, a curved wall with plants behind it, low walls at both ends, and rings of grass and paving in front. The platform is drawn 16 m across and 0.9 m high, and the wall 3.4 m high; these sizes are estimates.
+- **Volleyball Courts:** not in OpenStreetMap. Drawn in the gap OpenStreetMap leaves in the football ground, where satellite pictures show sand. The project owner says there are two courts side by side; they are drawn as sand courts of the usual 16 x 8 m, because two of 18 x 9 m do not fit there.
+- **Edge of the land:** OpenStreetMap's wall line cuts through or runs along the edge of a few roads inside the campus, by up to 5.5 m beside the Lecture Hall Parking. Both maps draw the land and the wall up to 8.7 m wider there, so that every campus road lies on it. In the 3D map the roads through the gates end at the wall.
+- **Road and path widths:** only one road has a mapped width. The others are drawn 5 m wide, and footpaths 2.2 m.
+- **New Gate and Gate 5:** placed from the Odyssey map, then moved onto the nearest point of the campus wall (9 m for New Gate, under 1 m for Gate 5). The short road through New Gate is drawn to join the two roads beside it. North Gate, Gate 1 and East Gate are OpenStreetMap's own points.
+
+## Decoration, not surveyed
+
+These are in `frontend/src/campus/landscape.js`. They show no real position and must not be used as data.
+
+- **Trees and shrubs:** placed by a fixed rule in gardens, beside roads and courts and along building walls. They keep clear of mapped roads, paths, buildings, entrances and the stage.
+- **Court and pitch lines, mown stripes:** the usual markings, fitted into the mapped grounds.
+- **Goals, baskets, nets and the two cricket nets:** usual sizes, placed on those markings. The project owner chose the corner of the plot for the cricket nets and the side their open end faces; the exact spot is fitted there, clear of the roads.
+- **Court lights:** four floodlights at the corners of the football ground, one light to all sides between the tennis courts, and six around each of the volleyball and basketball grounds. Asked for by the project owner; heights, numbers and exact spots are guesses.
+- **Park equipment:** swings, slides, seesaws, a roundabout, benches, a shelter and a walk, in Faculty Park and on the open lawn beside it. Asked for by the project owner; nothing was surveyed.
+- **Solar panels:** on the two roofs where photographs show them; their number and rows are guesses.
+- **Colours and lamps:** richer than the real materials, chosen to tell buildings, grounds and roads apart. Orange trees, street lamps and the lines behind the campus have no meaning.
+- **Road centre lines, lawn and paving, roof edges, lit windows in the dark theme.**
+- **Campus wall:** it follows OpenStreetMap's line, with openings at the gates and where a road goes through. Its height (1.7 m) and posts are guesses.
+
+## How the 3D map is made
+
+The 3D and 2D maps use the same file, `frontend/src/campus/campus.geo.json`. The 3D buildings stand on those outlines; every corner was checked and matches to within a millimetre. Their details are in `frontend/src/campus/buildings3d.js`. Without 3D support, or if 3D stops working, the flat map is shown.
+
+## Correcting something
+
+Edit `frontend/scripts/campus/places.json`, then in `frontend` run `node scripts/campus/build-campus.mjs`. Add `--fetch` to take a fresh copy of OpenStreetMap first. The ids in the table must not change once items use them.
+
+## Sources
+
+- OpenStreetMap contributors, Open Database Licence. The credit on the map must stay.
+- IIITD growth study, August 2023, page 6 (site plan).
+- IIITD press release on the Phase II inauguration, August 2018 (floors).
+- IIITD architect notice for Phase III, May 2025 (captioned photographs, land area).
+- IIITD self-study report, 2014 (Student Centre floors, as quoted in a web search; the report itself was not opened).
+- https://iiitd.ac.in/gallery/ and building photographs in IIITD documents (looked at for building details; no picture is used in the map).
+- https://odyssey.iiitd.edu.in/map (gate names, two gate positions, three floor counts). No artwork or models were taken from it.
+
+## How the app uses the map
+
+- **Shared places.** An item keeps its location as written. `backend/places.py` and `frontend/src/utils/places.js` read which place it means, from the names, "also" names and `words` in `places.json`; unclear ones stay as written. `build-campus.mjs` writes the lists they use (`backend/campus_places.py`, `frontend/src/campus/place-names.json`). Both must read `backend/place_cases.json` the same way: run `pytest test_places.py` in `backend`, and `node scripts/campus/check-places.mjs` in `frontend`.
+- **Choosing a place.** Report, edit, search and the QR scan page have a map button in the location box. The Telegram bot has buttons for the common places.
+- **Map page.** `/campus-map`, linked from every menu and from Profile, counts open items at each place, with filters, and lists a place's items. `?place=library` opens a place and `?to=library` the way there.
+- **Walking routes.** `frontend/src/campus/routes.js` takes the shortest way along the mapped roads and paths. A path that ends within 5 m of another is taken to meet it. Times assume 75 m a minute.
+- **Staff.** "Kept at" on the map counts items where staff keep them, and Trends counts by place.
+
+Rules: every request needs a sign-in; counts are numbers only; students never see unblurred found-item photos, who reported an item, or where staff keep it, except the collection point of their own approved claim. The geometry file holds no item data.
