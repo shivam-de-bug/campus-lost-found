@@ -178,7 +178,7 @@ def test_the_code_is_also_emailed_and_gmail_staff_can_use_the_new_steps(main, cl
     assert client.post(f"/api/claims/{claim}/decide", json={"decision": "approved"}, headers=me).status_code == 200
     code = main.db.get_item_by_filename(name)["pickup_code"]
     [(to, subject, body)] = [m for m in mails if m[0] == "asha@iiitd.ac.in"]
-    assert subject == "[404 Found] Ready to collect" and code in body and "Gate 1." in body
+    assert subject == "[404 Found] Ready to collect" and code in body and "Gate 1." in body and "/campus-map?to=gate-1" in body
     mine = client.get("/all-found", headers={"Authorization": "Bearer " + main.generate_token(owner)}).json()["items"][0]
     assert mine["pickup"]["code"] == code
     assert client.post(f"/api/items/{name}/status", json={"status": "claimed", "pickup_code": code}, headers=me).status_code == 200

@@ -1,7 +1,7 @@
 import { memo, useEffect, useImperativeHandle, useMemo, useRef } from "react";
 import { PinMark } from "./Icon";
 import MapTools from "./MapTools";
-import { COUNT_WIDE, firstSelected, isClear, labels } from "./labels";
+import { COUNT_WIDE, inOrder, isClear, labels } from "./labels";
 import { dashes, marks, playGround, trees, walks } from "./landscape";
 import { usePanZoom } from "./usePanZoom";
 import { edge, isIn, neighbour, paths, places, wall, widthOf } from "./places";
@@ -32,7 +32,7 @@ const Entrance = ({ at: [x, y], out: [e, n] }) => {
   return <path d={outline([p(0.4, 0), p(5, 3), p(5, -3), p(0.4, 0)])} className="cm-entrance" />;
 };
 
-const Land = memo(function Land({ selectedId }) {
+export const Land = memo(function Land({ selectedId }) {
   return (
     <>
       <path d={outline(neighbour.ring)} className="cm-neighbour" />
@@ -54,16 +54,28 @@ const Land = memo(function Land({ selectedId }) {
 const beyond = [(neighbour.box.left + neighbour.box.right) / 2, (neighbour.box.bottom + neighbour.box.top) / 2];
 
 // A name sits on its place where it can, otherwise right beside it, never on a different place.
+// A number of items always shows, without the name if need be, and gives way to no gate or parking sign.
 // `margin` is how far, in pixels, names may reach past the campus before the screen would cut them off.
 const SLIDES = [-48, -36, -24, -12, 0, 12, 24, 36, 48].flatMap((dy) => [-27, -18, -9, 0, 9, 18, 27].map((dx) => [dx, dy]))
   .sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
 const ACROSS = [-0.45, -0.2, 0, 0.2, 0.45];
 function namesThatFit(k, selectedId, margin, counts) {
   const shown = [];
-  const taken = labels.filter((l) => l.pin).map(({ place: { at: [x, y] } }) => [x * k - 10, -y * k - 10, x * k + 10, -y * k + 10]);
+  const around = ({ place: { at: [x, y] } }) => [x * k - 10, -y * k - 10, x * k + 10, -y * k + 10];
+  const order = inOrder(selectedId, counts), counted = order.filter((l) => counts?.get(l.place.id));
+  const numbers = new Map(counted.map((l) => [l, around(l)]));
+  let pins = labels.filter((l) => l.pin), taken = [];
   const clear = (b) => b[0] >= wall.box.left * k - margin && b[2] <= wall.box.right * k + margin
     && isClear(b, taken);
-  for (const l of firstSelected(selectedId)) {
+  const settle = () => { // the signs that are left once the numbers have their place
+    pins = pins.filter((l) => l.place.id === selectedId || isClear(around(l), taken));
+    taken.push(...pins.map(around));
+  };
+  if (!counted.length) settle();
+  for (const l of [...counted, ...order.filter((o) => !numbers.has(o))]) {
+    if (l.pin && !pins.includes(l)) continue;
+    const own = numbers.get(l);
+    numbers.delete(l);
     const count = counts?.get(l.place.id) || 0, wide = l.wide + (count ? COUNT_WIDE : 0), { tall } = l, { at: [mx, my], box, ring } = l.place, x = mx * k, y = -my * k;
     const half = l.pin ? 11 : ((box.right - box.left) / 2) * k + 2, high = l.pin ? 11 : ((box.top - box.bottom) / 2) * k + 2;
     const [cx, cy] = ring ? [((box.left + box.right) / 2 - mx) * k, (my - (box.bottom + box.top) / 2) * k] : [0, 0];
@@ -71,19 +83,19 @@ function namesThatFit(k, selectedId, margin, counts) {
       .filter(([dx, dy]) => !areas.some((a) => a !== l.place && ACROSS.some((f) => isIn([mx + (dx + f * wide) / k, my - dy / k], a.ring))));
     const on = ring ? SLIDES.filter(([dx, dy]) => isIn([mx + dx / k, my - dy / k], ring)) : [];
     const boxAt = ([dx, dy]) => [x + dx - wide / 2, y + dy - tall / 2, x + dx + wide / 2, y + dy + tall / 2];
-    const spot = [...on, ...beside].find((s) => clear(boxAt(s)));
-    if (!spot) continue;
-    taken.push(boxAt(spot));
-    shown.push({ ...l, spot, count });
+    const spot = [...on, ...beside].find((s) => clear(boxAt(s)) && isClear(boxAt(s), [...numbers.values()]));
+    if (spot) { taken.push(boxAt(spot)); shown.push({ ...l, spot, count }); }
+    else if (own) { taken.push(own); shown.push({ ...l, lines: [], spot: [0, 0], count, wide: 0 }); }
+    if (l === counted.at(-1)) settle();
   }
-  return shown;
+  return { names: shown, pins };
 }
 
-export default function CampusMap2D({ ref: control, room, selectedId, counts, route, onSelect, onReset, onReady }) {
+export default function CampusMap2D({ ref: control, room, selectedId, counts, route, here, onSelect, onReset, onReady, onNear }) {
   const map = usePanZoom(wall.box, room);
   const { ref, size, view, handlers, wasDragged, side } = map;
   useImperativeHandle(control, () => ({ goTo: map.goTo, reset: map.reset }));
-  const names = useMemo(() => namesThatFit(view.k, selectedId, side - 4, counts), [view.k, selectedId, side, counts]);
+  const { names, pins } = useMemo(() => namesThatFit(view.k, selectedId, side - 4, counts), [view.k, selectedId, side, counts]);
   const begin = useRef(onReady);
   useEffect(() => { if (size) { begin.current?.(); begin.current = null; } }, [size]);
   const w = size?.w || 0, h = size?.h || 0;
@@ -102,7 +114,7 @@ export default function CampusMap2D({ ref: control, room, selectedId, counts, ro
             {route && <><path d={line(route.line)} className="cm-route-edge" /><path d={line(route.line)} className="cm-route" /></>}
           </g>
           <g transform={`translate(${left} ${top})`}>
-            {labels.filter((l) => l.pin).map(({ place }) => (
+            {pins.map(({ place }) => (
               <g key={place.id} data-place={place.id} className={`cm-pin cm-pin-${place.kind}${place.id === selectedId ? " is-selected" : ""}`}
                 transform={`translate(${place.at[0] * view.k} ${-place.at[1] * view.k})`}>
                 <circle r="20" className="cm-touch" /><circle r="9" /><PinMark kind={place.kind} />
@@ -118,11 +130,12 @@ export default function CampusMap2D({ ref: control, room, selectedId, counts, ro
                 {count > 0 && <g className="cm-count2d" transform={`translate(${wide / 2} 0)`}><circle r="9" /><text textAnchor="middle" y="3.8">{count}</text></g>}
               </g>
             ))}
+            {here && <g className="cm-here" transform={`translate(${here[0] * view.k} ${-here[1] * view.k})`}><circle r="16" /><circle r="7" /></g>}
           </g>
         </svg>
       )}
     </div>
-    {size && <MapTools k={view.k} onZoom={map.zoomBy} onReset={onReset} resetOff={map.isWhole && !selectedId} />}
+    {size && <MapTools k={view.k} onNear={onNear} onZoom={map.zoomBy} onReset={onReset} resetOff={map.isWhole && !selectedId} />}
     </>
   );
 }

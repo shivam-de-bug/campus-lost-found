@@ -55,6 +55,7 @@ def _remind_to_collect(db, notifier, items, now) -> bool:
             message=(f"'{claims.item_name(item)}' is still waiting for you at {claims.pickup_place(item)}. "
                      f"Show the guard this code: {item['pickup_code']}. Bring your college ID."),
             found_filename=item["filename"],
+            way=claims.way_to(item),
         )
         sent = True
     return sent

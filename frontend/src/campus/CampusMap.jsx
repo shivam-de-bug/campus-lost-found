@@ -3,8 +3,10 @@ import useWide from "../utils/useWide";
 import CampusMap2D from "./CampusMap2D";
 import { Icon } from "./Icon";
 import { findPlaces, placeById, places } from "./places";
+import { collectionsNear, placeNear, useHere } from "./here";
 import { routeBetween } from "./routes";
 import ItemRows from "../components/ItemRows";
+import { useToast } from "../components/ToastContext";
 import { useBackCloses } from "../utils/back";
 import { formatLocation } from "../utils/formatLocation";
 import { GROUPS, placeIdOf, placeOf } from "../utils/places";
@@ -12,6 +14,7 @@ import "./campus-map.css";
 
 const CampusMap3D = lazy(() => import("./CampusMap3D")); // large, so only when it is used
 const PANEL = 332; // the laptop side panel with its gap, in pixels
+const PART = 332; // the details beside the map, where it is part of a laptop page
 const SHEET = 250; // about how much of the phone screen the details sheet covers
 const CLOSE = "M6 6l12 12M18 6L6 18";
 
@@ -54,13 +57,19 @@ function byPlace(items, kind) {
   return all;
 }
 
+const ME = "me"; // a walk that starts where the person is
+const metresText = (metres) => `${Math.max(10, Math.round(metres / 10) * 10)} m`;
+const minutesText = (metres) => `about ${Math.ceil(metres / WALK)} min on foot`;
+
 // Where the walk starts, and how long it is
 function Directions({ place, from, onFrom, route }) {
   return (
     <div className="cm-way">
+      <button type="button" onClick={() => onFrom(ME)}>Use my location</button>
       <label>Where are you now?
         <select value={from} onChange={(e) => onFrom(e.target.value)}>
           <option value="">Choose, or tap it on the map</option>
+          {from === ME && <option value={ME}>My location</option>}
           {GROUPS.map(([id, title]) => (
             <optgroup key={id} label={title}>
               {places.filter((p) => p.group === id && p.id !== place.id).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -68,8 +77,30 @@ function Directions({ place, from, onFrom, route }) {
           ))}
         </select>
       </label>
-      {route && <p role="status"><strong>{Math.max(10, Math.round(route.metres / 10) * 10)} m</strong> about {Math.ceil(route.metres / WALK)} min on foot</p>}
+      {route && <p role="status"><strong>{metresText(route.metres)}</strong> {minutesText(route.metres)}</p>}
     </div>
+  );
+}
+
+// Where the person is, and the way to the collection points
+function NearYou({ here, onGo, onOpen, onClose }) {
+  const place = placeNear(here), near = collectionsNear(here), main = near.find((c) => c.place.collection === "main");
+  return (
+    <section className="cm-info" aria-label="Near you">
+      <div className="cm-info-top">
+        <div><h2>You are near {place.name}</h2><p>Your location stays on this device</p></div>
+        <button type="button" className="cm-icon-btn" onClick={onClose} aria-label="Close"><Icon d={CLOSE} /></button>
+      </div>
+      <div className="cm-near">
+        {[near[0], ...(main === near[0] ? [] : [main])].map(({ place: p, metres }) => (
+          <button key={p.id} type="button" onClick={() => onGo(p.id)}>
+            <span>{p === main.place ? "Main collection point" : "Nearest collection point"}<strong>{p.name}</strong>{metresText(metres)}, {minutesText(metres)}</span>
+            <Icon d="M3 11 21 3l-8 18-2-8-8-2z" />
+          </button>
+        ))}
+      </div>
+      <button type="button" className="soft-btn cm-go" onClick={() => onOpen(place.id)}>Open {place.name}</button>
+    </section>
   );
 }
 
@@ -107,71 +138,102 @@ function PlaceInfo({ place, items, kind, way, onWay, onOpenItem, onPick, onClose
 
 // The campus map, in 3D or flat, with its search and list. Without 3D support it stays flat.
 // `items` are counted at their places; `staff` can also see where items are kept. `start` is { place, way }: what is
-// open at first. With `onPick` it is for choosing a place, which gets its id.
-export default function CampusMap({ items, staff = false, start = {}, onOpenItem, onPick }) {
-  const wide = useWide(900);
-  const [mode, setMode] = useState(() => (can3D() && !onPick ? "3d" : "2d"));
+// open at first. With `onPick` it is for choosing a place, which gets its id. `part`: a part of a page that has its own
+// search and filters, so the map shows none.
+export default function CampusMap({ items, staff = false, start = {}, part = false, onOpenItem, onPick }) {
+  const laptop = useWide(900);
+  const wide = laptop && !part;
+  const toast = useToast();
+  // In 3D, except for choosing, and among the items on phones, where flat opens faster
+  const [mode, setMode] = useState(() => (can3D() && !onPick && (laptop || !part) ? "3d" : "2d"));
   const [no3D, setNo3D] = useState(() => !can3D());
   const [selectedId, setSelectedId] = useState(() => (placeById.has(start.place) ? start.place : null));
   const [way, setWay] = useState(() => (start.way && placeById.has(start.place) ? { from: "" } : null));
   const [kind, setKind] = useState("all");
   const [text, setText] = useState("");
   const [listOpen, setListOpen] = useState(Boolean(onPick));
+  const [here, locate] = useHere();
+  const [near, setNear] = useState(false); // showing what is near the person
   const searchBox = useRef(null);
   const map = useRef(null);
-  const kinds = items ? [...KINDS, ...(staff ? [["kept", "Kept at"]] : [])] : [];
-  const top = items ? 164 : 116; // the search box on phones, with or without the filters
+  const kinds = items && !part ? [...KINDS, ...(staff ? [["kept", "Kept at"]] : [])] : [];
+  const top = part ? 62 : items ? 164 : 116; // the search box on phones, with or without the filters
   const room = useMemo(() => (wide ? { left: PANEL + 24, right: 72, top: 52, bottom: 44 } : { left: 14, right: 14, top, bottom: 100 }), [wide, top]);
   const selected = placeById.get(selectedId);
   const found = useMemo(() => findPlaces(text), [text]);
-  const here = useMemo(() => items && byPlace(items, kind), [items, kind]);
-  const counts = useMemo(() => here && new Map([...here].map(([id, own]) => [id, own.length])), [here]);
-  const route = useMemo(() => (way?.from && selectedId ? routeBetween(way.from, selectedId) : null), [way, selectedId]);
-  const showList = wide ? !selected : listOpen;
-  const cover = wide ? { left: PANEL } : { bottom: onPick ? 110 : SHEET };
+  const byId = useMemo(() => items && byPlace(items, kind), [items, kind]);
+  const counts = useMemo(() => byId && new Map([...byId].map(([id, own]) => [id, own.length])), [byId]);
+  const from = way?.from === ME ? here : way?.from;
+  const route = useMemo(() => (from && selectedId ? routeBetween(from, selectedId) : null), [from, selectedId]);
+  const nearby = near && here && !selected;
+  const showList = wide ? !selected && !nearby : listOpen;
+  const cover = wide ? { left: PANEL } : laptop ? { left: PART } : { bottom: onPick ? 110 : SHEET };
 
-  const close = () => { setSelectedId(null); setWay(null); };
-  useBackCloses(close, Boolean(selected) && !(wide && onPick));
-  const goRoute = (from, to) => {
-    const { line } = routeBetween(from, to), xs = line.map((p) => p[0]), ys = line.map((p) => p[1]);
+  const close = () => { setSelectedId(null); setWay(null); setNear(false); };
+  useBackCloses(close, Boolean(selected || nearby) && !(wide && onPick));
+  const goRoute = (start, to) => {
+    const { line } = routeBetween(start, to), xs = line.map((p) => p[0]), ys = line.map((p) => p[1]);
     const box = { left: Math.min(...xs), right: Math.max(...xs), bottom: Math.min(...ys), top: Math.max(...ys) };
     map.current?.goTo({ id: "", box, ring: line, at: [(box.left + box.right) / 2, (box.bottom + box.top) / 2], whole: true }, cover);
   };
-  const setOut = (from) => { setWay({ from }); if (from) goRoute(from, selectedId); };
+  const showWay = (start, at, to) => { setSelectedId(to); setWay({ from: start }); goRoute(at, to); };
+  const withHere = async (then) => {
+    try { then(await locate()); } catch (err) { setNear(false); toast.warning(err.message); }
+  };
+  const setOut = (start) => {
+    if (start === ME) withHere((at) => showWay(ME, at, selectedId));
+    else if (start) showWay(start, start, selectedId);
+    else setWay({ from: "" });
+  };
+  const showNear = () => withHere((at) => {
+    setListOpen(false);
+    if (onPick) { choose(placeNear(at).id); return; }
+    close();
+    setNear(true);
+    const [x, y] = at, box = { left: x - 70, right: x + 70, bottom: y - 70, top: y + 70 };
+    map.current?.goTo({ id: "", box, ring: [at, at], at, whole: true }, cover);
+  });
   const choose = (id, fromList) => {
     if (fromList && onPick) return onPick(id);
     if (way && !way.from && id && id !== selectedId) return setOut(id);
     setSelectedId(id);
     setWay(null);
+    setNear(false);
     setListOpen(false);
     if (id && fromList) { setText(""); searchBox.current?.blur(); }
     if (id) map.current?.goTo(placeById.get(id), cover);
   };
   const view = {
-    ref: map, room, selectedId, counts, route,
+    ref: map, room, selectedId, counts, route, here, onNear: showNear,
     onSelect: (id) => choose(id),
     onReset: () => { close(); map.current?.reset(); },
-    onReady: () => { if (route) goRoute(way.from, selectedId); else if (selected) map.current?.goTo(selected, cover); },
+    onReady: () => { if (route) goRoute(from, selectedId); else if (selected) map.current?.goTo(selected, cover); },
   };
   const fail = () => { setNo3D(true); setMode("2d"); };
-  const info = selected && (
-    <PlaceInfo key={selected.id} place={selected} items={here && (here.get(selected.id) || [])} kind={kind} onPick={onPick} onOpenItem={onOpenItem} onClose={close}
+  const info = nearby ? <NearYou here={here} onClose={close} onOpen={(id) => choose(id, true)} onGo={(id) => showWay(ME, here, id)} /> : selected && (
+    <PlaceInfo key={selected.id} place={selected} items={byId && (byId.get(selected.id) || [])} kind={kind} onPick={onPick} onOpenItem={onOpenItem} onClose={close}
       way={way && { from: way.from, route, onFrom: setOut }} onWay={() => setWay({ from: "" })} />
   );
   const elsewhere = counts?.get("") || 0;
 
+  const modes = !no3D && (
+    <div className="cm-mode" role="group" aria-label="Kind of map">
+      {["2d", "3d"].map((m) => <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}>{m.toUpperCase()}</button>)}
+    </div>
+  );
+
   return (
-    <div className={`cm${wide ? " is-wide" : ""}${items ? " has-kinds" : ""}`}>
+    <div className={`cm${wide ? " is-wide" : ""}${part ? ` is-part${laptop ? " is-beside" : ""}` : items ? " has-kinds" : ""}`}>
       {mode === "3d" ? (
         <Guarded onFail={fail}>
           <Suspense fallback={<p className="cm-wait" role="status">Loading the 3D map</p>}>
             {/* On phones the long side of the campus runs up the screen, on laptops across it */}
-            <CampusMap3D {...view} key={wide ? "wide" : "narrow"} homeTurn={wide ? -1.15 : -0.3} onFail={fail} />
+            <CampusMap3D {...view} key={laptop ? "wide" : "narrow"} homeTurn={laptop ? -1.15 : -0.3} onFail={fail} />
           </Suspense>
         </Guarded>
       ) : <CampusMap2D {...view} />}
 
-      <div className={`cm-panel${showList ? " has-list" : ""}`}>
+      {part ? modes : <div className={`cm-panel${showList ? " has-list" : ""}`}>
         <div className="cm-search">
           <Icon d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3" />
           <input ref={searchBox} type="search" value={text} placeholder="Search places" aria-label="Search a building or place" autoComplete="off"
@@ -184,11 +246,7 @@ export default function CampusMap({ items, staff = false, start = {}, onOpenItem
             ? onPick
               ? <button type="button" className="soft-btn" onClick={() => { setText(""); setListOpen(false); }}>Map</button>
               : <button type="button" className="cm-icon-btn" onClick={() => { setText(""); setListOpen(false); }} aria-label="Close the list"><Icon d={CLOSE} /></button>
-            : !no3D && (
-              <div className="cm-mode" role="group" aria-label="Kind of map">
-                {["2d", "3d"].map((m) => <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}>{m.toUpperCase()}</button>)}
-              </div>
-            )}
+            : modes}
         </div>
         {items && (
           <div className="cm-kinds" role="group" aria-label="Items on the map">
@@ -216,7 +274,7 @@ export default function CampusMap({ items, staff = false, start = {}, onOpenItem
           </div>
         )}
         {wide && info}
-      </div>
+      </div>}
 
       <p className="cm-credit">Map data <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a></p>
       {!wide && !listOpen && info && <div className="cm-sheet">{info}</div>}

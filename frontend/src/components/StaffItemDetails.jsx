@@ -17,8 +17,7 @@ import ImageLightbox from "./ImageLightbox";
 import ItemHistory from "./ItemHistory";
 import KeptAt from "./KeptAt";
 import { useToast } from "./ToastContext";
-import { placeIdOf } from "../utils/places";
-import { MapLink } from "./OnMap";
+import OnMap from "./OnMap";
 
 const STATUS = {
   held: ["At the Desk", ShieldCheckIcon], ready: ["Ready to Collect", CalendarCheckIcon], claimed: ["Handed Over", SwapIcon],
@@ -127,11 +126,12 @@ export default function StaffItemDetails({ item, onClose, onReceived, onHandOver
               {facts.map(([Icon, label, value, look, toCopy]) => (
                 <div key={label}>
                   <dt><Icon size={19} />{label}</dt>
-                  <dd><span className={look || undefined}>{value}</span>{label === "Location" && placeIdOf(item) && <MapLink id={placeIdOf(item)} />}</dd>
+                  <dd><span className={look || undefined}>{value}</span></dd>
                   {toCopy && <button type="button" onClick={() => copy(toCopy)} aria-label={`Copy: ${label}`}><CopyIcon size={17} /></button>}
                 </div>
               ))}
             </dl>
+            <OnMap item={item} />
             {keptPlaces && !coming && !["lost", "claimed", "resolved"].includes(status) && (
               <KeptAt key={item.kept_at || ""} value={item.kept_at} places={keptPlaces} onSave={(place) => onKeptAt(item, place)} />
             )}

@@ -1,11 +1,12 @@
 import { Icon } from "./Icon";
 
 // The buttons, north arrow and scale on top of a map. `k` is pixels per metre, `turn` the map's turn in radians.
-export default function MapTools({ k, turn = 0, onZoom, onTurn, onReset, resetOff }) {
+export default function MapTools({ k, turn = 0, onNear, onZoom, onTurn, onReset, resetOff }) {
   const metres = [10, 20, 50, 100].find((m) => m * k >= 48) || 100;
   return (
     <>
       <div className="cm-controls">
+        {onNear && <button type="button" className="cm-near-btn" onClick={onNear} aria-label="Show what is near me" title="Near you"><Icon d="M12 2v4M12 18v4M2 12h4M18 12h4M12 6a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM12 11.5v1" /></button>}
         <button type="button" onClick={() => onZoom(1.6)} aria-label="Zoom in"><Icon d="M12 5v14M5 12h14" /></button>
         <button type="button" onClick={() => onZoom(1 / 1.6)} aria-label="Zoom out"><Icon d="M5 12h14" /></button>
         {onTurn && <button type="button" onClick={() => onTurn(Math.PI / 4)} aria-label="Turn the map right"><Icon d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7" /></button>}

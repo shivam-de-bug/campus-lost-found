@@ -143,12 +143,13 @@ class NotificationService:
             return False
         return self.telegram._tg_api("sendMessage", {"chat_id": str(chat_id), "text": text, "parse_mode": "HTML"})
 
-    def notify_user(self, user_email: str, title: str, message: str, found_filename=None, lost_filename=None, match_score=None):
-        """Sends in-app notification and dispatches Email / Telegram if configured."""
+    def notify_user(self, user_email: str, title: str, message: str, found_filename=None, lost_filename=None, match_score=None, way=None):
+        """Sends in-app notification and dispatches Email / Telegram if configured. `way` is a link to the walk there,
+        for where the website's own button is not at hand."""
         self._notify_in_app(user_email, title, message, found_filename, lost_filename, match_score)
         if user_email and user_email != "anonymous":
-            self.email_later(self._deliver_email, user_email, title, message)
-        self.run_later(self._deliver_telegram, user_email, title, message, found_filename, lost_filename, match_score)
+            self.email_later(self._deliver_email, user_email, title, f"{message}\n\nThe way there: {way}" if way else message)
+        self.run_later(self._deliver_telegram, user_email, title, message, found_filename, lost_filename, match_score, way)
 
     def notify_new_message(self, user_email: str, message: str):
         """In the app only, and not again while the last one like it is unread."""
@@ -189,10 +190,11 @@ class NotificationService:
         except Exception as e:
             print(f"EMAIL: {type(e).__name__}")
 
-    def _deliver_telegram(self, user_email, title, message, found_filename, lost_filename, match_score):
+    def _deliver_telegram(self, user_email, title, message, found_filename, lost_filename, match_score, way=None):
         # Only the chat this account has connected itself; it may have changed since the report
         tg_chat = self.db.get_chat_id_by_email(user_email) if user_email else None
-        if tg_chat and self.send_telegram(tg_chat, f"<b>{html.escape(title)}</b>\n{html.escape(message)}"):
+        link = f'\n\n<a href="{html.escape(way)}">Show the way</a>' if way else ""
+        if tg_chat and self.send_telegram(tg_chat, f"<b>{html.escape(title)}</b>\n{html.escape(message)}{link}"):
             if user_email:
                 self.db.add_notification(
                     user_email=user_email,

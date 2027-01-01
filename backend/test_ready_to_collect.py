@@ -141,3 +141,12 @@ def test_where_an_item_is_kept(main, client):
     assert "kept_places" not in client.get("/all-found", headers=auth(main, OTHER)).json()
     lost = add(main, "lost_1.jpg", status="lost")
     assert client.put(f"/api/items/{lost}/kept-at", json={"kept_at": "x"}, headers=guard(main)).status_code == 404
+
+
+def test_the_link_to_the_way_only_for_an_item_that_can_be_collected(main):
+    item = {"status": "ready", "kept_at": "Library, shelf B"}
+    assert main.claims.way_to(item).endswith("/campus-map?to=library")
+    assert main.claims.way_to({"status": "ready"}).endswith("/campus-map?to=student-centre")
+    assert main.claims.way_to({**item, "kept_at": "With Ravi"}) is None  # the map has no such place
+    for other in (None, {**item, "status": "held"}, {**item, "not_received": 1}):
+        assert main.claims.way_to(other) is None

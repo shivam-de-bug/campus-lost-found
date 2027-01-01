@@ -2,7 +2,7 @@
 import campus from "./campus.geo.json";
 import { makeProjection } from "./projection";
 
-const { toMetres } = makeProjection(campus.origin);
+export const { toMetres } = makeProjection(campus.origin);
 
 const areaOf = (ring) => Math.abs(ring.slice(1).reduce((s, [x, y], i) => s + ring[i][0] * y - x * ring[i][1], 0)) / 2;
 const boxOf = (points) => {

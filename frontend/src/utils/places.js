@@ -7,6 +7,7 @@ export const GROUPS = [
 ];
 export const MAIN_DESK = "Student Centre security desk"; // where students collect items, unless staff keep one elsewhere
 
+export const mapPlaces = places;
 const byId = new Map(places.map((p) => [p.id, p]));
 const patterns = terms.map(([term, id]) => [new RegExp(`\\b${term}\\b`, "g"), id]);
 const read = new Map();
@@ -35,6 +36,8 @@ export const placeLabels = (items) => {
   for (const label of items.map(placeLabel)) if (label && !all.has(label.toLowerCase())) all.set(label.toLowerCase(), label);
   return [...all.values()].sort((a, b) => a.localeCompare(b));
 };
+// Items that somebody is still looking for. Students don't see those that are kept for somebody else.
+export const forMap = (items, staff) => items.filter(({ status, pickup }) => !["claimed", "resolved"].includes(status) && (status !== "ready" || staff || Boolean(pickup)));
 export const isAtPlace = (item, label) => placeLabel(item).toLowerCase() === label.toLowerCase();
 
 // Puts a chosen place in front of what is written already: "2nd floor" becomes "Library, 2nd floor"

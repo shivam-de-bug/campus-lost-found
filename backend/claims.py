@@ -1,5 +1,6 @@
 """Who may claim an item. Shared by the website and the Telegram bot, so both follow the same rules."""
 import json
+import os
 import secrets
 
 import history
@@ -147,11 +148,20 @@ def check_photo_message(item: dict) -> str:
 
 
 READY_TITLE = "Ready to collect"
+WEBSITE = os.environ.get("PUBLIC_FRONTEND_URL", "https://campus-lost-found-rose-ten.vercel.app").strip().rstrip("/")
 
 
 def pickup_place(item: dict | None) -> str:
     """Where to go. The rest of "Gate 1, shelf B" is only for staff."""
     return ((item or {}).get("kept_at") or "").split(",")[0].strip() or places.MAIN_DESK
+
+
+def way_to(item: dict | None) -> str | None:
+    """The link that shows the walk to an item that can be collected, if the campus map has its place."""
+    if not item or item.get("status") != "ready" or item.get("not_received"):
+        return None
+    place = places.place_of(pickup_place(item))
+    return f"{WEBSITE}/campus-map?to={place}" if place else None
 
 
 def ready_message(item: dict) -> str:

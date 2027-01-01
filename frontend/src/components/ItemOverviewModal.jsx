@@ -9,6 +9,7 @@ import { useToast } from "./ToastContext";
 import shareItem from "../utils/shareItem";
 import { extraPhotos, formatDay, formatMoment, titleOf, useDetailsFocus } from "../utils/itemDetails";
 import { MAIN_DESK } from "../utils/places";
+import { formatLocation } from "../utils/formatLocation";
 import OnMap from "./OnMap";
 
 // Everything about one item, for students. Guards and admins have StaffItemDetails.
@@ -50,7 +51,7 @@ export default function ItemOverviewModal({
   const allImages = [item.filename, ...extraPhotos(item)].filter((f) => f && API.getPhotoUrl(f));
 
   const facts = [
-    ["Location", <OnMap key="place" item={item} />],
+    ["Location", formatLocation(item.location) || "Campus"],
     ["Reported", item.timestamp ? formatMoment(item.timestamp) : "Recently"],
     ["Category", item.category || "Others"],
     item.time_window && ["Time window", item.time_window],
@@ -121,6 +122,7 @@ export default function ItemOverviewModal({
               </div>
             ))}
           </dl>
+          <OnMap item={item} />
         </div>
 
         {/* Actions */}

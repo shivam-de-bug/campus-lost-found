@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import Form, { FieldNote, SubmitButton } from "../components/Form";
 import API, { clearReturnPath, getReturnPath } from "../api/apiClient";
 import { keepPush } from "../utils/push";
+import { MapIcon } from "../components/Icons";
 import { useToast } from "../components/ToastContext";
 
 export default function Login() {
@@ -155,7 +156,7 @@ export default function Login() {
               Sign in to 404 Found
             </h3>
             <p style={{ color: "var(--text-muted)", fontSize: "0.84rem", margin: 0 }}>
-              {getReturnPath() && (getReturnPath().startsWith("/qr/") ? "Sign in to tell the owner you found their item. " : "Sign in to see the shared item. ")}
+              {getReturnPath() && (getReturnPath().startsWith("/qr/") ? "Sign in to tell the owner you found their item. " : getReturnPath().startsWith("/item/") ? "Sign in to see the shared item. " : "")}
               Use your @iiitd.ac.in Google account. Staff can use the Gmail address an admin added.
             </p>
           </div>
@@ -277,6 +278,7 @@ export default function Login() {
               )}
             </SubmitButton>
           </Form>
+          <button type="button" className="login-map" onClick={() => navigate("/campus-map")}><MapIcon size={17} />Explore the campus map</button>
         </div>
       </div>
     </div>

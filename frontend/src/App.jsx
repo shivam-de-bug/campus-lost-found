@@ -21,7 +21,7 @@ import "./styles/details.css";
 import "./styles/staff.css";
 import "./styles/motion.css";
 
-// Loaded only when the map is opened
+// Loaded only when the map is opened. Anybody may see the buildings; the page itself keeps the items for those signed in
 const CampusMapPage = lazy(() => import("./pages/CampusMapPage"));
 
 // A tapped notification opens its page here, when the site is already open
@@ -48,7 +48,7 @@ function App() {
           <Route path="/qr/:token" element={<ProtectedRoute><QrLanding /></ProtectedRoute>} />
           <Route path="/item/:filename" element={<ProtectedRoute><ItemLink /></ProtectedRoute>} />
 
-          <Route path="/campus-map" element={<ProtectedRoute><Suspense fallback={null}><CampusMapPage /></Suspense></ProtectedRoute>} />
+          <Route path="/campus-map" element={<Suspense fallback={null}><CampusMapPage /></Suspense>} />
 
           {/* User / Student Home route */}
           <Route

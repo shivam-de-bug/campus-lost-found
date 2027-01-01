@@ -1,17 +1,11 @@
-import { Component, Suspense, lazy, useState } from "react";
+import { Suspense, lazy, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeftIcon, MapIcon } from "./Icons";
+import Optional from "./Optional";
 import { useBackCloses } from "../utils/back";
 import { withPlace } from "../utils/places";
 
 const CampusMap = lazy(() => import("../campus/CampusMap"));
-
-// Without it, a map that can't be loaded would take the half-written form down with it
-class MapOrNote extends Component {
-  state = { failed: false };
-  static getDerivedStateFromError() { return { failed: true }; }
-  render() { return this.state.failed ? <p className="cm-wait" role="alert">The map could not be loaded. Go back and type the place.</p> : this.props.children; }
-}
 
 // The campus map over the whole window, to choose a place from its list or by tapping it
 function PlaceWindow({ title, onPick, onClose }) {
@@ -24,7 +18,7 @@ function PlaceWindow({ title, onPick, onClose }) {
         <button type="button" className="cm-icon-btn" onClick={onClose} aria-label="Back"><ArrowLeftIcon size={20} /></button>
         <h1>{title}</h1>
       </header>
-      <div className="cm-page-map"><MapOrNote><Suspense fallback={<p className="cm-wait" role="status">Loading the map</p>}><CampusMap onPick={onPick} /></Suspense></MapOrNote></div>
+      <div className="cm-page-map"><Optional instead={<p className="cm-wait" role="alert">The map could not be loaded. Go back and type the place.</p>}><Suspense fallback={<p className="cm-wait" role="status">Loading the map</p>}><CampusMap onPick={onPick} /></Suspense></Optional></div>
     </div>,
     document.body,
   );

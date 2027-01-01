@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from "react";
+import { Suspense, lazy, useState, useEffect, useMemo, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useLocation, useNavigate } from "react-router-dom";
 import API from "../api/apiClient";
@@ -42,11 +42,14 @@ import {
   BoxIcon,
   CheckCircleIcon,
   GridIcon,
+  ListIcon,
+  MapIcon,
   IdCardIcon,
   LaptopIcon,
   SearchIcon,
   WatchIcon,
 } from "../components/Icons";
+import Optional from "../components/Optional";
 import PageBanner from "../components/PageBanner";
 import { useBackCloses, useBackSteps } from "../utils/back";
 import { guideSeen, rememberGuide } from "../utils/guide";
@@ -55,7 +58,9 @@ import { readSaved, writeSaved } from "../utils/savedItems";
 import useWide from "../utils/useWide";
 import useReportFound from "../utils/useReportFound";
 import useStillMissing from "../utils/useStillMissing";
-import { MAIN_DESK, isAtPlace, placeLabels } from "../utils/places";
+import { MAIN_DESK, forMap, isAtPlace, placeIdOf, placeLabels } from "../utils/places";
+
+const CampusMap = lazy(() => import("../campus/CampusMap"));
 
 // Shown in the phone's top bar once the page title has scrolled away
 const PAGE_TITLES = { lost: "AI Search", report: "Report", registry: "QR Registry", alerts: "Alerts", "my-reports": "My Reports", chat: "Chat & Support" };
@@ -116,6 +121,7 @@ export default function Home() {
   const opened = useRef(false);
   const itemToOpen = useRef(location.state?.item); // chosen on the Profile page, or a shared link
   const laptop = useWide();
+  const [onMap, setOnMap] = useState(false); // Browse shows its items on the campus map
   const beside = useWide(1000); // room for an open report next to the list
   const [chosenReport, setChosenReport] = useState(null);
 
@@ -465,6 +471,8 @@ export default function Home() {
   const browseFiltered = Boolean(feedFilter.trim()) || activeFilterCount > 0;
   const recentOnly = !browseFiltered && !showAllItems;
   const shownItems = recentOnly ? visibleFoundItems.slice(0, RECENT_COUNT) : visibleFoundItems;
+  const mapItems = forMap(visibleFoundItems, false);
+  const withPlace = mapItems.filter(placeIdOf).length;
   const clearFilters = () => { setFeedFilter(""); setFeedCategory("All"); setLocationFilter(""); setListMode("all"); setSortOrder("newest"); };
 
   const closeFilters = () => closeSmoothly(".mobile-filter-sheet-backdrop", () => setShowFilterSheet(false));
@@ -475,6 +483,7 @@ export default function Home() {
     setReportMode(mode || null);
     setActiveTab(tab);
   }, true);
+  useBackCloses(() => setOnMap(false), onMap);
   useBackCloses(closeFilters, showFilterSheet);
   useBackCloses(() => closeSmoothly(".modal-overlay", () => setFoundTipTarget(null)), Boolean(foundTipTarget));
 
@@ -581,17 +590,27 @@ export default function Home() {
               </div>
 
               <div className="section-line">
-                <h3>{browseFiltered ? `${visibleFoundItems.length} ${visibleFoundItems.length === 1 ? "item" : "items"}` : showAllItems ? "All Items" : "Recently Reported"}</h3>
+                <h3>{onMap ? `${withPlace} on the map${mapItems.length > withPlace && !browseFiltered ? `, ${mapItems.length - withPlace} elsewhere` : ""}` : browseFiltered ? `${visibleFoundItems.length} ${visibleFoundItems.length === 1 ? "item" : "items"}` : showAllItems ? "All Items" : "Recently Reported"}</h3>
                 {browseFiltered
                   ? <button type="button" onClick={clearFilters}>Clear filters</button>
-                  : (showAllItems || visibleFoundItems.length > RECENT_COUNT) && (
+                  : !onMap && (showAllItems || visibleFoundItems.length > RECENT_COUNT) && (
                     <button type="button" onClick={() => setShowAllItems((all) => !all)}>
                       {showAllItems ? "Show recent" : <>View All <ArrowRightIcon size={15} /></>}
                     </button>
                   )}
+                <div className="view-switch" role="group" aria-label="Show items as">
+                  <button type="button" aria-pressed={!onMap} onClick={() => setOnMap(false)}><ListIcon size={15} />List</button>
+                  <button type="button" aria-pressed={onMap} onClick={() => setOnMap(true)}><MapIcon size={15} />Map</button>
+                </div>
               </div>
 
-              {loading && foundItems.length === 0 ? (
+              {onMap ? (
+                <div className="browse-map">
+                  <Optional instead={<p>The map could not be loaded. Check your connection and try again.</p>}>
+                    <Suspense fallback={<p role="status">Loading the map</p>}><CampusMap part items={mapItems} onOpenItem={setDetailItem} /></Suspense>
+                  </Optional>
+                </div>
+              ) : loading && foundItems.length === 0 ? (
                 <SkeletonItemGrid count={6} />
               ) : shownItems.length === 0 ? (
                 <div className="alerts-empty">

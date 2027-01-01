@@ -1,5 +1,6 @@
 import { useState } from "react";
 import CustomSelect from "../CustomSelect";
+import Posters from "./Posters";
 import PageBanner from "../PageBanner";
 import { DownloadIcon, FileTextIcon } from "../Icons";
 import { CATEGORIES } from "../../utils/deskFilters";
@@ -42,6 +43,7 @@ export default function Reports({ reports, locations, onCreate, onDownload }) {
           </li>
         ))}
       </ul>
+      <Posters />
     </div>
   );
 }

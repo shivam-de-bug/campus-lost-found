@@ -335,8 +335,6 @@
 .staff-details-facts dd small { display: block; color: var(--c-ink-muted); font-size: 0.75rem; font-weight: 400; }
 .staff-details-facts span.warn { background: var(--c-amber-strong); color: var(--c-amber); }
 .staff-details-facts button { display: grid; flex-shrink: 0; place-items: center; width: 36px; height: 36px; margin-right: -8px; border: none; border-radius: 9px; background: none; color: var(--c-ink-soft); cursor: pointer; }
-.staff-details-facts .map-link { display: inline-block; width: auto; height: auto; margin: -7px 0 -7px 8px; color: var(--c-green); }
-.staff-details-facts .map-link:hover { background: none; text-decoration: underline; }
 .staff-details-facts button:hover { background: var(--c-mint); color: var(--c-green); }
 .staff-details-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; padding: 14px 0 12px; }
 .staff-details-actions button { display: inline-flex; flex: 1 1 140px; align-items: center; justify-content: center; gap: 9px; min-height: 44px; padding: 0 12px; border-radius: 13px; font-size: 0.875rem; font-weight: 600; white-space: nowrap; }
@@ -478,3 +476,13 @@
   .deleted-items .desk-row-text > p { padding-right: 0; }
   .deleted-items .desk-row-side { position: static; align-self: center; gap: 0; }
 }
+
+/* Posters for the buildings, on the Reports page */
+.posters { display: flex; align-items: center; gap: 28px; margin-top: 22px; }
+.posters > div:last-child { flex: 1; min-width: 0; max-width: 420px; }
+.posters h3 { margin: 0; color: var(--c-ink); font-size: 1.05rem; font-weight: 700; }
+.posters p { margin: 4px 0 14px; color: var(--c-ink-muted); font-size: 0.84rem; line-height: 1.5; }
+.posters .btn-primary { min-height: 44px; margin-top: 14px; padding: 0 18px; }
+.poster-view { flex: 0 0 168px; overflow: hidden; border: 1px solid var(--c-line); border-radius: 10px; }
+.poster { display: block; width: 100%; }
+@media (max-width: 767px) { .posters { align-items: flex-start; gap: 16px; } .poster-view { flex-basis: 112px; } .posters .btn-primary { width: 100%; padding: 0 8px; } }

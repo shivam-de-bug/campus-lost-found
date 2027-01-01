@@ -9,7 +9,7 @@ import { PinMark } from "./Icon";
 import MapTools from "./MapTools";
 import { LOWEST, MAX_ZOOM, STEADY, TILT, placeView, shiftOf, standAt, wholeView } from "./camera";
 import { LAND_DEPTH, buildings, footpaths, ribbon, grounds, isBehind, land, ringAround, roadEdges, roads } from "./geometry3d";
-import { COUNT_WIDE, firstSelected, isClear, labels } from "./labels";
+import { COUNT_WIDE, inOrder, isClear, labels } from "./labels";
 import { greenery, groundDetails, paintGround, paintUnder, standing, top3d, under } from "./landscape3d";
 import { heightOf, placeById, wall } from "./places";
 
@@ -186,7 +186,7 @@ function clearestTurn(line, { turn, tilt }) {
 }
 
 // Moves the camera, and after each drawn picture puts the names where their places are
-function Director({ control, room, homeTurn, selectedId, counts, names, onView, onMoved, onReady }) {
+function Director({ control, room, homeTurn, selectedId, counts, here, names, onView, onMoved, onReady }) {
   const get = useThree((s) => s.get);
   const width = useThree((s) => s.size.width), height = useThree((s) => s.size.height);
   const ready = useThree((s) => Boolean(s.controls));
@@ -260,7 +260,7 @@ function Director({ control, room, homeTurn, selectedId, counts, names, onView, 
     return () => { controls.removeEventListener("start", start); controls.removeEventListener("end", rest); controls.removeEventListener("change", inside); };
   }, [ready, get, onMoved]);
 
-  useEffect(() => { fresh.current = true; get().invalidate(); }, [counts, get]);
+  useEffect(() => { fresh.current = true; get().invalidate(); }, [counts, here, get]);
 
   useImperativeHandle(control, () => ({
     goTo: (place, cover = {}) => { moved.current = true; onMoved(true); go(placeView(place, { ...goTarget(), turn: place.whole ? clearestTurn(place.ring, goTarget()) : openTurn(place, goTarget()) }, { width, height }, room, cover, home().zoom)); },
@@ -308,7 +308,7 @@ function Director({ control, room, homeTurn, selectedId, counts, names, onView, 
     const hidden = behindNow.current, ease = 1 - Math.exp(-Math.min(delta, 0.05) * 11);
     let settling = false;
     const stems = []; // the lines from raised names down to their roofs
-    for (const l of firstSelected(selectedId)) {
+    for (const l of inOrder(selectedId, counts)) {
       const el = names.current.get(l.place.id);
       if (!el) continue;
       const [x, y] = spots.get(l.place.id), tag = l.place.kind === "building" ? 6 : 0, wide = l.wide + tag + (counts?.get(l.place.id) ? COUNT_WIDE : 0), tall = l.tall + tag;
@@ -342,6 +342,8 @@ function Director({ control, room, homeTurn, selectedId, counts, names, onView, 
         el.pin.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
       }
     }
+    const dot = state.gl.domElement.closest(".cm").querySelector(".cm-here3d");
+    if (here && dot) { const [x, y] = onScreen(here[0], 1, here[1]); dot.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`; }
     // A line that would cross another name is left out
     for (const { el, own, line } of stems) el.style.setProperty("--held", line && isClear(line, taken.filter((t) => t !== own)) ? 1 : 0);
     fresh.current = false;
@@ -360,7 +362,7 @@ function LiveTools({ ref, homeTurn, ...more }) {
 }
 
 // The campus in 3D. It is only drawn again when something moves or changes.
-export default function CampusMap3D({ ref: control, room, homeTurn, selectedId, counts, route, onSelect, onReset, onReady, onFail }) {
+export default function CampusMap3D({ ref: control, room, homeTurn, selectedId, counts, route, here, onSelect, onReset, onReady, onNear, onFail }) {
   const box = useRef(null);
   const names = useRef(new Map());
   const stage = useRef(null);
@@ -423,10 +425,11 @@ export default function CampusMap3D({ ref: control, room, homeTurn, selectedId, 
           <Buildings colours={colours} selectedId={selectedId} onPick={pick} />
           <MapControls makeDefault rotateSpeed={0.7} enableDamping dampingFactor={0.12} zoomToCursor maxZoom={MAX_ZOOM} minPolarAngle={0.02} maxPolarAngle={LOWEST}
             mouseButtons={{ LEFT: MOUSE.ROTATE, MIDDLE: MOUSE.PAN, RIGHT: MOUSE.PAN }} touches={{ ONE: TOUCH.ROTATE, TWO: TOUCH.DOLLY_PAN }} />
-          <Director control={stage} room={room} homeTurn={homeTurn} selectedId={selectedId} counts={counts} names={names} onView={showView} onMoved={setMoved} onReady={onReady} />
+          <Director control={stage} room={room} homeTurn={homeTurn} selectedId={selectedId} counts={counts} here={here} names={names} onView={showView} onMoved={setMoved} onReady={onReady} />
         </Canvas>
       )}
       <div className="cm-names" aria-hidden="true">
+        {here && <i className="cm-here3d" />}
         {labels.map(({ place, lines, pin }) => (
           <div key={place.id}>
             {pin && (
@@ -438,7 +441,7 @@ export default function CampusMap3D({ ref: control, room, homeTurn, selectedId, 
           </div>
         ))}
       </div>
-      <LiveTools ref={tools} homeTurn={homeTurn} onZoom={(by) => stage.current?.zoomBy(by)} onTurn={(by) => stage.current?.turnBy(by)} onReset={onReset} resetOff={!moved && !selectedId} />
+      <LiveTools ref={tools} homeTurn={homeTurn} onNear={onNear} onZoom={(by) => stage.current?.zoomBy(by)} onTurn={(by) => stage.current?.turnBy(by)} onReset={onReset} resetOff={!moved && !selectedId} />
     </div>
   );
 }

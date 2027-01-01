@@ -994,6 +994,7 @@ def undo_handover(filename: str, user: dict = Depends(get_current_user)):
             message=f"'{name}' was marked as collected by mistake. " + (
                 claims.ready_message(item) if waiting else "It is back at the desk. If you do have it, talk to a guard at the Student Centre security desk."),
             found_filename=filename,
+            way=claims.way_to(item),
         )
     finder = db.get_user_by_email(item.get("reported_by") or "")
     if finder and finder["role"] not in STAFF_ROLES and not given.get("thanked_at") and not item.get("claimed_at") and (not receiver or finder["id"] != receiver["id"]):
@@ -1018,7 +1019,7 @@ def receive_item(filename: str, user: dict = Depends(get_current_user)):
         history.note(db, filename, "received", "Received at the desk", user)
         item = claims.refresh(db, matcher, filename)
         if item["status"] == "ready":
-            notifier.notify_user(user_email=item["claimed_by"], title=claims.READY_TITLE, message=claims.ready_message(item), found_filename=filename)
+            notifier.notify_user(user_email=item["claimed_by"], title=claims.READY_TITLE, message=claims.ready_message(item), found_filename=filename, way=claims.way_to(item))
         storage.upload_data(BASE_DIR)
     return {"status": "success"}
 
@@ -1691,6 +1692,7 @@ def confirm_claim(claim_id: int, req: ClaimConfirmRequest, background: Backgroun
             title=title,
             message=message,
             found_filename=claim["item_filename"],
+            way=claims.way_to(ready),
         )
     background.add_task(storage.upload_data, BASE_DIR)
     return {"is_mine": req.is_mine, "pickup": claims.pickup_for(ready, user) if ready else None,
@@ -1738,6 +1740,7 @@ def decide_claim(claim_id: int, req: ClaimDecisionRequest, user: dict = Depends(
             title=title,
             message=message,
             found_filename=claim["item_filename"],
+            way=claims.way_to(ready),
         )
     else:
         db.decide_claim(claim_id, "rejected", user["email"])

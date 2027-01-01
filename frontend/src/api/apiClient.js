@@ -31,14 +31,16 @@ const authFetch = async (url, options) => {
   return response;
 };
 
-// Someone who scanned a QR tag or opened a shared item comes back to it after signing in.
+// Someone who scanned a QR tag, opened a shared item or was on the campus map comes back to it after signing in.
 const RETURN_KEY = "returnTo";
 export const rememberReturnPath = () => {
-  if (/^\/(qr|item)\//.test(window.location.pathname)) sessionStorage.setItem(RETURN_KEY, window.location.pathname);
+  const { pathname, search } = window.location;
+  if (/^\/(qr|item)\//.test(pathname)) sessionStorage.setItem(RETURN_KEY, pathname);
+  if (pathname === "/campus-map") sessionStorage.setItem(RETURN_KEY, pathname + search);
 };
 export const getReturnPath = () => {
   const path = sessionStorage.getItem(RETURN_KEY) || "";
-  return /^\/(qr|item)\/[\w.-]+$/.test(path) ? path : "";
+  return /^\/((qr|item)\/[\w.-]+|campus-map(\?(place|to)=[a-z0-9-]+)?)$/.test(path) ? path : "";
 };
 export const clearReturnPath = () => sessionStorage.removeItem(RETURN_KEY);
 

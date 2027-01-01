@@ -827,6 +827,8 @@ class TelegramBotHandler:
         self._unsaved.set()
         if ready:
             result = f"<b>AI check: Passed</b>\n{html.escape(message, quote=False)}"
+            if way := claims.way_to(ready):
+                result += f'\n\n<a href="{way}">Show the way</a>'
         elif approved:  # someone else was approved, or a dispute was raised, a moment ago
             result = "<b>AI check: Passed</b>\nA guard has to check who the item belongs to. Please visit the Student Centre security desk with your student ID."
         elif eval_res["recommendation"] == "reject":

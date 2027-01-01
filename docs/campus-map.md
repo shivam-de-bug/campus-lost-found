@@ -128,5 +128,11 @@ Edit `frontend/scripts/campus/places.json`, then in `frontend` run `node scripts
 - **Map page.** `/campus-map`, linked from every menu and from Profile, counts open items at each place, with filters, and lists a place's items. `?place=library` opens a place and `?to=library` the way there.
 - **Walking routes.** `frontend/src/campus/routes.js` takes the shortest way along the mapped roads and paths. A path that ends within 5 m of another is taken to meet it. Times assume 75 m a minute.
 - **Staff.** "Kept at" on the map counts items where staff keep them, and Trends counts by place.
+- **Browse.** The List and Map switch shows the same items, with the same search and filters, on the map (`CampusMap` with `part`).
+- **Near you.** `frontend/src/campus/here.js` asks for the position only after a tap. It is used on the device and never sent to the server.
+- **Small map.** `OnMap.jsx` shows a place in an item's details and opens the map there.
+- **Alerts.** When an item can be collected, the email and Telegram message link to the way there (`way_to` in `backend/claims.py`). The address comes from `PUBLIC_FRONTEND_URL`.
+- **Posters.** Admins print one for each building from Reports. Its code holds the address the site had when it was printed, so print again if the address changes.
+- **Without signing in.** `/campus-map` shows places and ways only, and asks the server for nothing.
 
-Rules: every request needs a sign-in; counts are numbers only; students never see unblurred found-item photos, who reported an item, or where staff keep it, except the collection point of their own approved claim. The geometry file holds no item data.
+Rules: every request to the server needs a sign-in; counts are numbers only; students never see unblurred found-item photos, who reported an item, or where staff keep it, except the collection point of their own approved claim. The geometry file holds no item data.

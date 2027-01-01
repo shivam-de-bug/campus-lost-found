@@ -60,6 +60,7 @@ const isBlocked = (a, b) => {
 // Where a walk can begin or end: the marked entrances, or else any side with a path close to it
 const doors = new Map();
 function doorsOf(id) {
+  if (Array.isArray(id)) return [{ spot: id, ...nearest(id, walkable) }];
   if (!doors.has(id)) {
     const place = placeById.get(id);
     const spots = place.entrances?.length ? place.entrances.map((e) => e.at)
@@ -78,7 +79,7 @@ function doorsOf(id) {
   return doors.get(id);
 }
 
-// The shortest way from one place to another: { line, metres }
+// The shortest way to a place, from another one or from a point in metres: { line, metres }
 export function routeBetween(fromId, toId) {
   const from = doorsOf(fromId), to = doorsOf(toId), far = new Map(), before = new Map(), open = new Map();
   let best = null;

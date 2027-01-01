@@ -177,7 +177,7 @@
 .page-content:has(> .campus-art) > * { width: 100%; }
 .page-content > .campus-art { flex-shrink: 0; align-self: flex-end; width: min(560px, 100%); margin-top: auto; padding-top: 28px; pointer-events: none; }
 .campus-art img { display: block; width: 100%; height: auto; }
-html[data-theme="dark"] :is(.campus-art, .staff-details-art) img[src*="campus-iiitd"], html[data-theme="dark"] .chat-scene { filter: brightness(0.7); }
+html[data-theme="dark"] :is(.campus-art, .staff-details-art) img[src*="campus-iiitd"], html[data-theme="dark"] .chat-scene { filter: brightness(0.5); }
 @media (min-width: 768px) {
   /* Only fills space that is left over, so the drawing never makes a page scroll */
   .page-content > .campus-art { flex: 1 1 0; max-height: 300px; container-type: size; }
@@ -885,9 +885,29 @@ input:autofill { animation: autofilled 1ms; }
 .search-more .place-input input { height: 100%; }
 .place-input > button { position: absolute; top: 50%; right: 4px; display: grid; place-items: center; width: 38px; height: 38px; border: none; border-radius: 10px; background: none; color: var(--c-green); transform: translateY(-50%); cursor: pointer; }
 .place-input > button:hover { background: var(--c-mint); }
-.map-link { display: inline-block; margin: -7px 0 -7px 8px; padding: 7px 0; border: none; background: none; color: var(--c-green); font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .pickup .pickup-way { margin: 8px 0 4px; }
 .map-card { display: flex; align-items: center; gap: 14px; width: 100%; margin-bottom: 16px; padding: 14px 16px; border-radius: 16px; color: var(--c-ink-muted); font: inherit; font-size: 0.78rem; line-height: 1.4; text-align: left; cursor: pointer; }
 .map-card > span:first-child { display: grid; flex-shrink: 0; place-items: center; width: 44px; height: 44px; border-radius: 13px; background: var(--c-mint); color: var(--c-green); }
 .map-card > span:nth-child(2) { flex: 1; min-width: 0; }
 .map-card strong { display: block; color: var(--c-ink); font-size: 0.95rem; font-weight: 700; }
+
+/* Browse as a list or on the campus map */
+.view-switch { display: flex; flex-shrink: 0; gap: 2px; padding: 3px; border-radius: 12px; background: var(--c-grey); }
+.section-line > h3 { flex: 1; min-width: 0; }
+.section-line .view-switch button { min-height: 32px; padding: 0 11px; border-radius: 9px; color: var(--c-ink-soft); white-space: nowrap; }
+.section-line .view-switch button[aria-pressed="true"] { background: #047857; color: #ffffff; }
+.section-line .view-switch button:hover svg { transform: none; }
+.browse-map { position: relative; height: max(380px, calc(100svh - 394px)); overflow: hidden; border-radius: 18px; background: var(--c-grey); }
+.browse-map > p { display: grid; place-items: center; height: 100%; margin: 0; padding: 20px; color: var(--c-ink-muted); font-size: 0.875rem; text-align: center; }
+.page-content:has(.browse-map) > .campus-art { display: none; }
+@media (max-width: 767px) {
+  .view-switch svg { display: none; } /* so that the heading keeps to one line */
+  .section-line:has(.view-switch) { gap: 9px; }
+  .section-line:has(.view-switch) h3 { font-size: 1rem; white-space: nowrap; }
+  .animate-slide-up:has(.browse-map) > .page-banner { display: none; }
+  .browse-map { height: max(300px, calc(100svh - 354px)); }
+}
+/* The piece of the map in an item's details */
+.on-map { display: block; width: 100%; margin: 12px 0 0; padding: 0; border: none; border-radius: 14px; background: none; color: var(--c-green); font: inherit; font-size: 0.8125rem; font-weight: 600; text-align: left; cursor: pointer; }
+.on-map-wait { display: block; height: 118px; border-radius: 14px; background: var(--c-grey); }
+.login-map { display: inline-flex; align-items: center; align-self: center; gap: 8px; min-height: 40px; margin-top: 14px; padding: 0 12px; border: none; background: none; color: var(--c-green); font: inherit; font-size: 0.84rem; font-weight: 600; cursor: pointer; }
