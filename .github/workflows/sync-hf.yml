@@ -1,61 +1,48 @@
-name: Sync to Hugging Face Space
+name: Update the server
 
+# After a push that changes the backend: runs its tests, then sends it to the Hugging Face Space and
+# waits until the server runs again. If a test fails, the live server stays as it is.
 on:
   push:
-    branches:
-      - main
+    branches: [main]
+    paths: ["backend/**", "Dockerfile", ".github/workflows/sync-hf.yml"]
+  workflow_dispatch: # by hand, from the Actions page
+
+permissions:
+  contents: read
+
+concurrency: # one at a time; of several that wait, only the newest is sent
+  group: server
+  cancel-in-progress: false
 
 jobs:
-  sync:
+  test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.10" # as in the Dockerfile
+      # Without the AI libraries: the tests put a stand-in in their place
+      - run: pip install pytest pytest-xdist fastapi uvicorn websockets python-multipart Pillow numpy httpx pywebpush huggingface_hub opencv-python-headless "qrcode[pil]"
+      # Left out: three old scripts that need the AI model or a running server
+      - working-directory: backend
+        run: python -m pytest -q -n 4 --dist loadfile --ignore=test_fastapi.py --ignore=test_multi.py --ignore=test_siglip.py
+      - run: python -m compileall -q backend
 
-      - name: Install huggingface_hub
-        run: pip install --no-cache-dir huggingface_hub
-
-      - name: Upload to Hugging Face Space
+  send:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - run: pip install huggingface_hub
+      - name: Send and wait for the server
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
-        run: |
-          python -c "
-          import os
-          from huggingface_hub import HfApi
-          api = HfApi(token=os.environ['HF_TOKEN'])
-          api.upload_folder(
-              folder_path='.',
-              repo_id='mishut-17/lost-found',
-              repo_type='space',
-              commit_message='Auto-sync from GitHub main',
-              ignore_patterns=[
-                  '.git/**',
-                  '.github/**',
-                  '.venv/**',
-                  'node_modules/**',
-                  'frontend/node_modules/**',
-                  'frontend/dist/**',
-                  'backend/dataset/**',
-                  'backend/database.db',
-                  'backend/database.db-*',
-                  'backend/found_items.index',
-                  'backend/found_items/**',
-                  'backend/lost_items/**',
-                  'backend/registry_items/**',
-                  'dataset/**',
-                  '*.pdf',
-                  'temp.jpg',
-                  '**/__pycache__/**',
-                  '**/*.pyc',
-              ],
-              delete_patterns=[
-                  'backend/database.db',
-              ],
-          )
-          print('Synced to Hugging Face Space successfully!')
-          "
+        run: python .github/send_to_hf.py
