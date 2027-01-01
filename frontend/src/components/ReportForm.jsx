@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import CustomSelect from "./CustomSelect";
 import API from "../api/apiClient";
 import Form, { FieldNote, SubmitButton } from "./Form";
 import PageBanner from "./PageBanner";
@@ -271,10 +272,7 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
                 <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, color: "var(--text-primary)", marginBottom: 6 }}>
                   Category *
                 </label>
-                <select name="category" value={formData.category} onChange={handleChange} style={{ height: 44 }} required>
-                  <option value="">Select Category</option>
-                  {categories.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
+                <CustomSelect field name="category" required label="Category" placeholder="Select category" value={formData.category} onChange={(value) => handleChange({ target: { name: "category", value } })} options={categories} />
                 <FieldNote name="category">Choose a category</FieldNote>
               </div>
 

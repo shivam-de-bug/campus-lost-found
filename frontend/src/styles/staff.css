@@ -35,8 +35,8 @@
 .desk-row-text .good { color: var(--c-green); }
 .desk-row-text .warn { color: var(--c-amber); }
 .desk-row-side { position: relative; z-index: 1; flex-shrink: 0; }
-.desk-row-side button { min-width: 116px; min-height: 40px; padding: 0 16px; border-radius: 12px !important; font-size: 0.8125rem; white-space: nowrap; }
-.desk-add { min-height: 42px; padding: 0 18px; font-size: 0.875rem; }
+.desk-row-side button { min-width: 116px; min-height: 35px; padding: 0 16px; border-radius: 12px !important; font-size: 0.8125rem; white-space: nowrap; }
+.desk-add { min-height: 38px; padding: 0 18px; font-size: 0.875rem; }
 .desk-add-phone { display: none; }
 .desk-actions { display: flex; gap: 10px; }
 .handover-code .scan-btn { min-height: 44px; margin-top: 10px; padding: 0 18px; }
@@ -54,7 +54,7 @@
 .handover-form input[type="text"] { height: 46px; font-size: 1rem; }
 .handover-form .handover-check { grid-template-columns: 22px 1fr; align-items: start; gap: 10px; padding: 12px; border-radius: 12px; background: var(--c-mint-soft); font-weight: 500; line-height: 1.45; cursor: pointer; }
 .handover-check input { width: 20px; height: 20px; margin: 0; accent-color: #047857; }
-.handover-form .btn-primary { min-height: 50px; font-size: 0.95rem; }
+.handover-form .btn-primary { min-height: 43px; font-size: 0.95rem; }
 
 .handover-place { display: flex; align-items: center; gap: 6px; padding: 9px 12px; border-radius: 10px; background: var(--c-mint-soft); color: var(--c-green-deep) !important; font-weight: 600; overflow-wrap: anywhere; }
 .handover-item .handover-place { margin-top: 10px; }
@@ -102,7 +102,7 @@
 .case-verdict { margin: 4px 0 10px; color: var(--c-ink-muted); font-size: 0.78rem; font-weight: 600; }
 .case-photo { margin: -6px 0 10px; color: var(--c-ink); font-size: 0.78rem; }
 .case-buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
-.case-buttons button { min-height: 44px; padding: 0 20px; border-radius: 12px !important; font-size: 0.875rem; }
+.case-buttons button { min-height: 39px; padding: 0 20px; border-radius: 12px !important; font-size: 0.875rem; }
 
 /* Side menu: who is signed in */
 .staff-user { display: grid; gap: 10px; }
@@ -120,7 +120,7 @@
 @media (max-width: 767px) {
   .page-banner-action .desk-add { display: none; }
   .desk-add-phone { display: flex; gap: 10px; margin-bottom: 14px; }
-  .desk-add-phone .desk-add { flex: 1 1 auto; min-height: 50px; padding: 0 12px; border-radius: 14px !important; font-size: 0.9rem; }
+  .desk-add-phone .desk-add { flex: 1 1 auto; min-height: 43px; padding: 0 12px; border-radius: 14px !important; font-size: 0.9rem; }
   .desk-filters { gap: 8px; margin-bottom: 12px; }
   .desk-filters .search-field { flex: 1 1 0; height: 46px; }
   .desk-filters .mobile-filter-btn { width: 46px; height: 46px; border: none; border-radius: 14px; box-shadow: var(--soft-shadow); }
@@ -130,7 +130,7 @@
   .desk-list { padding: 2px 14px; }
   .desk-row { gap: 11px; }
   .desk-contact { display: none; } /* it is in the details */
-  .desk-row-side button { min-width: 0; min-height: 42px; padding: 0 12px; font-size: 0.78rem; }
+  .desk-row-side button { min-width: 0; min-height: 36px; padding: 0 12px; font-size: 0.78rem; }
   .handover, .cases { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   /* The form has the screen to itself, and the photo takes the height that is left */
   .is-handover .bottom-nav { display: none !important; }
@@ -150,7 +150,7 @@
   .case-open { display: none; }
   .has-chosen .case-list { display: none; }
   .has-chosen .case-open { display: block; }
-  .case-buttons button { flex: 1 1 130px; min-height: 48px; padding: 0 10px; }
+  .case-buttons button { flex: 1 1 130px; min-height: 42px; padding: 0 10px; }
   .staff-page .nav-item { position: relative; }
   .nav-count { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 17px; margin: 0; padding: 0 4px; background: #047857; color: #ffffff; font-size: 0.64rem; line-height: 17px; }
 }
@@ -342,7 +342,7 @@
 .staff-details-actions .is-danger:hover { background: var(--c-red-tint); }
 /* The drawing takes the room that is left, and goes when there is none */
 .staff-details-art { flex: 0 1 150px; min-height: 0; overflow: hidden; container-type: size; pointer-events: none; }
-.staff-details-art img { display: block; height: 100%; margin-left: auto; -webkit-mask-image: linear-gradient(90deg, transparent, #000 32%, #000); mask-image: linear-gradient(90deg, transparent, #000 32%, #000); }
+.staff-details-art img { display: block; max-width: 100%; height: 100%; margin-left: auto; object-fit: contain; object-position: right bottom; }
 @container (max-height: 50px) { .staff-details-art img { display: none; } }
 
 @media (max-width: 767px) {

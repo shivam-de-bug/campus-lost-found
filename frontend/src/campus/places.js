@@ -62,7 +62,7 @@ const shapes = campus.features.map(({ id, properties, geometry }) => {
 const FLOOR = { living: 3.1 };
 export const heightOf = (place) => place.height || place.levels * (FLOOR[place.group] || 3.9);
 // Widths are mostly not in OpenStreetMap: a campus lane is drawn 5 m wide and a footpath 2.2 m
-export const widthOf = (path) => path.width || (path.kind === "footpath" ? 2.2 : 5);
+export const widthOf = (path) => path.width ?? (path.kind === "footpath" ? 2.2 : 5);
 
 export const wall = shapes.find((s) => s.kind === "wall");
 export const neighbour = shapes.find((s) => s.kind === "neighbour");

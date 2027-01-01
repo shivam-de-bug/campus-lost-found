@@ -25,7 +25,11 @@ function beside(line, step, away) {
 
 const buildings = places.filter((p) => p.kind === "building");
 const rings = buildings.flatMap((p) => (p.wing ? [p.ring, p.wing] : [p.ring]));
-const grounds = places.filter((p) => p.ring && p.kind !== "building");
+// The IIITD sign: letters on a round planter with steps. `facing` looks away from the courtyard of the Girls Hostel, as in the
+// project owner's photograph. Radii and heights in metres are estimates.
+const spot = places.find((p) => p.id === "iiitd-sign"), middle = (box) => [(box.left + box.right) / 2, (box.bottom + box.top) / 2];
+export const sign = { at: middle(spot.box), facing: [-0.987, 0.161], tiers: [7.7, 7.2, 6.7, 6.2], step: 0.45, kerb: 8.6 };
+const grounds = places.filter((p) => p.ring && p.kind !== "building" && p !== spot);
 const gardens = grounds.filter((p) => p.kind === "garden"), courts = grounds.filter((p) => p.kind !== "garden");
 const pins = places.filter((p) => !p.ring), gates = pins.filter((p) => p.kind === "gate");
 const doors = buildings.flatMap((p) => p.entrances.map(({ at, out }) => [at[0] + out[0] * 3, at[1] + out[1] * 3]));
@@ -45,10 +49,10 @@ const inPark = (p, spare) => parks.some((q) => ((p[0] - q.at[0]) / (q.rx + spare
 const isFree = (p, r) => isIn(p, edge.ring) && toEdge(p, edge.ring) > r + 0.6 && awayFrom(p, rings, r + 1.6)
   && courts.every((c) => awayFrom(p, [c.ring], r + (c.kind === "pitch" ? 0.4 : 2.5))) && !inPark(p, r + 3) && !onPath(p, r + 0.5) && pins.every((q) => apart(q.at, p) > 7) && doors.every((d) => apart(d, p) > 6);
 
-export const trees = [];
+const planted = [];
 function plant(p, spacing) {
   const r = 1.5 + random() * 0.9, at = [p[0] + random() * 1.6 - 0.8, p[1] + random() * 1.6 - 0.8];
-  if (isFree(at, r) && trees.every((t) => apart(t.at, at) > spacing)) trees.push({ at, r, high: r * (2.2 + random() * 0.5), tone: random(), turn: random() * 6.28 });
+  if (isFree(at, r) && planted.every((t) => apart(t.at, at) > spacing)) planted.push({ at, r, high: r * (2.2 + random() * 0.5), tone: random(), turn: random() * 6.28 });
 }
 for (const path of paths.filter((p) => p.kind === "road" && !p.outside)) {
   for (const side of [1, -1]) beside(path.line, 9, side * (widthOf(path) / 2 + 3.4)).forEach((p) => plant(p, 6.5));
@@ -61,6 +65,12 @@ for (const { ring, box, area } of gardens) {
 }
 for (const { ring } of courts) for (const side of [1, -1]) beside(ring, 8, side * 3.6).forEach((p) => plant(p, 6.5));
 for (const side of [1, -1]) beside(edge.ring, 8, side * 3.6).forEach((p) => plant(p, 6));
+
+// None on the sign, and none in front that would hide its letters
+export const trees = planted.filter(({ at, r }) => {
+  const [e, n] = [at[0] - sign.at[0], at[1] - sign.at[1]], front = e * sign.facing[0] + n * sign.facing[1], side = Math.abs(e * sign.facing[1] - n * sign.facing[0]);
+  return Math.hypot(e, n) > sign.kerb + r && !(front > 0 && front < 24 && side < 7 + front * 0.3);
+});
 
 // Lamps along the roads
 export const lamps = paths.filter((p) => p.kind === "road" && !p.outside).flatMap((road, n) => beside(road.line, 26, (n % 2 ? 1 : -1) * (widthOf(road) / 2 + 1.1)))
@@ -140,14 +150,15 @@ light("volleyball", 7, [-1, 1].flatMap((s) => [-12.9, 0, 12.9].map((v) => [s * 8
 light("basketball", 7, [-1, 1].flatMap((s) => [-11.5, 0, 11.5].map((u) => [u, s * 7.9, [u * 0.5, 0]])), [16, 10.5]);
 export { frames, marks, mown, nets };
 
-// A dashed line along the middle of the roads, left out where they meet
-const roads = paths.filter((p) => p.kind === "road" && !p.outside);
-export const dashes = roads.flatMap((road) => beside(road.line, 5.5, 0).flatMap((p) => {
-  const i = road.line.slice(1).findIndex((b, n) => toEdge(p, [road.line[n], b]) < 0.05), a = road.line[i], b = road.line[i + 1];
-  if (!a || onPath(p, 2, roads.filter((q) => q !== road)) || apart(p, road.line[0]) < 3 || apart(p, road.line.at(-1)) < 3) return [];
-  const t = [(b[0] - a[0]) / apart(a, b), (b[1] - a[1]) / apart(a, b)];
-  return [[[p[0] - t[0] * 1.1, p[1] - t[1] * 1.1], [p[0] + t[0] * 1.1, p[1] + t[1] * 1.1]]];
+// The joints between the concrete slabs of the roads and footpaths, left out where they meet
+const campusPaths = paths.filter((p) => !p.outside);
+const jointsOf = (kind, step) => campusPaths.filter((p) => p.kind === kind).flatMap((path) => beside(path.line, step, 0).flatMap((p) => {
+  const i = path.line.slice(1).findIndex((b, n) => toEdge(p, [path.line[n], b]) < 0.05), a = path.line[i], b = path.line[i + 1], half = widthOf(path) / 2;
+  if (!a || onPath(p, half, campusPaths.filter((q) => q !== path)) || !isIn(p, edge.ring) || toEdge(p, edge.ring) < half) return [];
+  const n = [(-(b[1] - a[1]) / apart(a, b)) * half, ((b[0] - a[0]) / apart(a, b)) * half];
+  return [[[p[0] - n[0], p[1] - n[1]], [p[0] + n[0], p[1] + n[1]]]];
 }));
+export const joints = { road: jointsOf("road", 5), footpath: jointsOf("footpath", 2.4) };
 
 // The campus wall, open at the gates and where a road goes through. `posts` are the ends beside an opening.
 export const wallRuns = [], posts = [];

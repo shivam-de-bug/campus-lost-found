@@ -1,7 +1,7 @@
 // The greenery, court lines and campus wall as solid shapes, and the soft colours of the ground
 import { BufferGeometry, CanvasTexture, Color, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, Matrix4, Object3D, SRGBColorSpace, ShapeGeometry, Shape, Vector2 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { dashes, lamps, marks, mown, parks, playGround, posts, shrubs, trees, walks, wallRuns } from "./landscape";
+import { joints, lamps, marks, mown, parks, playGround, posts, shrubs, trees, walks, wallRuns } from "./landscape";
 import { edge, places } from "./places";
 import { prism } from "./solids";
 
@@ -52,7 +52,7 @@ export const groundDetails = [
   { colour: "foot", geometry: flat(walks, 0.15) },
   { colour: "mown", geometry: flat(mown, 0.14) },
   { colour: "mark", geometry: flat(marks.map((m) => strip(m, 0.22)), 0.26) },
-  { colour: "dash", geometry: flat(dashes.map((d) => strip(d, 0.22)), 0.46) },
+  { colour: "joint", geometry: mergeGeometries([flat(joints.road.map((j) => strip(j, 0.14)), 0.46), flat(joints.footpath.map((j) => strip(j, 0.1)), 0.56)]) },
 ];
 export const standing = [
   { colour: "fence", geometry: mergeGeometries([...wallRuns.map((r) => prism(strip(r, 0.4), 0, 1.7)), ...posts.map((p) => prism(post(p, 0.45), 0, 2.5))]) },

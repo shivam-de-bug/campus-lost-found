@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import CustomSelect from "./CustomSelect";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import API from "../api/apiClient";
@@ -450,9 +451,7 @@ export default function RegistryPanel() {
             <FieldNote name="item_name">Enter the item's name</FieldNote>
           </label>
           <label>Category
-            <select value={category} onChange={(e) => setCategory(e.target.value)}>
-              {["Electronics", "Bottles", "ID Cards", "Bags", "Books", "Accessories", "Others"].map((c) => <option key={c}>{c}</option>)}
-            </select>
+            <CustomSelect field label="Category" value={category} onChange={setCategory} options={["Electronics", "Bottles", "ID Cards", "Bags", "Books", "Accessories", "Others"]} />
           </label>
           <label>Notes (optional)
             <input type="text" placeholder="Model, colour or sticker" value={notes} onChange={(e) => setNotes(e.target.value)} />

@@ -1,5 +1,5 @@
 // Small drawing kit for the 3D buildings. Points are metres east and north, heights are metres up.
-import { BufferGeometry, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Path, Shape, SphereGeometry, Vector2 } from "three";
+import { BufferGeometry, CylinderGeometry, ExtrudeGeometry, Float32BufferAttribute, Matrix4, Path, Shape, SphereGeometry, Vector2, Vector3 } from "three";
 
 export const between = (a, b, part) => [a[0] + (b[0] - a[0]) * part, a[1] + (b[1] - a[1]) * part];
 const length = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -73,6 +73,12 @@ export function makePieces() {
       const panel = (colour, u0, u1, h0, h1, d = 0.08) => add(colour, turned([at(u0, h0, d), at(u1, h0, d), at(u1, h1, d), at(u0, h1, d)]), face);
       return {
         long, panel,
+        // A plate of any outline, from `from` to `d` metres in front of the wall. Here `u` runs from left to right as seen from outside.
+        plate(colour, points, from, d) {
+          const out = new Vector3(...face), up = new Vector3(0, 1, 0), start = isLeftTurning(ring) ? a : b;
+          const onto = new Matrix4().makeBasis(up.clone().cross(out), up, out).setPosition(start[0], 0, -start[1]);
+          addGeometry(colour, new ExtrudeGeometry(new Shape(points.map(([x, y]) => new Vector2(x, y))), { depth: d - from, bevelEnabled: false }).translate(0, 0, from).applyMatrix4(onto));
+        },
         // `from`: where the piece starts, for one that stands free of the wall, such as a railing
         block(colour, u0, u1, h0, h1, d, from = 0) {
           panel(colour, u0, u1, h0, h1, d);

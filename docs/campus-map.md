@@ -78,12 +78,14 @@ Marked by the project owner on pictures of the 3D map, so each may be a few metr
 ## Estimated
 
 - **Front wing of the Old Academic Block:** not in OpenStreetMap. Placed from photographs as a 35 x 9.2 m rectangle across the west end.
+- **IIITD board on the tower of the Old Academic Block:** the look follows the project owner's picture (white board, black letters, green D); the owner marked the tower. Drawn 7.6 m wide, wider than the tower, so that it can be read on the map.
 - **Service Block:** not in OpenStreetMap. Placed from the official plan as a 38 x 12 m rectangle beside the east wall. It may be a few metres off.
 - **Nescafe (Library):** not in OpenStreetMap. The project owner says it stands between the Old Academic Block and the Library. Drawn in the middle of that gap, 10 x 6 m like the other Nescafe; its exact spot and size are not measured.
 - **Tapri:** the snacks and tea stall, not in OpenStreetMap. The project owner says it stands behind the Library, near the footpath at the south end. Drawn there as a 6 x 3.5 m stall; its exact spot and size are not measured.
 - **Bio Waste Manager:** not in OpenStreetMap. The project owner says it stands in the empty northern tip, beyond the Cricket Nets. Drawn as a 10 x 6 m building; its exact spot, size and height are not measured. No collection point is given for it.
-- **Amphitheatre:** the outline replaces OpenStreetMap's. The project owner drew on a picture of the 3D map where the seats begin and end and where the stage is. The drawn line fits a circle of 23 m radius to about 1 m, and clears every mapped footpath. The look follows a drawing chosen by the owner: four broad curved terraces with stairs between the blocks. Sizes and heights (terraces 2.5 m deep and 0.85 m high each) are estimates.
+- **Amphitheatre:** the outline replaces OpenStreetMap's. The project owner drew on a picture of the 3D map where the seats begin and end and where the stage is, and later asked for the seats to face the stage. So the seats lie between the same two directions as in the drawing, but every row curves around the middle of the stage. The outline clears every mapped footpath. The look follows a drawing chosen by the owner: four broad curved concrete terraces with stairs between the blocks. Sizes and heights (terraces 2.5 m deep and 0.85 m high each, the first 26 m from the middle of the stage) are estimates.
 - **Amphitheatre stage:** follows the owner's photograph: a round stone platform, a curved wall with plants behind it, low walls at both ends, and rings of grass and paving in front. The platform is drawn 16 m across and 0.9 m high, and the wall 3.4 m high; these sizes are estimates.
+- **IIITD Sign:** not in OpenStreetMap. The project owner marked the place on a picture of the 3D map: the lawn between the football ground, the road from Gate 1 and the Girls Hostel. Drawn in the middle of that lawn. The look follows the owner's photograph: tall letters on a round planter with red stone steps. The letters face away from the courtyard of the Girls Hostel, which is what the photograph seems to show behind them. Sizes (planter 17 m across, letters 5.6 m high) are guesses, a little large so that the sign can be read on the map.
 - **Volleyball Courts:** not in OpenStreetMap. Drawn in the gap OpenStreetMap leaves in the football ground, where satellite pictures show sand. The project owner says there are two courts side by side; they are drawn as sand courts of the usual 16 x 8 m, because two of 18 x 9 m do not fit there.
 - **Edge of the land:** OpenStreetMap's wall line cuts through or runs along the edge of a few roads inside the campus, by up to 5.5 m beside the Lecture Hall Parking. Both maps draw the land and the wall up to 8.7 m wider there, so that every campus road lies on it. In the 3D map the roads through the gates end at the wall.
 - **Road and path widths:** only one road has a mapped width. The others are drawn 5 m wide, and footpaths 2.2 m.
@@ -98,9 +100,10 @@ These are in `frontend/src/campus/landscape.js`. They show no real position and 
 - **Goals, baskets, nets and the two cricket nets:** usual sizes, placed on those markings. The project owner chose the corner of the plot for the cricket nets and the side their open end faces; the exact spot is fitted there, clear of the roads.
 - **Court lights:** four floodlights at the corners of the football ground, one light to all sides between the tennis courts, and six around each of the volleyball and basketball grounds. Asked for by the project owner; heights, numbers and exact spots are guesses.
 - **Park equipment:** swings, slides, seesaws, a roundabout, benches, a shelter and a walk, in Faculty Park and on the open lawn beside it. Asked for by the project owner; nothing was surveyed.
-- **Solar panels:** on the two roofs where photographs show them; their number and rows are guesses.
+- **Solar panels:** the project owner says every building has them. Photographs show them on two roofs only, so their number and rows are guesses. Stalls have none.
 - **Colours and lamps:** richer than the real materials, chosen to tell buildings, grounds and roads apart. Orange trees, street lamps and the lines behind the campus have no meaning.
-- **Road centre lines, lawn and paving, roof edges, lit windows in the dark theme.**
+- **Concrete colour and slab joints of roads and footpaths:** asked for by the project owner; the joints show no real ones.
+- **Lawn and paving, roof edges, lit windows in the dark theme.**
 - **Campus wall:** it follows OpenStreetMap's line, with openings at the gates and where a road goes through. Its height (1.7 m) and posts are guesses.
 
 ## How the 3D map is made

@@ -21,6 +21,8 @@
   ["Main Gate", "north-gate"],
   ["Gate 1, shelf B", "gate-1"],
   ["Hostel Parking", "parking-hostel"],
+  ["near the IIITD logo", "iiitd-sign"],
+  ["IIITD", null],
   ["liberty", null],
   ["Campus", null],
   ["", null]

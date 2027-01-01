@@ -2,7 +2,7 @@ import { memo, useEffect, useImperativeHandle, useMemo, useRef } from "react";
 import { PinMark } from "./Icon";
 import MapTools from "./MapTools";
 import { COUNT_WIDE, inOrder, isClear, labels } from "./labels";
-import { dashes, marks, playGround, trees, walks } from "./landscape";
+import { joints, marks, playGround, sign, trees, walks } from "./landscape";
 import { usePanZoom } from "./usePanZoom";
 import { edge, isIn, neighbour, paths, places, wall, widthOf } from "./places";
 
@@ -24,7 +24,9 @@ const Area = ({ place, selected }) => (
 );
 
 const treeShapes = trees.map(({ at: [x, y], r }) => `M${(x - r).toFixed(1)} ${(-y).toFixed(1)}a${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(r * 2).toFixed(1)} 0a${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(-r * 2).toFixed(1)} 0`).join("");
-const markShapes = marks.map(line).join(""), dashShapes = dashes.map(line).join("");
+const markShapes = marks.map(line).join(""), jointShapes = [...joints.road, ...joints.footpath].map(line).join("");
+// The IIITD sign from above: its steps, its bed and the line of letters
+const letters = line([-5, 5].map((n) => [sign.at[0] - sign.facing[1] * n, sign.at[1] + sign.facing[0] * n]));
 
 // A small arrow outside the wall, pointing in
 const Entrance = ({ at: [x, y], out: [e, n] }) => {
@@ -42,7 +44,8 @@ export const Land = memo(function Land({ selectedId }) {
       {paths.filter((p) => !p.outside).map((p) => <path key={p.id} d={line(p.line)} className="cm-road-edge" strokeWidth={widthOf(p) + 1.2} />)}
       {paths.filter((p) => !p.outside).map((p) => <path key={p.id} d={line(p.line)} className={`cm-${p.kind}`} strokeWidth={widthOf(p)} />)}
       <path d={playGround.map(outline).join("")} className="cm-play" /><path d={walks.map((q) => outline([...q, q[0]])).join("")} className="cm-walk" />
-      <path d={markShapes} className="cm-marks" /><path d={dashShapes} className="cm-dashes" /><path d={treeShapes} className="cm-trees" />
+      <path d={markShapes} className="cm-marks" /><path d={jointShapes} className="cm-joints" /><path d={treeShapes} className="cm-trees" />
+      <g className="cm-sign" transform={`translate(${at(sign.at)})`}><circle r={sign.tiers[0]} /><circle r={sign.tiers.at(-1)} /></g><path d={letters} className="cm-letters" />
       <path d={outline(edge.ring)} className="cm-wall" />
       {buildings.map((p) => <Area key={p.id} place={p} selected={p.id === selectedId} />)}
       {buildings.flatMap((p) => p.entrances.map((e) => <Entrance key={`${p.id} ${e.at}`} {...e} />))}

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import CustomSelect from "./CustomSelect";
 import PageBanner from "./PageBanner";
 import PhotoWays from "./PhotoWays";
 import {
@@ -71,10 +72,7 @@ export default function SearchBar({ onSearch, loading, children }) {
           <summary>Narrow by place or category</summary>
           <div>
             <PlaceInput aria-label="Place" placeholder="Place" value={location} onChange={setLocation} />
-            <select aria-label="Category" value={category} onChange={(e) => setCategory(e.target.value)}>
-              <option value="">All categories</option>
-              {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
-            </select>
+            <CustomSelect field label="Category" value={category} onChange={setCategory} options={[{ value: "", label: "All categories" }, ...CATEGORIES]} />
           </div>
         </details>
 

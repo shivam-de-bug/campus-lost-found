@@ -5,6 +5,7 @@ import { Icon } from "./Icon";
 import { findPlaces, placeById, places } from "./places";
 import { collectionsNear, placeNear, useHere } from "./here";
 import { routeBetween } from "./routes";
+import CustomSelect from "../components/CustomSelect";
 import ItemRows from "../components/ItemRows";
 import { useToast } from "../components/ToastContext";
 import { useBackCloses } from "../utils/back";
@@ -66,17 +67,9 @@ function Directions({ place, from, onFrom, route }) {
   return (
     <div className="cm-way">
       <button type="button" onClick={() => onFrom(ME)}>Use my location</button>
-      <label>Where are you now?
-        <select value={from} onChange={(e) => onFrom(e.target.value)}>
-          <option value="">Choose, or tap it on the map</option>
-          {from === ME && <option value={ME}>My location</option>}
-          {GROUPS.map(([id, title]) => (
-            <optgroup key={id} label={title}>
-              {places.filter((p) => p.group === id && p.id !== place.id).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </optgroup>
-          ))}
-        </select>
-      </label>
+      <span>Where are you now?</span>
+      <CustomSelect field inline label="Where you are now" placeholder="Choose, or tap it on the map" value={from} onChange={onFrom}
+        options={[...(from === ME ? [{ value: ME, label: "My location" }] : []), ...GROUPS.flatMap(([id, title]) => places.filter((p) => p.group === id && p.id !== place.id).map((p) => ({ value: p.id, label: p.name, group: title })))]} />
       {route && <p role="status"><strong>{metresText(route.metres)}</strong> {minutesText(route.metres)}</p>}
     </div>
   );
@@ -171,10 +164,10 @@ export default function CampusMap({ items, staff = false, start = {}, part = fal
 
   const close = () => { setSelectedId(null); setWay(null); setNear(false); };
   useBackCloses(close, Boolean(selected || nearby) && !(wide && onPick));
-  const goRoute = (start, to) => {
+  const goRoute = (start, to, atOnce) => {
     const { line } = routeBetween(start, to), xs = line.map((p) => p[0]), ys = line.map((p) => p[1]);
     const box = { left: Math.min(...xs), right: Math.max(...xs), bottom: Math.min(...ys), top: Math.max(...ys) };
-    map.current?.goTo({ id: "", box, ring: line, at: [(box.left + box.right) / 2, (box.bottom + box.top) / 2], whole: true }, cover);
+    map.current?.goTo({ id: "", box, ring: line, at: [(box.left + box.right) / 2, (box.bottom + box.top) / 2], whole: true }, cover, atOnce);
   };
   const showWay = (start, at, to) => { setSelectedId(to); setWay({ from: start }); goRoute(at, to); };
   const withHere = async (then) => {
@@ -207,7 +200,7 @@ export default function CampusMap({ items, staff = false, start = {}, part = fal
     ref: map, room, selectedId, counts, route, here, onNear: showNear,
     onSelect: (id) => choose(id),
     onReset: () => { close(); map.current?.reset(); },
-    onReady: () => { if (route) goRoute(from, selectedId); else if (selected) map.current?.goTo(selected, cover); },
+    onReady: () => { if (route) goRoute(from, selectedId, true); else if (selected) map.current?.goTo(selected, cover, true); },
   };
   const fail = () => { setNo3D(true); setMode("2d"); };
   const info = nearby ? <NearYou here={here} onClose={close} onOpen={(id) => choose(id, true)} onGo={(id) => showWay(ME, here, id)} /> : selected && (

@@ -75,7 +75,7 @@ export const buildings = masses.map((m) => {
 
 // A band around a place, to show that it is selected
 export const ribbon = (line, wide, high) => bands([{ line, width: 0 }], wide).translate(0, high, 0);
-export const ringAround = (place) => bands([...[place.ring, place.wing].filter(Boolean).map((line) => ({ line, width: 0 }))], 5);
+export const ringAround = (place) => bands([...[place.ring, place.wing].filter(Boolean).map((line) => ({ line, width: 0 }))], 10);
 
 // Whether a building stands between a point and the camera, which looks along `direction`
 const solids = buildings.map(({ geometry }) => new Mesh(geometry));

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import CustomSelect from "./CustomSelect";
 import { createPortal } from "react-dom";
 import API from "../api/apiClient";
 import { useToast } from "./ToastContext";
@@ -58,10 +59,7 @@ export default function EditReportModal({ item, onClose, onSaved, staff = false 
         <label>Description<textarea {...field("description")} rows={3} maxLength={1000} required autoFocus /><FieldNote name="description">Describe the item</FieldNote></label>
         <label>{staff ? "Location" : lost ? "Where you lost it" : "Where you found it"}<PlaceInput name="location" value={form.location} onChange={(location) => setForm((prev) => ({ ...prev, location }))} maxLength={200} required /><FieldNote name="location">Enter the place</FieldNote></label>
         <label>Category
-          <select {...field("category")} required>
-            <option value="">Select category</option>
-            {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
-          </select>
+          <CustomSelect field inline name="category" required label="Category" placeholder="Select category" value={form.category} onChange={(category) => setForm((prev) => ({ ...prev, category }))} options={CATEGORIES} />
           <FieldNote name="category">Choose a category</FieldNote>
         </label>
         {lost && <label>{staff ? "Time window (optional)" : "When you lost it (optional)"}<input type="text" {...field("time_window")} maxLength={200} placeholder="E.g., Today 10:00 AM - 12:30 PM" /></label>}

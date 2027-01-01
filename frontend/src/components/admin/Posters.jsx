@@ -24,9 +24,7 @@ function Poster({ place }) {
       <text x="105" y="191" fontSize="7" fontWeight="700" fill="#0f172a">Scan to open the campus map</text>
       <text x="105" y="200" fontSize="5.2" fill="#334155">See what was lost and found here, and find your way.</text>
       <text x="105" y="208" fontSize="5.2" fill="#334155">Found something? Take it to the {MAIN_DESK}.</text>
-      <svg x="0" y="213" width="210" height="84" viewBox="0 0 1280 512" preserveAspectRatio="xMidYMax slice"><image href={`${site}/banners/campus-iiitd.webp`} y="-448" width="1280" height="960" /></svg>
-      <linearGradient id="poster-sky" x2="0" y2="1"><stop stopColor="#ffffff" /><stop offset="1" stopColor="#ffffff" stopOpacity="0" /></linearGradient>
-      <rect y="212.5" width="210" height="34" fill="url(#poster-sky)" />
+      <image href={`${site}/banners/campus-iiitd.webp`} x="16" y="213" width="194" height="82.6" />
     </svg>
   );
 }

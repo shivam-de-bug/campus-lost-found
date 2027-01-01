@@ -2,7 +2,7 @@
 // The outlines are the ones in the campus data: a part of a building is a list of corner numbers of its outline.
 // Window sizes, and the heights of parts, are estimates from the photographs. Sides no photograph shows get plain windows.
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { heightOf, places } from "./places";
+import { heightOf, isIn, places, toEdge } from "./places";
 import { along, between, makePieces, parapet, prism } from "./solids";
 
 const pieces = makePieces();
@@ -33,7 +33,21 @@ const openings = (wall, top, floors, { from = 0, side = 0.6, high = 2.1, colour 
   for (let f = from; f < floors; f += 1) wall.panel(colour, side, wall.long - side, (f * top) / floors + 0.6, (f * top) / floors + 0.6 + high, 0.12);
 };
 
-// Every building: `corners` is how many its outline has (if OpenStreetMap changes it, the building is drawn plain),
+const tank = (v) => along(v[6], v[7], 2.5).map((c, n) => c - (n ? 3.5 : 1)); // on the roof of the Library
+
+// The IIITD board on top of a tower, after the project owner's picture: a white box with black letters and a green D.
+// Measured in that picture, where the board is 650 wide; its size in metres is an estimate.
+function signBoard(wall, low, wide = 7.6) {
+  const k = wide / 650, at = ([x, y]) => [wall.long / 2 + (x - 695) * k, low + (553 - y) * k];
+  const box = (x0, x1, y0, y1) => [[x0, y1], [x1, y1], [x1, y0], [x0, y0]].map(at);
+  const arc = (r, from, to) => Array.from({ length: 19 }, (_, i) => { const w = ((from + ((to - from) * i) / 18) * Math.PI) / 180; return at([816 + r * Math.cos(w), 338 + r * Math.sin(w)]); });
+  for (const [colour, from, to] of [["trim", -1.8, 0.02], ["brand", 0.02, 0.2], ["trim", 0.2, 0.3]]) wall.plate(colour, box(370, 1020, 150, 553), from, to);
+  for (const [x0, x1] of [[449, 511], [535, 593], [618, 676]]) wall.plate("ink", box(x0, x1, 212, 463), 0.3, 0.5);
+  wall.plate("ink", [[697, 463], [755, 463], [755, 265], [806, 265], [806, 212], [697, 212]].map(at), 0.3, 0.5);
+  wall.plate("brand", [...arc(126, 90, -90), ...arc(69, -90, 90)], 0.3, 0.5);
+}
+
+// Every building: `things` stand on its roof, `corners` is how many its outline has (if OpenStreetMap changes it, the building is drawn plain),
 // `parts` gives [corners, height], `dress` draws on the walls.
 const LOOKS = {
   "old-academic-block": {
@@ -42,19 +56,20 @@ const LOOKS = {
       [pick(7, 21), top],
       [[v[0], v[1], v[2], v[3], v[4], v[5], v[24], v[25], v[26], v[27]], top / 2],
       [[v[5], v[6], v[7], v[21], v[22], v[23], v[24]], top / 3],
-      [[v[10], v[11], [22.6, -167.9], [22.3, -171.9]], top + 5], // the tower with the sign
+      [[v[10], v[11], [22.6, -167.9], [22.3, -171.9]], top + 3], // the tower with the sign
       [[[45, -179.2], [50.5, -178.6], [51.5, -165], [45.5, -165.8]], top + 1.6],
       [wing, 7.6],
     ],
-    dress: ({ v, wall, top, wing }) => {
+    // The planted strip, and the sign on the tower
+    things: ({ wing, v }) => [...[0, 0.25, 0.5, 0.75, 1].map((t) => [between(between(wing[0], wing[3], t), between(wing[1], wing[2], t), 0.18), 1]), [between(v[10], v[11], 0.5), 4]],
+    dress: ({ wall, top, wing }) => {
       for (const i of [7, 20, 13, 14]) windows(wall(i), { top, floors: 6, from: 1, wide: 2.3, gap: 0.5, high: 1.3, shade: true });
       for (const i of [8, 12]) openings(wall(i), top, 6, { from: 2, side: 1.3, high: 1.9 });
       openings(wall(10), top, 6, { from: 2 });
-      wall(10).panel("trim", 0.5, wall(10).long - 0.5, top + 2.2, top + 4.4);
+      signBoard(wall(10), top + 2.8);
       const low = { top: top / 2, floors: 3, wide: 1.1, gap: 2.6 };
       for (const i of [0, 2, 25]) windows(wall(i), low);
       openings(wall(24), top / 2, 3, { side: 2.2 });
-      solarRoof([v[3], v[4], along(v[4], v[5], 13), along(v[3], v[2], 13)], top / 2, 5, 2);
       // The low front wing: narrow windows to the west, and open at the south end
       const front = pieces.wall(wing, 1);
       spread(front.long - 5, 1.2, 1.9, (a, b) => front.panel("glass", a, b, 1, 5.6));
@@ -96,7 +111,7 @@ const LOOKS = {
     },
   },
   "rd-block": {
-    corners: 12, colour: "sandstone",
+    corners: 12, colour: "sandstone", ownPanels: true,
     parts: ({ v, all, top }) => [
       [all, top - 0.8],
       [[v[0], v[1], v[2], v[3], along(v[3], v[4], 6), along(v[0], v[11], 15)], top],
@@ -147,12 +162,14 @@ const LOOKS = {
       porch.panel("opening", 0.8, porch.long - 0.8, 0, 3.4);
       for (const u of [2.6, 5]) porch.block("trim", u, u + 0.5, 0, 3.4, 0.25);
       windows(wall(3), { top: top - 2, floors: 4, wide: 1.1, gap: 2.8, high: 1.1 });
-      pieces.drum("trim", along(v[6], v[7], 2.5).map((c, n) => c - (n ? 3.5 : 1)), 1.5, top, top + 2);
+      pieces.drum("trim", tank(v), 1.5, top, top + 2);
     },
+    things: ({ v }) => [[tank(v), 1.5]],
   },
   "service-block": {
     corners: 4, colour: "concrete",
     parts: ({ all, top }) => [[all, top]],
+    things: ({ v }) => [[[v[1][0] / 2 + v[2][0] / 2 + 6, v[1][1] / 2 + v[2][1] / 2 - 9], 4], [[68, -197], 1.4]],
     dress: ({ v, wall, top }) => {
       for (const i of [0, 1, 2, 3]) { windows(wall(i), { top, floors: 3, wide: 1.3, gap: 1.9, high: 1.9 }); lines(wall(i), top, 3, "line"); }
       const mid = (n) => [(v[1][0] + v[2][0]) / 2 + 5 + n, (v[1][1] + v[2][1]) / 2 - 12 + n * 3];
@@ -162,6 +179,7 @@ const LOOKS = {
   },
   "student-centre": {
     corners: 12, colour: "brown",
+    things: () => [[[112, 4], 2.5], [[118, 2], 2.5]],
     parts: ({ all, top }) => [[all, top], [[[126, 8], [132, 6], [134, 11.5], [128, 13.5]], top + 3]],
     dress: ({ wall, top, entrances }) => {
       for (const i of [0, 2, 6, 8, 9, 10, 11]) { windows(wall(i), { top, floors: 4, wide: 0.9, gap: 1.8, high: 1.5 }); lines(wall(i), top, 4); }
@@ -275,13 +293,32 @@ function hostel(corners, stair) {
   };
 }
 
-// Solar panels in rows over a four-cornered piece of roof
-function solarRoof([a, b, c, d], top, rows, columns) {
-  const at = (u, t) => { const p = [a[0] + (d[0] - a[0]) * u, a[1] + (d[1] - a[1]) * u], q = [b[0] + (c[0] - b[0]) * u, b[1] + (c[1] - b[1]) * u]; return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; };
-  for (let r = 0; r < rows; r += 1) for (let k = 0; k < columns; k += 1) {
-    const u = [(r + 0.15) / rows, (r + 0.8) / rows], t = [(k + 0.06) / columns, (k + 0.94) / columns];
-    pieces.solarRow([at(u[0], t[0]), at(u[0], t[1])], [at(u[1], t[0]), at(u[1], t[1])], top);
+// Solar panels in rows over a flat roof, clear of its edge and of whatever stands on it: `over` are the outlines of
+// higher parts, `things` are [point, radius]. The project owner says that every building has them; the rows are guesses.
+const ROW = { long: 6.6, deep: 1.9, apart: 3.1, gap: 0.7, edge: 1.3 };
+function solarRoof(ring, top, over, things) {
+  const closed = (r) => [...r, r[0]], roof = closed(ring), higher = over.map(closed);
+  const sides = ring.map((p, i) => { const q = ring[(i + 1) % ring.length]; return [q[0] - p[0], q[1] - p[1]]; });
+  const [dx, dy] = sides.reduce((a, b) => (Math.hypot(...b) > Math.hypot(...a) ? b : a)), long = Math.hypot(dx, dy);
+  // Rows run along the longest side or across it: closer to east and west, unless far more of them fit the other way
+  const ways = [[dx / long, dy / long], [dy / long, -dx / long]].sort((a, b) => Math.abs(b[0]) - Math.abs(a[0])).map((u) => rowsAlong(u, ring, roof, higher, things));
+  for (const row of ways[1].length > ways[0].length * 1.8 ? ways[1] : ways[0]) pieces.solarRow(...row, top);
+}
+function rowsAlong(u, ring, roof, higher, things) {
+  const v = [-u[1], u[0]], rows = [];
+  const at = (a, b) => [a * u[0] + b * v[0], a * u[1] + b * v[1]];
+  const free = (p) => isIn(p, roof) && toEdge(p, roof) > ROW.edge && higher.every((h) => !isIn(p, h) && toEdge(p, h) > ROW.edge)
+    && things.every(([[x, y], r]) => Math.hypot(p[0] - x, p[1] - y) > r + 0.8);
+  const across = ring.map(([x, y]) => x * u[0] + y * u[1]), up = ring.map(([x, y]) => x * v[0] + y * v[1]), end = Math.max(...across);
+  for (let b = Math.min(...up) + ROW.edge + 0.1; b < Math.max(...up); b += ROW.apart) {
+    const fits = (a) => [0, 0.25, 0.5, 0.75, 1].every((t) => [0, 0.5, 1].every((k) => free(at(a + t * ROW.long, b + k * ROW.deep))));
+    for (let a = Math.min(...across); a < end;) {
+      if (!fits(a)) { a += 0.5; continue; }
+      rows.push([[at(a, b), at(a + ROW.long, b)], [at(a, b + ROW.deep), at(a + ROW.long, b + ROW.deep)]]);
+      a += ROW.long + ROW.gap;
+    }
   }
+  return rows;
 }
 
 // A door under a green canopy. The canopy marks an entrance on this map; it is not how the real one looks.
@@ -297,8 +334,12 @@ export const masses = places.filter((p) => p.kind === "building").map((place) =>
   for (const e of place.entrances) door(pieces.wall(e.ring.slice(0, -1), e.wall), e.along);
   if (!look || look.corners !== v.length) return { place, geometry: prism(v, 0, top) };
   const kit = { v, all: v, top, floors: place.levels, entrances: place.entrances, wing: place.wing?.slice(0, -1), wall: (i) => pieces.wall(v, i), pick: (from, to) => v.slice(from, to + 1) };
-  const geometry = mergeGeometries(look.parts(kit).flatMap(([ring, high, low = 0]) => (low ? [prism(ring, low, high)] : [prism(ring, 0, high), parapet(ring, high)])));
+  const parts = look.parts(kit);
+  const geometry = mergeGeometries(parts.flatMap(([ring, high, low = 0]) => (low ? [prism(ring, low, high)] : [prism(ring, 0, high), parapet(ring, high)])));
   look.dress(kit);
+  // A roof that lies inside another one of the same height is that roof
+  const roofs = look.ownPanels ? [] : parts.filter(([ring, high, low], i) => !low && !parts.some(([r, h], n) => n !== i && h >= high && (h > high || n < i) && ring.every((p) => isIn(p, [...r, r[0]]) || toEdge(p, [...r, r[0]]) < 0.1)));
+  for (const [ring, high] of roofs) solarRoof(ring, high, parts.filter(([r, h, low]) => r !== ring && !low && h > high).map(([r]) => r), look.things?.(kit) || []);
   return { place, geometry, colour: look.colour };
 });
 

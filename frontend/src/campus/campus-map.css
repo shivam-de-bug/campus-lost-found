@@ -1,10 +1,10 @@
 /* The campus map. Roads are drawn in metres, outlines in screen pixels; only the --map-* colours differ between light and dark. */
 .cm {
   --map-around: #eef1ec; --map-neighbour: #e6eae3; --map-land: #f6ecd4; --map-wall: #9fb3aa;
-  --map-road: #fff4dc; --map-road-edge: #dfc598; --map-foot: #f4cb8c; --map-out: #dfe3db;
+  --map-road: #cfcdc6; --map-road-edge: #a5a39b; --map-foot: #dddbd4; --map-joint: #b0aea6; --map-redstone: #b9654a; --map-sign: #ffffff; --map-ink: #1b1d20; --map-brand: #0e9477; --map-out: #dfe3db;
   --map-garden: #8cc476; --map-pitch: #79ba69; --map-court: #55a6b3; --map-sand: #f1d08c; --map-paved: #efd9b6; --map-stone: #c9d3d0; --map-sandstone: #f5dcae; --map-brown: #d08c66; --map-blush: #eba581; --map-coral: #ee8160; --map-cream: #f8e7c8; --map-concrete: #b7cbcf;
-  --map-glass: #2f8d98; --map-window: #4f7f8c; --map-opening: #63504a; --map-frame: #77685f; --map-trim: #fffaf0; --map-line: #dcb87f; --map-accent: #f2a53a; --map-sail: #7ccfb1; --map-solar: #1f4784; --map-cell: #cfe0ee; --map-entry: #0b7a58;
-  --map-lawn: #aed391; --map-mown: #8ac878; --map-mark: #ffffff; --map-dash: #dcc294; --map-tree: #4f9f63; --map-shrub: #62ad62; --map-trunk: #8a6046; --map-fence: #fbe9c9; --map-side: #2f6b5b; --map-shade: rgb(24 66 56 / 0.4);
+  --map-glass: #2f8d98; --map-window: #4f7f8c; --map-opening: #63504a; --map-frame: #77685f; --map-trim: #fffaf0; --map-step: #c3c1ba; --map-line: #dcb87f; --map-accent: #f2a53a; --map-sail: #7ccfb1; --map-solar: #1f4784; --map-cell: #cfe0ee; --map-entry: #0b7a58;
+  --map-lawn: #aed391; --map-mown: #8ac878; --map-mark: #ffffff; --map-tree: #4f9f63; --map-shrub: #62ad62; --map-trunk: #8a6046; --map-fence: #fbe9c9; --map-side: #2f6b5b; --map-shade: rgb(24 66 56 / 0.4);
   --map-lit: #4f7f8c; --map-glow: #000000; --map-sun: #fff1dc; --map-sky: #f2f8ff; --map-bounce: #c9b792;
   --map-teaching: #63b9a5; --map-life: #f2b95f; --map-living: #e9a582; --map-sports: #72abdc; --map-services: #a9babf;
   --map-edge: rgb(40 66 58 / 0.5); --map-name: #17332b; --map-halo: rgb(255 255 255 / 0.86); --map-tag: #fffefa; --map-on-pick: #ffffff; --map-pick: #0f8c66; --map-roof: #fff3dc; --map-ring: #ffc94d; --map-route: #1f6fe5; --map-bloom: #f2865e; --map-lamp: #fff6df; --map-back: #e4f1e8; --map-back-far: #b4d6c8; --map-contour: rgb(255 255 255 / 0.55);
@@ -14,10 +14,10 @@
 /* Black and neutral greys; only what grows is green */
 :root[data-theme="dark"] .cm {
   --map-around: #0a0a0a; --map-neighbour: #161616; --map-land: #2b2a27; --map-wall: #6e6e6e;
-  --map-road: #a39470; --map-road-edge: #1c1b19; --map-foot: #8c6f42; --map-out: #2a2a2a;
+  --map-road: #7b7a76; --map-road-edge: #1c1b19; --map-foot: #8d8c87; --map-joint: #5d5c58; --map-redstone: #8d4c38; --map-sign: #d6d6d6; --map-ink: #0c0d0e; --map-brand: #17a585; --map-out: #2a2a2a;
   --map-garden: #33592c; --map-pitch: #3a6632; --map-court: #365f8c; --map-sand: #8a7340; --map-paved: #5c5544; --map-stone: #6e6e6c; --map-sandstone: #a68d66; --map-brown: #98604a; --map-blush: #a87058; --map-coral: #b35f47; --map-cream: #ad9b78; --map-concrete: #6f7174;
-  --map-glass: #4b5f72; --map-window: #2a3036; --map-opening: #2a2825; --map-frame: #4b4a48; --map-trim: #cfc3a8; --map-line: #7d6a49; --map-accent: #c98a35; --map-sail: #8fae92; --map-solar: #1b3a66; --map-cell: #7d97b3; --map-entry: #58b070;
-  --map-lawn: #2a4425; --map-mown: #437839; --map-mark: #b9b9b9; --map-dash: #6d6147; --map-tree: #44753a; --map-shrub: #4c7d40; --map-trunk: #564838; --map-fence: #8a7f67; --map-side: #1b1a18; --map-shade: rgb(0 0 0 / 0.6);
+  --map-glass: #4b5f72; --map-window: #2a3036; --map-opening: #2a2825; --map-frame: #4b4a48; --map-trim: #cfc3a8; --map-step: #85837e; --map-line: #7d6a49; --map-accent: #c98a35; --map-sail: #8fae92; --map-solar: #1b3a66; --map-cell: #7d97b3; --map-entry: #58b070;
+  --map-lawn: #2a4425; --map-mown: #437839; --map-mark: #b9b9b9; --map-tree: #44753a; --map-shrub: #4c7d40; --map-trunk: #564838; --map-fence: #8a7f67; --map-side: #1b1a18; --map-shade: rgb(0 0 0 / 0.6);
   --map-lit: #e6a84e; --map-glow: #c98430; --map-sun: #d8dae2; --map-sky: #c6c9d2; --map-bounce: #555350;
   --map-teaching: #6f9160; --map-life: #94773f; --map-living: #85694f; --map-sports: #546f8c; --map-services: #6b6b6b;
   --map-edge: rgb(0 0 0 / 0.7); --map-name: #f4f4f4; --map-halo: rgb(0 0 0 / 0.8); --map-tag: #1c1c1c; --map-on-pick: #06130d; --map-pick: #52cba0; --map-roof: #cdb78e; --map-ring: #ffc94d; --map-route: #5ba8ff; --map-bloom: #b9614a; --map-lamp: #ffd27a; --map-back: #1e1e1e; --map-back-far: #000000; --map-contour: rgb(255 255 255 / 0.05);
@@ -46,7 +46,8 @@
 .cm-building { stroke: var(--map-edge); stroke-width: 1; stroke-linejoin: round; transition: fill 0.2s; }
 .cm-play { fill: var(--map-sand); pointer-events: none; } .cm-walk { fill: var(--map-foot); pointer-events: none; }
 .cm-trees { fill: var(--map-tree); opacity: 0.75; pointer-events: none; }
-.cm-marks { fill: none; stroke: var(--map-mark); stroke-width: 0.25; pointer-events: none; } .cm-dashes { fill: none; stroke: var(--map-dash); stroke-width: 0.3; pointer-events: none; }
+.cm-marks { fill: none; stroke: var(--map-mark); stroke-width: 0.25; pointer-events: none; } .cm-joints { fill: none; stroke: var(--map-joint); stroke-width: 0.18; pointer-events: none; }
+.cm-sign { fill: var(--map-redstone); pointer-events: none; } .cm-sign circle + circle { fill: var(--map-garden); } .cm-letters { stroke: #2f3439; stroke-width: 1.1; pointer-events: none; }
 .cm-entrance { fill: var(--map-entry); stroke: var(--map-halo); stroke-width: 0.6; pointer-events: none; }
 .cm-building.cm-g-teaching, .cm-dot-g-teaching { fill: var(--map-teaching); background: var(--map-teaching); }
 .cm-building.cm-g-student-life, .cm-dot-g-student-life { fill: var(--map-life); background: var(--map-life); }
@@ -114,6 +115,8 @@
 
 .cm-stage { background: radial-gradient(circle at 58% 45%, var(--map-back) 20%, var(--map-back-far) 100%); }
 .cm-stage::before { content: ""; position: absolute; inset: 0; background: var(--map-contour); -webkit-mask: url("./contours.svg") center / cover no-repeat; mask: url("./contours.svg") center / cover no-repeat; }
+/* The campus appears once it stands in its place */
+.cm-stage > :is(div, .cm-names):not(.cm-controls, .cm-scale) { opacity: 0; transition: opacity 0.45s ease-out; } .cm-stage.is-shown > :is(div, .cm-names):not(.cm-controls, .cm-scale) { opacity: 1; }
 .cm-stage canvas { display: block; touch-action: none; outline: none; }
 .cm-stage canvas.is-over { cursor: pointer; }
 .cm-names { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
@@ -132,7 +135,7 @@
 .cm-wait { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font-size: 14px; color: var(--c-ink-muted); }
 .is-wide .cm-wait { padding-left: 320px; }
 .cm-mode { flex: none; display: flex; padding: 3px; border-radius: 11px; background: var(--c-grey); }
-.cm-mode button { min-width: 38px; min-height: 32px; border: 0; border-radius: 8px; background: none; color: var(--c-ink-soft); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.cm-mode button { min-width: 36px; min-height: 27px; border: 0; border-radius: 8px; background: none; color: var(--c-ink-soft); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
 .cm-mode button[aria-pressed="true"] { background: var(--c-surface); color: var(--c-green); box-shadow: 0 1px 2px rgb(15 35 28 / 0.16); }
 .cm-info .cm-collect { margin-top: 10px; padding: 9px 11px; border-radius: 10px; background: var(--c-mint-soft); color: var(--c-ink); line-height: 1.45; }
 .cm-info .cm-collect.is-main { background: var(--c-mint-strong); font-weight: 600; }
@@ -148,7 +151,7 @@
 
 /* Items on the map */
 .cm-kinds { display: flex; gap: 6px; flex: none; padding: 0 10px 10px; }
-.cm-kinds button { flex: 1; min-height: 34px; padding: 0 4px; border: 0; border-radius: 10px; background: var(--c-grey); color: var(--c-ink-soft); font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.cm-kinds button { flex: 1; min-height: 30px; padding: 0 4px; border: 0; border-radius: 10px; background: var(--c-grey); color: var(--c-ink-soft); font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .cm-kinds button[aria-pressed="true"] { background: #047857; color: #ffffff; }
 .cm-list b { margin-left: auto; }
 .cm-list b, .cm-name3d b { flex: none; min-width: 20px; padding: 0 5px; border-radius: 10px; background: var(--map-pick); color: var(--map-on-pick); font-size: 11.5px; font-weight: 700; line-height: 20px; text-align: center; text-shadow: none; }
@@ -164,10 +167,9 @@
 
 /* The walk to a place */
 .cm-route, .cm-route-edge { fill: none; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; pointer-events: none; }
-.cm-route { stroke: var(--map-route); stroke-width: 4; } .cm-route-edge { stroke: #ffffff; stroke-width: 7; }
+.cm-route { stroke: var(--map-route); stroke-width: 2.5; } .cm-route-edge { stroke: #ffffff; stroke-width: 4.5; }
 .cm-way { margin-top: 12px; }
-.cm-way label { display: block; font-size: 13px; font-weight: 600; color: var(--c-ink); }
-.cm-way select { width: 100%; height: 44px; margin-top: 6px; }
+.cm-way > span { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; color: var(--c-ink); }
 .cm-info .cm-way p { margin-top: 8px; font-size: 14px; color: var(--c-ink); }
 
 /* Choosing a place for a form */

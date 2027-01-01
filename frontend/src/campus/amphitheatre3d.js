@@ -1,16 +1,16 @@
 // The amphitheatre in 3D. Where the seats begin and end and where the stage is come from lines the project owner drew
-// on the map. The terraces with stairs between the blocks follow a picture the owner chose. The stage follows the owner's
+// on the map. Every row curves around the middle of the stage, so that all seats face it. The terraces with stairs between the blocks follow a picture the owner chose. The stage follows the owner's
 // photograph: a round stone platform, a curved wall with plants behind it, and rings of grass and paving in front.
 // Sizes and heights, in metres, are estimates.
 import { EdgesGeometry, ExtrudeGeometry, IcosahedronGeometry, Shape, Vector2 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-const CENTRE = [-3.2, -224.3]; // the middle of the curve the seats follow
-const FACING = -68; // degrees from east to the middle of the seats
-const HALF = 79; // the seats reach this many degrees to each side
-const TIERS = { from: 12.8, deep: 2.5, rows: 4, rise: 0.85 };
+const CENTRE = [-2, -207]; // the middle of the stage, and of the curves of the seats
+const FACING = -78; // degrees from east to the middle of the seats
+const HALF = 47; // the seats reach this many degrees to each side
+const TIERS = { from: 26, deep: 2.5, rows: 4, rise: 0.85 };
 const STAIRS = { at: [-0.6, -0.2, 0.2, 0.6].map((part) => part * HALF), wide: 1.7 };
-const STAGE = { at: [-2, -207], facing: -75, r: 8, high: 0.9, wall: [9.1, 9.8], wallHigh: 3.4, wallHalf: 72 };
+const STAGE = { at: CENTRE, facing: FACING, r: 8, high: 0.9, wall: [9.1, 9.8], wallHigh: 3.4, wallHalf: 72 };
 
 // Part of a ring around the centre, between two angles in degrees to each side of FACING
 function arc(inner, outer, from, to, [x, y] = CENTRE, facing = FACING) {
@@ -54,7 +54,7 @@ const plants = mergeGeometries(Array.from({ length: 46 }, (_, i) => {
 
 const make = (colour, geometry, lines) => ({ colour, geometry, edges: lines && new EdgesGeometry(geometry, 30) });
 export const amphitheatre = [
-  make("trim", mergeGeometries([
+  make("step", mergeGeometries([ // concrete
     ...tiers.map(({ r, low, top }) => solid([arc(r, back, -HALF, HALF)], low, top)),
     // A half step in front of every terrace on the stairs
     ...tiers.map(({ r, low }) => solid(STAIRS.at.map((at) => arc(r - 0.7, r, at - degrees(STAIRS.wide / 2, r), at + degrees(STAIRS.wide / 2, r))), low, low + TIERS.rise / 2)),
@@ -62,7 +62,7 @@ export const amphitheatre = [
   make("accent", mergeGeometries([
     ...tiers.map(({ r, low, top }) => solid(blocks(r).map(([from, to]) => arc(r - 0.1, r + 0.1, from, to)), low, top - 0.18)),
   ])),
-  make("garden", solid([...blocks(11).map(([from, to]) => arc(9.8, 12, from, to)), ...rings], GROUND, GROUND + 0.1)),
+  make("garden", solid([...blocks(TIERS.from - 2).map(([from, to]) => arc(TIERS.from - 3, TIERS.from - 0.8, from, to)), ...rings], GROUND, GROUND + 0.1)),
   make("stone", solid([disc(STAGE.r)], GROUND, STAGE.high - 0.12), true),
   make("cream", solid([disc(STAGE.r + 0.15)], STAGE.high - 0.12, STAGE.high), true),
   make("line", solid(joints, STAGE.high, STAGE.high + 0.03)),
@@ -75,4 +75,4 @@ export const amphitheatre = [
 ];
 
 // The name goes on the open floor between the stage and the seats
-export const nameSpot = { at: [-3.6, -218.5], high: 0.5 };
+export const nameSpot = { at: [2.3, -227.5], high: 0.5 };

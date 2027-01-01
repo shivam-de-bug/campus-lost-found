@@ -112,14 +112,15 @@ export function usePanZoom(box, room) {
     zoomBy: (by) => zoomAt(by, w / 2, h / 2, true),
     reset: () => glide(whole, () => null),
     // Bring a place to the middle of the space that is not covered by panels
-    goTo: (place, cover = {}) => {
+    goTo: (place, cover = {}, atOnce) => {
       const b = place.box, side = Math.max(b.right - b.left, b.top - b.bottom, 45);
       const clearW = w - (cover.left || 0), clearH = h - (cover.bottom || 0);
       const k = Math.min(place.whole ? MAX_ZOOM / 2 : MAX_ZOOM, place.whole
         ? Math.max(fitK * 0.8, Math.min(clearW / Math.max(b.right - b.left, 45), clearH / Math.max(b.top - b.bottom, 45)) * 0.7)
         : Math.max(fitK, Math.min(clearW, clearH) / side * 0.45));
       const x = place.ring ? (b.left + b.right) / 2 : place.at[0], y = place.ring ? (b.bottom + b.top) / 2 : place.at[1];
-      glide({ k, x: x - (cover.left || 0) / 2 / k, y: y - (cover.bottom || 0) / 2 / k });
+      const to = { k, x: x - (cover.left || 0) / 2 / k, y: y - (cover.bottom || 0) / 2 / k };
+      if (atOnce) { now.current = to; setMoved(to); } else glide(to);
     },
   };
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import CustomSelect from "./CustomSelect";
 import PageBanner from "./PageBanner";
 import API from "../api/apiClient";
 import { closeSmoothly } from "../utils/motion";
@@ -86,10 +87,7 @@ export default function StaffPanel() {
         </label>
         <label className="staff-form-role">
           <span>Role</span>
-          <select value={form.role} onChange={change("role")}>
-            <option value="guard">Guard</option>
-            <option value="admin">Admin</option>
-          </select>
+          <CustomSelect field label="Role" value={form.role} onChange={(role) => change("role")({ target: { value: role } })} options={[{ value: "guard", label: "Guard" }, { value: "admin", label: "Admin" }]} />
         </label>
         <SubmitButton className="btn-primary" disabled={busy}>
           Add {ROLE_LABEL[form.role].toLowerCase()}
