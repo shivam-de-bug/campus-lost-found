@@ -1,5 +1,5 @@
 // The greenery, court lines and campus wall as solid shapes, and the soft colours of the ground
-import { BoxGeometry, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DodecahedronGeometry, Float32BufferAttribute, ConeGeometry, IcosahedronGeometry, Matrix4, Object3D, SRGBColorSpace } from "three";
+import { BoxGeometry, BufferGeometry, CanvasTexture, Color, CylinderGeometry, DodecahedronGeometry, Float32BufferAttribute, ConeGeometry, IcosahedronGeometry, Matrix4, Mesh, Object3D, Raycaster, SRGBColorSpace, Vector3 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { PIECE, beds, boulders, hedges, joints, lamps, marks, mown, parks, playGround, posts, roundBeds, shrubs, slender, strips, trees, tufts, walks, wallRuns } from "./landscape";
 import { climbs, levelAt } from "./levels";
@@ -50,6 +50,27 @@ const isBloom = (t) => t.tone > 0.93, counted = { tree: 0, bloom: 0 };
 export const trunkAt = placed(trees, (t) => [1.4, t.high * 0.45]);
 const crowns = placed(trees, (t) => [t.r, t.high * 0.62], (t) => t.high * 0.32);
 export const crownAt = trees.map((t, i) => { const name = isBloom(t) ? "bloom" : "tree"; counted[name] += 1; return { name, n: counted[name] - 1, at: crowns[i] }; });
+export const crownTint = (i) => (crownAt[i].name === "tree" ? tints([trees[i]])[0] : new Color("#ffffff"));
+export { bush as leafBall };
+// Where something can sit on a tree: points on top of its leaves, { at, high, out }, `out` being the side of the tree it is on
+let seatsOnCrown;
+const seatsOf = new Map();
+export function seatsIn(i) {
+  if (!seatsOnCrown) {
+    const mesh = new Mesh(crown), ray = new Raycaster(), down = new Vector3(0, -1, 0);
+    seatsOnCrown = [[0.3, 5], [0.52, 9], [0.68, 10]].flatMap(([r, count]) => Array.from({ length: count }, (_, k) => {
+      const w = (k * 6.283) / count + r;
+      ray.set(new Vector3(r * Math.cos(w), 4, r * Math.sin(w)), down);
+      const hit = ray.intersectObject(mesh)[0];
+      return hit && hit.face.normal.y > 0.3 ? hit.point.clone() : null;
+    })).filter(Boolean);
+  }
+  if (!seatsOf.has(i)) seatsOf.set(i, seatsOnCrown.map((p) => {
+    const q = p.clone().applyMatrix4(crownAt[i].at), at = [q.x, -q.z], [x, y] = trees[i].at;
+    return { at, high: q.y, out: Math.atan2(at[1] - y, at[0] - x), far: Math.hypot(p.x, p.z) };
+  }));
+  return seatsOf.get(i);
+}
 export const greenery = [
   { colour: "trunk", geometry: trunk, at: trunkAt },
   ...[["tree", trees.filter((t) => !isBloom(t))], ["bloom", trees.filter(isBloom)]].map(([colour, list]) => (

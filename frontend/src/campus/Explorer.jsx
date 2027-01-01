@@ -1,7 +1,9 @@
 import { useEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { ConeGeometry, CylinderGeometry, DoubleSide, GreaterDepth, Mesh, MeshBasicMaterial, Raycaster, RingGeometry, Vector3 } from "three";
+import { ConeGeometry, CylinderGeometry, DoubleSide, Color, GreaterDepth, InstancedBufferAttribute, Mesh, MeshBasicMaterial, Raycaster, RingGeometry, Vector3 } from "three";
 import { amphitheatre } from "./amphitheatre3d";
+import { SIZE } from "./explore";
+import { tintWhite, walks } from "./gait";
 import { landmark } from "./landmark3d";
 import { baseOf, levelAt } from "./levels";
 import { placeById } from "./places";
@@ -11,8 +13,10 @@ import { MODELS, THINGS } from "./vehicles3d";
 const shade = new CylinderGeometry(0.5, 0.5, 0.01, 16), halo = new RingGeometry(1.25, 1.6, 32).rotateX(-Math.PI / 2), beam = new CylinderGeometry(0.9, 0.9, 9, 20, 1, true).translate(0, 4.5, 0);
 const arrow = new ConeGeometry(0.7, 1.5, 3).rotateZ(-Math.PI / 2).scale(1, 0.15, 1);
 const SHADE = { foot: [0.9, 0.8], cycle: [1.7, 0.6], motorbike: [2, 0.8], auto: [3, 1.8], car: [4.4, 2.2] };
-const LOOKS = { foot: ["still", "stepA", "stepB"], cycle: ["cycle"], motorbike: ["motorbike"], auto: ["auto"], car: ["car"] };
-const SHIRT = "#10b981";
+const SHIRT = "#10b981", OWN = new Color(SHIRT), PLAIN = new Color("#ffffff");
+const walker = MODELS.person.clone();
+walker.setAttribute("gait", new InstancedBufferAttribute(new Float32Array(2), 2));
+const LOOKS = { foot: walker, cycle: MODELS.cycle, motorbike: MODELS.motorbike, auto: MODELS.auto, car: MODELS.car };
 
 // One can walk on the steps and the stage of the amphitheatre and around the sign: how high they are at a point
 const solid = new MeshBasicMaterial({ side: DoubleSide });
@@ -40,10 +44,11 @@ export default function Explorer({ game, colours }) {
     const dt = Math.min(delta, 0.05);
     for (let left = dt; left > 0; left -= 0.02) game.step(Math.min(left, 0.02)); // short steps, so that nobody jumps through a wall
     time.current += dt;
-    const { at, turn, tip, high, step, speed } = game.me, { ride, errand } = game.view;
-    me.current.position.set(at[0], high, -at[1]); me.current.rotation.set(0, turn, tip, "YZX"); me.current.scale.setScalar(ride === "foot" ? 1.3 : 1.15);
-    const look = LOOKS[ride][ride === "foot" && speed > 0.2 ? 1 + (Math.floor(step / 1.1) % 2) : 0];
-    for (const [name, el] of Object.entries(looks.current)) if (el) el.visible = name === look;
+    const { at, turn, tip, lean, high, phase, gait } = game.me, { ride, errand } = game.view;
+    me.current.position.set(at[0], high, -at[1]); me.current.rotation.set(lean, turn, tip, "YZX"); me.current.scale.setScalar(ride === "foot" ? SIZE.foot : SIZE.other);
+    const steps = looks.current.foot.children[0].geometry.attributes.gait;
+    steps.setXY(0, phase, gait); steps.needsUpdate = true;
+    for (const [name, el] of Object.entries(looks.current)) if (el) el.visible = name === ride;
     under.current.position.set(at[0], high + 0.03, -at[1]); under.current.rotation.y = turn; under.current.scale.set(SHADE[ride][0], 1, SHADE[ride][1]);
 
     const { aim } = game, far = aim ? Math.hypot(aim[0] - at[0], aim[1] - at[1]) : 0;
@@ -71,13 +76,13 @@ export default function Explorer({ game, colours }) {
   return (
     <>
       <group ref={me}>
-        {Object.entries(LOOKS).flatMap(([ride, names]) => names.map((name) => (
-          <group key={name} ref={(el) => { looks.current[name] = el; }} visible={false}>
+        {Object.entries(LOOKS).map(([ride, geometry]) => (
+          <group key={ride} ref={(el) => { looks.current[ride] = el; }} visible={false}>
             {/* First its outline where something hides it, then the model itself */}
-            <mesh geometry={MODELS[name]} renderOrder={8} raycast={() => null}><meshBasicMaterial color={SHIRT} transparent opacity={0.55} depthFunc={GreaterDepth} depthWrite={false} /></mesh>
-            <mesh geometry={MODELS[name]} renderOrder={9} raycast={() => null}><meshLambertMaterial color={ride === "auto" ? "#ffffff" : SHIRT} vertexColors transparent /></mesh>
+            <instancedMesh args={[geometry, undefined, 1]} frustumCulled={false} renderOrder={8} raycast={() => null}><meshBasicMaterial onBeforeCompile={ride === "foot" ? walks : tintWhite} color={SHIRT} transparent opacity={0.55} depthFunc={GreaterDepth} depthWrite={false} /></instancedMesh>
+            <instancedMesh ref={(el) => { el?.setColorAt(0, ride === "auto" ? PLAIN : OWN); }} args={[geometry, undefined, 1]} frustumCulled={false} renderOrder={9} raycast={() => null}><meshLambertMaterial onBeforeCompile={ride === "foot" ? walks : tintWhite} vertexColors transparent /></instancedMesh>
           </group>
-        )))}
+        ))}
       </group>
       <mesh ref={under} geometry={shade} raycast={() => null}><meshBasicMaterial color="#000000" transparent opacity={0.25} depthWrite={false} /></mesh>
       <mesh ref={points} geometry={arrow} renderOrder={10} raycast={() => null}><meshBasicMaterial color={colours.route} transparent depthTest={false} depthWrite={false} /></mesh>

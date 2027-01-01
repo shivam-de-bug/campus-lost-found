@@ -1,20 +1,23 @@
 // The game on the 3D map: somebody walks or rides about the campus, finds its places, and runs errands.
 // Everything in it is made up: no real item, report or person, and nothing is sent to the server.
 import { farFrom, placeNear } from "./here";
+import { stepOn } from "./gait";
 import { trees } from "./landscape";
 import { levelAt } from "./levels";
 import { lots, takenBays } from "./parking";
 import { edge, isIn, paths, placeById, places, widthOf } from "./places";
+import { surfaceAt } from "./surface";
 import { player } from "./traffic";
 
 // speed: metres a second. wide: half of what it needs to pass. climb: the highest step it takes.
 export const RIDES = {
-  foot: { name: "On foot", speed: 5.5, pull: 26, turn: 14, wide: 0.45, climb: 0.95, zoom: 21 },
+  foot: { name: "On foot", speed: 5, pull: 11, turn: 9, wide: 0.45, climb: 0.95, zoom: 21 },
   cycle: { name: "Cycle", speed: 9, pull: 9, turn: 6, wide: 0.6, climb: 0.3, zoom: 18 },
   motorbike: { name: "Motorbike", speed: 13, pull: 11, turn: 5, wide: 0.7, climb: 0.3, zoom: 15.5 },
   auto: { name: "Auto", speed: 11, pull: 8, turn: 4, wide: 1, climb: 0.3, zoom: 15 },
   car: { name: "Car", speed: 15, pull: 9, turn: 3.6, wide: 1.1, climb: 0.3, zoom: 14 },
 };
+export const SIZE = { foot: 1.3, other: 1.15 }; // a little larger than life, so that the player is easy to see
 export const TILT = 0.84; // the camera looks down steeply, so that buildings hide little
 const LOST = { bottle: "water bottle", bag: "school bag", umbrella: "umbrella", helmet: "helmet" };
 const SAVED = "campus-explored";
@@ -143,7 +146,7 @@ const load = () => {
 const save = ({ found, errands }) => { try { localStorage.setItem(SAVED, JSON.stringify({ places: found, errands })); } catch { /* then it lasts for this visit */ } };
 
 export function newGame() {
-  const at = freeNear(placeById.get("gate-1").at, 1.3), me = { at, turn: 0, speed: 0, step: 0, high: levelAt(at) + 0.5, tip: 0 };
+  const at = freeNear(placeById.get("gate-1").at, 1.3), me = { at, turn: 0, speed: 0, step: 0, high: surfaceAt(at), tip: 0, lean: 0, phase: 0, gait: 0 };
   const listeners = new Set();
   let push = [0, 0], floorAt = null, looked = 0, to = null, field = null;
   let view = { ride: "foot", errand: newErrand(at), metres: null, note: null, ...load() };
@@ -164,14 +167,17 @@ export function newGame() {
     another: () => { set({ errand: newErrand(me.at, view.errand) }); looked = 0; },
     leave: () => { player.size = 0; },
     step: (dt) => {
-      const ride = RIDES[view.ride], isOnFoot = view.ride === "foot", { turn } = game.cam, long = Math.hypot(...push);
+      const ride = RIDES[view.ride], isOnFoot = view.ride === "foot", { turn } = game.cam, long = Math.hypot(...push), was = me.at;
+      let lean = 0;
       const path = pathAt(me.at), isSlow = !isOnFoot && !path && !lots.some((l) => isIn(me.at, l));
       if (long > 0.05) {
         const want = Math.atan2(push[0] * Math.sin(turn) + push[1] * Math.cos(turn), push[0] * Math.cos(turn) - push[1] * Math.sin(turn)), off = shortTurn(want, me.turn);
-        me.turn += clamp(off, -ride.turn * dt, ride.turn * dt);
-        const top = ride.speed * long * (isSlow ? 0.45 : 1) * (isOnFoot ? 1 : Math.max(0.25, Math.cos(off)));
-        me.speed += clamp(top - me.speed, -24 * dt, ride.pull * dt);
-      } else me.speed = Math.max(0, me.speed - 24 * dt);
+        const swing = clamp(off * (1 - Math.exp(-dt * 9)), -ride.turn * dt, ride.turn * dt); // turns fast at first and then settles
+        me.turn += swing;
+        lean = clamp((-swing / dt) * me.speed * 0.022, -0.45, 0.45);
+        const top = ride.speed * long * (isSlow ? 0.45 : 1) * Math.max(isOnFoot ? 0.45 : 0.25, Math.cos(off));
+        me.speed += clamp(top - me.speed, -14 * dt, ride.pull * dt);
+      } else me.speed = Math.max(0, me.speed - (isOnFoot ? 12 : 16) * dt);
       if (me.speed > 0) {
         const go = me.speed * dt, next = pushOut([me.at[0] + Math.cos(me.turn) * go, me.at[1] + Math.sin(me.turn) * go], ride.wide), floor = floorAt?.(next);
         if (isFree(next, ride.wide - 0.05) && !(floor > me.high + ride.climb)) {
@@ -181,9 +187,10 @@ export function newGame() {
           me.at = next;
         } else me.speed = 0;
       }
-      const ground = (p) => levelAt(p) + (path ? (path.kind === "road" ? 0.52 : 0.56) : 0.22);
+      if (isOnFoot) stepOn(me, apart(me.at, was), dt, SIZE.foot);
+      me.lean += ((isOnFoot || view.ride === "auto" || view.ride === "car" ? 0 : lean) - me.lean) * (1 - Math.exp(-dt * 7)); // two wheels lean into a bend
       const c = Math.cos(me.turn) * 1.2, s = Math.sin(me.turn) * 1.2;
-      const high = Math.max(floorAt?.(me.at) ?? -99, ground(me.at)), tip = isOnFoot ? 0 : Math.atan2(levelAt([me.at[0] + c, me.at[1] + s]) - levelAt([me.at[0] - c, me.at[1] - s]), 2.4);
+      const high = Math.max(floorAt?.(me.at) ?? -99, surfaceAt(me.at)), tip = isOnFoot ? 0 : Math.atan2(levelAt([me.at[0] + c, me.at[1] + s]) - levelAt([me.at[0] - c, me.at[1] - s]), 2.4);
       me.high += (high - me.high) * Math.min(1, dt * 14);
       me.tip += (tip - me.tip) * Math.min(1, dt * 8);
       Object.assign(player, { at: me.at, size: 1 });

@@ -1,6 +1,8 @@
 // People and vehicles that move about the 3D map. Decoration, by chance and different every time: it says nothing about real traffic.
+import { stepOn } from "./gait";
 import { levelAt } from "./levels";
 import { edge, isIn, paths, places, toEdge, widthOf } from "./places";
+import { surfaceAt } from "./surface";
 
 const any = (list) => list[Math.floor(Math.random() * list.length)];
 const between = (a, b) => a + Math.random() * (b - a);
@@ -59,9 +61,9 @@ export function newMover(kind, beside = 0) {
   const list = usable[kind], far = Math.random() * list.reduce((s, w) => s + w.long, 0);
   let left = far;
   const way = list.find((w) => (left -= w.long) <= 0) || list[0];
-  const m = { kind, way, from: Math.random() < 0.5 ? way.a : way.b, gone: Math.random() * way.long, top: between(...KINDS[kind].speed), speed: 0, beside, size: 1, comes: 1, waits: 0, rests: 0, step: Math.random() * 6, tint: Math.random() };
+  const m = { kind, way, from: Math.random() < 0.5 ? way.a : way.b, gone: Math.random() * way.long, top: between(...KINDS[kind].speed), speed: 0, beside, size: 1, comes: 1, waits: 0, rests: 0, phase: Math.random() * 6, gait: 0, tall: between(0.92, 1.05), tint: Math.random() };
   const [x, y, turn] = goal(m);
-  return Object.assign(m, { at: [x, y], turn });
+  return Object.assign(m, { at: [x, y], turn, high: surfaceAt([x, y]) });
 }
 const isWalker = (m) => KINDS[m.kind].walks;
 // Whoever plays the game on the map (`explore.js`); vehicles wait for them. Without a size nobody plays.
@@ -83,16 +85,16 @@ function isBlocked(m, all) {
 export function moveMover(m, dt, all) {
   m.comes = Math.min(1, m.comes + dt / 0.8);
   if (isWalker(m)) {
-    if (m.rests > 0) { m.rests -= dt; m.speed = 0; return; } // stands a while
-    if (Math.random() < dt * 0.015) m.rests = between(2, 6);
-    m.speed = m.top;
+    if (m.rests > 0) m.rests -= dt; // stands a while
+    else if (Math.random() < dt * 0.015) m.rests = between(2, 6);
+    m.speed += Math.max(-dt * 2, Math.min(dt * 1.6, (m.rests > 0 ? 0 : m.top) - m.speed));
   } else {
     // Two that wait for each other would wait for ever, so after some seconds one goes on
     const held = player.size > 0 && isInFront(m, player), stop = held || (m.waits < 2.5 && isBlocked(m, all));
     m.waits = held ? 0 : stop ? m.waits + dt : m.waits >= 2.5 && m.waits < 4.5 ? m.waits + dt : 0;
     m.speed += Math.max(-dt * 12, Math.min(dt * 3, (stop ? 0 : m.top) - m.speed));
   }
-  m.gone += m.speed * dt; m.step += m.speed * dt;
+  m.gone += m.speed * dt * (isWalker(m) && m.behind > 1.4 ? 0.3 : 1); // its place on the way waits for somebody who still crosses over
   while (m.gone >= m.way.long) {
     const here = m.from === m.way.a ? m.way.b : m.way.a;
     m.gone -= m.way.long;
@@ -100,7 +102,7 @@ export function moveMover(m, dt, all) {
       const gates = ends.filter((n) => n.ways.some((w) => mayUse(m.kind, w)));
       m.from = any(gates); m.way = m.from.ways.find((w) => mayUse(m.kind, w)); m.gone = 0; m.comes = 0; m.tint = Math.random();
       const [x, y, turn] = goal(m);
-      m.at = [x, y]; m.turn = turn;
+      m.at = [x, y]; m.turn = turn; if (isWalker(m)) m.high = surfaceAt(m.at);
       break;
     }
     const next = here.ways.filter((w) => w !== m.way && mayUse(m.kind, w));
@@ -108,17 +110,20 @@ export function moveMover(m, dt, all) {
     m.from = here;
   }
   // Follows its place on the way a little behind, which rounds the corners
-  const [x, y, turn] = goal(m), k = Math.min(1, dt * (isWalker(m) ? 3 : 3.4));
+  const [x, y] = goal(m), was = m.at, far = Math.hypot(x - m.at[0], y - m.at[1]);
+  let k = Math.min(1, dt * (isWalker(m) ? 3 : 3.4));
+  if (isWalker(m)) { m.behind = far; k = Math.min(k, (m.top * 1.3 * dt) / Math.max(far, 0.001)); } // never faster than they can walk
   m.at = [m.at[0] + (x - m.at[0]) * k, m.at[1] + (y - m.at[1]) * k];
-  const off = Math.atan2(Math.sin(turn - m.turn), Math.cos(turn - m.turn));
-  m.turn += off * Math.min(1, dt * 4);
+  // They look where they really go, also where they cross over or round a corner
+  const go = [m.at[0] - was[0], m.at[1] - was[1]], gone = Math.hypot(...go);
+  if (gone > dt * 0.15) { const turn = Math.atan2(go[1], go[0]); m.turn += Math.atan2(Math.sin(turn - m.turn), Math.cos(turn - m.turn)) * (1 - Math.exp(-dt * 5)); }
+  if (isWalker(m)) { stepOn(m, gone, dt, m.tall * 1.05); m.high += (surfaceAt(m.at) - m.high) * (1 - Math.exp(-dt * 10)); }
   const left = m.way.long - m.gone, leaves = (m.from === m.way.a ? m.way.b : m.way.a).out;
   m.size = ease(m.comes) * (leaves ? ease(Math.min(1, left / 3)) : 1);
 }
 // Height of what it stands on, and for a vehicle how far it leans up or down the slope
 export function stands(m) {
-  const high = levelAt(m.at);
-  if (isWalker(m)) return { high: high + (m.way.isRoad ? 0.32 : 0.56), tip: 0 };
+  if (isWalker(m)) return { high: m.high, tip: 0 };
   const c = Math.cos(m.turn) * 1.2, s = Math.sin(m.turn) * 1.2;
-  return { high: high + 0.51, tip: Math.atan2(levelAt([m.at[0] + c, m.at[1] + s]) - levelAt([m.at[0] - c, m.at[1] - s]), 2.4) };
+  return { high: levelAt(m.at) + 0.51, tip: Math.atan2(levelAt([m.at[0] + c, m.at[1] + s]) - levelAt([m.at[0] - c, m.at[1] - s]), 2.4) };
 }

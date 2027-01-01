@@ -1,9 +1,11 @@
 // The monkeys and birds of the 3D map: what they do and when. All of it is decoration and by chance, so it is different
 // every time and says nothing about where animals really are.
-import { trees } from "./landscape";
+import { beds, boulders, hedges, shrubs, trees } from "./landscape";
+import { seatsIn } from "./landscape3d";
 import { levelAt } from "./levels";
 import { lots } from "./parking";
 import { edge, isIn, places, toEdge } from "./places";
+import { isByWay, surfaceAt } from "./surface";
 
 const any = (list) => list[Math.floor(Math.random() * list.length)];
 const between = (a, b) => a + Math.random() * (b - a);
@@ -20,23 +22,37 @@ function isWay(a, b, room) { // nothing in between
 
 // --- Monkeys ---
 // They sit, run from tree to tree, and climb up to shake one. `reach` looks for a tree that is on the screen.
-const topOf = (t) => t.high * 1.08;
+// In a tree they sit on the side of its crown, a little down between the leaves
+function seatIn(tree, side) {
+  const turned = (s) => Math.abs(Math.atan2(Math.sin(s.out - side), Math.cos(s.out - side)));
+  const seat = seatsIn(trees.indexOf(tree)).filter((s) => s.far > 0.45).reduce((a, b) => (turned(b) < turned(a) ? b : a)), deep = 0.26;
+  return { at: [seat.at[0] - Math.cos(seat.out) * deep, seat.at[1] - Math.sin(seat.out) * deep], high: seat.high - deep, out: seat.out };
+}
+const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+const settleIn = (m) => { m.at = [...m.seat.at]; m.high = m.seat.high; m.turn = m.seat.out; m.tip = 0; };
+// No wall or steep bank in between
+function isEven(a, b) {
+  const n = Math.ceil(apart(a, b) / 0.2);
+  for (let i = 1, was = surfaceAt(a); i <= n; i += 1) { const now = surfaceAt(mix(a, b, i / n)); if (Math.abs(now - was) > 0.45) return false; was = now; }
+  return true;
+}
 // Beside the tree, as near to that side as there is open ground inside the campus
 function footOf(t, towards) {
   for (let i = 0; i < 12; i += 1) {
     const w = towards + Math.ceil(i / 2) * 0.55 * (i % 2 ? 1 : -1), p = [t.at[0] + Math.cos(w) * (t.r + 0.9), t.at[1] + Math.sin(w) * (t.r + 0.9)];
-    if (isOpen(p, 0.8)) return p;
+    if (isOpen(p, 0.8) && isEven(p, t.at)) return p;
   }
   return [...t.at];
 }
 function rest(m, least = 2, most = 7) { m.does = m.up ? "perch" : "sit"; m.t = 0; m.time = between(least, most); }
 export function newMonkey() {
   const tree = any(trees), turn = between(0, 6.28), m = { tree, turn, at: footOf(tree, turn), high: 0, up: false, size: 1, tip: 0 };
+  m.high = surfaceAt(m.at);
   rest(m, 0.5, 4);
   return m;
 }
 const begin = (m, does, time, more) => Object.assign(m, { does, time, t: 0 }, more);
-export const climb = (m) => begin(m, "climb", 1.1, { side: turnTo(m.tree.at, m.at) });
+export const climb = (m) => { const side = turnTo(m.tree.at, m.at); begin(m, "climb", 1.9, { side, foot: m.at, seat: seatIn(m.tree, side) }); };
 export const shake = (m) => begin(m, "shake", between(2.2, 3.4));
 
 // Poked by somebody: up the tree, or shake it again
@@ -48,16 +64,16 @@ export function moveMonkey(m, dt, { isSeen, reach }) {
   m.t += dt;
   const k = Math.min(1, m.t / m.time), done = k === 1, { tree } = m;
   if (m.does === "sit" || m.does === "perch") {
-    if (!done) return false;
+    if (!done) { if (m.up) m.turn = m.seat.out + Math.sin(m.t * 0.9) * 0.5 * Math.min(1, m.t); return false; } // looks about
     if (!isSeen(m.at, m.high)) { // nobody sees this one: it goes on in a tree that is in the picture
       const next = Math.random() < 0.75 && reach(trees);
-      if (next) { m.tree = next; m.at = [...next.at]; m.up = true; begin(m, "appear", 0.7); return true; }
+      if (next) { m.tree = next; m.up = true; m.seat = seatIn(next, between(0, 6.28)); settleIn(m); begin(m, "appear", 1); return true; }
     }
-    if (m.up) { if (Math.random() < 0.35) shake(m); else begin(m, "down", 1, { side: turnTo(m.tree.at, footOf(m.tree, between(0, 6.28))) }); return true; }
+    if (m.up) { if (Math.random() < 0.35) shake(m); else { const foot = footOf(m.tree, m.seat.out); begin(m, "down", 1.7, { foot, side: turnTo(m.tree.at, foot) }); } return true; }
     const near = trees.filter((t) => t !== tree && apart(t.at, tree.at) < 32 && apart(t.at, tree.at) > 5), next = Math.random() < 0.5 && near.length && any(near);
     if (next) {
       const to = footOf(next, turnTo(next.at, m.at));
-      if (isWay(m.at, to, 1)) { begin(m, "run", apart(m.at, to) / 6, { from: m.at, to, tree: next }); return true; }
+      if (isWay(m.at, to, 1) && isEven(m.at, to)) { begin(m, "run", apart(m.at, to) / 6, { from: m.at, to, tree: next }); return true; }
     }
     climb(m);
     return true;
@@ -65,78 +81,106 @@ export function moveMonkey(m, dt, { isSeen, reach }) {
   if (m.does === "run") {
     const e = k, hop = Math.abs(Math.sin((m.t * 6 * Math.PI) / 2.6)); // a leap about every two and a half metres
     m.at = [m.from[0] + (m.to[0] - m.from[0]) * e, m.from[1] + (m.to[1] - m.from[1]) * e];
-    m.turn = turnTo(m.from, m.to); m.high = hop * 0.7; m.tip = Math.cos((m.t * 6 * Math.PI) / 2.6) * 0.25;
-    if (done) { m.high = 0; m.tip = 0; rest(m); }
+    m.turn = turnTo(m.from, m.to); m.high = surfaceAt(m.at) + hop * 0.55; m.tip = Math.cos((m.t * 6 * Math.PI) / 2.6) * 0.25;
+    if (done) { m.high = surfaceAt(m.at); m.tip = 0; rest(m); }
   } else if (m.does === "climb" || m.does === "down") {
-    const e = m.does === "climb" ? k : 1 - k, up = Math.min(1, e / 0.7), over = ease(Math.max(0, (e - 0.55) / 0.45)), far = (tree.r + 0.9) * (1 - over);
-    m.at = [tree.at[0] + Math.cos(m.side) * far, tree.at[1] + Math.sin(m.side) * far];
-    m.high = topOf(tree) * ease(up); m.turn = m.side + Math.PI; m.tip = (1 - over) * 1.1;
-    if (done) { m.tip = 0; m.up = m.does === "climb"; m.high = m.up ? topOf(tree) : 0; if (m.up) shake(m); else { m.turn = m.side; rest(m); } }
+    // Over to the trunk, up along it into the leaves, and out between them to its seat; and the same way back
+    const e = m.does === "climb" ? k : 1 - k, trunk = [tree.at[0] + Math.cos(m.side) * 0.34, tree.at[1] + Math.sin(m.side) * 0.34], low = surfaceAt(trunk), fork = low + tree.high * 0.5;
+    const back = m.does === "down", inward = m.side + Math.PI;
+    if (e < 0.25) { const q = ease(e / 0.25); m.at = mix(m.foot, trunk, q); m.high = surfaceAt(m.at); m.turn = back ? m.side : inward; m.tip = 0; }
+    else if (e < 0.65) { const q = (e - 0.25) / 0.4; m.at = trunk; m.high = low + (fork - low) * q; m.turn = inward; m.tip = 1.25 * Math.min(1, q * 5); }
+    else { const q = ease((e - 0.65) / 0.35); m.at = mix(trunk, m.seat.at, q); m.high = fork + (m.seat.high - fork) * q; m.turn = m.seat.out; m.tip = 0.7 * (1 - q); }
+    if (done) { m.up = !back; if (m.up) { settleIn(m); shake(m); } else { m.at = m.foot; m.high = surfaceAt(m.at); m.tip = 0; rest(m); } }
   } else if (m.does === "appear") {
-    m.size = ease(k); m.high = topOf(tree) * (0.75 + 0.25 * k);
+    m.size = 0.5 + 0.5 * ease(k); m.high = m.seat.high - 1.1 * (1 - ease(k)); // comes out from between the leaves
     if (done) shake(m);
   } else if (m.does === "shake") {
     const force = Math.sin(Math.PI * k) ** 0.5;
     m.lean = [Math.sin(m.t * 19) * 0.1 * force, Math.cos(m.t * 16) * 0.05 * force];
-    m.high = topOf(tree) + Math.abs(Math.sin(m.t * 19)) * 0.35 * force; m.tip = Math.sin(m.t * 19) * 0.2;
-    if (done) { m.lean = null; m.tip = 0; m.high = topOf(tree); rest(m, 1.5, 4); }
+    const up = m.seat.high - levelAt(tree.at); // it holds on and goes with the tree
+    m.at = [m.seat.at[0] - up * m.lean[0], m.seat.at[1] - up * m.lean[1]]; m.high = m.seat.high + Math.abs(Math.sin(m.t * 19)) * 0.1 * force; m.turn = m.seat.out; m.tip = Math.sin(m.t * 19) * 0.12;
+    if (done) { m.lean = null; settleIn(m); rest(m, 1.5, 4); }
   }
   return true;
 }
 
-// --- Birds on the ground ---
-// Small groups that peck, and fly off to another open spot
+// --- Birds on the ground and in the trees ---
+// Small groups of common birds of Delhi that peck or perch, and fly off to another spot.
+// size: of the model. count: how many together. trees: how often they choose a tree.
+export const BIRDS = {
+  pigeon: { size: 0.38, count: [4, 7], trees: 0.1 }, myna: { size: 0.31, count: [2, 4], trees: 0.45 }, parakeet: { size: 0.34, count: [3, 5], trees: 1 },
+  crow: { size: 0.47, count: [1, 3], trees: 0.55 }, sparrow: { size: 0.22, count: [5, 7], trees: 0.4 }, egret: { size: 0.6, count: [1, 3], trees: 0 },
+};
+const ORDER = ["pigeon", "myna", "parakeet", "crow", "sparrow", "egret", "myna", "parakeet"];
+const low = [...hedges, ...beds, ...shrubs, ...boulders].map((h) => h.at);
+// Open ground that is no road or path, where nobody steps on them
 const openSpot = () => {
   const { left, right, bottom, top } = edge.box;
-  for (let i = 0; i < 200; i += 1) {
+  for (let i = 0; i < 400; i += 1) {
     const p = [between(left, right), between(bottom, top)];
-    if (isOpen(p, 6.5) && trees.every((t) => apart(t.at, p) > t.r + 1.5) && lots.every((l) => !isIn(p, l))) return p;
+    if (isOpen(p, 6.5) && !isByWay(p, 3.4) && trees.every((t) => apart(t.at, p) > t.r + 1.2) && low.every((q) => apart(q, p) > 3) && lots.every((l) => !isIn(p, l))) return { at: p };
   }
-  return [...any(trees).at];
+  return { at: [...places.find((p) => p.id === "football-ground").at] };
 };
-const spots = [];
-const spotsNow = () => { while (spots.length < 60) spots.push(openSpot()); return spots; };
-export function newGroup() {
-  const at = any(spotsNow()), count = 5 + Math.floor(Math.random() * 3);
-  return { at, does: "peck", t: 0, time: between(3, 12), birds: Array.from({ length: count }, (_, i) => {
-    const w = (i * 6.28) / count + between(-0.4, 0.4), r = between(0.8, 2.8);
-    return { off: [Math.cos(w) * r, Math.sin(w) * r], turn: between(0, 6.28), beat: between(0, 6), lag: between(0, 0.12), tone: Math.random() };
-  }) };
+const grounds = [], tops = [];
+const groundSpots = () => { while (grounds.length < 50) grounds.push(openSpot()); return grounds; };
+const treeSpots = () => { if (!tops.length) tops.push(...trees.filter((t) => isOpen(t.at, 6.5)).map((tree) => ({ at: tree.at, tree }))); return tops; };
+const spotsFor = (g) => (treeSpots().length && Math.random() < BIRDS[g.kind].trees ? treeSpots() : groundSpots());
+// Where each bird of a group stands at a spot
+function standsAt(g, spot) {
+  if (spot.tree) {
+    const seats = [...seatsIn(trees.indexOf(spot.tree))].sort(() => Math.random() - 0.5);
+    return g.birds.map((_, i) => { const s = seats[i % seats.length]; return { at: s.at, high: s.high - 0.03, turn: s.out + between(-0.7, 0.7) }; });
+  }
+  return g.birds.map((b) => { const at = [spot.at[0] + b.off[0], spot.at[1] + b.off[1]]; return { at, high: surfaceAt(at), turn: (g.turn || 0) + between(-1.2, 1.2) }; });
 }
-const flyTo = (g, from, to, high) => Object.assign(g, { does: "fly", from, to, t: 0, time: Math.max(2.2, apart(from, to) / 13), rise: high, turn: turnTo(from, to) });
+export function newGroup(n) {
+  const kind = ORDER[n % ORDER.length], [least, most] = BIRDS[kind].count, count = least + Math.floor(Math.random() * (most - least + 1));
+  const g = { kind, does: "peck", t: 0, time: between(3, 12), turn: between(0, 6.28), birds: Array.from({ length: count }, (_, i) => {
+    const w = (i * 6.28) / count + between(-0.4, 0.4), r = count === 1 ? 0 : between(0.6, 2) * (kind === "sparrow" ? 0.7 : 1);
+    return { off: [Math.cos(w) * r, Math.sin(w) * r], beat: between(0, 6), lag: between(0, 0.12), tone: Math.random() };
+  }) };
+  g.spot = any(spotsFor(g)); g.at = g.spot.at; g.rest = standsAt(g, g.spot);
+  return g;
+}
+const flyTo = (g, from, spot, high) => Object.assign(g, { does: "fly", from, to: spot.at, next: spot, t: 0, time: Math.max(2.2, apart(from, spot.at) / 12), rise: high, turn: turnTo(from, spot.at), leaves: g.rest, lands: null });
 export function scare(g) {
   if (g.does !== "peck") return;
-  const to = [...spotsNow()].sort(() => Math.random() - 0.5).find((p) => apart(p, g.at) > 18 && apart(p, g.at) < 110 && isWay(g.at, p, 6));
-  if (to) flyTo(g, g.at, to, between(8, 13)); else g.time = g.t + 5;
+  const to = [...spotsFor(g)].sort(() => Math.random() - 0.5).find((p) => apart(p.at, g.at) > 18 && apart(p.at, g.at) < 110 && isWay(g.at, p.at, 6));
+  if (to) { flyTo(g, g.at, to, between(7, 12)); g.lands = standsAt(g, to); } else g.time = g.t + 5;
 }
 export function moveGroup(g, dt, { isSeen, reach }) {
   g.t += dt;
   if (g.does === "peck") {
     if (g.t < g.time) return Math.sin(g.t * 0.9 + g.time) > 0; // they pause between pecks, and then the map need not be drawn
-    const next = !isSeen(g.at, 0) && Math.random() < 0.4 && reach(spotsNow().map((at) => ({ at })))?.at;
+    const next = !isSeen(g.at, 0) && Math.random() < 0.4 && reach(spotsFor(g));
     if (next) { // comes down from the air where it can be seen
-      const ways = Array.from({ length: 12 }, (_, i) => [next[0] + Math.cos(i * 0.52) * 45, next[1] + Math.sin(i * 0.52) * 45]);
-      const clear = ways.filter((p) => isWay([(p[0] + next[0]) / 2, (p[1] + next[1]) / 2], next, 6)); // the higher half is above the roofs
-      flyTo(g, any(clear.length ? clear : ways), next, 45); g.t = g.time * 0.3; g.fromAir = true;
+      const ways = Array.from({ length: 12 }, (_, i) => [next.at[0] + Math.cos(i * 0.52) * 45, next.at[1] + Math.sin(i * 0.52) * 45]);
+      const clear = ways.filter((p) => isWay([(p[0] + next.at[0]) / 2, (p[1] + next.at[1]) / 2], next.at, 6)); // the higher half is above the roofs
+      const from = any(clear.length ? clear : ways);
+      g.rest = g.birds.map((b) => ({ at: [from[0] + b.off[0], from[1] + b.off[1]], high: levelAt(from), turn: 0 }));
+      flyTo(g, from, next, 45); g.lands = standsAt(g, next); g.t = g.time * 0.3; g.fromAir = true;
     } else scare(g);
     return true;
   }
-  if (g.t >= g.time * 1.12) { Object.assign(g, { at: g.to, does: "peck", t: 0, time: between(6, 18), fromAir: false }); g.birds.forEach((b) => { b.turn += between(-1, 1); }); }
+  if (g.t >= g.time * 1.12) Object.assign(g, { at: g.to, spot: g.next, rest: g.lands, does: "peck", t: 0, time: between(6, 18), fromAir: false });
   return true;
 }
 // Where one bird of a group is: its place, height, direction, and how its wings and head are
-export function birdOf(g, b) {
+export function birdOf(g, b, i) {
   if (g.does === "peck") {
-    const beat = Math.sin(g.t * 5 + b.beat), down = Math.sin(g.t * 0.9 + g.time) > 0 && Math.sin(g.t * 1.3 + b.beat * 2) > 0 ? Math.max(0, beat) : 0;
-    const at = [g.at[0] + b.off[0], g.at[1] + b.off[1]];
-    return { at, high: levelAt(at), turn: b.turn, tip: -down * 0.9, flap: null };
+    const { at, high, turn } = g.rest[i], looks = Math.sin(g.t * 0.9 + g.time) > 0;
+    if (g.spot.tree) return { at, high, turn: turn + (looks ? Math.sin(g.t * 0.7 + b.beat) * 0.5 : 0), tip: 0.12, flap: null };
+    const down = looks && Math.sin(g.t * 1.3 + b.beat * 2) > 0 ? Math.max(0, Math.sin(g.t * 5 + b.beat)) : 0;
+    return { at, high, turn, tip: -down * 0.75, flap: null };
   }
-  const k = Math.min(1, Math.max(0, g.t / g.time - b.lag)), e = ease(k), wide = 1 + Math.sin(Math.PI * k) * 0.9;
-  const at = [0, 1].map((i) => g.from[i] + (g.to[i] - g.from[i]) * e + b.off[i] * wide);
+  const k = Math.min(1, Math.max(0, g.t / g.time - b.lag)), e = ease(k), wide = Math.sin(Math.PI * k) * 0.9, a = g.leaves[i], z = g.lands[i];
+  if (k === 0 || k === 1) return { ...(k ? z : a), tip: 0, flap: null };
   const up = g.fromAir ? 1 - ease(k) : Math.min(ease(Math.min(1, k / 0.35)), ease(Math.min(1, (1 - k) / 0.4)));
-  const isDown = k === 0 || k === 1;
-  const low = [g.from, g.to].map((p) => levelAt([p[0] + b.off[0], p[1] + b.off[1]]));
-  return { at, high: low[0] + (low[1] - low[0]) * e + up * g.rise, turn: isDown ? b.turn : g.turn, tip: isDown ? 0 : k < 0.35 ? 0.35 : k > 0.7 ? -0.25 : 0, flap: isDown ? null : Math.sin(g.t * 17 + b.beat) * 0.95 };
+  const turned = (to, part) => g.turn + Math.atan2(Math.sin(to - g.turn), Math.cos(to - g.turn)) * ease(part);
+  const turn = k < 0.1 ? turned(a.turn, 1 - k / 0.1) : k > 0.88 ? turned(z.turn, (k - 0.88) / 0.12) : g.turn, glides = k > 0.62 && k < 0.86; // wings still on the way down
+  return { at: [0, 1].map((n) => a.at[n] + (z.at[n] - a.at[n]) * e + b.off[n] * wide), high: a.high + (z.high - a.high) * e + up * g.rise,
+    turn, tip: k < 0.35 ? 0.35 * Math.min(1, k * 8) : k > 0.9 ? 0.3 * (1 - k) * 10 : k > 0.6 ? -0.2 : 0, flap: glides ? 0.18 + Math.sin(g.t * 3 + b.beat) * 0.06 : Math.sin(g.t * (g.kind === "sparrow" ? 26 : g.kind === "egret" ? 9 : 17) + b.beat) * 0.95 };
 }
 
 // --- A flock high over the campus ---

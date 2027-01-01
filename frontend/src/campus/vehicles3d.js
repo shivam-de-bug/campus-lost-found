@@ -1,10 +1,11 @@
 // Small models of vehicles and people, which look along x. White parts take the colour of each one (`PAINTS`).
-import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, Matrix4, Object3D, Quaternion, TorusGeometry, Vector3 } from "three";
+import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, LatheGeometry, Matrix4, Object3D, Quaternion, TorusGeometry, Vector2, Vector3 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { ELBOW, HIP, KNEE, SHOULDER } from "./gait";
 import { levelAt } from "./levels";
 import { part, takenBays } from "./parking";
 
-const OWN = "#ffffff", DARK = "#23262b", GLASS = "#3c5563", METAL = "#9aa1a8", SKIN = "#a9714d", HAIR = "#1d1512", JEANS = "#35435f";
+const OWN = "#ffffff", DARK = "#23262b", GLASS = "#3c5563", METAL = "#9aa1a8", SKIN = "#a9714d", HAIR = "#1d1512", JEANS = "#35435f", SHOE = "#3b3d42";
 export function painted(geometry, colour) {
   const g = geometry.index ? geometry.toNonIndexed() : geometry, c = new Color(colour);
   g.deleteAttribute("uv");
@@ -45,16 +46,28 @@ const rider = (x, seat, hands, feet, helmet) => [
   ...[-1, 1].flatMap((s) => [limb(OWN, [x + 0.14, seat + 0.48, s * 0.18], [hands[0], hands[1], s * 0.28], 0.055), limb(JEANS, [x, seat + 0.02, s * 0.11], [x + 0.38, seat - 0.12, s * 0.17], 0.085), limb(JEANS, [x + 0.38, seat - 0.12, s * 0.17], [feet, 0.28, s * 0.17], 0.07)]),
 ];
 const standingCycle = [tyre(-0.56, 0.32), tyre(0.56, 0.32), ...[[[-0.56, 0.36, 0], [-0.18, 0.85, 0]], [[-0.18, 0.85, 0], [0.4, 0.82, 0]], [[0.4, 0.82, 0], [0, 0.36, 0]], [[0, 0.36, 0], [-0.56, 0.36, 0]], [[0, 0.36, 0], [-0.18, 0.95, 0]], [[0.56, 0.36, 0], [0.38, 1, 0]]].map(([a, b]) => limb(OWN, a, b, 0.035)), box(DARK, [0.26, 0.07, 0.16], [-0.2, 0.97, 0]), limb(METAL, [0.38, 1, -0.26], [0.38, 1, 0.26], 0.03)];
-// Two steps of a walk, and one who stands. `legs`: how far the feet are apart.
-const person = (legs) => mergeGeometries([
-  limb(OWN, [0, 0.86, 0], [0.02, 1.38, 0], 0.18), ball(SKIN, 0.13, 0.04, 1.58, 0), ball(HAIR, 0.14, 0.01, 1.63, 0, [1, 0.85, 1]), box("#8f8f8f", [0.17, 0.4, 0.28], [-0.2, 1.16, 0]),
-  ...[1, -1].flatMap((s) => [limb(JEANS, [0, 0.88, s * 0.09], [legs * s, 0.06, s * 0.1], 0.085), box(DARK, [0.24, 0.08, 0.11], [legs * s + 0.05, 0.04, s * 0.1]), limb(OWN, [0.02, 1.33, s * 0.21], [-legs * s * 0.7, 0.98, s * 0.25], 0.055), ball(SKIN, 0.06, -legs * s * 0.75, 0.93, s * 0.25)]),
-]);
+// Somebody on foot, standing. `gait.js` moves the limbs: each part is marked with what it is and its side.
+const mark = (kind, side, list) => list.map((g) => { g.setAttribute("piece", new Float32BufferAttribute(Array.from({ length: g.attributes.position.count }, () => [kind, side]).flat(), 2)); return g; });
+const round = (colour, points, wide, deep) => painted(new LatheGeometry(points.map(([r, y]) => new Vector2(r, y)), 12).scale(deep, 1, wide), colour);
+const body = [
+  round(OWN, [[0, 0.9], [0.155, 0.92], [0.15, 1.08], [0.18, 1.3], [0.16, 1.41], [0.07, 1.47], [0, 1.47]], 1.12, 0.78), round(JEANS, [[0, 0.84], [0.13, 0.86], [0.155, 0.95], [0, 0.96]], 1.1, 0.82),
+  limb(SKIN, [0, 1.42, 0], [0.02, 1.54, 0], 0.055), ball(SKIN, 0.125, 0.035, 1.64, 0, [0.95, 1.12, 0.9]), ball(HAIR, 0.135, 0.005, 1.685, 0, [1, 0.9, 0.98]), ball(SKIN, 0.03, 0.16, 1.63, 0),
+];
+const leg = (s) => [
+  ...mark(1, s, [limb(JEANS, [0.01, HIP - 0.5 + 0.06, s * 0.085], [0, HIP, s * 0.085], 0.083), ball(JEANS, 0.07, 0.01, KNEE, s * 0.085)]),
+  ...mark(2, s, [limb(JEANS, [-0.01, 0.1, s * 0.085], [0.01, KNEE, s * 0.085], 0.058), ball(SHOE, 0.1, 0.045, 0.055, s * 0.085, [1.45, 0.55, 0.62])]),
+];
+const arm = (s) => [
+  ...mark(3, s, [limb(OWN, [0, ELBOW, s * 0.235], [0, SHOULDER - 0.02, s * 0.19], 0.056), ball(OWN, 0.07, 0, SHOULDER - 0.03, s * 0.185)]),
+  ...mark(4, s, [limb(SKIN, [0, 0.9, s * 0.25], [0, ELBOW, s * 0.235], 0.04), ball(SKIN, 0.048, 0.005, 0.87, s * 0.25)]),
+];
+const person = mergeGeometries([...mark(0, 1, [...body, ball("#5b6470", 0.17, -0.19, 1.2, 0, [0.62, 1.25, 0.9])]), ...[1, -1].flatMap((s) => [...leg(s), ...arm(s)])]);
 const CARTON = "#c69763", TAPE = "#e9d3a8";
 const carton = (size, [x, y, z]) => [box(CARTON, size, [x, y, z]), box(TAPE, [size[0] + 0.01, size[1] + 0.01, 0.07], [x, y, z])];
 // Delivery riders have a large box behind them, those on foot a parcel in front and a bag on the back. No real company.
 const deliveryRider = mergeGeometries([...standingBike, ...rider(-0.1, 0.92, [0.45, 1.06], 0.1, "#2b2f36"), box(OWN, [0.62, 0.62, 0.62], [-0.72, 1.22, 0]), box(DARK, [0.64, 0.06, 0.64], [-0.72, 1.36, 0])]);
-const courier = (legs) => mergeGeometries([person(legs), box(OWN, [0.34, 0.56, 0.46], [-0.36, 1.2, 0]), ...carton([0.34, 0.3, 0.42], [0.36, 1.08, 0]), ball(OWN, 0.155, 0.03, 1.66, 0, [1.15, 0.7, 1.05])]);
+const courier = mergeGeometries([...mark(0, 1, [...body, box(OWN, [0.3, 0.5, 0.44], [-0.3, 1.2, 0]), ...carton([0.32, 0.28, 0.4], [0.36, 1.1, 0]), ball(OWN, 0.145, 0.025, 1.72, 0, [1.2, 0.6, 1]),
+  ...[1, -1].flatMap((s) => [limb(OWN, [0, SHOULDER - 0.02, s * 0.19], [0.06, 1.12, s * 0.25], 0.056), limb(SKIN, [0.06, 1.12, s * 0.25], [0.36, 1.02, s * 0.22], 0.042)])]), ...leg(1), ...leg(-1)]);
 // What is carried in the game
 export const THINGS = {
   bottle: mergeGeometries([limb("#2f8fd0", [0, 0, 0], [0, 0.55, 0], 0.15), limb(DARK, [0, 0.55, 0], [0, 0.68, 0], 0.08)]),
@@ -65,8 +78,7 @@ export const THINGS = {
 };
 export const MODELS = {
   car, auto, motorbike: mergeGeometries([...standingBike, ...rider(-0.28, 0.92, [0.45, 1.06], 0.05, "#2b2f36")]), cycle: mergeGeometries([...standingCycle, ...rider(-0.2, 1, [0.38, 1.02], 0.02)]),
-  stepA: person(0.3), stepB: person(-0.3), still: person(0.03),
-  rider: deliveryRider, courierA: courier(0.3), courierB: courier(-0.3), courierStill: courier(0.03),
+  person, courier, rider: deliveryRider,
 };
 const colours = (...list) => list.map((c) => new Color(c));
 export const PAINTS = {

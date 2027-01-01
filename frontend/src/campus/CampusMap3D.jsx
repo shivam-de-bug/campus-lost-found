@@ -14,6 +14,7 @@ import { LAND_DEPTH, apronShapes, buildings, footpaths, ribbon, grounds, isBehin
 import { COUNT_WIDE, inOrder, isClear, labels } from "./labels";
 import { greenery, groundDetails, paintGround, paintUnder, standing, top3d, under } from "./landscape3d";
 import Animals from "./Animals";
+import { tintWhite } from "./gait";
 import { TILT as GAME_TILT } from "./explore";
 import Explorer from "./Explorer";
 import Movers from "./Movers";
@@ -123,7 +124,7 @@ const Plants = memo(function Plants({ name, geometry, at, tints, colour, glow, m
   }, [at, tints]);
   return (
     <instancedMesh ref={mesh} args={[geometry, undefined, at.length]} castShadow={!small} receiveShadow frustumCulled={false} raycast={() => null}>
-      <meshLambertMaterial color={colour} emissive={glow} vertexColors={Boolean(painted)} side={small ? DoubleSide : FrontSide} />
+      <meshLambertMaterial color={colour} emissive={glow} vertexColors={Boolean(painted)} {...(painted && { onBeforeCompile: tintWhite })} side={small ? DoubleSide : FrontSide} />
     </instancedMesh>
   );
 });

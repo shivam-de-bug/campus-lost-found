@@ -1,14 +1,18 @@
 import { memo, useEffect, useMemo, useRef } from "react";
 import { useThree } from "@react-three/fiber";
-import { CylinderGeometry, Object3D, Vector3 } from "three";
+import { CylinderGeometry, InstancedBufferAttribute, Object3D, Vector3 } from "three";
+import { tintWhite, walks } from "./gait";
+import { surfaceAt } from "./surface";
 import { KINDS, moveMover, newMover, stands } from "./traffic";
 import { MODELS, PAINTS } from "./vehicles3d";
 
 const weak = navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4;
 const COUNT = weak ? { car: 4, auto: 2, motorbike: 3, cycle: 2, rider: 3, courier: 2, person: 16 } : { car: 7, auto: 4, motorbike: 5, cycle: 5, rider: 6, courier: 5, person: 40 };
 const RATE = weak ? 20 : 30; // pictures a second
-const MESHES = { car: COUNT.car, auto: COUNT.auto, motorbike: COUNT.motorbike, cycle: COUNT.cycle, rider: COUNT.rider, stepA: COUNT.person, stepB: COUNT.person, still: COUNT.person, courierA: COUNT.courier, courierB: COUNT.courier, courierStill: COUNT.courier };
-const STEPS = { person: ["still", "stepA", "stepB"], courier: ["courierStill", "courierA", "courierB"] };
+// The model with room for the step of each one
+function walking(name, count) { const g = MODELS[name].clone(); g.setAttribute("gait", new InstancedBufferAttribute(new Float32Array(count * 2), 2)); return g; }
+const ON_FOOT = ["person", "courier"];
+const MESHES = Object.entries(COUNT).map(([name, count]) => [name, count, ON_FOOT.includes(name) ? walking(name, count) : MODELS[name]]);
 const ALL = Object.values(COUNT).reduce((a, b) => a + b);
 const shade = new CylinderGeometry(0.5, 0.5, 0.01, 14);
 const SHADE = { car: [4.4, 2.2], auto: [3, 1.8], motorbike: [2, 0.8], cycle: [1.7, 0.6], rider: [2.2, 0.9], person: [0.9, 0.8], courier: [1.1, 0.8] };
@@ -18,7 +22,7 @@ holder.rotation.order = "YZX";
 // Students and couriers on foot, cars, autos, motorbikes, cycles and delivery riders. Only drawn again while one of them can be seen.
 export default memo(function Movers({ colours }) {
   const get = useThree((s) => s.get), parts = useRef({}), movers = useRef(null);
-  const keep = useMemo(() => Object.fromEntries([...Object.keys(MESHES), "shades"].map((n) => [n, (el) => { parts.current[n] = el; }])), []);
+  const keep = useMemo(() => Object.fromEntries([...Object.keys(COUNT), "shades"].map((n) => [n, (el) => { parts.current[n] = el; }])), []);
 
   useEffect(() => {
     // Some walk in twos
@@ -27,17 +31,17 @@ export default memo(function Movers({ colours }) {
     const all = movers.current, m = parts.current, point = new Vector3();
     const isSeen = ({ at }) => { const p = point.set(at[0], 3, -at[1]).project(get().camera); return Math.abs(p.x) < 1.05 && Math.abs(p.y) < 1.1; };
     const draw = () => {
-      const zoom = get().camera.zoom, used = Object.fromEntries(Object.keys(MESHES).map((n) => [n, 0]));
+      const zoom = get().camera.zoom, used = Object.fromEntries(Object.keys(COUNT).map((n) => [n, 0]));
       const big = { person: Math.min(1.6, Math.max(1.05, 6 / zoom)), other: Math.min(1.25, Math.max(1, 4 / zoom)) };
       all.forEach((o, i) => {
-        const { high, tip } = stands(o), kind = o.kind, size = Math.max(0.001, o.size * (KINDS[kind].walks ? big.person : big.other));
-        const name = STEPS[kind]?.[o.speed === 0 ? 0 : 1 + (Math.floor(o.step / 0.62) % 2)] ?? kind;
+        const { high, tip } = stands(o), kind = o.kind, size = Math.max(0.001, o.size * (KINDS[kind].walks ? big.person * o.tall : big.other)), name = kind;
+        if (KINDS[kind].walks) m[name].geometry.attributes.gait.setXY(used[name], o.phase, o.gait);
         holder.position.set(o.at[0], high, -o.at[1]); holder.rotation.set(0, o.turn, tip); holder.scale.setScalar(size); holder.updateMatrix();
         m[name].setMatrixAt(used[name], holder.matrix); m[name].setColorAt(used[name], PAINTS[kind][Math.floor(o.tint * PAINTS[kind].length)]); used[name] += 1;
         holder.position.y += 0.03; holder.scale.set(size * SHADE[kind][0], 1, size * SHADE[kind][1]); holder.updateMatrix();
         m.shades.setMatrixAt(i, holder.matrix);
       });
-      for (const n of Object.keys(MESHES)) { m[n].count = used[n]; m[n].instanceMatrix.needsUpdate = true; if (m[n].instanceColor) m[n].instanceColor.needsUpdate = true; }
+      for (const n of Object.keys(COUNT)) { m[n].count = used[n]; if (m[n].geometry.attributes.gait) m[n].geometry.attributes.gait.needsUpdate = true; m[n].instanceMatrix.needsUpdate = true; if (m[n].instanceColor) m[n].instanceColor.needsUpdate = true; }
       m.shades.instanceMatrix.needsUpdate = true;
       get().invalidate();
     };
@@ -49,7 +53,7 @@ export default memo(function Movers({ colours }) {
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
       for (const o of all) {
-        if (o.mate) { const a = o.mate, s = 0.62; Object.assign(o, { way: a.way, speed: a.speed, step: a.step + 0.3, turn: a.turn, size: a.size, at: [a.at[0] - Math.sin(a.turn) * s, a.at[1] + Math.cos(a.turn) * s] }); } else moveMover(o, dt, all);
+        if (o.mate) { const a = o.mate, s = 0.68, at = [a.at[0] + Math.sin(a.turn) * s, a.at[1] - Math.cos(a.turn) * s]; Object.assign(o, { way: a.way, speed: a.speed, phase: a.phase + 1.9, gait: a.gait, turn: a.turn, size: a.size, at, high: o.high + (surfaceAt(at) - o.high) * Math.min(1, dt * 10) }); } else moveMover(o, dt, all);
       }
       if (all.some(isSeen)) draw();
     });
@@ -58,7 +62,7 @@ export default memo(function Movers({ colours }) {
 
   return (
     <>
-      {Object.entries(MESHES).map(([n, count]) => <instancedMesh key={n} ref={keep[n]} args={[MODELS[n], undefined, count]} frustumCulled={false} raycast={() => null}><meshLambertMaterial color={colours.flower} vertexColors /></instancedMesh>)}
+      {MESHES.map(([n, count, geometry]) => <instancedMesh key={n} ref={keep[n]} args={[geometry, undefined, count]} frustumCulled={false} raycast={() => null}><meshLambertMaterial color={colours.flower} vertexColors onBeforeCompile={ON_FOOT.includes(n) ? walks : tintWhite} /></instancedMesh>)}
       <instancedMesh ref={keep.shades} args={[shade, undefined, ALL]} frustumCulled={false} raycast={() => null}><meshBasicMaterial color="#000000" transparent opacity={0.2} depthWrite={false} /></instancedMesh>
     </>
   );
