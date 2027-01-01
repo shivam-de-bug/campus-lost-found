@@ -42,7 +42,7 @@ def load_app(root):
     for f in glob.glob(os.path.join(HERE, "*.py")):
         shutil.copy(f, backend)
         sys.modules.pop(os.path.basename(f)[:-3], None)
-    for var in ("HF_TOKEN", "DATASET_ID", "SPACE_ID", "JWT_SECRET_KEY", "TELEGRAM_BOT_TOKEN", "GEMINI_API_KEY"):
+    for var in ("HF_TOKEN", "DATASET_ID", "SPACE_ID", "JWT_SECRET_KEY", "TELEGRAM_BOT_TOKEN", "GEMINI_API_KEY", "SMTP_USER", "SMTP_PASS", "RESEND_API_KEY", "EMAIL_RELAY_URL"):
         os.environ.pop(var, None)
     sys.modules["matcher_siglip"] = types.SimpleNamespace(LostAndFoundMatcher=StubMatcher)
     sys.modules.setdefault("qrcode", types.ModuleType("qrcode"))
@@ -50,7 +50,7 @@ def load_app(root):
     import main as app_main
 
     assert app_main.BASE_DIR == str(backend)
-    app_main.notifier.run_later = lambda job, *args: job(*args)
+    app_main.notifier.run_later = app_main.notifier.email_later = lambda job, *args: job(*args)
     return app_main
 
 

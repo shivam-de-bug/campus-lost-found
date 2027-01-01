@@ -73,10 +73,16 @@ HUGGINGFACE_TOKEN=your_token_here
 TELEGRAM_BOT_TOKEN=from_BotFather
 TELEGRAM_BOT_USERNAME=your_bot_name
 TELEGRAM_RELAY_URL=https://your-website/api/telegram
+SMTP_USER=your_sender@gmail.com
+SMTP_PASS=a_gmail_app_password
 ```
 
 `TELEGRAM_RELAY_URL` is only for hosts that cannot connect to Telegram, such as Hugging Face. The
 website then passes the requests on, and needs `TELEGRAM_BOT_TOKEN` in its own Vercel settings.
+
+Hugging Face also blocks the ports for sending email. There the server sends alerts through the website
+(`/api/email` at `PUBLIC_FRONTEND_URL`, or `EMAIL_RELAY_URL` if set), so `SMTP_USER` and `SMTP_PASS` are
+needed in the Vercel settings too, with the same values. Anywhere else it connects to Gmail itself.
 
 ## 📦 Deployment
 

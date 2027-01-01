@@ -1,5 +1,6 @@
 import os
 import html
+import hashlib
 import json
 import time
 import asyncio
@@ -11,6 +12,9 @@ import httpx
 
 SAME_ITEM_SCORE = 0.75  # of 1; on dataset/ this finds 2 of 3 photo pairs of one item, and under 1% of others
 SAME_ITEM_DAYS = 7
+EMAIL_RETRY_AFTER = (3, 15)  # seconds
+NOT_CONNECTED = (httpx.ConnectError, httpx.ConnectTimeout, ConnectionRefusedError, smtplib.SMTPConnectError)
+MAYBE_SENT = (httpx.ReadTimeout, httpx.ReadError, httpx.RemoteProtocolError)
 
 
 class NotificationService:
@@ -26,10 +30,16 @@ class NotificationService:
         self.smtp_host = os.environ.get("SMTP_HOST", "smtp.gmail.com").strip()
         self.smtp_port = int(os.environ.get("SMTP_PORT", "587"))
         self.smtp_user = os.environ.get("SMTP_USER", "").strip()
-        self.smtp_pass = os.environ.get("SMTP_PASS", "").strip()
+        self.smtp_pass = "".join(os.environ.get("SMTP_PASS", "").split())  # Google shows it in groups of four
+        # Hugging Face blocks the mail ports, so there Gmail is reached through our website
+        website = os.environ.get("PUBLIC_FRONTEND_URL", "https://campus-lost-found-rose-ten.vercel.app").strip().rstrip("/")
+        self.email_relay_url = os.environ.get("EMAIL_RELAY_URL", "").strip() or (f"{website}/api/email" if os.environ.get("SPACE_ID") else "")
+        self._email_client = httpx.Client(timeout=httpx.Timeout(30.0, connect=8.0))
+        self._said_no_email = False
         self.telegram = None  # the bot sets itself here
-        # Email and Telegram can take many seconds, so nobody waits for them
+        # Email and Telegram can take many seconds, so nobody waits for them, nor one for the other
         self.run_later = ThreadPoolExecutor(4, thread_name_prefix="notify").submit
+        self.email_later = ThreadPoolExecutor(3, thread_name_prefix="email").submit
         self._subscribers: dict[str, list[tuple[asyncio.AbstractEventLoop, asyncio.Queue]]] = {}
 
     def subscribe(self, user_email: str, loop: asyncio.AbstractEventLoop) -> asyncio.Queue:
@@ -52,46 +62,71 @@ class NotificationService:
                 pass
 
     def send_email(self, to_email: str, subject: str, body: str) -> bool:
+        """Tries each way that is set up, and tries a way again if it could not connect."""
         if not to_email or "@" not in to_email or to_email == "anonymous":
             return False
-
-        # 1. Try Resend API
-        if self.resend_key:
-            try:
-                with httpx.Client(timeout=10.0) as client:
-                    resp = client.post(
-                        "https://api.resend.com/emails",
-                        headers={"Authorization": f"Bearer {self.resend_key}"},
-                        json={
-                            "from": self.resend_from,
-                            "to": [to_email],
-                            "subject": subject,
-                            "text": body,
-                        },
-                    )
-                    if 200 <= resp.status_code < 300:
-                        return True
-                    print(f"EMAIL_WARN (Resend): {resp.status_code} {resp.text[:150]}")
-            except Exception as e:
-                print(f"EMAIL_WARN (Resend): {e}")
-
-        # 2. Fallback to Gmail SMTP
+        ways = []
         if self.smtp_user and self.smtp_pass:
-            try:
-                msg = EmailMessage()
-                msg["Subject"] = subject
-                msg["From"] = self.smtp_user
-                msg["To"] = to_email
-                msg.set_content(body)
-                with smtplib.SMTP(self.smtp_host, self.smtp_port, timeout=10) as server:
-                    server.starttls()
-                    server.login(self.smtp_user, self.smtp_pass)
-                    server.send_message(msg)
-                return True
-            except Exception as e:
-                print(f"EMAIL_WARN (SMTP): {e}")
-
+            ways.append(("Gmail through the website", self._email_by_relay) if self.email_relay_url else ("Gmail", self._email_by_smtp))
+        if self.resend_key:
+            # Resend's test address only reaches the owner of the Resend account, so Gmail goes first
+            ways.insert(len(ways) if "@resend.dev" in self.resend_from else 0, ("Resend", self._email_by_resend))
+        if not ways and not self._said_no_email:
+            self._said_no_email = True
+            print("EMAIL: not set up, so alerts are only sent in the app and on Telegram")
+        for name, way in ways:
+            for pause in (*EMAIL_RETRY_AFTER, None):
+                started = time.monotonic()
+                try:
+                    problem, again = way(to_email, subject, body)
+                except Exception as e:
+                    problem, again = type(e).__name__, isinstance(e, NOT_CONNECTED)
+                    if isinstance(e, MAYBE_SENT):
+                        print(f"EMAIL: {name}: no answer ({problem}). It may have been sent, so it is not sent again")
+                        return False
+                took = f"{time.monotonic() - started:.1f}s"
+                if not problem:
+                    print(f"EMAIL: sent with {name} in {took}")
+                    return True
+                print(f"EMAIL: {name} failed after {took}: {problem}")
+                if again is None:
+                    return False
+                if not again or pause is None:
+                    break
+                time.sleep(pause)
         return False
+
+    # Each way returns (problem, again): no problem if it was sent, else whether trying again may
+    # help, or None if it may have been sent already.
+    def _email_by_resend(self, to_email, subject, body):
+        resp = self._email_client.post(
+            "https://api.resend.com/emails",
+            headers={"Authorization": f"Bearer {self.resend_key}"},
+            json={"from": self.resend_from, "to": [to_email], "subject": subject, "text": body},
+        )
+        ok = 200 <= resp.status_code < 300
+        return ("" if ok else f"{resp.status_code} {resp.text[:150]}"), resp.status_code == 429
+
+    def _email_by_relay(self, to_email, subject, body):
+        """Through our website (frontend/api/email.js). The password is not sent, only a key made from it."""
+        key = hashlib.sha256(f"email:{self.smtp_pass}".encode()).hexdigest()
+        resp = self._email_client.post(self.email_relay_url, json={"to": to_email, "subject": subject, "text": body}, headers={"X-Relay-Key": key})
+        if "x-email-relay" not in resp.headers:
+            return f"no email sender found on the website (it answered {resp.status_code})", False
+        again = {502: True, 424: None}.get(resp.status_code, False)
+        return ("" if resp.status_code == 200 else resp.json()["detail"]), again
+
+    def _email_by_smtp(self, to_email, subject, body):
+        msg = EmailMessage()
+        msg["Subject"] = subject
+        msg["From"] = f"404 Found <{self.smtp_user}>"
+        msg["To"] = to_email
+        msg.set_content(body)
+        with smtplib.SMTP(self.smtp_host, self.smtp_port, timeout=10) as server:
+            server.starttls()
+            server.login(self.smtp_user, self.smtp_pass)
+            server.send_message(msg)
+        return "", False
 
     def send_telegram(self, chat_id: str, text: str) -> bool:
         if not self.telegram or not chat_id:
@@ -101,7 +136,9 @@ class NotificationService:
     def notify_user(self, user_email: str, title: str, message: str, found_filename=None, lost_filename=None, match_score=None):
         """Sends in-app notification and dispatches Email / Telegram if configured."""
         self._notify_in_app(user_email, title, message, found_filename, lost_filename, match_score)
-        self.run_later(self._deliver, user_email, title, message, found_filename, lost_filename, match_score)
+        if user_email and user_email != "anonymous":
+            self.email_later(self._deliver_email, user_email, title, message)
+        self.run_later(self._deliver_telegram, user_email, title, message, found_filename, lost_filename, match_score)
 
     def notify_new_message(self, user_email: str, message: str):
         """In the app only, and not again while the last one like it is unread."""
@@ -134,14 +171,13 @@ class NotificationService:
                 "created_at": int(time.time()),
             })
 
-    def _deliver(self, user_email, title, message, found_filename, lost_filename, match_score):
-        """Email and Telegram copies of an alert."""
-        if user_email and user_email != "anonymous":
-            try:
-                self.send_email(user_email, f"[404 Found] {title}", message)
-            except Exception as e:
-                print(f"EMAIL_WARN: {type(e).__name__}")
+    def _deliver_email(self, user_email, title, message):
+        try:
+            self.send_email(user_email, f"[404 Found] {title}", message)
+        except Exception as e:
+            print(f"EMAIL: {type(e).__name__}")
 
+    def _deliver_telegram(self, user_email, title, message, found_filename, lost_filename, match_score):
         # Only the chat this account has connected itself; it may have changed since the report
         tg_chat = self.db.get_chat_id_by_email(user_email) if user_email else None
         if tg_chat and self.send_telegram(tg_chat, f"<b>{html.escape(title)}</b>\n{html.escape(message)}"):
