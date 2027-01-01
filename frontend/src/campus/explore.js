@@ -200,16 +200,16 @@ function moodOf(mood, { errand }, me) {
 }
 
 export function newGame() {
-  const gate = placeById.get("gate-1").at, at = freeNear([gate[0] + (Math.random() - 0.5) * 7, gate[1] + (Math.random() - 0.5) * 7], 1.3), me = { at, turn: 0, speed: 0, step: 0, high: surfaceAt(at), tip: 0, lean: 0, phase: 0, gait: 0, nod: 0, jolt: 0, act: null };
+  const gate = placeById.get("gate-1").at, at = freeNear([gate[0] + (Math.random() - 0.5) * 7, gate[1] + (Math.random() - 0.5) * 7], 1.3), me = { at, turn: 0, speed: 0, step: 0, high: surfaceAt(at), tip: 0, lean: 0, phase: 0, gait: 0, nod: 0, jolt: 0, wheel: 0, aside: 0, act: null };
   const listeners = new Set();
-  let push = [0, 0], last = null, floorAt = null, looked = 0, to = null, field = null, work = null;
+  let push = [0, 0], gaze = [0, 0], last = null, floorAt = null, looked = 0, to = null, field = null, work = null;
   let view = { ride: "foot", errand: null, metres: null, note: null, mood: "menu", look: savedLook(), ...load() };
   let hear = null, held = 0, bumped = 0, honked = 0; // seconds that the music still stays as it is, and since the last bump
   const set = (more) => { view = { ...view, ...more }; listeners.forEach((f) => f()); };
   const say = (title, text) => ({ note: { key: (view.note?.key || 0) + 1, title, text } });
   const game = {
     me, look: { yaw: 0, pitch: 0.24, more: 0, idle: 9 }, // the view from the street: which way, how far down, what is still to turn, and the seconds since it was dragged
-    cam: { at: [...at], high: me.high, turn: -0.6, zoom: RIDES.foot.zoom }, aim: null,
+    cam: { at: [...at], high: me.high, turn: -0.6, tilt: TILT, zoom: RIDES.foot.zoom }, aim: null,
     get view() { return view; },
     subscribe: (f) => { listeners.add(f); return () => listeners.delete(f); },
     steer: (x, y) => { const long = Math.hypot(x, y); push = long > 1 ? [x / long, y / long] : [x, y]; }, // right and up on the screen
@@ -221,7 +221,13 @@ export function newGame() {
       try { localStorage.setItem(LOOKED, look); } catch { /* then it lasts for this visit */ }
       set({ look });
     },
-    lookBy: (x, y) => { const { look } = game; look.yaw -= x; look.pitch = clamp(look.pitch + y, view.look === "eyes" ? -0.9 : -0.12, view.look === "eyes" ? 0.9 : 1.1); look.idle = 0; },
+    lookBy: (x, y) => {
+      const { look, cam } = game;
+      if (view.look === "top") { game.spin -= x; cam.turn -= x; cam.tilt = clamp(cam.tilt - y, 0.3, 1.15); return; } // around the player, and from higher or lower
+      look.yaw -= x; look.pitch = clamp(look.pitch + y, view.look === "eyes" ? -0.9 : -0.12, view.look === "eyes" ? 0.9 : 1.1); look.idle = 0;
+    },
+    gaze: (x, y) => { gaze = [x, y]; }, // keys that turn the view for as long as they are held
+    ahead: () => { const { look, cam } = game; look.more = shortTurn(me.turn, look.yaw); look.pitch = view.look === "eyes" ? 0.08 : 0.24; cam.tilt = TILT; game.spin = cam.turn + shortTurn(me.turn - Math.PI / 2, cam.turn); }, // looks where the player goes
     see: (isInside) => { game.look.isInside = isInside; }, // whether one looks out of the own figure, and so does not see it
     tell: (title, text) => set(say(title, text)),
     setFloor: (f) => { floorAt = f; },
@@ -245,6 +251,7 @@ export function newGame() {
     leave: () => { player.size = 0; },
     step: (dt) => {
       const ride = RIDES[view.ride], isOnFoot = view.ride === "foot", isStreet = view.look !== "top", turn = isStreet ? game.look.yaw - Math.PI / 2 : game.cam.turn, facing = me.turn, long = Math.hypot(...push), was = me.at;
+      if (gaze[0] || gaze[1]) game.lookBy(gaze[0] * 1.9 * dt, -gaze[1] * 1.1 * dt);
       let lean = 0;
       const fast = me.speed;
       const path = pathAt(me.at), isSlow = !isOnFoot && !path && !lots.some((l) => isIn(me.at, l));
@@ -255,6 +262,11 @@ export function newGame() {
         const swing = -push[0] * ride.turn * 0.42 * clamp(me.speed / 4, -1, 1) * (1 - 0.35 * Math.abs(me.speed / ride.speed)) * dt;
         me.turn += swing;
         lean = clamp((-swing / dt) * me.speed * 0.022, -0.45, 0.45);
+      } else if (isOnFoot && view.look === "eyes") { // one faces where one looks, and steps ahead, back and to the sides
+        me.turn = game.look.yaw;
+        if (long > 0.05) me.aside += shortTurn(Math.atan2(-push[0], push[1]), me.aside) * (me.speed < 0.3 ? 1 : 1 - Math.exp(-dt * 16));
+        const top = ride.speed * long * (me.act ? 0.25 : 1) * (push[1] < -0.35 ? 0.7 : 0.85 + 0.15 * Math.max(0, push[1]));
+        me.speed += clamp((long > 0.05 ? top : 0) - me.speed, -14 * dt, ride.pull * dt);
       } else if (long > 0.05) {
         const want = Math.atan2(push[0] * Math.sin(turn) + push[1] * Math.cos(turn), push[0] * Math.cos(turn) - push[1] * Math.sin(turn)), off = shortTurn(want, me.turn);
         const swing = clamp(off * (1 - Math.exp(-dt * 9)), -ride.turn * dt, ride.turn * dt); // turns fast at first and then settles
@@ -264,9 +276,11 @@ export function newGame() {
         me.speed += clamp(top - me.speed, -14 * dt, ride.pull * dt);
       } else me.speed = Math.max(0, me.speed - (isOnFoot ? 12 : 16) * dt);
       if (me.act && isOnFoot && me.speed < 1) { const [x, y] = me.act.at, far = apart(me.act.at, me.at); if (far > 0.4) me.turn += shortTurn(Math.atan2(y - me.at[1], x - me.at[0]), me.turn) * (1 - Math.exp(-dt * 9)); } // looks at it
-      const sense = Math.sign(me.speed); // back is -1
+      me.wheel += ((isStreet ? push[0] : 0) - me.wheel) * (1 - Math.exp(-dt * 7)); // the bar or the steering wheel: -1 left, 1 right
+      if (!isOnFoot || view.look !== "eyes") me.aside = 0;
+      const sense = Math.sign(me.speed), course = me.turn + me.aside; // back is -1
       if (me.speed) {
-        const go = me.speed * dt, next = pushAll([me.at[0] + Math.cos(me.turn) * go, me.at[1] + Math.sin(me.turn) * go], me.turn, ride), floor = floorAt?.(next);
+        const go = me.speed * dt, next = pushAll([me.at[0] + Math.cos(course) * go, me.at[1] + Math.sin(course) * go], me.turn, ride), floor = floorAt?.(next);
         if (isFree(next, ride.wide - 0.05) && !(floor > me.high + ride.climb)) {
           const gone = apart(next, me.at);
           if (gone < Math.abs(go) * 0.5 && !isOnFoot && Math.abs(me.speed) > 4 && bumped <= 0) { hear?.("bump"); bumped = 2.5; }
@@ -278,7 +292,7 @@ export function newGame() {
       // Vehicles and people: nobody goes through them. They stop, and whoever ran into them is thrown back a little.
       const { at: aside, hit } = meetCrowd(me.at, me.turn, ride);
       if (hit) {
-        const isPerson = hit.kind === "person" || hit.kind === "courier", towards = Math.max(0, (sense || 1) * (Math.cos(me.turn) * (hit.at[0] - me.at[0]) + Math.sin(me.turn) * (hit.at[1] - me.at[1]))) / (apart(hit.at, me.at) || 1);
+        const isPerson = hit.kind === "person" || hit.kind === "courier", towards = Math.max(0, (sense || 1) * (Math.cos(course) * (hit.at[0] - me.at[0]) + Math.sin(course) * (hit.at[1] - me.at[1]))) / (apart(hit.at, me.at) || 1);
         const hard = Math.abs(me.speed) * towards + (isPerson ? 0 : hit.speed);
         const to = pushOut(aside, ride.wide);
         if (isFree(to, ride.wide - 0.05)) me.at = to;
@@ -304,9 +318,9 @@ export function newGame() {
       if (isStreet) { // the view goes along with the player, unless they look around
         const { look } = game, isEyes = view.look === "eyes", more = look.more * (1 - Math.exp(-dt * 7));
         look.more -= more; look.yaw += more; look.idle += dt;
-        if (isOnFoot) { if (long > 0.05 && push[1] > -0.35 && look.idle > 0.6) look.yaw += shortTurn(me.turn, look.yaw) * (1 - Math.exp(-dt * (isEyes ? 0.9 : 1))); } else {
-          if (isEyes) look.yaw += shortTurn(me.turn, facing);
-          if (look.idle > 1.2) look.yaw += shortTurn(me.turn, look.yaw) * (1 - Math.exp(-dt * (isEyes ? 5 : 3.5)));
+        if (isOnFoot) { if (!isEyes && push[1] > 0.05 && look.idle > 0.6) look.yaw += shortTurn(me.turn, look.yaw) * (1 - Math.exp(-dt * push[1])); } else { // straight to the side it stays as it is
+          look.yaw += shortTurn(me.turn, facing); // from behind it stays on the side that the player has chosen
+          if (isEyes && look.idle > 2) look.yaw += shortTurn(me.turn, look.yaw) * (1 - Math.exp(-dt * 4));
         }
       }
       const { cam } = game, k = 1 - Math.exp(-dt * 6), ahead = me.speed * 0.28; // a little ahead of who is fast

@@ -52,12 +52,13 @@ export default function Others({ game }) {
   }), []);
   useEffect(() => () => looks.forEach(([, g]) => g.dispose()), [looks]);
 
-  useFrame((_, delta) => {
-    const dt = Math.min(delta, 0.1), used = Object.fromEntries(looks.map(([ride]) => [ride, 0])), m = meshes.current;
+  useFrame(({ camera }, delta) => {
+    const isStreet = game.view.look === "eyes", dt = Math.min(delta, 0.1), used = Object.fromEntries(looks.map(([ride]) => [ride, 0])), m = meshes.current;
     let shades = 0;
     for (const [id, o] of live.others) {
       glide(o, dt, game.highAt);
       const isOnFoot = o.ride === "foot";
+      if (isStreet && Math.hypot(o.at[0] - camera.position.x, o.at[1] + camera.position.z) < (!isOnFoot ? 2.4 : game.view.ride === "car" ? 2.3 : game.view.ride === "auto" ? 1.6 : 1.1)) continue; // nobody is inside what the player rides
       const n = used[o.ride]++, size = isOnFoot ? SIZE.foot : SIZE.other, mesh = m[o.ride];
       if (isOnFoot) mesh.geometry.attributes.gait.setXY(n, o.phase, o.gait);
       holder.position.set(o.at[0], o.high, -o.at[1]); holder.rotation.set(0, o.turn, o.tip); holder.scale.setScalar(size); holder.updateMatrix();

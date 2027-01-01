@@ -99,18 +99,6 @@ export const MODELS = {
 // The player's own: with the bag on the back where one can see them. `bagAt` is the opening of the bag.
 export const PLAYERS = { foot: hero, cycle: mergeGeometries([MODELS.cycle, ...backpack(-0.28, 1.08)]), motorbike: mergeGeometries([MODELS.motorbike, ...backpack(-0.36, 1)]), auto, car };
 export const bagAt = { foot: [-0.24, 1.48], cycle: [-0.39, 1.58], motorbike: [-0.47, 1.5] };
-// What one sees of it when riding it: without the rider, the driver and the glass
-export const COCKPITS = {
-  cycle: mergeGeometries(standingCycle), motorbike: mergeGeometries(standingBike),
-  auto: mergeGeometries([
-    wedge(GREEN, [0.5, 1.25, 0.34], [0.62, 1.02, 0.98], 1.15, 0.95), box(YELLOW, [1.95, 0.12, 1.32], [-0.25, 1.72, 0]), box(DARK, [0.5, 0.05, 0.92], [0.72, 0.99, 0]), ...[-0.55, 0.55].map((z) => limb(DARK, [0.8, 0.95, z], [0.68, 1.68, z], 0.03)),
-    limb(METAL, [0.55, 0.6, 0], [0.5, 1.06, 0], 0.03), limb(DARK, [0.5, 1.06, -0.32], [0.5, 1.06, 0.32], 0.028), ...wheel(0.98, 0, 0.27, 0.14),
-  ]),
-  car: mergeGeometries([
-    box(OWN, [1.5, 0.55, 1.7], [1.2, 0.62, 0]), box(OWN, [1.5, 0.05, 1.36], [-0.33, 1.46, 0]), box(DARK, [0.34, 0.12, 1.56], [0.86, 0.91, 0]), ...[-1, 1].map((s) => limb(OWN, [1.02, 0.9, s * 0.78], [0.42, 1.45, s * 0.66], 0.035)),
-    painted(new TorusGeometry(0.17, 0.02, 6, 20).rotateY(Math.PI / 2).rotateZ(0.5).translate(0.56, 0.98, 0.33), DARK), limb(DARK, [0.72, 0.9, 0.33], [0.56, 0.98, 0.33], 0.02),
-  ]),
-};
 const colours = (...list) => list.map((c) => new Color(c));
 export const PAINTS = {
   car: colours("#f4f4f2", "#f4f4f2", "#c9ced3", "#7d858c", "#b8322b", "#2f5f9e", "#3a3d42", "#8a5a3c"), auto: colours("#ffffff"), motorbike: colours("#c23a2e", "#2f5fa8", "#3c3f45", "#3c3f45", "#d9a02f"),

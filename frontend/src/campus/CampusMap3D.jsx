@@ -19,7 +19,6 @@ import { COUNT_WIDE, inOrder, isClear, labels } from "./labels";
 import { greenery, groundDetails, paintGround, paintUnder, standing, top3d, under } from "./landscape3d";
 import Animals from "./Animals";
 import { tintWhite } from "./gait";
-import { TILT as GAME_TILT } from "./explore";
 import Explorer from "./Explorer";
 import Others from "./Others";
 import Street from "./Street";
@@ -348,7 +347,7 @@ function Director({ control, game, room, homeTurn, selectedId, counts, here, spo
     if (f && ready && entered.current) { // from where the map was down to the player, and then with them
       f.from ??= now();
       f.t = Math.min(1, f.t + Math.min(delta, 0.05) / 1.5);
-      const to = followView(f.game.cam, GAME_TILT), e = f.t * f.t * (3 - 2 * f.t), mix = (a, b) => a + (b - a) * e;
+      const to = followView(f.game.cam, f.game.cam.tilt), e = f.t * f.t * (3 - 2 * f.t), mix = (a, b) => a + (b - a) * e;
       if (f.t < 1) to.turn = f.from.turn + Math.atan2(Math.sin(to.turn - f.from.turn), Math.cos(to.turn - f.from.turn));
       put(f.t === 1 ? to : { x: mix(f.from.x, to.x), z: mix(f.from.z, to.z), turn: mix(f.from.turn, to.turn), tilt: mix(f.from.tilt, to.tilt), zoom: f.from.zoom * (to.zoom / f.from.zoom) ** e });
     } else if (g && ready) {

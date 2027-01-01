@@ -21,7 +21,14 @@ const KEYS = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRig
 const REACH = 40; // px that the stick goes from its middle
 const QUARTER = Math.PI / 4;
 const isTouch = window.matchMedia("(pointer: coarse)").matches;
-const HINTS = { top: isTouch ? "Drag anywhere to move" : "Drag anywhere, or use the arrow keys", street: isTouch ? "Left thumb moves, right thumb looks around" : "Arrow keys move, drag to look around" };
+// What a laptop is played with. Touch screens always have the joystick.
+const HANDS = {
+  keys: { name: "Keyboard", text: "W A S D move you, the arrow keys look around", more: "Dragging looks around too, and C looks ahead again" },
+  stick: { name: "Joystick", text: isTouch ? "Joystick moves, drag to look around" : "Joystick moves you, drag elsewhere to look around", more: "Double-click to look ahead again" },
+};
+const CHOSEN = "campus-hands", savedHands = () => { try { const own = localStorage.getItem(CHOSEN); return HANDS[own] ? own : null; } catch { return null; } };
+const LOOK_KEYS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
+const KEYBOARD = "M4 6.500h16a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1zM7 10h.01M10.300 10h.01M13.700 10h.01M17 10h.01M8 14h8", JOYSTICK = "M12 9.500a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 9.500V15M5 15h14a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1z";
 
 // Whether a phone is held sideways: then little is high enough to stay open
 const low = window.matchMedia("(max-height: 500px) and (orientation: landscape)");
@@ -40,8 +47,11 @@ export default function ExplorePanel({ game, onLeave }) {
   const { ride, look, errand, metres, note, found, errands } = useSyncExternalStore(game.subscribe, () => game.view);
   const { state, count, near } = useLiveView(game.live);
   const [stick, setStick] = useState(null); // where the finger went down and how far it has moved
+  const rest = useRef(null); // the joystick at its place, always there in the street views
   const eye = useRef(null); // the finger or mouse that looks around
   const [listOpen, setListOpen] = useState(false);
+  const [hands, setHands] = useState(isTouch ? "stick" : savedHands); // null: the person has not chosen yet
+  const [asks, setAsks] = useState(!hands);
   const [talks, setTalks] = useState(false);
   const [loudOpen, setLoudOpen] = useState(false); // how loud music and sounds are
   const isLow = useLow(), isLarge = useFull();
@@ -51,33 +61,45 @@ export default function ExplorePanel({ game, onLeave }) {
   useSound(game);
   useEffect(() => { game.live.join(); return () => game.live.leave(); }, [game]);
   useEffect(() => () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }, []);
-  const [hint, setHint] = useState(true); // until the first move
+  const [hint, setHint] = useState(true); // until the first move, or for some seconds
+  useEffect(() => {
+    if (!hands) return undefined;
+    const timer = setTimeout(() => setHint(false), 9000);
+    return () => clearTimeout(timer);
+  }, [hands]);
   const [gone, setGone] = useState(0); // the last note that has been shown long enough
   const leave = useRef(onLeave);
   useEffect(() => { leave.current = onLeave; });
   const isStreet = look !== "top", talkOpen = talks && state === "on";
-  const changeLook = () => { const order = Object.keys(LOOKS), next = order[(order.indexOf(game.view.look) + 1) % order.length]; game.setLook(next); game.tell(LOOKS[next], next === "top" ? HINTS.top : HINTS.street); };
-  const changes = useRef(changeLook);
-  useEffect(() => { changes.current = changeLook; });
+  const changeLook = () => { const order = Object.keys(LOOKS), next = order[(order.indexOf(game.view.look) + 1) % order.length]; game.setLook(next); game.tell(LOOKS[next], HANDS[hands ?? "keys"].text); };
+  const choose = (next) => {
+    setHands(next); setAsks(false); game.steer(0, 0); game.gaze(0, 0);
+    try { localStorage.setItem(CHOSEN, next); } catch { /* then it lasts for this visit */ }
+    game.tell(HANDS[next].text, HANDS[next].more);
+  };
+  const now = useRef({});
+  useEffect(() => { now.current = { changeLook, choose, hands }; });
 
   useEffect(() => {
     const held = new Set();
     const steer = () => {
-      const [x, y] = [...held].reduce((sum, k) => [sum[0] + KEYS[k][0], sum[1] + KEYS[k][1]], [0, 0]);
-      game.steer(x, y);
+      const sum = (codes) => codes.reduce(([x, y], k) => [x + KEYS[k][0], y + KEYS[k][1]], [0, 0]), looks = (k) => now.current.hands !== "stick" && LOOK_KEYS.includes(k);
+      game.steer(...sum([...held].filter((k) => !looks(k)))); game.gaze(...sum([...held].filter(looks)));
     };
     const press = (e) => {
       if (e.ctrlKey || e.metaKey || e.altKey || e.target.type === "text") return; // typing a message
       if (e.code === "Escape") leave.current();
       if (!e.repeat && (e.code === "KeyQ" || e.code === "KeyE")) game.spinBy(e.code === "KeyQ" ? -QUARTER : QUARTER);
       if (!e.repeat && e.code === "KeyH") game.live.honk();
-      if (!e.repeat && e.code === "KeyV") changes.current();
+      if (!e.repeat && e.code === "KeyV") now.current.changeLook();
+      if (!e.repeat && e.code === "KeyC") game.ahead();
       if (!KEYS[e.code]) return;
       e.preventDefault();
+      if (!now.current.hands) now.current.choose("keys"); // who starts with the keys has chosen
       held.add(e.code); steer(); setHint(false);
     };
     const release = (e) => { if (held.delete(e.code)) steer(); };
-    const stop = () => { held.clear(); game.steer(0, 0); setStick(null); eye.current = null; };
+    const stop = () => { held.clear(); game.steer(0, 0); game.gaze(0, 0); setStick(null); eye.current = null; };
     window.addEventListener("keydown", press); window.addEventListener("keyup", release); window.addEventListener("blur", stop);
     return () => { window.removeEventListener("keydown", press); window.removeEventListener("keyup", release); window.removeEventListener("blur", stop); };
   }, [game]);
@@ -88,10 +110,22 @@ export default function ExplorePanel({ game, onLeave }) {
     return () => clearTimeout(timer);
   }, [note]);
 
+  const push = (held, e) => {
+    const x = e.clientX - held.from[0], y = e.clientY - held.from[1], far = Math.hypot(x, y), k = far > REACH ? REACH / far : 1;
+    setStick({ ...held, off: [x * k, y * k] });
+    if (far > 6) { game.steer((x * k) / REACH, (-y * k) / REACH); setHint(false); } else game.steer(0, 0);
+  };
   const down = (e) => {
     const own = e.currentTarget.getBoundingClientRect(), at = [e.clientX - own.left, e.clientY - own.top];
     setListOpen(false); setLoudOpen(false);
-    if (isStreet && (e.pointerType === "mouse" || at[0] > own.width * 0.45)) {
+    const home = rest.current?.getBoundingClientRect(), from = home && [home.left + home.width / 2, home.top + home.height / 2];
+    if (from && !stick && Math.hypot(e.clientX - from[0], e.clientY - from[1]) < home.width / 2 + 22) { // on the joystick: it goes at once where it is pressed
+      e.currentTarget.setPointerCapture(e.pointerId);
+      const held = { id: e.pointerId, at: [from[0] - own.left, from[1] - own.top], from, off: [0, 0] };
+      setStick(held); push(held, e);
+      return;
+    }
+    if (e.pointerType === "mouse" || at[0] > own.width * 0.45) {
       if (eye.current) return;
       e.currentTarget.setPointerCapture(e.pointerId);
       eye.current = { id: e.pointerId, at: [e.clientX, e.clientY] };
@@ -108,22 +142,20 @@ export default function ExplorePanel({ game, onLeave }) {
       eye.current.at = [e.clientX, e.clientY];
       return;
     }
-    if (stick?.id !== e.pointerId) return;
-    const x = e.clientX - stick.from[0], y = e.clientY - stick.from[1], far = Math.hypot(x, y), k = far > REACH ? REACH / far : 1;
-    setStick({ ...stick, off: [x * k, y * k] });
-    if (far > 6) { game.steer((x * k) / REACH, (-y * k) / REACH); setHint(false); } else game.steer(0, 0);
+    if (stick?.id === e.pointerId) push(stick, e);
   };
   const up = (e) => {
     if (eye.current?.id === e.pointerId) eye.current = null;
     if (stick?.id === e.pointerId) { setStick(null); game.steer(0, 0); }
   };
-  const told = note && note.key !== gone ? note : hint ? { key: "hint", title: HINTS[isStreet ? "street" : "top"], text: isTouch && !isLow ? "Hold your phone sideways for a wider view" : "Errands are for fun, nothing here is real" } : null;
+  const told = note && note.key !== gone ? note : hint && hands ? { key: "hint", title: HANDS[hands].text, text: !isTouch ? HANDS[hands].more : isLow ? "Errands are for fun, nothing here is real" : "Hold your phone sideways for a wider view" } : null;
   const press = (act) => () => { playSound("click"); act(); };
   const others = state === "on" && count > 1 ? `${count} on the map · ` : "";
 
   return (
     <>
-      <div className="cm-game-pad" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+      <div className="cm-game-pad" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onDoubleClick={game.ahead}>
+        {hands === "stick" && !stick && <span ref={rest} className="cm-stick is-home"><svg viewBox="0 0 96 96" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M41 17l7-7 7 7M41 79l7 7 7-7M17 41l-7 7 7 7M79 41l7 7-7 7" /></svg><i /></span>}
         {stick && <span className="cm-stick" style={{ left: stick.at[0], top: stick.at[1] }}><i style={{ transform: `translate(${stick.off[0]}px, ${stick.off[1]}px)` }} /></span>}
       </div>
       <LiveNames live={game.live} />
@@ -154,7 +186,13 @@ export default function ExplorePanel({ game, onLeave }) {
           )}
         </section>
       )}
-      <div aria-live="polite">{told && !listOpen && !loudOpen && !talkOpen && <p key={told.key} className="cm-game-note"><strong>{told.title}</strong>{told.text}</p>}</div>
+      <div aria-live="polite">{told && !asks && !listOpen && !loudOpen && !talkOpen && <p key={told.key} className={`cm-game-note${hands === "stick" ? " is-street" : ""}`}><strong>{told.title}</strong>{told.text}</p>}</div>
+      {asks && (
+        <section className="cm-game-ask" aria-label="How do you want to play?">
+          <strong>How do you want to play?</strong>
+          {Object.entries(HANDS).map(([id, { name, text }]) => <button key={id} type="button" aria-pressed={hands === id} onClick={press(() => choose(id))}><Icon d={id === "stick" ? JOYSTICK : KEYBOARD} /><span><b>{name}</b>{text}</span></button>)}
+        </section>
+      )}
       {loudOpen && (
         <div className="cm-game-loud" role="group" aria-label="Sound">
           {[["music", "Music"], ["sounds", "Sounds"]].map(([id, name]) => (
@@ -168,7 +206,8 @@ export default function ExplorePanel({ game, onLeave }) {
       <div className="cm-game-side">
         {state === "on" && <button type="button" aria-expanded={talkOpen} aria-label={near.length ? "Talk to who is near" : "Say hi"} title={near.length ? "Talk" : "Say hi"} className={near.length ? "has-near" : ""} onClick={press(() => { setLoudOpen(false); setListOpen(false); setTalks(!talkOpen); })}><Icon d={SPEECH} /></button>}
         <button type="button" aria-label={`Change the view, now: ${LOOKS[look]}`} title="Change the view" onClick={press(changeLook)}><Icon d={CAMERA} /></button>
-        {!isStreet && <button type="button" aria-label="Turn the view" title="Turn the view" onClick={press(() => game.spinBy(QUARTER))}><Icon d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7" /></button>}
+        {!isTouch && <button type="button" aria-label="Joystick or keyboard" title="Joystick or keyboard" aria-expanded={asks} onClick={press(() => setAsks(!asks))}><Icon d={hands === "stick" ? JOYSTICK : KEYBOARD} /></button>}
+        {isTouch && !isStreet && <button type="button" aria-label="Turn the view" title="Turn the view" onClick={press(() => game.spinBy(QUARTER))}><Icon d="M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7" /></button>}
         {(isTouch || document.fullscreenEnabled) && <button type="button" aria-pressed={isLarge} aria-label={isLarge ? "Leave full screen" : "Full screen"} title={isLarge ? "Leave full screen" : "Full screen"} onClick={press(() => goLarge(game))}><Icon d={isLarge ? SMALL : LARGE} /></button>}
         <button type="button" aria-expanded={loudOpen} aria-label="Sound" title="Sound" onClick={press(() => { setListOpen(false); setLoudOpen(!loudOpen); })}><Icon d={`${SPEAKER}${levels.music || levels.sounds ? WAVES : CROSS}`} /></button>
       </div>

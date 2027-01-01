@@ -273,6 +273,7 @@
 /* The game: moving about the campus */
 .cm-game-pad { position: absolute; inset: 0; z-index: 1; touch-action: none; cursor: crosshair; user-select: none; -webkit-user-select: none; }
 .cm-stick { position: absolute; width: 96px; height: 96px; margin: -48px 0 0 -48px; border-radius: 50%; background: rgb(255 255 255 / 0.28); border: 2px solid rgb(255 255 255 / 0.75); box-shadow: 0 0 0 1px rgb(0 0 0 / 0.15); pointer-events: none; }
+.cm-stick.is-home { left: 64px; bottom: 104px; margin: 0 0 0 -48px; background: rgb(17 17 17 / 0.32); color: #ffffff; } .cm-stick svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .cm-stick i { position: absolute; top: 50%; left: 50%; width: 42px; height: 42px; margin: -21px 0 0 -21px; border-radius: 50%; background: #ffffff; box-shadow: 0 2px 8px rgb(0 0 0 / 0.3); }
 .cm-game-card { position: absolute; z-index: 2; top: 12px; left: 12px; right: 12px; display: flex; flex-direction: column; max-height: calc(100% - 130px); border-radius: 16px; background: var(--c-surface); color: var(--c-ink); box-shadow: 0 1px 2px rgb(15 35 28 / 0.1), 0 10px 28px -14px rgb(15 35 28 / 0.4); overflow: hidden; }
 .is-wide .cm-game-card { width: 340px; right: auto; }
@@ -306,6 +307,7 @@
 .cm-game-places li { display: flex; align-items: center; gap: 8px; padding: 4px 0; color: var(--c-ink-muted); } .cm-game-places li.is-found { color: var(--c-ink); font-weight: 600; }
 .cm-game-places svg { flex: none; width: 15px; height: 15px; color: var(--c-green); } .cm-game-places li:not(.is-found) svg { opacity: 0; }
 .cm-game-note { position: absolute; z-index: 2; left: 50%; bottom: 104px; width: max-content; max-width: min(360px, calc(100% - 148px)); transform: translateX(-50%); padding: 10px 16px; border-radius: 14px; background: #111111; color: #ffffff; text-align: center; font-size: 13px; line-height: 1.4; pointer-events: none; animation: cm-note 0.3s ease-out; }
+.cm-game-note.is-street { bottom: 212px; } .is-wide .cm-game-note.is-street { bottom: 104px; max-width: min(360px, calc(100% - 260px)); }
 .cm-game-note strong { display: block; font-size: 15px; }
 @keyframes cm-note { from { opacity: 0; transform: translate(-50%, 10px); } }
 .cm-game-tools { position: absolute; z-index: 2; left: 50%; bottom: 40px; display: flex; transform: translateX(-50%); border-radius: 14px; background: var(--c-surface); box-shadow: 0 1px 2px rgb(15 35 28 / 0.1), 0 10px 28px -14px rgb(15 35 28 / 0.4); overflow: hidden; }
@@ -318,6 +320,10 @@
 .cm-game-loud input { flex: 1; min-width: 0; height: 32px; margin: 0; appearance: none; -webkit-appearance: none; background: linear-gradient(to right, #0f8c66 var(--full), var(--c-grey) var(--full)) center / 100% 4px no-repeat; cursor: pointer; }
 .cm-game-loud input::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; border: 3px solid #ffffff; border-radius: 50%; background: #0f8c66; box-shadow: 0 1px 4px rgb(0 0 0 / 0.35); }
 .cm-game-loud input::-moz-range-thumb { width: 14px; height: 14px; border: 3px solid #ffffff; border-radius: 50%; background: #0f8c66; box-shadow: 0 1px 4px rgb(0 0 0 / 0.35); }
+/* Joystick or keyboard, on laptops */
+.cm-game-ask { position: absolute; z-index: 3; top: 50%; left: 50%; width: min(380px, calc(100% - 32px)); max-height: calc(100% - 24px); overflow-y: auto; transform: translate(-50%, -50%); padding: 18px; border-radius: 18px; background: var(--c-surface); color: var(--c-ink); box-shadow: 0 1px 2px rgb(15 35 28 / 0.1), 0 18px 50px -14px rgb(15 35 28 / 0.55); }
+.cm-game-ask > strong { display: block; margin: 0 2px 12px; font-size: 17px; } .cm-game-ask button { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 14px; border: 1px solid var(--c-line); border-radius: 14px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .cm-game-ask button + button { margin-top: 8px; }
+.cm-game-ask button:hover { background: var(--c-mint-soft); } .cm-game-ask button[aria-pressed="true"] { border-color: #0f8c66; } .cm-game-ask svg { flex: none; width: 26px; height: 26px; color: var(--c-green); } .cm-game-ask span { min-width: 0; font-size: 13px; line-height: 1.4; color: var(--c-ink-soft); } .cm-game-ask b { display: block; font-size: 15px; color: var(--c-ink); }
 /* What one reaches with the right thumb */
 .cm-game-side { position: absolute; z-index: 2; right: 12px; bottom: 170px; display: flex; flex-direction: column; border-radius: 14px; background: var(--c-surface); box-shadow: 0 1px 2px rgb(15 35 28 / 0.1), 0 10px 28px -14px rgb(15 35 28 / 0.4); overflow: hidden; }
 .cm-game-side button { position: relative; display: grid; place-items: center; width: 46px; height: 44px; border: 0; background: none; color: var(--c-ink); cursor: pointer; } .cm-game-side button + button { border-top: 1px solid var(--c-line); } .cm-game-side button:hover, .cm-game-side button[aria-expanded="true"] { background: var(--c-mint-soft); } .cm-game-side button[aria-expanded="true"] { color: var(--c-green); } .cm-game-side svg { width: 21px; height: 21px; }
@@ -331,7 +337,8 @@
   .is-playing .cm-game-card { top: 8px; left: max(8px, env(safe-area-inset-left)); right: auto; width: 312px; max-height: calc(100% - 16px); } .is-playing .cm-game-card.is-folded { width: auto; max-width: 312px; } .cm-game-card.is-folded .cm-game-now { padding: 7px 4px 7px 12px; }
   .is-playing .cm-game-card:not(.is-folded) { overflow-y: auto; } .cm-game-places { overflow: visible; }
   .cm-game-tools { bottom: max(8px, env(safe-area-inset-bottom)); } .cm-game-tools button { height: 42px; }
-  .cm-game-note { bottom: 62px; padding: 7px 14px; }
+  .cm-game-note, .is-wide .cm-game-note.is-street, .cm-game-note.is-street { bottom: 62px; max-width: min(360px, calc(100% - 260px)); padding: 7px 14px; }
+  .cm-stick.is-home { left: calc(max(16px, env(safe-area-inset-left)) + 48px); bottom: 36px; }
   .cm-game-side { top: 8px; right: max(8px, env(safe-area-inset-right)); bottom: auto; } .cm-game-side button { height: 42px; }
   .cm-game-horn { right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); width: 64px; height: 64px; }
   .cm-game-loud { top: 8px; right: calc(max(8px, env(safe-area-inset-right)) + 56px); bottom: auto; }

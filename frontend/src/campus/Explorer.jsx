@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { ConeGeometry, CylinderGeometry, DoubleSide, Color, GreaterDepth, InstancedBufferAttribute, RingGeometry, Vector3 } from "three";
 import { amphitheatre } from "./amphitheatre3d";
+import Cockpit from "./Cockpit";
 import { SIZE } from "./explore";
 import { acts, tintWhite } from "./gait";
 import { landmark } from "./landmark3d";
@@ -10,7 +11,7 @@ import { placeById } from "./places";
 import { closeHole, moveHole } from "./seeThrough";
 import { showNear } from "./near";
 import { SEES } from "./streetCamera";
-import { COCKPITS, PLAYERS, THINGS, bagAt } from "./vehicles3d";
+import { PLAYERS, THINGS, bagAt } from "./vehicles3d";
 
 const shade = new CylinderGeometry(0.5, 0.5, 0.01, 16), halo = new RingGeometry(1.25, 1.6, 32).rotateX(-Math.PI / 2), beam = new CylinderGeometry(0.9, 0.9, 9, 20, 1, true).translate(0, 4.5, 0);
 const arrow = new ConeGeometry(0.7, 1.5, 3).rotateZ(-Math.PI / 2).scale(1, 0.15, 1);
@@ -87,7 +88,7 @@ export default function Explorer({ game, colours }) {
     // Bends down for what lies on the ground, holds out what is handed over, and breathes
     const { act } = game.me, t = act ? act.t : 0, moves = looks.current.foot.children[0].geometry.attributes.act, calm = 1 - Math.min(1, gait);
     moves.setXYZ(0, act?.takes ? part(t, 0, 0.3) * (1 - part(t, 0.42, 0.75)) : 0, act ? (act.takes ? part(t, 0, 0.3) : part(t, 0.15, 0.45)) * (1 - part(t, 0.6, 0.95)) : 0, Math.sin(time.current * 2.1) * 0.035 * calm); moves.needsUpdate = true;
-    for (const [name, el] of Object.entries(looks.current)) if (el) el.visible = name === (game.look.isInside ? `in ${ride}` : ride);
+    for (const [name, el] of Object.entries(looks.current)) if (el) el.visible = name === ride && !game.look.isInside;
     under.current.position.set(at[0], high + 0.03, -at[1]); under.current.rotation.y = turn; under.current.scale.set(SHADE[ride][0], 1, SHADE[ride][1]);
 
     const { aim } = game, far = aim ? Math.hypot(aim[0] - at[0], aim[1] - at[1]) : 0;
@@ -136,9 +137,7 @@ export default function Explorer({ game, colours }) {
             <instancedMesh ref={(el) => { el?.setColorAt(0, ride === "auto" ? PLAIN : OWN); }} args={[geometry, undefined, 1]} frustumCulled={false} renderOrder={9} raycast={() => null}><meshLambertMaterial onBeforeCompile={ride === "foot" ? acts : tintWhite} vertexColors transparent /></instancedMesh>
           </group>
         ))}
-        {Object.entries(COCKPITS).map(([ride, geometry]) => (
-          <instancedMesh key={ride} ref={(el) => { looks.current[`in ${ride}`] = el; el?.setColorAt(0, OWN); }} args={[geometry, undefined, 1]} visible={false} frustumCulled={false} raycast={() => null}><meshLambertMaterial onBeforeCompile={tintWhite} vertexColors /></instancedMesh>
-        ))}
+        <Cockpit game={game} />
       </group>
       <mesh ref={under} geometry={shade} raycast={() => null}><meshBasicMaterial color="#000000" transparent opacity={0.25} depthWrite={false} /></mesh>
       <mesh ref={points} geometry={arrow} renderOrder={10} raycast={() => null}><meshBasicMaterial color={colours.route} transparent depthTest={false} depthWrite={false} /></mesh>
