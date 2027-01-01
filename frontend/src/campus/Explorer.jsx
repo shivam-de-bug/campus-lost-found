@@ -3,21 +3,23 @@ import { useFrame } from "@react-three/fiber";
 import { ConeGeometry, CylinderGeometry, DoubleSide, Color, GreaterDepth, InstancedBufferAttribute, RingGeometry, Vector3 } from "three";
 import { amphitheatre } from "./amphitheatre3d";
 import { SIZE } from "./explore";
-import { tintWhite, walks } from "./gait";
+import { acts, tintWhite } from "./gait";
 import { landmark } from "./landmark3d";
 import { baseOf, levelAt } from "./levels";
 import { placeById } from "./places";
 import { closeHole, moveHole } from "./seeThrough";
 import { showNear } from "./near";
-import { MODELS, THINGS } from "./vehicles3d";
+import { PLAYERS, THINGS, bagAt } from "./vehicles3d";
 
 const shade = new CylinderGeometry(0.5, 0.5, 0.01, 16), halo = new RingGeometry(1.25, 1.6, 32).rotateX(-Math.PI / 2), beam = new CylinderGeometry(0.9, 0.9, 9, 20, 1, true).translate(0, 4.5, 0);
 const arrow = new ConeGeometry(0.7, 1.5, 3).rotateZ(-Math.PI / 2).scale(1, 0.15, 1);
 const SHADE = { foot: [0.9, 0.8], cycle: [1.7, 0.6], motorbike: [2, 0.8], auto: [3, 1.8], car: [4.4, 2.2] };
 const SHIRT = "#10b981", OWN = new Color(SHIRT), PLAIN = new Color("#ffffff");
-const walker = MODELS.person.clone();
+const walker = PLAYERS.foot;
 walker.setAttribute("gait", new InstancedBufferAttribute(new Float32Array(2), 2));
-const LOOKS = { foot: walker, cycle: MODELS.cycle, motorbike: MODELS.motorbike, auto: MODELS.auto, car: MODELS.car };
+walker.setAttribute("act", new InstancedBufferAttribute(new Float32Array(3), 3));
+const LOOKS = PLAYERS;
+const ease = (k) => k * k * (3 - 2 * k), part = (t, from, to) => ease(Math.min(1, Math.max(0, (t - from) / (to - from))));
 
 // One can walk on the steps and the stage of the amphitheatre and around the sign: how high they are at a point
 // Their triangles are sorted by metre of ground, so that only a few have to be looked at.
@@ -67,7 +69,7 @@ const SPREAD = 190; // metres; a view wider than this shows most of the campus a
 
 // The player, what they look for or carry, and an arrow that shows the way
 export default function Explorer({ game, colours }) {
-  const me = useRef(null), looks = useRef({}), under = useRef(null), points = useRef(null), goal = useRef(null), things = useRef({}), time = useRef(0);
+  const me = useRef(null), looks = useRef({}), under = useRef(null), points = useRef(null), goal = useRef(null), glow = useRef(null), things = useRef({}), time = useRef(0);
 
   useEffect(() => { game.setFloor(floorAt); return () => { game.leave(); closeHole(); showNear(null); }; }, [game]);
 
@@ -78,9 +80,12 @@ export default function Explorer({ game, colours }) {
     game.think();
     time.current += dt;
     const { at, turn, tip, lean, high, phase, gait } = game.me, { ride, errand } = game.view;
-    me.current.position.set(at[0], high, -at[1]); me.current.rotation.set(lean, turn, tip, "YZX"); me.current.scale.setScalar(ride === "foot" ? SIZE.foot : SIZE.other);
+    me.current.position.set(at[0], high, -at[1]); me.current.rotation.set(lean + Math.sin(game.me.jolt * 14) * game.me.jolt * 0.16, turn, tip + game.me.nod + Math.sin(game.me.jolt * Math.PI) * 0.2, "YZX"); me.current.scale.setScalar(ride === "foot" ? SIZE.foot : SIZE.other);
     const steps = looks.current.foot.children[0].geometry.attributes.gait;
     steps.setXY(0, phase, gait); steps.needsUpdate = true;
+    // Bends down for what lies on the ground, holds out what is handed over, and breathes
+    const { act } = game.me, t = act ? act.t : 0, moves = looks.current.foot.children[0].geometry.attributes.act, calm = 1 - Math.min(1, gait);
+    moves.setXYZ(0, act?.takes ? part(t, 0, 0.3) * (1 - part(t, 0.42, 0.75)) : 0, act ? (act.takes ? part(t, 0, 0.3) : part(t, 0.15, 0.45)) * (1 - part(t, 0.6, 0.95)) : 0, Math.sin(time.current * 2.1) * 0.035 * calm); moves.needsUpdate = true;
     for (const [name, el] of Object.entries(looks.current)) if (el) el.visible = name === ride;
     under.current.position.set(at[0], high + 0.03, -at[1]); under.current.rotation.y = turn; under.current.scale.set(SHADE[ride][0], 1, SHADE[ride][1]);
 
@@ -91,16 +96,24 @@ export default function Explorer({ game, colours }) {
       points.current.position.set(at[0] + Math.cos(way) * off, high + 0.35, -(at[1] + Math.sin(way) * off)); points.current.rotation.y = way;
     }
     const to = errand.has ? placeById.get(errand.to) : null, spot = to ? to.entrances?.[0]?.at || to.at : errand.at;
-    goal.current.visible = !to;
+    goal.current.visible = !to && !act;
     if (!to) goal.current.position.set(spot[0], levelAt(spot) + 0.6, -spot[1]);
     for (const [name, el] of Object.entries(things.current)) if (el) {
-      el.visible = name === errand.thing;
+      const opening = bagAt[ride] || [0, 1.5], size = ride === "foot" ? SIZE.foot : SIZE.other, isMoved = act?.thing === name;
+      el.visible = isMoved || (name === errand.thing && (!errand.has || Boolean(bagAt[ride]))); // in a car the bag is not seen
       if (!el.visible) continue;
-      if (errand.has) el.position.set(at[0], high + (ride === "foot" ? 2.1 : 2.3), -at[1]); // carried
-      else el.position.set(spot[0], levelAt(spot) + 1 + Math.sin(time.current * 2.5) * 0.15, -spot[1]);
-      el.rotation.y = time.current * 1.2;
-      el.scale.setScalar(errand.has ? 1 : 1.9);
+      const bag = [at[0] + Math.cos(turn) * opening[0] * size, high + opening[1] * size, -(at[1] + Math.sin(turn) * opening[0] * size)];
+      el.rotation.set(0, time.current * 1.2, 0);
+      if (isMoved) { // in a bow into the bag or out of it
+        const k = act.takes ? part(t, 0.3, 0.9) : 1 - part(t, 0.1, 0.8), from = [act.at[0], act.high, -act.at[1]], big = act.takes ? 1.9 : 1.2;
+        el.position.set(from[0] + (bag[0] - from[0]) * k, from[1] + (bag[1] - from[1]) * k + Math.sin(k * Math.PI) * 1.3, from[2] + (bag[2] - from[2]) * k);
+        el.scale.setScalar((big + (0.55 - big) * k) * (act.takes ? 1 : 1 - part(t, 0.85, 1)));
+      } else if (errand.has) { el.position.set(...bag); el.rotation.set(0, turn, 0.25, "YZX"); el.scale.setScalar(0.55); } // looks out of the bag
+      else { el.position.set(spot[0], levelAt(spot) + 1 + Math.sin(time.current * 2.5) * 0.15, -spot[1]); el.scale.setScalar(1.9); }
     }
+    // A ring of light that spreads where something was picked up or handed over
+    glow.current.visible = Boolean(act) && t > 0.3;
+    if (glow.current.visible) { const k = (t - 0.3) / 0.7; glow.current.position.set(act.at[0], act.high - 0.9, -act.at[1]); glow.current.scale.setScalar(0.5 + ease(k) * 2); glow.current.children[0].material.opacity = (1 - k) * 0.9; }
     invalidate();
   }, -1);
 
@@ -117,18 +130,19 @@ export default function Explorer({ game, colours }) {
         {Object.entries(LOOKS).map(([ride, geometry]) => (
           <group key={ride} ref={(el) => { looks.current[ride] = el; }} visible={false}>
             {/* First its outline where something hides it, then the model itself */}
-            <instancedMesh args={[geometry, undefined, 1]} frustumCulled={false} renderOrder={8} raycast={() => null}><meshBasicMaterial onBeforeCompile={ride === "foot" ? walks : tintWhite} color={SHIRT} transparent opacity={0.55} depthFunc={GreaterDepth} depthWrite={false} /></instancedMesh>
-            <instancedMesh ref={(el) => { el?.setColorAt(0, ride === "auto" ? PLAIN : OWN); }} args={[geometry, undefined, 1]} frustumCulled={false} renderOrder={9} raycast={() => null}><meshLambertMaterial onBeforeCompile={ride === "foot" ? walks : tintWhite} vertexColors transparent /></instancedMesh>
+            <instancedMesh args={[geometry, undefined, 1]} frustumCulled={false} renderOrder={8} raycast={() => null}><meshBasicMaterial onBeforeCompile={ride === "foot" ? acts : tintWhite} color={SHIRT} transparent opacity={0.55} depthFunc={GreaterDepth} depthWrite={false} /></instancedMesh>
+            <instancedMesh ref={(el) => { el?.setColorAt(0, ride === "auto" ? PLAIN : OWN); }} args={[geometry, undefined, 1]} frustumCulled={false} renderOrder={9} raycast={() => null}><meshLambertMaterial onBeforeCompile={ride === "foot" ? acts : tintWhite} vertexColors transparent /></instancedMesh>
           </group>
         ))}
       </group>
       <mesh ref={under} geometry={shade} raycast={() => null}><meshBasicMaterial color="#000000" transparent opacity={0.25} depthWrite={false} /></mesh>
       <mesh ref={points} geometry={arrow} renderOrder={10} raycast={() => null}><meshBasicMaterial color={colours.route} transparent depthTest={false} depthWrite={false} /></mesh>
+      <group ref={glow} visible={false}><mesh geometry={halo} renderOrder={7} raycast={() => null}><meshBasicMaterial color={colours.ring} transparent depthTest={false} depthWrite={false} /></mesh></group>
       <group ref={goal}>
         <mesh geometry={halo} renderOrder={7} raycast={() => null}><meshBasicMaterial color={colours.ring} transparent opacity={0.9} depthTest={false} depthWrite={false} /></mesh>
         <mesh geometry={beam} renderOrder={7} raycast={() => null}><meshBasicMaterial color={colours.ring} transparent opacity={0.3} side={DoubleSide} depthTest={false} depthWrite={false} /></mesh>
       </group>
-      {Object.entries(THINGS).map(([name, geometry]) => <mesh key={name} ref={(el) => { things.current[name] = el; }} geometry={geometry} visible={false} raycast={() => null}><meshLambertMaterial vertexColors /></mesh>)}
+      {Object.entries(THINGS).map(([name, geometry]) => <mesh key={name} ref={(el) => { things.current[name] = el; }} geometry={geometry} visible={false} renderOrder={10} raycast={() => null}><meshLambertMaterial vertexColors transparent /></mesh>)}
     </>
   );
 }

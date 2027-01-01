@@ -3,7 +3,7 @@ import { DESK, PinMark } from "./Icon";
 import MapTools from "./MapTools";
 import { COUNT_WIDE, inOrder, isClear, labels } from "./labels";
 import { fence, stairLines, wallStrips } from "./sports";
-import { aprons, beds, hedges, joints, marks, playGround, sign, strips, trees, walks } from "./landscape";
+import { aprons, beds, hedges, joints, marks, playGround, sign, slender, strips, trees, walks } from "./landscape";
 import { usePanZoom } from "./usePanZoom";
 import { edge, isIn, neighbour, paths, places, wall, widthOf } from "./places";
 
@@ -29,7 +29,7 @@ const Area = ({ place, selected, heat }) => (
 
 const pieces = (list) => list.map(({ at: [x, y], turn }) => `M${(x - Math.cos(turn) * 0.75).toFixed(1)} ${(-y + Math.sin(turn) * 0.75).toFixed(1)}L${(x + Math.cos(turn) * 0.75).toFixed(1)} ${(-y - Math.sin(turn) * 0.75).toFixed(1)}`).join("");
 const hedgeShapes = pieces(hedges), bedShapes = pieces(beds);
-const treeShapes = trees.map(({ at: [x, y], r }) => `M${(x - r).toFixed(1)} ${(-y).toFixed(1)}a${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(r * 2).toFixed(1)} 0a${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(-r * 2).toFixed(1)} 0`).join("");
+const treeShapes = [...trees, ...slender].map(({ at: [x, y], r }) => `M${(x - r).toFixed(1)} ${(-y).toFixed(1)}a${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(r * 2).toFixed(1)} 0a${r.toFixed(1)} ${r.toFixed(1)} 0 1 0 ${(-r * 2).toFixed(1)} 0`).join("");
 const markShapes = marks.map(line).join(""), jointShapes = [...joints.road, ...joints.footpath].map(line).join("");
 // The IIITD sign from above: its steps, its bed and the line of letters
 const letters = line([-5, 5].map((n) => [sign.at[0] - sign.facing[1] * n, sign.at[1] + sign.facing[0] * n]));

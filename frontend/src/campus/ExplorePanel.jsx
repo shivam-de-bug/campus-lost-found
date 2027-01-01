@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { RIDES } from "./explore";
+import { LOST, RIDES } from "./explore";
 import { CloseButton, Icon } from "./Icon";
 import { places } from "./places";
 import { playSound, setLevel, useLevels, useSound } from "./sound";
@@ -81,6 +81,7 @@ export default function ExplorePanel({ game, onLeave }) {
           <div><strong>{errand.title}</strong><p>{errand.text}{metres !== null && <> · <b>{metres} m</b></>}</p></div>
           <CloseButton onClick={onLeave} />
         </div>
+        <p className={`cm-game-bag${errand.has ? " is-full" : ""}`}><Icon d="M6 21h12a1 1 0 0 0 1-1v-8a7 7 0 0 0-14 0v8a1 1 0 0 0 1 1zM9.5 5.5V4a1.5 1.5 0 0 1 1.5-1h2a1.5 1.5 0 0 1 1.5 1v1.5M8.5 21v-6h7v6M8.5 11h7" />{errand.has ? <>In your bag: <b>{errand.kind === "parcel" ? "parcel" : LOST[errand.thing]}</b></> : "Your bag is empty"}</p>
         <div className="cm-game-row">
           <button type="button" aria-expanded={listOpen} onClick={() => { playSound("click"); setLoudOpen(false); setListOpen(!listOpen); }}>{found.length} of {places.length} places · {errands} {errands === 1 ? "errand" : "errands"}<Icon d="M6 9l6 6 6-6" /></button>
           <button type="button" onClick={() => { playSound("click"); game.another(); }}>Skip errand</button>

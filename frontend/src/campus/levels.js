@@ -3,7 +3,7 @@
 // road past the courts, and that the sports area lies below that road. The metres are estimates.
 import { isIn, paths, placeById, places, toEdge, widthOf } from "./places";
 import { PIT, depthAt } from "./sports";
-import { duct, generatorYard, rocky, seatsTop } from "./yards";
+import { duct, generatorYard, hostelEntry, rack, rocky, seatsTop } from "./yards";
 
 const BACK = { path: "path-162065990", points: 20, high: 6, reach: 120 }; // the back road, and how far from it the ground comes down
 const HOSTELS = ["girls-hostel", "old-boys-hostel", "new-boys-hostel"], RAISED = 2; // above the slope around them
@@ -98,6 +98,14 @@ function share(p, { ring, slope, sides, box }, room) {
 }
 const roomAt = (p) => { let own; return () => (own ??= Math.min(NEAR, far(p, squares.get(squareOf(...p)) || []))); };
 
+// At the entry of the Girls Hostel the ground in front of the wall lies as low as the road; the stairs stand on it
+const entryLow = hostelEntry ? slopeAt(hostelEntry.at(0, hostelEntry.road)) : 0;
+function atEntry(p) {
+  if (!hostelEntry || Math.abs(p[0] - 108) > 16 || Math.abs(p[1] - 111) > 16) return 0;
+  const [s, o] = hostelEntry.spot(p), clamp = (v) => Math.min(1, Math.max(0, v));
+  if (o > 3.4 || o < (s > 0.5 && s < hostelEntry.long - 0.5 ? -1.7 : -0.3)) return 0;
+  return ease(clamp((s + 3.4) / 2.6)) * clamp((hostelEntry.long + 0.6 - s) / 0.4);
+}
 const yards = { "service-block": generatorYard, "student-centre": duct };
 const pads = [
   ...HOSTELS.map((id) => placeById.get(id)).filter(Boolean).map((p) => {
@@ -106,6 +114,7 @@ const pads = [
   }),
   ...places.filter((p) => p.ring && p.kind !== "garden" && !HOSTELS.includes(p.id) && !["badminton-court", "tennis-court", "cricket-nets", "football-ground", "volleyball-court", "basketball-court"].includes(p.id))
     .flatMap((p) => [p.ring, p.wing, yards[p.id]?.ring].filter(Boolean).map((ring) => ({ ...area(ring, 5), high: slopeAt(p.at) }))),
+  ...(rack ? [{ ...area(rack.ring, 4), high: slopeAt(rack.at(0, 7.9)) + 0.35 }] : []),
 ];
 
 export function levelAt(p) {
@@ -121,6 +130,8 @@ export function levelAt(p) {
     high += weight * pad.high; sum += weight;
   }
   high = high / sum + bumps(p);
+  const low = atEntry(p);
+  if (low) high += (entryLow - high) * low;
   return high + (PIT - high) * pit;
 }
 // Uneven ground between the rocks, level again at the road and the hostel

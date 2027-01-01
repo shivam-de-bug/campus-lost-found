@@ -4,7 +4,9 @@
 export const HIP = 0.92, KNEE = 0.5, SHOULDER = 1.4, ELBOW = 1.13;
 const n = (v) => v.toFixed(3);
 
-const MOVES = `
+const ACTS = `
+attribute vec3 act; // how far they bend down, how far they reach out, and their breath
+`, MOVES = `
 attribute vec2 piece;
 attribute vec2 gait;
 void turnAt(inout vec3 p, inout vec3 v, float high, float a) {
@@ -13,6 +15,19 @@ void turnAt(inout vec3 p, inout vec3 v, float high, float a) {
   v.xy = vec2(c * v.x - s * v.y, s * v.x + c * v.y);
 }
 void pose(inout vec3 p, inout vec3 v) {
+#ifdef PLAYER
+  float bend = act.x, reach = act.y;
+  p.y += act.z * clamp(p.y - 0.95, 0.0, 0.5);
+  if (piece.x > 0.5 && piece.x < 2.5) {
+    if (piece.x > 1.5) turnAt(p, v, ${n(KNEE)}, -1.5 * bend);
+    turnAt(p, v, ${n(HIP)}, 0.9 * bend);
+  } else {
+    if (piece.x > 3.5) turnAt(p, v, ${n(ELBOW)}, 0.35 * reach);
+    if (piece.x > 2.5) turnAt(p, v, ${n(SHOULDER)}, 1.2 * reach);
+    turnAt(p, v, ${n(HIP)}, -0.85 * bend);
+  }
+  p.y -= 0.42 * (1.0 - cos(0.9 * bend)) + 0.5 * (1.0 - cos(0.6 * bend));
+#endif
   float much = gait.y, run = max(0.0, much - 1.0), foot = gait.x + (piece.y > 0.0 ? 0.0 : 3.14159);
   if (piece.x > 0.5 && piece.x < 2.5) {
     if (piece.x > 1.5) turnAt(p, v, ${n(KNEE)}, -much * (0.1 + 0.95 * max(0.0, cos(foot))));
@@ -37,6 +52,12 @@ export function walks(shader) {
   shader.vertexShader = shader.vertexShader.replace("void main() {", `${MOVES}\nvoid main() {`)
     .replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\n  { vec3 at = position; pose(at, objectNormal); }")
     .replace("#include <begin_vertex>", "#include <begin_vertex>\n  { vec3 way = vec3(0.0, 1.0, 0.0); pose(transformed, way); }");
+}
+
+// The player also bends down, reaches out and breathes
+export function acts(shader) {
+  walks(shader);
+  shader.vertexShader = `#define PLAYER\n${ACTS}${shader.vertexShader}`;
 }
 
 // Keeps `m.phase` and `m.gait` in step with how far somebody of that size has really gone, so that feet do not slide

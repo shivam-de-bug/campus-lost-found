@@ -2,26 +2,28 @@
 // Everything in it is made up: no real item, report or person, and nothing is sent to the server.
 import { farFrom, placeNear } from "./here";
 import { stepOn } from "./gait";
-import { trees } from "./landscape";
+import { boulders, lamps, masts, trees } from "./landscape";
 import { levelAt } from "./levels";
 import { lots, takenBays } from "./parking";
 import { edge, isIn, paths, placeById, places, widthOf } from "./places";
 import { barriers } from "./sports";
 import { surfaceAt } from "./surface";
-import { player } from "./traffic";
+import { awayFromMover, crowd, player } from "./traffic";
+import { entryWalls, hostelEntry, rackFoot } from "./yards";
 
-// speed: metres a second. wide: half of what it needs to pass. climb: the highest step it takes.
+// speed: metres a second. wide: half of what it needs to pass. climb: the highest step it takes. nose: from its middle to the circles at its front and back.
 export const RIDES = {
   foot: { name: "On foot", speed: 5, pull: 11, turn: 9, wide: 0.45, climb: 0.95, zoom: 21 },
-  cycle: { name: "Cycle", speed: 9, pull: 9, turn: 6, wide: 0.6, climb: 0.3, zoom: 18 },
-  motorbike: { name: "Motorbike", speed: 13, pull: 11, turn: 5, wide: 0.7, climb: 0.3, zoom: 15.5 },
-  auto: { name: "Auto", speed: 11, pull: 8, turn: 4, wide: 1, climb: 0.3, zoom: 15 },
-  car: { name: "Car", speed: 15, pull: 9, turn: 3.6, wide: 1.1, climb: 0.3, zoom: 14 },
+  cycle: { name: "Cycle", speed: 9, pull: 9, turn: 6, wide: 0.5, nose: 0.6, climb: 0.3, zoom: 18 },
+  motorbike: { name: "Motorbike", speed: 13, pull: 11, turn: 5, wide: 0.55, nose: 0.75, climb: 0.3, zoom: 15.5 },
+  auto: { name: "Auto", speed: 11, pull: 8, turn: 4, wide: 0.8, nose: 0.95, climb: 0.3, zoom: 15 },
+  car: { name: "Car", speed: 15, pull: 9, turn: 3.6, wide: 1, nose: 1.35, climb: 0.3, zoom: 14 },
 };
 export const SIZE = { foot: 1.3, other: 1.15 }; // a little larger than life, so that the player is easy to see
 export const TILT = 0.84; // the camera looks down steeply, so that buildings hide little
-const LOST = { bottle: "water bottle", bag: "school bag", umbrella: "umbrella", helmet: "helmet" };
+export const LOST = { bottle: "water bottle", bag: "school bag", umbrella: "umbrella", helmet: "helmet" };
 const SAVED = "campus-explored";
+export const ACT = 1.15; // seconds to put something in the bag or to hand it over
 
 const any = (list) => list[Math.floor(Math.random() * list.length)];
 const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -30,8 +32,10 @@ const shortTurn = (to, from) => Math.atan2(Math.sin(to - from), Math.cos(to - fr
 
 /* What is in the way */
 const withBox = (ring) => ({ ring, box: [Math.min(...ring.map((p) => p[0])), Math.max(...ring.map((p) => p[0])), Math.min(...ring.map((p) => p[1])), Math.max(...ring.map((p) => p[1]))] });
-const walls = places.filter((p) => p.kind === "building").flatMap((p) => [p.ring, p.wing].filter(Boolean)).concat(barriers).map(withBox);
-const posts = [...trees.map((t) => ({ at: t.at, r: 0.3 })), ...takenBays().map((b) => ({ at: b.at, r: b.kind === "car" ? 1.3 : 0.6 }))];
+const walls = places.filter((p) => p.kind === "building").flatMap((p) => [p.ring, p.wing].filter(Boolean)).concat(barriers, entryWalls, rackFoot ? [rackFoot] : []).map(withBox);
+const posts = [...trees.map((t) => ({ at: t.at, r: 0.3 })), ...takenBays().map((b) => ({ at: b.at, r: b.kind === "car" ? 1.3 : 0.6 })),
+  ...lamps.map((l) => ({ at: l.at, r: 0.15 })), ...masts.map((m) => ({ at: m.at, r: 0.25 })), ...boulders.filter((b) => b.r > 0.6).map((b) => ({ at: b.at, r: b.r * 0.75 })),
+  ...(hostelEntry ? [{ at: hostelEntry.at(hostelEntry.long - 0.9, 1.5), r: 0.45 }] : [])]; // the guard at their desk
 // Looked up by the piece of ground they stand on, as there are many
 const PLOT = 4, MOST = 1.5, plots = new Map(), NONE = [];
 for (const o of posts) for (let x = Math.floor((o.at[0] - o.r - MOST) / PLOT); x <= (o.at[0] + o.r + MOST) / PLOT; x += 1) for (let y = Math.floor((o.at[1] - o.r - MOST) / PLOT); y <= (o.at[1] + o.r + MOST) / PLOT; y += 1) {
@@ -65,6 +69,24 @@ function pushOut(p, r) {
     if (q === was) break; // it touches nothing
   }
   return q;
+}
+// The same for the front and the back of a vehicle, which carry the rest along
+function pushAll(p, turn, { wide, nose }) {
+  let q = pushOut(p, wide);
+  for (const s of nose ? [1, -1] : []) { const end = [q[0] + Math.cos(turn) * nose * s, q[1] + Math.sin(turn) * nose * s], to = pushOut(end, wide); if (to !== end) q = [q[0] + to[0] - end[0], q[1] + to[1] - end[1]]; }
+  return q;
+}
+// Who of those that move about is touched, and where one has to go so that it is not
+function meetCrowd(p, turn, { wide, nose }) {
+  let at = p, hit = null;
+  for (const m of crowd.list) {
+    if (Math.abs(m.at[0] - p[0]) > 6 || Math.abs(m.at[1] - p[1]) > 6) continue;
+    for (const s of nose ? [0, 1, -1] : [0]) {
+      const c = Math.cos(turn) * (nose || 0) * s, d = Math.sin(turn) * (nose || 0) * s, end = [at[0] + c, at[1] + d], to = awayFromMover(m, end, wide);
+      if (to) { at = [to[0] - c, to[1] - d]; if (!hit || !m.mate) hit = m; }
+    }
+  }
+  return { at, hit };
 }
 export function freeNear(at, r) {
   for (let far = 0; far < 40; far += 0.5) for (let k = 0; k < 12; k += 1) {
@@ -170,11 +192,11 @@ function moodOf(mood, { errand }, me) {
 }
 
 export function newGame() {
-  const at = freeNear(placeById.get("gate-1").at, 1.3), me = { at, turn: 0, speed: 0, step: 0, high: surfaceAt(at), tip: 0, lean: 0, phase: 0, gait: 0 };
+  const at = freeNear(placeById.get("gate-1").at, 1.3), me = { at, turn: 0, speed: 0, step: 0, high: surfaceAt(at), tip: 0, lean: 0, phase: 0, gait: 0, nod: 0, jolt: 0, act: null };
   const listeners = new Set();
   let push = [0, 0], floorAt = null, looked = 0, to = null, field = null, work = null;
   let view = { ride: "foot", errand: newErrand(at), metres: null, note: null, mood: "menu", ...load() };
-  let hear = null, held = 0, bumped = 0; // seconds that the music still stays as it is, and since the last bump
+  let hear = null, held = 0, bumped = 0, honked = 0; // seconds that the music still stays as it is, and since the last bump
   const set = (more) => { view = { ...view, ...more }; listeners.forEach((f) => f()); };
   const say = (title, text) => ({ note: { key: (view.note?.key || 0) + 1, title, text } });
   const game = {
@@ -189,7 +211,7 @@ export function newGame() {
       me.speed = 0;
       set({ ride });
     },
-    another: () => { set({ errand: newErrand(me.at, view.errand) }); looked = 0; },
+    another: () => { me.act = null; set({ errand: newErrand(me.at, view.errand) }); looked = 0; },
     think: () => { // once for every picture, and never long
       const end = performance.now() + 4;
       if (!readGround(end)) return false;
@@ -202,17 +224,19 @@ export function newGame() {
     step: (dt) => {
       const ride = RIDES[view.ride], isOnFoot = view.ride === "foot", { turn } = game.cam, long = Math.hypot(...push), was = me.at;
       let lean = 0;
+      const fast = me.speed;
       const path = pathAt(me.at), isSlow = !isOnFoot && !path && !lots.some((l) => isIn(me.at, l));
       if (long > 0.05) {
         const want = Math.atan2(push[0] * Math.sin(turn) + push[1] * Math.cos(turn), push[0] * Math.cos(turn) - push[1] * Math.sin(turn)), off = shortTurn(want, me.turn);
         const swing = clamp(off * (1 - Math.exp(-dt * 9)), -ride.turn * dt, ride.turn * dt); // turns fast at first and then settles
         me.turn += swing;
         lean = clamp((-swing / dt) * me.speed * 0.022, -0.45, 0.45);
-        const top = ride.speed * long * (isSlow ? 0.45 : 1) * Math.max(isOnFoot ? 0.45 : 0.25, Math.cos(off));
+        const top = ride.speed * long * (isOnFoot && me.act ? 0.25 : 1) * (isSlow ? 0.45 : 1) * Math.max(isOnFoot ? 0.45 : 0.25, Math.cos(off));
         me.speed += clamp(top - me.speed, -14 * dt, ride.pull * dt);
       } else me.speed = Math.max(0, me.speed - (isOnFoot ? 12 : 16) * dt);
+      if (me.act && isOnFoot && me.speed < 1) { const [x, y] = me.act.at, far = apart(me.act.at, me.at); if (far > 0.4) me.turn += shortTurn(Math.atan2(y - me.at[1], x - me.at[0]), me.turn) * (1 - Math.exp(-dt * 9)); } // looks at it
       if (me.speed > 0) {
-        const go = me.speed * dt, next = pushOut([me.at[0] + Math.cos(me.turn) * go, me.at[1] + Math.sin(me.turn) * go], ride.wide), floor = floorAt?.(next);
+        const go = me.speed * dt, next = pushAll([me.at[0] + Math.cos(me.turn) * go, me.at[1] + Math.sin(me.turn) * go], me.turn, ride), floor = floorAt?.(next);
         if (isFree(next, ride.wide - 0.05) && !(floor > me.high + ride.climb)) {
           const gone = apart(next, me.at);
           if (gone < go * 0.5 && !isOnFoot && me.speed > 4 && bumped <= 0) { hear?.("bump"); bumped = 2.5; }
@@ -221,19 +245,37 @@ export function newGame() {
           me.at = next;
         } else { if (me.speed > 3 && bumped <= 0) { hear?.("bump"); bumped = 2.5; } me.speed = 0; }
       }
+      // Vehicles and people: nobody goes through them. They stop, and whoever ran into them is thrown back a little.
+      const { at: aside, hit } = meetCrowd(me.at, me.turn, ride);
+      if (hit) {
+        const isPerson = hit.kind === "person" || hit.kind === "courier", towards = Math.max(0, Math.cos(me.turn) * (hit.at[0] - me.at[0]) + Math.sin(me.turn) * (hit.at[1] - me.at[1])) / (apart(hit.at, me.at) || 1);
+        const hard = me.speed * towards + (isPerson ? 0 : hit.speed);
+        const to = pushOut(aside, ride.wide);
+        if (isFree(to, ride.wide - 0.05)) me.at = to;
+        if (isPerson) hit.rests = Math.max(hit.rests, 0.8); else { hit.shock = 1.2; hit.speed = 0; }
+        if (hard > 2.5 && bumped <= 0) {
+          bumped = 2; me.jolt = 1; hear?.("bump");
+          set(isPerson ? say("Sorry!", "Give people on foot some room") : say("Careful!", "Look out for vehicles on the road"));
+        }
+        me.speed *= 1 - towards * (isPerson && isOnFoot ? 0.3 : 0.9);
+      }
+      if (honked <= 0 && crowd.list.some((m) => m.held > 1.5 && apart(m.at, me.at) < 8)) { honked = 9; hear?.("horn"); } // somebody waits for the player
+      me.jolt = Math.max(0, me.jolt - dt * 1.8);
+      me.nod += (clamp((me.speed - fast) / dt, -16, 10) * (isOnFoot ? 0.004 : 0.006) - me.nod) * (1 - Math.exp(-dt * 8)); // up when it starts, down when it brakes
+      if (me.act && (me.act.t += dt / ACT) >= 1) me.act = null;
       if (isOnFoot) stepOn(me, apart(me.at, was), dt, SIZE.foot);
-      me.lean += ((isOnFoot || view.ride === "auto" || view.ride === "car" ? 0 : lean) - me.lean) * (1 - Math.exp(-dt * 7)); // two wheels lean into a bend
+      me.lean += ((isOnFoot || view.ride === "auto" || view.ride === "car" ? -lean * 0.14 * !isOnFoot : lean) - me.lean) * (1 - Math.exp(-dt * 7)); // two wheels lean into a bend
       const c = Math.cos(me.turn) * 1.2, s = Math.sin(me.turn) * 1.2;
       const high = Math.max(floorAt?.(me.at) ?? -99, surfaceAt(me.at)), tip = isOnFoot ? 0 : Math.atan2(levelAt([me.at[0] + c, me.at[1] + s]) - levelAt([me.at[0] - c, me.at[1] - s]), 2.4);
       me.high += (high - me.high) * Math.min(1, dt * 14);
       me.tip += (tip - me.tip) * Math.min(1, dt * 8);
       Object.assign(player, { at: me.at, size: 1 });
 
-      const { cam } = game, k = 1 - Math.exp(-dt * 6);
-      cam.at = [cam.at[0] + (me.at[0] - cam.at[0]) * k, cam.at[1] + (me.at[1] - cam.at[1]) * k];
+      const { cam } = game, k = 1 - Math.exp(-dt * 6), ahead = me.speed * 0.28; // a little ahead of who is fast
+      cam.at = [cam.at[0] + (me.at[0] + Math.cos(me.turn) * ahead - cam.at[0]) * k * 0.7, cam.at[1] + (me.at[1] + Math.sin(me.turn) * ahead - cam.at[1]) * k * 0.7];
       cam.high += (me.high - cam.high) * k; cam.zoom += (ride.zoom - cam.zoom) * (1 - Math.exp(-dt * 2.5)); cam.turn += (game.spin - cam.turn) * (1 - Math.exp(-dt * 5));
 
-      looked -= dt; held -= dt; bumped -= dt;
+      looked -= dt; held -= dt; bumped -= dt; honked -= dt;
       if (looked > 0) return;
       looked = 0.25;
       const here = me.step > 0 && places.find((p) => !view.found.includes(p.id) && farFrom(me.at, p) < (p.ring ? 5 : 8));
@@ -245,8 +287,10 @@ export function newGame() {
       }
       const { errand } = view;
       if (isThere(errand, me.at)) {
-        if (!errand.has) { hear?.("collect"); set({ errand: taken(errand, me.at), ...say("Picked up", errand.kind === "lost" ? "Found things go to a collection point" : "Now to the building") }); }
+        if (!errand.has) { me.act = { takes: true, thing: errand.thing, t: 0, at: errand.at, high: levelAt(errand.at) + 1 }; hear?.("collect"); set({ errand: taken(errand, me.at), ...say("Now in your bag", errand.kind === "lost" ? "Found things go to a collection point" : "Now to the building") }); }
         else {
+          const to = placeById.get(errand.to), door = (to.entrances || []).map((e) => e.at).sort((a, b) => apart(a, me.at) - apart(b, me.at))[0], [x, y] = door && apart(door, me.at) < 9 ? door : to.ring ? onRing(me.at, to.ring).at : to.at;
+          me.act = { takes: false, thing: errand.thing, t: 0, at: [x, y], high: Math.max(me.high, surfaceAt([x, y])) + 1 };
           set({ errands: view.errands + 1, errand: { ...newErrand(me.at, errand), before: errand.thing }, ...(errand.kind === "lost" ? say("Handed in", "The owner could now collect it there") : say("Parcel delivered", "Well done")), mood: "home" });
           held = PROUD;
           save(view);

@@ -3,7 +3,7 @@ import { BufferGeometry, CylinderGeometry, Float32BufferAttribute, IcosahedronGe
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { levelAt } from "./levels";
 import { prism } from "./solids";
-import { PIT, WALL, beside, fence, gate, grass, onStairs, plot, stairs, wallEnds, wallParts } from "./sports";
+import { PIT, WALL, beside, fence, gate, onStairs, stairs, wallEnds, wallParts } from "./sports";
 import { stairTop } from "./surface";
 
 const mix = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -128,23 +128,4 @@ for (const [p, q] of [[fence.onGround[0][0], fence.onWall[0]], [fence.onGround[1
 export const fenceWire = new BufferGeometry().setFromPoints(wire), fencePanes = new BufferGeometry().setFromPoints(panes);
 export const sportsParts = [...parts].map(([colour, list]) => ({ colour, geometry: mergeGeometries(list) }));
 
-// Where the floodlights reach: the whole plot evenly, and fading over the slope of grass beside it
-export const lit = { at: [], shine: [] };
-const shineOn = (points, strength) => { lit.at.push(...points); lit.shine.push(...strength.flatMap((v) => [v, v, v])); };
-export const litRing = [...lines.foot, ...plot.slice(lines.foot.length, -1)], litHigh = PIT + 0.34;
-{
-  const FADE = [0, 2, 4, 6.5, 9], STRONG = [1, 0.72, 0.4, 0.12, 0], n = (a, b) => { const l = apart(a, b); return [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]; };
-  const outward = grass.map((p, i) => { const both = [grass[i - 1] && n(grass[i - 1], p), grass[i + 1] && n(p, grass[i + 1])].filter(Boolean), v = both.reduce((s, q) => [s[0] + q[0], s[1] + q[1]], [0, 0]), l = Math.hypot(...v), turn = (v[0] * both[0][0] + v[1] * both[0][1]) / l; return [v[0] / l / Math.max(0.5, turn), v[1] / l / Math.max(0.5, turn)]; });
-  const total = grass.slice(1).reduce((s, b, i) => s + apart(grass[i], b), 0);
-  let gone = 0;
-  grass.slice(1).forEach((b, i) => {
-    const a = grass[i], long = apart(a, b), count = Math.ceil(long / 1.5);
-    const spot = (k, f) => { const p = mix(a, b, k), o = mix(outward[i], outward[i + 1], k), q = [p[0] + o[0] * FADE[f], p[1] + o[1] * FADE[f]]; return at(q, Math.max(litHigh, levelAt(q) + 0.34)); };
-    const much = (k, f) => { const s = gone + long * k; return STRONG[f] * (f ? Math.min(1, s / 6, (total - s) / 6) : 1); };
-    for (let c = 0; c < count; c += 1) for (let f = 1; f < FADE.length; f += 1) {
-      const [k, m] = [c / count, (c + 1) / count];
-      shineOn([spot(k, f - 1), spot(k, f), spot(m, f), spot(k, f - 1), spot(m, f), spot(m, f - 1)], [much(k, f - 1), much(k, f), much(m, f), much(k, f - 1), much(m, f), much(m, f - 1)]);
-    }
-    gone += long;
-  });
-}
+export const litHigh = PIT + 0.34; // where the light of the floodlights lies

@@ -3,7 +3,7 @@ import { useThree } from "@react-three/fiber";
 import { CylinderGeometry, InstancedBufferAttribute, Object3D, Vector3 } from "three";
 import { tintWhite, walks } from "./gait";
 import { surfaceAt } from "./surface";
-import { KINDS, moveMover, newMover, player, stands } from "./traffic";
+import { KINDS, crowd, moveMover, newMover, player, stands } from "./traffic";
 import { MODELS, PAINTS } from "./vehicles3d";
 
 const weak = navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4;
@@ -20,7 +20,7 @@ const holder = new Object3D();
 holder.rotation.order = "YZX";
 
 // Students and couriers on foot, cars, autos, motorbikes, cycles and delivery riders. Only drawn again while one of them can be seen.
-export default memo(function Movers({ colours }) {
+export default memo(function Movers({ colours, moves }) {
   const get = useThree((s) => s.get), parts = useRef({}), movers = useRef(null);
   const keep = useMemo(() => Object.fromEntries([...Object.keys(COUNT), "shades"].map((n) => [n, (el) => { parts.current[n] = el; }])), []);
 
@@ -30,7 +30,8 @@ export default memo(function Movers({ colours }) {
       .map((m, i, all) => (m.kind === "person" && i % 4 === 1 && all[i - 1].kind === "person" ? { ...m, mate: all[i - 1] } : m));
     const all = movers.current, m = parts.current, point = new Vector3();
     const isSeen = ({ at }) => { const p = point.set(at[0], 3, -at[1]).project(get().camera); return Math.abs(p.x) < 1.15 && Math.abs(p.y) < 1.2; };
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const still = !moves;
+    crowd.list = all;
     const draw = () => {
       const zoom = get().camera.zoom, used = Object.fromEntries(Object.keys(COUNT).map((n) => [n, 0]));
       const big = { person: Math.min(1.6, Math.max(1.05, 6 / zoom)), other: Math.min(1.25, Math.max(1, 4 / zoom)) };
@@ -49,7 +50,8 @@ export default memo(function Movers({ colours }) {
       get().invalidate();
     };
     draw();
-    if (still) return undefined; // they are there, but stand still
+    const leave = () => { crowd.list = []; };
+    if (still) return leave; // they are there, but stand still
     let last = performance.now(), ask = requestAnimationFrame(function next(now) {
       ask = requestAnimationFrame(next);
       if (now - last < (player.size > 0 ? 0 : 1000 / RATE - 2)) return; // in the game with every picture, as the map moves along
@@ -60,8 +62,8 @@ export default memo(function Movers({ colours }) {
       }
       if (all.some(isSeen)) draw();
     });
-    return () => cancelAnimationFrame(ask);
-  }, [get]);
+    return () => { cancelAnimationFrame(ask); leave(); };
+  }, [get, moves]);
 
   return (
     <>

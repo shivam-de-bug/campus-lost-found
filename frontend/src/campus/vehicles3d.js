@@ -62,6 +62,22 @@ const arm = (s) => [
   ...mark(4, s, [limb(SKIN, [0, 0.9, s * 0.25], [0, ELBOW, s * 0.235], 0.04), ball(SKIN, 0.048, 0.005, 0.87, s * 0.25)]),
 ];
 const person = mergeGeometries([...mark(0, 1, [...body, ball("#5b6470", 0.17, -0.19, 1.2, 0, [0.62, 1.25, 0.9])]), ...[1, -1].flatMap((s) => [...leg(s), ...arm(s)])]);
+// The bag that the player carries on the back: `x` and `y` are where its bottom touches the back
+const BAG = "#2d4a86", LID = "#213a6e", STRAP = "#e8c26a";
+const backpack = (x, y) => [
+  box(BAG, [0.2, 0.42, 0.36], [x - 0.11, y + 0.22, 0]), painted(new CylinderGeometry(0.11, 0.11, 0.35, 10).rotateX(Math.PI / 2).translate(x - 0.11, y + 0.43, 0), LID),
+  box(LID, [0.07, 0.2, 0.26], [x - 0.24, y + 0.13, 0]), box(STRAP, [0.02, 0.03, 0.2], [x - 0.28, y + 0.19, 0]),
+  ...[-1, 1].flatMap((s) => [limb(STRAP, [x + 0.02, y + 0.46, s * 0.12], [x + 0.3, y + 0.4, s * 0.12], 0.025), limb(STRAP, [x + 0.3, y + 0.4, s * 0.12], [x + 0.26, y + 0.08, s * 0.14], 0.022)]),
+];
+const hero = mergeGeometries([...mark(0, 1, [...body, ...backpack(-0.13, 0.98)]), ...[1, -1].flatMap((s) => [...leg(s), ...arm(s)])]);
+// A guard in uniform on a chair behind a desk; they look along x
+export const guardModel = mergeGeometries([
+  ...mark(0, 1, [limb("#27415f", [-0.05, 0.5, 0], [0, 1.05, 0], 0.19), ball(SKIN, 0.13, 0.04, 1.27, 0, [0.95, 1.1, 0.9]), ball("#1c2f47", 0.15, 0.03, 1.36, 0, [1, 0.55, 1]), box("#1c2f47", [0.14, 0.03, 0.2], [0.17, 1.34, 0]), box("#d9b24a", [0.02, 0.06, 0.06], [0.175, 1.39, 0]),
+    ...[-1, 1].flatMap((s) => [limb("#27415f", [0, 1, s * 0.2], [0.2, 0.82, s * 0.26], 0.06), limb(SKIN, [0.2, 0.82, s * 0.26], [0.46, 0.82, s * 0.14], 0.045), limb("#3a3d45", [-0.02, 0.5, s * 0.11], [0.38, 0.48, s * 0.12], 0.085), limb("#3a3d45", [0.38, 0.48, s * 0.12], [0.38, 0.05, s * 0.12], 0.065)]),
+    box("#2b2f36", [0.48, 0.07, 0.5], [-0.05, 0.38, 0]), box("#2b2f36", [0.07, 0.6, 0.48], [-0.3, 0.72, 0]), ...[-1, 1].flatMap((x) => [-1, 1].map((z) => limb(METAL, [-0.05 + x * 0.2, 0, z * 0.2], [-0.05 + x * 0.2, 0.38, z * 0.2], 0.025))),
+    box("#9a6a3c", [0.6, 0.06, 1.3], [0.72, 0.75, 0]), box("#83562e", [0.05, 0.7, 1.24], [0.98, 0.37, 0]), box("#83562e", [0.5, 0.7, 0.05], [0.74, 0.37, -0.6]), box("#83562e", [0.5, 0.7, 0.05], [0.74, 0.37, 0.6]),
+    box("#f7f3e6", [0.26, 0.04, 0.36], [0.68, 0.8, 0.02]), box("#24507a", [0.1, 0.03, 0.14], [0.66, 0.8, 0.42])]),
+]);
 const CARTON = "#c69763", TAPE = "#e9d3a8";
 const carton = (size, [x, y, z]) => [box(CARTON, size, [x, y, z]), box(TAPE, [size[0] + 0.01, size[1] + 0.01, 0.07], [x, y, z])];
 // Delivery riders have a large box behind them, those on foot a parcel in front and a bag on the back. No real company.
@@ -80,6 +96,9 @@ export const MODELS = {
   car, auto, motorbike: mergeGeometries([...standingBike, ...rider(-0.28, 0.92, [0.45, 1.06], 0.05, "#2b2f36")]), cycle: mergeGeometries([...standingCycle, ...rider(-0.2, 1, [0.38, 1.02], 0.02)]),
   person, courier, rider: deliveryRider,
 };
+// The player's own: with the bag on the back where one can see them. `bagAt` is the opening of the bag.
+export const PLAYERS = { foot: hero, cycle: mergeGeometries([MODELS.cycle, ...backpack(-0.28, 1.08)]), motorbike: mergeGeometries([MODELS.motorbike, ...backpack(-0.36, 1)]), auto, car };
+export const bagAt = { foot: [-0.24, 1.48], cycle: [-0.39, 1.58], motorbike: [-0.47, 1.5] };
 const colours = (...list) => list.map((c) => new Color(c));
 export const PAINTS = {
   car: colours("#f4f4f2", "#f4f4f2", "#c9ced3", "#7d858c", "#b8322b", "#2f5f9e", "#3a3d42", "#8a5a3c"), auto: colours("#ffffff"), motorbike: colours("#c23a2e", "#2f5fa8", "#3c3f45", "#3c3f45", "#d9a02f"),

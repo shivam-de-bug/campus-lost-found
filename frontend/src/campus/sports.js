@@ -10,7 +10,7 @@ const HALF = [0, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 1.5, 1.5, 1.5]; // half the 
 const OPEN = [[57.9, 188.7], [65.4, 178.5], [44.4, 107]]; // from there on a slope of grass
 export const WALL = { back: 1.35, rail: 1.7, front: 2, foot: 3.4 }; // metres from the edge of the road
 const BANK = { shelf: 1, slope: 5 };
-export const plot = [...LINE, ...OPEN, LINE[0]], grass = [LINE.at(-1), ...OPEN, LINE[0]];
+export const plot = [...LINE, ...OPEN, LINE[0]];
 
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1]], cross = (a, b) => a[0] * b[1] - a[1] * b[0], size = (a) => Math.hypot(a[0], a[1]);
 const clamp = (v) => Math.min(1, Math.max(0, v)), ease = (k) => k * k * (3 - 2 * k);

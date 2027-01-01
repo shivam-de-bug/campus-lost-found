@@ -49,7 +49,8 @@ function clipped(i, j) {
 export const top3d = (() => {
   const at = [], normal = [], index = [], known = new Map();
   const tilt = (i, j) => { // from the heights around a point, so that the banks look smooth
-    const x = (heightAt(i - 1, j) - heightAt(i + 1, j)) / 2 / CELL, y = (heightAt(i, j - 1) - heightAt(i, j + 1)) / 2 / CELL, long = Math.hypot(x, 1, y);
+    const near = (a, b) => heightAt(Math.min(wide - 1, Math.max(0, a)), Math.min(rows, Math.max(0, b)));
+    const x = (near(i - 2, j) - near(i + 2, j)) / 4 / CELL, y = (near(i, j - 2) - near(i, j + 2)) / 4 / CELL, long = Math.hypot(x, 1, y);
     return [x / long, 1 / long, -y / long];
   };
   const add = ([x, y], high, way) => { at.push(x, high + 0.03, -y); normal.push(...way); return at.length / 3 - 1; };

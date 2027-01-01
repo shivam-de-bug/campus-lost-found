@@ -4,7 +4,8 @@
 import { edge, isIn, paths, places, toEdge, widthOf } from "./places";
 import { bayLines, lots, planters, shades } from "./parking";
 import { fence, isOnWall } from "./sports";
-import { duct, generatorYard, plantation, rocky } from "./yards";
+import { levelAt } from "./levels";
+import { duct, generatorYard, grove, isAtEntry, isAtRack, plantation, rack, rocky, rockyPatches } from "./yards";
 
 let seed = 7;
 const random = () => { // a small fixed-seed generator
@@ -56,12 +57,20 @@ export const aprons = [
   { colour: "sand", near: ["volleyball-court"], ring: [[81.4, 205.8], [95.2, 215.9], fence.onWall.at(-1), [78.8, 208.9], [81.4, 205.8]] },
 ].filter((a) => a.near.every((id) => places.some((p) => p.id === id)));
 const plots = [...aprons];
-aprons.push(...lots.map((ring) => ({ colour: "parking", ring })), ...[...planters, ...shades].map((ring) => ({ colour: "garden", ring, high: 0.14 })), ...(rocky ? [{ colour: "rock", ring: rocky }] : []));
+aprons.push(...lots.map((ring) => ({ colour: "parking", ring })), ...[...planters, ...shades].map((ring) => ({ colour: "garden", ring, high: 0.14 })), ...(rocky ? [{ colour: "rock", ring: rocky }] : []), ...rockyPatches.map((ring) => ({ colour: "rock", ring, high: 0.09 })),
+  ...(rack ? [{ colour: "paved", ring: [[-3.9, 1.5], [3.9, 1.5], [3.9, 4.7], [-3.9, 4.7], [-3.9, 1.5]].map(([u, v]) => rack.at(u, v)), high: 0.12 }] : []));
 const onLot = (p, spare) => [...lots, ...shades].some((ring) => isIn(p, ring) || toEdge(p, ring) < spare);
-const onRock = (p) => Boolean(rocky) && isIn(p, rocky);
+const bare = [rocky, ...rockyPatches].filter(Boolean);
+const onRock = (p) => bare.some((ring) => isIn(p, ring));
+// Kept clear, as the project owner says: the ground between the Sports Block and the football ground. Also the hostel's entry and the plates.
+const fieldSide = [[36, 112], [46, 104], [69, 180], [61, 198], [49.5, 184.5], [54.5, 173.5], [36, 112]];
+const isKept = (p, r) => isIn(p, fieldSide) || toEdge(p, fieldSide) < r * 0.6 || isAtEntry(p, r) || isAtRack(p, r * 0.5);
+// Around the hostels stand few trees, but for rows at their entrances
+const hostels = places.filter((p) => ["girls-hostel", "old-boys-hostel", "new-boys-hostel"].includes(p.id));
+const byHostel = (p) => !(grove && isIn(p, grove)) && hostels.some((h) => p[0] > h.box.left - 15 && p[0] < h.box.right + 15 && p[1] > h.box.bottom - 15 && p[1] < h.box.top + 15 && (isIn(p, h.ring) || toEdge(p, h.ring) < 15));
 const onApron = (p, spare) => plots.some((a) => isIn(p, a.ring) || toEdge(p, a.ring) < spare);
 
-const isFree = (p, r) => isIn(p, edge.ring) && toEdge(p, edge.ring) > r + 0.6 && awayFrom(p, rings, r + 0.9)
+const isFree = (p, r) => !isKept(p, r) && isIn(p, edge.ring) && toEdge(p, edge.ring) > r + 0.6 && awayFrom(p, rings, r + 0.9)
   && courts.every((c) => awayFrom(p, [c.ring], r + (c.kind === "pitch" ? 0.4 : 2.5))) && !inPark(p, r + 3) && !onApron(p, r * 0.5) && !isOnWall(p, r * 0.4) && !onLot(p, r * 0.4) && !onPath(p, r + 0.5) && pins.every((q) => apart(q.at, p) > 7) && doors.every((d) => apart(d, p) > 6);
 
 // Benches along the edge of every park, turned to its middle. Asked for by the project owner; not surveyed.
@@ -79,16 +88,16 @@ const planted = [];
 function plant(p, spacing) {
   const r = 1.4 + random() ** 2 * 1.5, at = [p[0] + random() * 1.6 - 0.8, p[1] + random() * 1.6 - 0.8];
   if (onRock(at) && random() < 0.8) return; // few trees between the rocks
+  if (gardens.some((g) => isIn(at, g.ring)) || (byHostel(at) && random() < 0.84)) return;
   if (planted.every((t) => apart(t.at, at) > spacing) && seats.every((s) => apart(s.at, at) > 2.6) && isFree(at, r)) planted.push({ at, r, high: r * (2.2 + random() * 0.5), tone: random(), turn: random() * 6.28 });
 }
 for (const path of paths.filter((p) => p.kind === "road" && !p.outside)) {
   for (const side of [1, -1]) beside(path.line, 5.5, side * (widthOf(path) / 2 + 3.4)).forEach((p) => plant(p, 4.2));
 }
-for (const { ring, box, area } of gardens) {
-  for (let i = 0; i < area / 2.5; i += 1) {
-    const p = [box.left + random() * (box.right - box.left), box.bottom + random() * (box.top - box.bottom)];
-    if (isIn(p, ring) && (toEdge(p, ring) < 9 || random() < 0.16)) plant(p, 3.8); // the middle stays more open
-  }
+// The parks are open lawns with a row of the same tree along their edge, as the project owner says
+for (const { ring } of gardens) for (const side of [1, -1]) for (const at of beside(ring, 1.5, side * 2.7)) {
+  if (!isIn(at, ring) || toEdge(at, ring) < 2.5 || planted.some((t) => apart(t.at, at) < 6) || seats.some((s) => apart(s.at, at) < 2.3) || onPath(at, 1.3) || !awayFrom(at, rings, 2.6)) continue;
+  if (pins.every((q) => apart(q.at, at) > 4) && doors.every((d) => apart(d, at) > 4)) planted.push({ at, r: 1.9, high: 4.9, tone: 0.42, turn: random() * 6.28 });
 }
 for (const { ring } of courts) for (const side of [1, -1]) beside(ring, 5, side * 3.6).forEach((p) => plant(p, 4.6));
 for (const side of [1, -1]) beside(edge.ring, 5, side * 3.2).forEach((p) => plant(p, 4.4));
@@ -128,16 +137,18 @@ const atDoor = (p) => walkUp.some(({ at, out }) => {
   const u = (p[0] - at[0]) * out[0] + (p[1] - at[1]) * out[1], v = Math.abs((p[0] - at[0]) * out[1] - (p[1] - at[1]) * out[0]);
   return u > -1 && u < 12 && v < 3;
 });
-const mayGrow = (p, r) => isIn(p, edge.ring) && toEdge(p, edge.ring) > r + 0.5 && awayFrom(p, rings, r + 0.7) && awayFrom(p, courts.map((c) => c.ring), r + 0.5)
+const mayGrow = (p, r) => !isKept(p, r) && isIn(p, edge.ring) && toEdge(p, edge.ring) > r + 0.5 && awayFrom(p, rings, r + 0.7) && awayFrom(p, courts.map((c) => c.ring), r + 0.5)
   && !onPath(p, r + 0.5) && !atDoor(p) && !inPark(p, r + 0.6) && !onApron(p, r) && !isOnWall(p, r) && !onLot(p, r) && pins.every((q) => apart(q.at, p) > 5) && apart(p, sign.at) > sign.kerb + r + 0.8
   && awayFrom(p, yardRings, r + 0.5) && !(plantation && isIn(p, plantation))
   && lamps.every((l) => apart(l.at, p) > r + 0.3) && trees.every((t) => apart(t.at, p) > r + 0.25) // they go on below the crowns
   && !onRock(p) && seats.every((s) => apart(s.at, p) > r + 1.1);
+// No hedge runs over the edge of a bank
+const isSteep = ([x, y]) => Math.hypot(levelAt([x + 0.9, y]) - levelAt([x - 0.9, y]), levelAt([x, y + 0.9]) - levelAt([x, y - 0.9])) > 0.75;
 function hedge(line, away, bedFrom, every, isHere = () => true) {
   line.slice(1).forEach((b, i) => {
     const a = line[i], turn = Math.atan2(b[1] - a[1], b[0] - a[0]), runs = [[]];
     for (const at of beside([a, b], PIECE, away)) {
-      if (isHere(at) && mayGrow(at, 0.5) && hedges.every((h) => apart(h.at, at) > 1.3) && beds.every((h) => apart(h.at, at) > 1.3)) runs.at(-1).push(at);
+      if (isHere(at) && mayGrow(at, 0.5) && !isSteep(at) && hedges.every((h) => apart(h.at, at) > 1.3) && beds.every((h) => apart(h.at, at) > 1.3)) runs.at(-1).push(at);
       else if (runs.at(-1).length) runs.push([]);
     }
     for (const run of runs.filter((r) => r.length > 2)) {
@@ -175,9 +186,20 @@ if (plantation) {
   fill(900, 0.6, 0.42, (at, tone, turn) => shrubs.push({ at, r: 0.5 + tone * 0.45, tone, turn }));
 }
 
+// A row of slender trees of one kind on both sides of the way to a hostel's entrance
+for (const { at, out } of hostels.flatMap((h) => h.entrances).filter((e) => !isAtEntry(e.at))) for (const side of [1, -1]) for (let u = 3.4; u < 16; u += 3) {
+  const p = [at[0] + out[0] * u - out[1] * side * 3.9, at[1] + out[1] * u + out[0] * side * 3.9];
+  if (!isKept(p, 0.7) && !onPath(p, 0.9) && !onLot(p, 0.8) && awayFrom(p, rings, 1.1) && awayFrom(p, courts.map((c) => c.ring), 1) && isIn(p, edge.ring) && lamps.every((l) => apart(l.at, p) > 1.2) && trees.every((t) => apart(t.at, p) > t.r + 0.8) && slender.every((t) => apart(t.at, p) > 2)) slender.push({ at: p, r: 0.85, high: 5.4, tone: 0.5, turn: 0 });
+}
+// Hedges on three sides of the plates
+if (rack) for (const [n, u0, v0, du, dv, turn] of [[4, -4.4, -1.9, 0, PIECE, Math.PI / 2], [4, 4.4, -1.9, 0, PIECE, Math.PI / 2], [6, -3.75, -2.6, PIECE, 0, 0]]) {
+  const [a, b] = [rack.at(0, 0), rack.at(1, 0)], across = Math.atan2(b[1] - a[1], b[0] - a[0]);
+  for (let i = 0; i < n; i += 1) hedges.push({ at: rack.at(u0 + du * i, v0 + dv * i), turn: across + turn, tone: 0.4, colour: 0 });
+}
+
 // Undergrowth: bushes in groups below and between the trees, and tufts of grass on all open ground
 export const tufts = [], boulders = [];
-const ground = (p, r) => isIn(p, edge.ring) && toEdge(p, edge.ring) > r + 0.5 && !onPath(p, r + 0.9) && awayFrom(p, rings, r + 0.5) && awayFrom(p, courts.map((c) => c.ring), r + 0.2) && !inPark(p, r + 0.5)
+const ground = (p, r) => !isKept(p, r) && isIn(p, edge.ring) && toEdge(p, edge.ring) > r + 0.5 && !onPath(p, r + 0.9) && awayFrom(p, rings, r + 0.5) && awayFrom(p, courts.map((c) => c.ring), r + 0.2) && !inPark(p, r + 0.5)
   && !onApron(p, r) && !isOnWall(p, r) && !onLot(p, r) && !atDoor(p) && apart(p, sign.at) > sign.kerb + r + 0.5 && awayFrom(p, yardRings, r + 0.3) && seats.every((s) => apart(s.at, p) > r + 1.3) && pins.every((q) => apart(q.at, p) > 3);
 // What stands on the ground already, by squares of 4 m, so that each new bush looks only at its neighbours
 const square = new Map(), keyOf = (x, y) => Math.floor(x / 4) * 1000 + Math.floor(y / 4);
@@ -187,11 +209,13 @@ for (const t of trees) stand(t.at, 0.3);
 for (const h of [...hedges, ...beds]) stand(h.at, 0.7);
 for (const b of roundBeds) stand(b.at, 1.9);
 for (const l of lamps) stand(l.at, 0.3);
-if (rocky) {
-  const xs = rocky.map((p) => p[0]), ys = rocky.map((p) => p[1]);
-  for (let i = 0; i < 900; i += 1) {
-    const at = [Math.min(...xs) + random() * 56, Math.min(...ys) + random() * 54], r = 0.35 + random() ** 3 * 1.9;
-    if (isIn(at, rocky) && ground(at, r) && isRoom(at, r * 0.72)) { boulders.push({ at, r, tone: random(), turn: random() * 6.28 }); stand(at, r * 0.72); }
+for (const t of slender) stand(t.at, 0.8);
+// Rocks fill the bare ground, and some lie among the plants beside the Girls Hostel
+for (const [ring, tries, most] of [...bare.map((r, i) => [r, i ? 140 : 900, i ? 1.25 : 1.9]), ...(grove ? [[grove, 260, 0.8]] : [])]) {
+  const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]), wide = Math.max(...xs) - Math.min(...xs), deep = Math.max(...ys) - Math.min(...ys);
+  for (let i = 0; i < tries; i += 1) {
+    const at = [Math.min(...xs) + random() * wide, Math.min(...ys) + random() * deep], r = 0.35 + random() ** 3 * most;
+    if (isIn(at, ring) && ground(at, r) && isRoom(at, r * 0.72)) { boulders.push({ at, r, tone: random(), turn: random() * 6.28 }); stand(at, r * 0.72); }
   }
 }
 for (const t of [...trees]) {

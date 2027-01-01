@@ -97,6 +97,7 @@ const bell = (key, at, long, loud = 0.16) => { tone(key, { at, long, loud }); to
 const SOUNDS = {
   click: { make: () => tone(76, { long: 0.07, loud: 0.12, to: 69 }) },
   bump: { make: () => { tone(45, { long: 0.22, loud: 0.3, to: 40, soft: 0.015 }); tone(52, { at: 0.02, long: 0.14, loud: 0.08, to: 45, soft: 0.015 }); } },
+  horn: { make: () => [0, 0.2].forEach((at) => { tone(67, { at, long: 0.15, loud: 0.07, type: "triangle", soft: 0.015 }); tone(71, { at, long: 0.15, loud: 0.06, type: "triangle", soft: 0.015 }); }) },
   found: { hush: 1.1, make: () => [79, 83, 86, 91].forEach((k, i) => bell(k, i * 0.075, 1.1 - i * 0.1)) },
   collect: { hush: 0.7, make: () => [74, 78, 81, 86].forEach((k, i) => { tone(k, { at: i * 0.09, long: 0.28, loud: 0.17, type: "triangle" }); }) },
   done: { hush: 1.9, make: () => { [69, 74, 78, 81].forEach((k, i) => tone(k, { at: i * 0.11, long: 0.34, loud: 0.15, type: "triangle" })); [74, 78, 81, 86].forEach((k, i) => bell(k, 0.5 + i * 0.02, 1.7, 0.1)); } },

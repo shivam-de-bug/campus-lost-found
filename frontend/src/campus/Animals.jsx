@@ -88,7 +88,7 @@ const shadeNow = new Color(), both = new Matrix4(), tilt = new Matrix4(), away =
 
 // The animals of the 3D map. The map is only drawn again while one that can be seen moves.
 // `treeMeshes` holds the drawn trees, so that a tree can be shaken. A tap makes a monkey climb or shake, and birds fly off.
-export default memo(function Animals({ colours, treeMeshes }) {
+export default memo(function Animals({ colours, treeMeshes, moves }) {
   const get = useThree((s) => s.get), parts = useRef({});
   const life = useRef(null);
   const keep = useMemo(() => Object.fromEntries(SETS.map((n) => [n, (el) => { parts.current[n] = el; }])), []);
@@ -183,7 +183,7 @@ export default memo(function Animals({ colours, treeMeshes }) {
       if (moves) draw();
     };
     draw();
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined; // they are there, but keep still
+    if (!moves) return undefined; // they are there, but keep still
     let last = performance.now(), ask = requestAnimationFrame(function next(now) {
       ask = requestAnimationFrame(next);
       if (now - last < 1000 / RATE - 2) return;
@@ -192,7 +192,7 @@ export default memo(function Animals({ colours, treeMeshes }) {
       step(dt);
     });
     return () => { cancelAnimationFrame(ask); for (const tree of shaken) leanTree(tree, null); shaken.clear(); };
-  }, [get, treeMeshes, colours]);
+  }, [get, treeMeshes, colours, moves]);
 
   const tap = (e) => {
     if (e.delta > 8) return;

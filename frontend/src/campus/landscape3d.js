@@ -35,10 +35,12 @@ const PETALS = ["#ffb02e", "#f2679c", "#fff6e6", "#a679e0", "#ec5240"].map((c) =
 const petals = (list, next = 0) => list.map(({ colour }) => PETALS[(colour + next) % PETALS.length]);
 
 const holder = new Object3D();
-const placed = (list, scaleOf, low = 0) => list.map((p) => {
+holder.rotation.order = "YZX";
+const placed = (list, scaleOf, low = 0, follows = false) => list.map((p) => {
   const [wide, high] = scaleOf(p);
   holder.position.set(p.at[0], levelAt(p.at) + (typeof low === "function" ? low(p) : low), -p.at[1]);
-  holder.rotation.set(0, p.turn, 0);
+  const c = (Math.cos(p.turn) * PIECE) / 2, s = (Math.sin(p.turn) * PIECE) / 2;
+  holder.rotation.set(0, p.turn, follows ? Math.atan2(levelAt([p.at[0] + c, p.at[1] + s]) - levelAt([p.at[0] - c, p.at[1] - s]), PIECE) : 0);
   holder.scale.set(wide, high, wide);
   holder.updateMatrix();
   return new Matrix4().copy(holder.matrix);
@@ -79,9 +81,9 @@ export const greenery = [
   { colour: "shrub", geometry: bush, at: placed(shrubs, (s) => [s.r, s.r]), tints: tints(shrubs) },
   { colour: "tuft", geometry: blades, at: placed(tufts, (s) => [s.r, s.r]), tints: tints(tufts), small: true },
   { colour: "boulder", geometry: rock, at: placed(boulders, (b) => [b.r, b.r * (0.7 + b.tone * 0.5)], (b) => -b.r * 0.15), tints: tints(boulders) },
-  { colour: "shrub", geometry: clipped, at: placed(hedges, () => [1, 1]), tints: tints(hedges) },
-  { colour: "shrub", geometry: low, at: placed(beds, () => [1, 1]), tints: tints(beds) },
-  { colour: "flower", geometry: rows, at: placed(beds, () => [1, 1]), tints: petals(beds) },
+  { colour: "shrub", geometry: clipped, at: placed(hedges, () => [1, 1], 0, true), tints: tints(hedges) },
+  { colour: "shrub", geometry: low, at: placed(beds, () => [1, 1], 0, true), tints: tints(beds) },
+  { colour: "flower", geometry: rows, at: placed(beds, () => [1, 1], 0, true), tints: petals(beds) },
   { colour: "shrub", geometry: round, at: placed(roundBeds, () => [1, 1]), tints: tints(roundBeds) },
   { colour: "flower", geometry: mergeGeometries([...ringOf(1.5, 26), ...ringOf(1.15, 20)]), at: placed(roundBeds, () => [1, 1]), tints: petals(roundBeds) },
   { colour: "flower", geometry: mergeGeometries([...ringOf(0.78, 14), ...ringOf(0.4, 7), flower(0, 0, 3)]), at: placed(roundBeds, () => [1, 1.15]), tints: petals(roundBeds, 2) },

@@ -1,10 +1,12 @@
 // What stands on the courts and in the parks: goals, nets, baskets, cricket nets, swings and benches.
 // The courts and parks themselves come from the shared data; the equipment has the usual sizes and is not surveyed.
-import { BufferGeometry, ConeGeometry, CylinderGeometry, Float32BufferAttribute, Quaternion, ShapeUtils, TorusGeometry, Vector2, Vector3 } from "three";
+import { BufferGeometry, ConeGeometry, CylinderGeometry, Float32BufferAttribute, Quaternion, TorusGeometry, Vector3 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { levelAt } from "./levels";
 import { frames, masts, nets, parks, seats } from "./landscape";
-import { lit, litHigh, litRing } from "./sports3d";
+import { litHigh } from "./sports3d";
+import { plot } from "./sports";
+import { edge, isIn, toEdge } from "./places";
 
 const solids = new Map(), threads = [], sheets = [];
 const add = (colour, geometry) => {
@@ -71,7 +73,7 @@ if (frames.basketball) {
     const hoop = to(s * 11.75, 0, 3.05);
     add("coral", new TorusGeometry(0.36, 0.055, 5, 14).rotateX(Math.PI / 2).translate(hoop.x, hoop.y, hoop.z));
     for (let i = 0; i < 10; i += 1) {
-      const w = (i * Math.PI) / 5, rim = (k, r, h) => new Vector3(hoop.x + r * Math.cos(w + k), h, hoop.z + r * Math.sin(w + k));
+      const w = (i * Math.PI) / 5, rim = (k, r, h) => new Vector3(hoop.x + r * Math.cos(w + k), hoop.y + h - 3.05, hoop.z + r * Math.sin(w + k));
       threads.push(rim(0, 0.34, 3.05), rim(0.31, 0.22, 2.45), rim(0, 0.34, 3.05), rim(-0.31, 0.22, 2.45));
     }
   }
@@ -110,10 +112,39 @@ for (const { at, high, aim } of masts) {
   if (aim) lamps(at, (Math.atan2(aim[1] - at[1], aim[0] - at[0]) * 180) / Math.PI, high, tall ? 4 : 2, tall ? 2 : 1);
   else for (let i = 0; i < 6; i += 1) { const w = (i * Math.PI) / 3; lamps([at[0] + 0.75 * Math.cos(w), at[1] + 0.75 * Math.sin(w)], i * 60, high, 1, 1); bar("frame", to(0, 0, high + 0.4), to(0.9 * Math.cos(w), 0.9 * Math.sin(w), high + 0.4), 0.07); }
 }
-// Light on the ground: the whole sports plot evenly
-const floor = ShapeUtils.triangulateShape(litRing.map((p) => new Vector2(...p)), []).flatMap(([a, b, c]) => [a, b, c].map((n) => new Vector3(litRing[n][0], litHigh, -litRing[n][1])));
-export const litGround = new BufferGeometry().setFromPoints([...floor, ...lit.at]);
-litGround.setAttribute("color", new Float32BufferAttribute([...floor.flatMap(() => [1, 1, 1]), ...lit.shine], 3));
+// Light on the ground, worked out for every spot from the lamps themselves: strongest where a lamp points, weaker with the
+// distance and beside its beam, and added up where the beams of two lamps meet. So there are bright pools and darker places between.
+const lampsOn = masts.map(({ at, high, aim }) => ({ at, high, aim: aim && [aim[0] - at[0], aim[1] - at[1]], tall: high > 12 }));
+function lightAt(p) {
+  let sum = 0;
+  for (const { at, high, aim, tall } of lampsOn) {
+    const x = p[0] - at[0], y = p[1] - at[1], far2 = x * x + y * y + high * high, far = Math.sqrt(far2);
+    if (far > 75) continue;
+    let much = (high * high * high) / (far2 * far); // 1 right below the lamp
+    if (aim) { const own = Math.hypot(aim[0], aim[1], high), along = Math.max(0, (x * aim[0] + y * aim[1] + high * high) / (far * own)); much *= along ** (tall ? 11 : 6) / (high / own) ** 3; }
+    sum += much * (tall ? 0.62 : aim ? 0.5 : 0.95);
+  }
+  return sum;
+}
+const SPOT = 2, litAt = [], shine = [], litSpots = new Map();
+const litSpot = (i, j) => {
+  const key = i * 4096 + j;
+  if (!litSpots.has(key)) {
+    const p = [i * SPOT, j * SPOT], isOn = isIn(p, plot), off = isOn ? 0 : toEdge(p, plot), much = lightAt(p);
+    litSpots.set(key, { off, at: new Vector3(p[0], isOn ? litHigh : Math.max(litHigh, levelAt(p) + 0.34), -p[1]), v: 1.9 * (much / (much + 1.25)) ** 1.25 * Math.max(0, 1 - off / 11) }); // the eye gets used to bright light
+  }
+  return litSpots.get(key);
+};
+{
+  const xs = plot.map((p) => p[0]), ys = plot.map((p) => p[1]), low = (list) => Math.floor((Math.min(...list) - 12) / SPOT), top = (list) => Math.ceil((Math.max(...list) + 12) / SPOT);
+  for (let i = low(xs); i < top(xs); i += 1) for (let j = low(ys); j < top(ys); j += 1) {
+    const own = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map((q) => litSpot(...q));
+    if (own.every((s) => s.off > 0) && (own.every((s) => s.off > 11) || !isIn([i * SPOT, j * SPOT], edge.ring))) continue;
+    for (const n of [0, 1, 2, 0, 2, 3]) { litAt.push(own[n].at); shine.push(own[n].v, own[n].v, own[n].v); }
+  }
+}
+export const litGround = new BufferGeometry().setFromPoints(litAt);
+litGround.setAttribute("color", new Float32BufferAttribute(shine, 3));
 
 // Everything in a park is placed from its middle
 function swing(at, turn, seats = 3) {

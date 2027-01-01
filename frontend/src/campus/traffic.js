@@ -68,6 +68,26 @@ export function newMover(kind, beside = 0) {
 const isWalker = (m) => KINDS[m.kind].walks;
 // Whoever plays the game on the map (`explore.js`); vehicles wait for them. Without a size nobody plays.
 export const player = { kind: "person", at: [0, 0], size: 0 };
+// Everybody who moves about now, so that the game can tell whom the player runs into. Empty while nothing moves.
+export const crowd = { list: [] };
+const HALF = { car: 0.9, auto: 0.66, motorbike: 0.4, cycle: 0.36, rider: 0.42 }; // half of how wide they are
+// Where a circle around `p` has to go so that it does not touch `m`, or nothing if it does not
+export function awayFromMover(m, p, r) {
+  const x = p[0] - m.at[0], y = p[1] - m.at[1];
+  if (m.size < 0.5 || Math.abs(x) > 5 || Math.abs(y) > 5) return null;
+  if (isWalker(m)) {
+    const far = Math.hypot(x, y), by = r + 0.28;
+    return far >= by ? null : far < 0.01 ? [p[0] + by, p[1]] : [m.at[0] + (x / far) * by, m.at[1] + (y / far) * by];
+  }
+  const c = Math.cos(m.turn), s = Math.sin(m.turn), ahead = x * c + y * s, off = y * c - x * s, long = KINDS[m.kind].long / 2, wide = HALF[m.kind];
+  const a = Math.min(long, Math.max(-long, ahead)), b = Math.min(wide, Math.max(-wide, off)), far = Math.hypot(ahead - a, off - b);
+  let to;
+  if (far >= r) return null;
+  if (far > 0.001) to = [a + ((ahead - a) / far) * r, b + ((off - b) / far) * r];
+  else if (long - Math.abs(ahead) < wide - Math.abs(off)) to = [Math.sign(ahead || 1) * (long + r), off]; // inside: out by the shortest way
+  else to = [ahead, Math.sign(off || 1) * (wide + r)];
+  return [m.at[0] + to[0] * c - to[1] * s, m.at[1] + to[0] * s + to[1] * c];
+}
 // Whether somebody is close in front of a vehicle
 function isInFront(m, o) {
   const x = o.at[0] - m.at[0], y = o.at[1] - m.at[1], c = Math.cos(m.turn), s = Math.sin(m.turn), ahead = x * c + y * s;
@@ -90,7 +110,9 @@ export function moveMover(m, dt, all) {
     m.speed += Math.max(-dt * 2, Math.min(dt * 1.6, (m.rests > 0 ? 0 : m.top) - m.speed));
   } else {
     // Two that wait for each other would wait for ever, so after some seconds one goes on
-    const held = player.size > 0 && isInFront(m, player), stop = held || (m.waits < 2.5 && isBlocked(m, all));
+    m.shock = Math.max(0, (m.shock || 0) - dt);
+    const held = player.size > 0 && (m.shock > 0 || isInFront(m, player)), stop = held || (m.waits < 2.5 && isBlocked(m, all));
+    m.held = held ? (m.held || 0) + dt : 0;
     m.waits = held ? 0 : stop ? m.waits + dt : m.waits >= 2.5 && m.waits < 4.5 ? m.waits + dt : 0;
     m.speed += Math.max(-dt * 12, Math.min(dt * 3, (stop ? 0 : m.top) - m.speed));
   }

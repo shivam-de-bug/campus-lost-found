@@ -5,11 +5,13 @@ import { Color, CustomBlending, DoubleSide, DstColorFactor, FrontSide, LessDepth
 import { details } from "./buildings3d";
 import { amphitheatre, nameSpot } from "./amphitheatre3d";
 import { equipment, litGround, netLines, netSheets } from "./equipment3d";
+import { extras, guards, paintPlates, plates } from "./extras3d";
 import { fencePanes, fenceWire, sportsParts } from "./sports3d";
 import { landmark, signSpot } from "./landmark3d";
 import { PinMark, Tag } from "./Icon";
 import { baseOf, levelAt } from "./levels";
 import MapTools from "./MapTools";
+import { toggleMoves, useMoves } from "./moving";
 import { LOWEST, MAX_ZOOM, STEADY, TILT, followView, placeView, shiftOf, standAt, wholeView } from "./camera";
 import { LAND_DEPTH, apronShapes, buildings, footpaths, ribbon, grounds, isBehind, land, ringAround, roadEdges, roads } from "./geometry3d";
 import { COUNT_WIDE, inOrder, isClear, labels } from "./labels";
@@ -170,6 +172,19 @@ function Route({ line, colours }) {
     </>
   );
 }
+
+// The hostel's entry and the bronze plates of the batches
+const Extras = memo(function Extras({ colours }) {
+  const words = useMemo(() => paintPlates(), []);
+  useEffect(() => () => words.dispose(), [words]);
+  return (
+    <>
+      {extras.map(({ colour, geometry }) => <Part key={colour} geometry={geometry} castShadow receiveShadow raycast={() => null}><meshLambertMaterial onBeforeCompile={cutHole} color={colours[colour]} /></Part>)}
+      {plates && <mesh geometry={plates.face} receiveShadow raycast={() => null}><meshLambertMaterial map={words} side={DoubleSide} /></mesh>}
+      {plates && <mesh geometry={plates.side} raycast={() => null}><meshLambertMaterial color="#5a3a1c" side={DoubleSide} /></mesh>}
+    </>
+  );
+});
 
 const Equipment = memo(({ colours }) => (
   <>
@@ -446,6 +461,7 @@ function Pace({ sharp, onSharp }) {
 
 // The campus in 3D. It is only drawn again when something moves or changes.
 export default function CampusMap3D({ ref: control, room, homeTurn, selectedId, counts, heat, route, here, spot, calm, game, onSelect, onReset, onReady, onNear, onFail }) {
+  const moves = useMoves(); // in the game everybody always moves
   const box = useRef(null);
   const names = useRef(new Map());
   const stage = useRef(null);
@@ -510,9 +526,11 @@ export default function CampusMap3D({ ref: control, room, homeTurn, selectedId, 
           <Model id="amphitheatre" parts={amphitheatre} turns="step" colours={colours} selected={selectedId === "amphitheatre"} onPick={pick} />
           <Model id="iiitd-sign" parts={landmark} turns="redstone" colours={colours} selected={selectedId === "iiitd-sign"} onPick={pick} />
           <Equipment colours={colours} />
+          <Extras colours={colours} />
+          {guards.map((g) => <Plants key={g.geometry.uuid} {...g} painted colour={colours.flower} />)}
           {parkedVehicles.map((g) => <Plants key={g.geometry.uuid} {...g} colour={colours.flower} />)}
-          {!calm && <Movers colours={colours} />}
-          {!calm && <Animals colours={colours} treeMeshes={treeMeshes} />}
+          {!calm && <Movers colours={colours} moves={moves || Boolean(game)} />}
+          {!calm && <Animals colours={colours} treeMeshes={treeMeshes} moves={moves || Boolean(game)} />}
           {game && <Explorer game={game} colours={colours} />}
           {game && <Pace sharp={sharp} onSharp={setSharp} />}
           {route && <Route line={route.line} colours={colours} />}
@@ -537,7 +555,7 @@ export default function CampusMap3D({ ref: control, room, homeTurn, selectedId, 
           </div>
         ))}
       </div>
-      {!game && <LiveTools ref={tools} homeTurn={homeTurn} onNear={onNear} onZoom={(by) => stage.current?.zoomBy(by)} onTurn={(by) => stage.current?.turnBy(by)} onReset={onReset} resetOff={!moved && !selectedId} />}
+      {!game && <LiveTools ref={tools} moves={moves} onMoves={calm ? undefined : toggleMoves} homeTurn={homeTurn} onNear={onNear} onZoom={(by) => stage.current?.zoomBy(by)} onTurn={(by) => stage.current?.turnBy(by)} onReset={onReset} resetOff={!moved && !selectedId} />}
     </div>
   );
 }

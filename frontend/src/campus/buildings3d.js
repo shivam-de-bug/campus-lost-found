@@ -6,7 +6,7 @@ import { baseOf, levelAt } from "./levels";
 import { heightOf, isIn, places, toEdge } from "./places";
 import { CHILLERS, CHILLER_LONG, airDuct, chillers, generators } from "./machines3d";
 import { along, between, makePieces, parapet, prism } from "./solids";
-import { duct, generatorYard } from "./yards";
+import { duct, generatorYard, isAtEntry } from "./yards";
 
 const pieces = makePieces();
 
@@ -281,13 +281,13 @@ const LOOKS = {
     parts: ({ all, top }) => [[all, top]],
     dress: ({ wall, top }) => {
       const w = wall(11), base = 3.3, floor = (top - base) / 3, mid = w.long / 2; // towards the football ground
-      for (const [from, to] of [[2, mid - 3.5], [mid + 3.5, w.long - 2]]) {
+      for (const [from, to] of [[0.8, mid - 3.5], [mid + 3.5, w.long - 0.8]]) {
         for (let n = 0; n < 5; n += 1) w.block("stone", from, to, 0, base - n * 0.6, 0.7 * (n + 1)); // stepped seating
       }
       w.panel("accent", mid - 3.5, mid + 3.5, 0, base);
       w.panel("opening", mid - 2.4, mid + 2.4, 0, 2.6, 0.14);
-      spread(w.long - 6, 3.6, 2.4, (a, b) => w.panel("window", a + 3, b + 3, base + 0.5, base + 3.1));
-      for (const f of [1, 2]) spread(w.long - 6, 2, 1.5, (a, b) => w.panel("window", a + 3, b + 3, base + f * floor + 0.9, base + f * floor + 2.6));
+      spread(w.long - 1.6, 3.6, 2.4, (a, b) => { if (b + 0.8 < mid - 2.4 || a + 0.8 > mid + 2.4) w.panel("window", a + 0.8, b + 0.8, base + 0.5, base + 3.1); });
+      for (const f of [1, 2]) spread(w.long - 1.6, 2, 1.5, (a, b) => w.panel("window", a + 0.8, b + 0.8, base + f * floor + 0.9, base + f * floor + 2.6));
       // The balcony above the entrance
       w.block("trim", mid - 3.5, mid + 3.5, base + 0.2, base + 0.5, 1.9);
       w.panel("opening", mid - 2, mid + 2, base + 0.5, base + 3.1, 0.14);
@@ -350,11 +350,11 @@ function rowsAlong(u, ring, roof, higher, things) {
 }
 
 // A door under a green canopy. The canopy marks an entrance on this map; it is not how the real one looks.
-function door(wall, u) {
+function door(wall, u, deep = 2.4) {
   const mid = Math.min(wall.long - 2.4, Math.max(2.4, u));
   wall.block("trim", mid - 2, mid + 2, 0, 3.1, 0.25);
   wall.panel("opening", mid - 1.5, mid + 1.5, 0, 2.7, 0.3);
-  wall.block("entry", mid - 2.4, mid + 2.4, 3.1, 3.5, 2.4);
+  wall.block("entry", mid - 2.4, mid + 2.4, 3.1, 3.5, deep);
 }
 
 // Steps on a steep bank in front of a door
@@ -376,8 +376,9 @@ export const masses = places.filter((p) => p.kind === "building").map((place) =>
   // The walls go down to the lowest ground beside them, with a stone base
   const stand = (list) => mergeGeometries([...list, prism(v, -drop, 0)]).translate(0, base, 0);
   if (drop > 0.8) v.forEach((_, i) => { const w = pieces.wall(v, i); w.block("stone", 0, w.long, -drop, 0.15, 0.2); });
-  for (const e of place.entrances) stairs(e, base);
-  for (const e of place.entrances) door(pieces.wall(e.ring.slice(0, -1), e.wall), e.along);
+  const isStairs = (e) => place.id === "girls-hostel" && isAtEntry(e.at); // has its own stairs, and a short canopy so that the guard is seen
+  for (const e of place.entrances) if (!isStairs(e)) stairs(e, base);
+  for (const e of place.entrances) door(pieces.wall(e.ring.slice(0, -1), e.wall), e.along, isStairs(e) ? 0.9 : 2.4);
   if (!look || look.corners !== v.length) return { place, geometry: stand([prism(v, 0, top)]) };
   const kit = { v, all: v, top, floors: place.levels, entrances: place.entrances, wing: place.wing?.slice(0, -1), wall: (i) => pieces.wall(v, i), pick: (from, to) => v.slice(from, to + 1) };
   const parts = look.parts(kit);

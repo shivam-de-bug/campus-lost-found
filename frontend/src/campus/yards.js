@@ -25,3 +25,33 @@ export const duct = centre?.length === 13 && (() => {
   const [a, b] = [centre[11], centre[12]], long = Math.hypot(b[0] - a[0], b[1] - a[1]);
   return { wall: 11, along: long - 8, ring: box(beside(a, b, 1), [0, 5, long / 2 - 12, long / 2 - 3.5]) };
 })();
+
+// The entry of the Girls Hostel from the road past the football ground, as the project owner marked it: stairs along the wall
+// up to a landing with a door, where a guard sits. `at(s, o)` is `s` metres along the wall and `o` metres in front of it.
+const girls = placeById.get("girls-hostel")?.ring;
+export const hostelEntry = girls?.length === 23 && (() => {
+  const [a, b] = [girls[10], girls[9]], long = Math.hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / long, (b[1] - a[1]) / long], n = [-t[1], t[0]];
+  return {
+    at: (s, o) => [a[0] + t[0] * s + n[0] * o, a[1] + t[1] * s + n[1] * o],
+    spot: (p) => [(p[0] - a[0]) * t[0] + (p[1] - a[1]) * t[1], (p[0] - a[0]) * n[0] + (p[1] - a[1]) * n[1]],
+    turn: Math.atan2(t[1], t[0]), long, foot: 0.6, landing: 6.6, wide: 2.3, road: 5.95,
+  };
+})();
+export const isAtEntry = (p, more = 0) => { if (!hostelEntry) return false; const [s, o] = hostelEntry.spot(p); return s > -2.2 - more && s < hostelEntry.long + 0.5 + more && o > -0.5 && o < 3.2 + more; };
+
+// What nobody walks through there, for the game: the wall beside the stairs and the one at the end of the landing
+const strip = (s0, s1, o0, o1) => [[s0, o0], [s1, o0], [s1, o1], [s0, o1], [s0, o0]].map((p) => hostelEntry.at(...p));
+export const entryWalls = hostelEntry ? [strip(hostelEntry.foot + 0.3, hostelEntry.long + 0.25, hostelEntry.wide, hostelEntry.wide + 0.25), strip(hostelEntry.long, hostelEntry.long + 0.25, 0, hostelEntry.wide + 0.25)] : [];
+
+// The rack with a bronze plate for every batch, at the corner of the same hostel by the road junction. It looks at the road.
+export const rack = girls && (() => {
+  const at = [98.3, 56.8], f = [-0.71, -0.704]; // `f` points to the road
+  return { at: (u, v) => [at[0] - f[1] * u + f[0] * v, at[1] + f[0] * u + f[1] * v], middle: at, ring: [[-4.9, -2.9], [4.9, -2.9], [4.9, 4.3], [-4.9, 4.3], [-4.9, -2.9]].map(([u, v]) => [at[0] - f[1] * u + f[0] * v, at[1] + f[0] * u + f[1] * v]), turn: Math.atan2(f[0], -f[1]) };
+})();
+export const isAtRack = (p, more = 0) => Boolean(rack) && Math.hypot(p[0] - rack.middle[0], p[1] - rack.middle[1]) < 6 + more;
+export const rackFoot = rack ? [[-3.6, -2], [3.6, -2], [3.6, 1.5], [-3.6, 1.5], [-3.6, -2]].map(([u, v]) => rack.at(u, v)) : null;
+
+// Between the Girls Hostel and the Student Centre: rocks and planting mixed, as the project owner says. The bare patches are estimates.
+const patch = (x, y, r) => Array.from({ length: 19 }, (_, i) => { const w = ((i % 18) * Math.PI) / 9, k = r * (1 + 0.16 * Math.sin(w * 3 + x) + 0.1 * Math.cos(w * 5 + y)); return [x + k * 1.25 * Math.cos(w), y + k * 0.85 * Math.sin(w)]; });
+export const grove = girls && [[94, 59], [101, 47], [110, 40.5], [128, 35.5], [149, 28], [157, 50], [150, 57], [143.4, 59], [97, 65], [94, 59]];
+export const rockyPatches = grove ? [patch(112, 51.5, 5.6), patch(127.5, 45.5, 6), patch(143, 48.5, 5), patch(146.5, 36.5, 3.9), patch(136, 39.5, 3)] : [];
