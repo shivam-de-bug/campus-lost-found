@@ -94,22 +94,38 @@ function tone(key, { at = 0, long = 0.3, loud = 0.2, type = "sine", to, soft = 0
 }
 // A bell: a tone with two quiet ones above it
 const bell = (key, at, long, loud = 0.16) => { tone(key, { at, long, loud }); tone(key + 12, { at, long: long * 0.6, loud: loud * 0.35 }); tone(key + 19, { at, long: long * 0.35, loud: loud * 0.18 }); };
+// A horn: two notes that hold for as long as it is pressed, rough enough to be heard over the music and from a small speaker
+function blare(keys, { at = 0, long = 0.4, loud = 0.5, bright = 3200, to = 0 }) {
+  const t = ctx.currentTime + at, g = ctx.createGain(), f = ctx.createBiquadFilter();
+  f.type = "lowpass"; f.frequency.value = bright;
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(loud, t + 0.015); g.gain.setValueAtTime(loud, t + long - 0.05); g.gain.linearRampToValueAtTime(0, t + long);
+  f.connect(g).connect(through || out.sounds);
+  keys.forEach((key, i) => {
+    const o = ctx.createOscillator();
+    o.type = "sawtooth"; o.frequency.setValueAtTime(note(key), t);
+    if (to) o.frequency.linearRampToValueAtTime(note(key + to), t + long);
+    o.connect(f); o.start(t); o.stop(t + long + 0.02);
+    if (!i) o.onended = () => g.disconnect();
+  });
+}
 // `hush` is for how long the music steps back
 const SOUNDS = {
   click: { make: () => tone(76, { long: 0.07, loud: 0.12, to: 69 }) },
   bump: { make: () => { tone(45, { long: 0.22, loud: 0.3, to: 40, soft: 0.015 }); tone(52, { at: 0.02, long: 0.14, loud: 0.08, to: 45, soft: 0.015 }); } },
-  horn: { make: () => [0, 0.2].forEach((at) => { tone(67, { at, long: 0.15, loud: 0.07, type: "triangle", soft: 0.015 }); tone(71, { at, long: 0.15, loud: 0.06, type: "triangle", soft: 0.015 }); }) },
-  car: { make: () => [62, 66].forEach((k) => { tone(k, { long: 0.42, loud: 0.1, type: "sawtooth", soft: 0.02 }); tone(k + 12, { long: 0.4, loud: 0.05, type: "square", soft: 0.02 }); }) },
-  motorbike: { make: () => [0, 0.17].forEach((at) => [71, 75].forEach((k) => tone(k, { at, long: 0.14, loud: 0.09, type: "square", soft: 0.01 }))) },
-  auto: { make: () => [0, 0.2, 0.34].forEach((at) => { tone(64, { at, long: 0.17, loud: 0.16, type: "sawtooth", to: 61, soft: 0.02 }); }) },
-  bell: { make: () => [0, 0.09, 0.3, 0.39].forEach((at) => bell(96, at, 0.5, 0.13)) },
+  horn: { hush: 0.4, make: () => [0, 0.2].forEach((at) => blare([67, 71], { at, long: 0.15, loud: 0.16, bright: 2400 })) }, // somebody in the traffic
+  car: { hush: 0.6, make: () => blare([65, 69], { long: 0.55, loud: 0.42, bright: 3000 }) },
+  motorbike: { hush: 0.5, make: () => [0, 0.2].forEach((at) => blare([72, 76], { at, long: 0.16, loud: 0.36, bright: 4200 })) },
+  auto: { hush: 0.7, make: () => [0, 0.2, 0.36].forEach((at, n) => blare([62, 62.3], { at, long: n === 2 ? 0.32 : 0.14, loud: 0.46, bright: 2200, to: -1.5 })) },
+  bell: { hush: 0.6, make: () => [0, 0.1, 0.34, 0.44].forEach((at) => bell(91, at, 0.7, 0.42)) },
   found: { hush: 1.1, make: () => [79, 83, 86, 91].forEach((k, i) => bell(k, i * 0.075, 1.1 - i * 0.1)) },
   collect: { hush: 0.7, make: () => [74, 78, 81, 86].forEach((k, i) => { tone(k, { at: i * 0.09, long: 0.28, loud: 0.17, type: "triangle" }); }) },
   done: { hush: 1.9, make: () => { [69, 74, 78, 81].forEach((k, i) => tone(k, { at: i * 0.11, long: 0.34, loud: 0.15, type: "triangle" })); [74, 78, 81, 86].forEach((k, i) => bell(k, 0.5 + i * 0.02, 1.7, 0.1)); } },
 };
 // `loud` and `pan` (-1 left, 1 right) are for what sounds from somewhere on the map
+let late = null; // what was pressed before the browser let sound begin
 export function playSound(name, { loud = 1, pan = 0 } = {}) {
-  if (!ctx || !isOn || ctx.state !== "running" || !levels.sounds) return;
+  if (!isOn || !levels.sounds) return;
+  if (ctx?.state !== "running") { late = { name, how: { loud, pan }, at: Date.now() }; return; }
   const { hush, make } = SOUNDS[name], t = ctx.currentTime;
   if (loud < 1 || pan) {
     const gain = ctx.createGain(), side = ctx.createStereoPanner?.();
@@ -135,6 +151,7 @@ export function useSound(game) {
       if (!ctx) begin();
       if (!ctx) return;
       if (ctx.state !== "running") ctx.resume().catch(() => {});
+      if (late) ctx.resume().then(() => { if (late && Date.now() - late.at < 700) playSound(late.name, late.how); late = null; }).catch(() => {});
       follow();
     };
     const look = () => { if (ctx) { if (document.hidden) ctx.suspend(); else ctx.resume().catch(() => {}); } };

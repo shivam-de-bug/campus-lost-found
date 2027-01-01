@@ -36,7 +36,7 @@ export function newLive(game) {
   };
   // A horn, as loud as it is near and from the side where it is
   const blow = (id, ride, far = 0, pan = 0) => {
-    playSound(ride === "cycle" ? "bell" : ride, { loud: (1 - Math.min(1, far / HONKS)) ** 1.3, pan });
+    playSound(ride === "cycle" ? "bell" : ride, { loud: (1 - Math.min(1, far / HONKS)) ** 0.8, pan });
     set({ honks: [...view.honks, id] });
     setTimeout(() => { const honks = [...view.honks], i = honks.indexOf(id); if (i >= 0) honks.splice(i, 1); set({ honks }); }, 900);
   };
