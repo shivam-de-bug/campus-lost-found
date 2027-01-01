@@ -485,9 +485,9 @@ export default function RegistryPanel() {
                   {reg.notes && <p>{reg.notes}</p>}
                   {scans.map((log) => (
                     <div key={log.id} className="scan-entry">
-                      <strong>{log.scanner_name ? `${log.scanner_name} (${log.scanner_roll || "N/A"})` : "Someone"}</strong>
+                      <strong>{log.scanner_name ? log.scanner_name + (/\d/.test(log.scanner_roll || "") ? ` (${log.scanner_roll})` : "") : "Someone"}</strong>
                       <time>{new Date(log.created_at * 1000).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</time>
-                      {log.finder_message && <p>{log.finder_message}</p>}
+                      {log.finder_message ? <p>{log.finder_message}</p> : !log.finder_location && <p>Scanned the tag, no message sent</p>}
                       {log.finder_location && <p>Place: {log.finder_location}</p>}
                       {(log.finder_contact || log.scanner_email) && <p>Contact: {[...new Set([log.finder_contact, log.scanner_email])].filter(Boolean).join(", ")}</p>}
                     </div>

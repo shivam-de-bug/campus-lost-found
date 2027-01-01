@@ -6,8 +6,8 @@ import PageBanner from "../PageBanner";
 import { useLanguage } from "../LanguageContext";
 import { useBackCloses } from "../../utils/back";
 import useWide from "../../utils/useWide";
-import { GavelIcon, MessageIcon, ShieldCheckIcon } from "../Icons";
-import { aiVerdict, isAnswered, isPending, itemName, VERDICT_KEYS } from "../../utils/claimStatus";
+import { GavelIcon, InfoIcon, MessageIcon, ShieldCheckIcon } from "../Icons";
+import { aiVerdict, failedClaims, isAnswered, isPending, itemName, VERDICT_KEYS } from "../../utils/claimStatus";
 import { formatLocation } from "../../utils/formatLocation";
 
 const photoFailed = (e) => { e.target.onerror = null; e.target.src = "/placeholder.svg"; };
@@ -93,6 +93,9 @@ export default function Claims({ items, claims, busy, only, initialTab = "waitin
             {open.claim ? (
               <>
                 <p className="case-who">{t("claimedBy")} <strong>{open.claim.claimant_name}</strong><br />{open.claim.claimant_email}</p>
+                {isPending(open.claim) && failedClaims(claims, open.claim) > 0 && (
+                  <p className="case-warning"><InfoIcon size={17} /><span>{t("manyFailed").replace("{n}", failedClaims(claims, open.claim))}</span></p>
+                )}
                 <p className="case-verdict">{verdict(open.claim)}{!isPending(open.claim) && <> · {t("guardDecision")}: <strong>{decision(open.claim)}</strong></>}</p>
                 {open.claim.owner_confirmed != null && <p className="case-photo">{t(open.claim.owner_confirmed ? "photoIsTheirs" : "photoNotTheirs")}</p>}
                 <ClaimAnswers claim={open.claim} translate={tx} />

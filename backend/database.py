@@ -78,6 +78,9 @@ class DatabaseManager:
                 "still_missing_at": "INTEGER",  # ... and answered with yes
                 "closed_at": "INTEGER",
                 "thanked_at": "INTEGER",  # the owner has thanked the finder
+                "not_received": "INTEGER",  # 1 while a student still has it: no guard has confirmed it is at the desk
+                "handin_asked_at": "INTEGER",  # when that student was last asked to hand it in
+                "restored_at": "INTEGER",  # when an admin last brought it back from the deleted ones
             })
 
             # Text-only record of handed-over items, kept for the admin CSV after the item is erased
@@ -101,6 +104,45 @@ class DatabaseManager:
 
             # "claimed" for items handed over, "unclaimed" for items nobody collected
             self._ensure_columns(cursor, "item_archive", {"status": "TEXT DEFAULT 'claimed'"})
+
+            # Items an admin deleted. They can come back for a week, then they are erased
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS deleted_items (
+                    filename TEXT PRIMARY KEY,
+                    item_json TEXT NOT NULL,
+                    deleted_by TEXT NOT NULL,
+                    deleted_by_name TEXT,
+                    deleted_at INTEGER NOT NULL
+                )
+            """)
+
+            # What happened to an item, for staff (history.py)
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS item_log (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    filename TEXT NOT NULL,
+                    action TEXT NOT NULL,
+                    text TEXT NOT NULL,
+                    detail TEXT,
+                    actor_email TEXT,
+                    actor_name TEXT,
+                    actor_role TEXT,
+                    claim_id INTEGER,
+                    created_at INTEGER NOT NULL
+                )
+            """)
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_item_log ON item_log (filename)")
+
+            # How an item was just before it was handed over, while that can still be undone.
+            # Not in items, because it holds the pickup code
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS handovers (
+                    filename TEXT PRIMARY KEY,
+                    before_json TEXT NOT NULL,
+                    closed_reports_json TEXT NOT NULL,
+                    claimed_at INTEGER NOT NULL
+                )
+            """)
 
             # VLM response cache
             cursor.execute("""
@@ -319,7 +361,7 @@ class DatabaseManager:
                 with open(metadata_file, "r") as f:
                     try:
                         items = json.load(f)
-                        cursor.execute("SELECT filename FROM item_archive")
+                        cursor.execute("SELECT filename FROM item_archive UNION SELECT filename FROM deleted_items")
                         erased = {row[0] for row in cursor.fetchall()}
                         for i in items:
                             if i["filename"] in erased:
@@ -425,9 +467,9 @@ class DatabaseManager:
                     filename, location, contact, description, category, status,
                     timestamp, reported_by, claimed_by, claimed_by_name, handed_over_by,
                     vlm_tags, hidden_detail, extra_photos, time_window, claimed_at,
-                    telegram_chat_id, privacy_blurred, kept_at
+                    telegram_chat_id, privacy_blurred, kept_at, not_received
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (
                 item_dict["filename"], item_dict["location"], item_dict["contact"],
                 item_dict.get("description", ""), item_dict.get("category", ""),
@@ -437,7 +479,7 @@ class DatabaseManager:
                 vlm_tags, item_dict.get("hidden_detail"), extra_photos,
                 item_dict.get("time_window"), item_dict.get("claimed_at"),
                 item_dict.get("telegram_chat_id"), int(item_dict.get("privacy_blurred", 0)),
-                item_dict.get("kept_at")
+                item_dict.get("kept_at"), int(item_dict.get("not_received") or 0)
             ))
             conn.commit()
 
@@ -472,11 +514,24 @@ class DatabaseManager:
             return cursor.rowcount > 0
 
     def set_item_times(self, filename, **times):
-        """Sets reminded_at, asked_at, still_missing_at or thanked_at."""
-        if not times.keys() <= {"reminded_at", "asked_at", "still_missing_at", "thanked_at"}:
+        """Sets reminded_at, asked_at, still_missing_at, thanked_at or handin_asked_at."""
+        if not times.keys() <= {"reminded_at", "asked_at", "still_missing_at", "thanked_at", "handin_asked_at"}:
             raise ValueError("Unknown column")
         with self.get_connection() as conn:
             conn.execute(f"UPDATE items SET {', '.join(f'{k} = ?' for k in times)} WHERE filename = ?", (*times.values(), filename))
+
+    def mark_received(self, filename):
+        """A guard has the item now. Its waiting times count from here. False if they had it already."""
+        now = int(time.time())
+        with self.get_connection() as conn:
+            changed = conn.execute("""
+                UPDATE items SET not_received = 0, held_since = ?, reminded_at = NULL,
+                    ready_at = CASE WHEN status = 'ready' THEN ? ELSE ready_at END
+                WHERE filename = ? AND not_received = 1
+            """, (now, now, filename)).rowcount > 0
+            if changed:  # alerts that are no longer true
+                conn.execute("DELETE FROM notifications WHERE found_filename = ? AND title IN ('Please hand in the item', 'Claim approved')", (filename,))
+            return changed
 
     def close_lost_report(self, filename, now):
         with self.get_connection() as conn:
@@ -513,9 +568,96 @@ class DatabaseManager:
     def delete_item(self, filename):
         with self.get_connection() as conn:
             cursor = conn.cursor()
+            cursor.execute("DELETE FROM item_log WHERE filename = ?", (filename,))
             cursor.execute("DELETE FROM items WHERE filename = ?", (filename,))
             conn.commit()
             return cursor.rowcount > 0
+
+    # --- Deleted items that can still come back ---
+    def put_in_deleted(self, filename, user):
+        """Moves an item out of every list. Returns False if it is not there."""
+        with self.get_connection() as conn:
+            row = conn.execute("SELECT * FROM items WHERE filename = ?", (filename,)).fetchone()
+            if not row:
+                return False
+            conn.execute("INSERT OR REPLACE INTO deleted_items VALUES (?, ?, ?, ?, ?)",
+                         (filename, json.dumps(dict(row)), user["email"], user.get("name"), int(time.time())))
+            conn.execute("DELETE FROM items WHERE filename = ?", (filename,))
+            return True
+
+    def get_deleted_items(self):
+        with self.get_connection() as conn:
+            rows = conn.execute("SELECT * FROM deleted_items ORDER BY deleted_at DESC").fetchall()
+            return [{**dict(r), "item": json.loads(r["item_json"])} for r in rows]
+
+    def restore_item(self, filename):
+        """Returns False if it is not among the deleted ones (any more)."""
+        with self.get_connection() as conn:
+            row = conn.execute("SELECT item_json FROM deleted_items WHERE filename = ?", (filename,)).fetchone()
+            if not row:
+                return False
+            # A new id: the search index has it last too, and both must be in the same order
+            item = {**json.loads(row[0]), "restored_at": int(time.time())}
+            item.pop("id", None)
+            conn.execute(f"INSERT INTO items ({', '.join(item)}) VALUES ({', '.join('?' * len(item))})", tuple(item.values()))
+            conn.execute("DELETE FROM deleted_items WHERE filename = ?", (filename,))
+            return True
+
+    def forget_deleted_item(self, filename):
+        with self.get_connection() as conn:
+            conn.execute("DELETE FROM deleted_items WHERE filename = ?", (filename,))
+            conn.execute("DELETE FROM item_log WHERE filename = ?", (filename,))
+
+    # --- What happened to an item ---
+    def add_log(self, filename, action, text, detail, email, name, role, claim_id):
+        with self.get_connection() as conn:
+            conn.execute("""
+                INSERT INTO item_log (filename, action, text, detail, actor_email, actor_name, actor_role, claim_id, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, (filename, action, text, detail, email, name, role, claim_id, int(time.time())))
+
+    def get_log(self, filename):
+        with self.get_connection() as conn:
+            return [dict(r) for r in conn.execute("SELECT * FROM item_log WHERE filename = ? ORDER BY id DESC", (filename,))]
+
+    # --- Undoing a handover ---
+    BEFORE_HANDOVER = ("status", "claimed_by", "claimed_by_name", "handed_over_by", "claimed_at", "held_since",
+                       "pickup_code", "ready_at", "ready_claim_id", "reminded_at", "thanked_at")
+
+    def remember_handover(self, before, closed_reports):
+        """After a handover: what the item was like, to go back to."""
+        with self.get_connection() as conn:
+            conn.execute("""
+                INSERT OR REPLACE INTO handovers (filename, before_json, closed_reports_json, claimed_at)
+                SELECT filename, ?, ?, claimed_at FROM items WHERE filename = ? AND status = 'claimed'
+            """, (json.dumps({k: before.get(k) for k in self.BEFORE_HANDOVER}), json.dumps(closed_reports), before["filename"]))
+
+    def get_handover_times(self, since):
+        with self.get_connection() as conn:
+            return {r[0]: r[1] for r in conn.execute("SELECT filename, claimed_at FROM handovers WHERE claimed_at > ?", (since,))}
+
+    def undo_handover(self, filename, since):
+        """Puts the item back as it was. Returns the lost reports that are open again, or None if
+        it was handed over before `since` or has changed in the meantime."""
+        with self.get_connection() as conn:
+            row = conn.execute("SELECT * FROM handovers WHERE filename = ? AND claimed_at > ?", (filename, since)).fetchone()
+            if not row:
+                return None
+            before = json.loads(row["before_json"])
+            changed = conn.execute(
+                f"UPDATE items SET {', '.join(f'{k} = ?' for k in before)} WHERE filename = ? AND status = 'claimed' AND claimed_at = ?",
+                (*before.values(), filename, row["claimed_at"]),
+            ).rowcount
+            if not changed:
+                return None
+            conn.execute("DELETE FROM handovers WHERE filename = ?", (filename,))
+            reports = json.loads(row["closed_reports_json"])
+            conn.executemany("UPDATE items SET status = 'lost', closed_at = NULL WHERE filename = ? AND status = 'resolved'", [(r,) for r in reports])
+            return reports
+
+    def forget_handovers(self, before):
+        with self.get_connection() as conn:
+            conn.execute("DELETE FROM handovers WHERE claimed_at <= ?", (before,))
 
     def start_erase_timer(self, filename, claimed_at):
         """For handed-over items that predate claimed_at: count the two weeks from now."""
@@ -572,6 +714,7 @@ class DatabaseManager:
             cursor.execute("DELETE FROM items WHERE filename = ?", (filename,))
             cursor.execute("DELETE FROM claim_verifications WHERE item_filename = ?", (filename,))
             cursor.execute("DELETE FROM notifications WHERE found_filename = ?", (filename,))
+            cursor.execute("DELETE FROM item_log WHERE filename = ?", (filename,))
             conn.commit()
             return True
 
@@ -661,6 +804,15 @@ class DatabaseManager:
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, (qr_token, finder_message, finder_location, finder_contact, notified, int(time.time()), scanner_email, scanner_name, scanner_roll))
             conn.commit()
+
+    def add_message_to_scan(self, qr_token, scanner_email, since, message, location, contact):
+        """The scanner wrote to the owner: that belongs to their scan from a moment ago, so that one
+        visit is one line. Returns False if there is no such scan."""
+        with self.get_connection() as conn:
+            return conn.execute("""
+                UPDATE qr_scans SET finder_message = ?, finder_location = ?, finder_contact = ?, notified = 1
+                WHERE id = (SELECT MAX(id) FROM qr_scans WHERE qr_token = ? AND scanner_email = ? AND notified = 0 AND created_at > ?)
+            """, (message, location, contact, qr_token, scanner_email, since)).rowcount > 0
 
     def get_qr_scans(self, qr_token=None):
         with self.get_connection() as conn:
@@ -782,6 +934,11 @@ class DatabaseManager:
         """Alerts with a pickup code, once that code no longer works."""
         with self.get_connection() as conn:
             conn.execute("DELETE FROM notifications WHERE found_filename = ? AND title IN ('Ready to collect', 'Reminder: collect your item')", (filename,))
+
+    def delete_collected_alerts(self, filename):
+        """After a handover was undone: nobody has collected the item after all."""
+        with self.get_connection() as conn:
+            conn.execute("DELETE FROM notifications WHERE found_filename = ? AND title IN ('Your find is back with its owner', 'Item collected')", (filename,))
 
     def delete_all_notifications(self, user_email):
         with self.get_connection() as conn:
@@ -971,6 +1128,9 @@ class DatabaseManager:
             for table in (
                 "items",
                 "item_archive",
+                "item_log",
+                "deleted_items",
+                "handovers",
                 "vlm_cache",
                 "registry_items",
                 "qr_scans",

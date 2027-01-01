@@ -1,3 +1,5 @@
+import { comingForMe } from "./handIn";
+
 const VERDICTS = {
   accept: { label: "AI: PASSED", badge: "badge-success", color: "var(--c-green)" },
   reject: { label: "AI: FAILED", badge: "badge-danger", color: "var(--c-red)" },
@@ -13,6 +15,17 @@ export const isAnswered = (claim) => Boolean(claim.recommendation) && claim.reco
 export const isPending = (claim) => !claim.admin_decision || claim.admin_decision === "pending";
 
 export const aiVerdict = (claim) => VERDICTS[claim.recommendation] || NOT_ANSWERED;
+
+// How many other claims of this student did not work out lately, or 0 while that is nothing unusual.
+// One they withdrew themselves, because the photo was not their item, does not count.
+const MANY = 3;
+export const failedClaims = (claims, claim) => {
+  const email = (claim.claimant_email || "").toLowerCase();
+  const since = Date.now() / 1000 - 30 * 86400;
+  const failed = claims.filter((c) => c.id !== claim.id && (c.claimant_email || "").toLowerCase() === email && c.updated_at > since
+    && c.owner_confirmed !== 0 && (c.admin_decision === "rejected" || (isPending(c) && c.recommendation === "reject"))).length;
+  return failed >= MANY ? failed : 0;
+};
 
 // What the claim is for, in words. Items are erased two weeks after handover.
 export const itemName = (items, filename) => {
@@ -36,6 +49,7 @@ export const claimAnswers = (claim) => {
 const myClaimState = (claim, item) => {
   const desk = "visit the Security Desk with your college ID";
   if (item?.pickup) return { label: "Ready to collect", tone: "done" };
+  if (comingForMe(item)) return { label: "Approved", tone: "done", next: "Its finder hasn't handed it in yet. We'll tell you when you can collect it." };
   if (item?.status === "claimed" && item.claimed_by_me) return { label: "Collected", tone: "done", next: "You have this item back." };
   if (claim.owner_confirmed === 0) return { label: "Not yours", tone: "lost", next: "You said the item in the photo isn't yours." };
   if (claim.admin_decision === "rejected") return { label: "Not approved", tone: "alert", next: `If it is yours, ${desk}.` };

@@ -1,5 +1,6 @@
 const DAY = 86400;
 const REMOVED_AFTER_DAYS = 30; // the server deletes unclaimed items after this
+const RESTORED_STAYS_DAYS = 7; // at least, after an admin brought it back from the deleted ones
 const WARN_DAYS = 7;
 
 export const daysWaiting = (item, now) => Math.max(0, Math.floor((now - item.timestamp) / DAY));
@@ -8,7 +9,8 @@ export const daysWaiting = (item, now) => Math.max(0, Math.floor((now - item.tim
 export const daysUntilRemoval = (item, now) => {
   const since = item.held_since || item.timestamp; // it may have gone back to the desk later
   if (!since) return null;
-  const left = REMOVED_AFTER_DAYS - Math.max(0, Math.floor((now - since) / DAY));
+  const leftOf = (days, from) => days - Math.max(0, Math.floor((now - from) / DAY));
+  const left = Math.max(leftOf(REMOVED_AFTER_DAYS, since), item.restored_at ? leftOf(RESTORED_STAYS_DAYS, item.restored_at) : -Infinity);
   return left <= WARN_DAYS ? left : null;
 };
 

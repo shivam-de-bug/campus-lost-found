@@ -11,16 +11,20 @@ const HANDOVER_POINT = "Gate 1 Security Desk";
 
 // Shows who passed the check the clear photo and asks if the item is theirs.
 // "Yes" says where to collect it, "No" where to look next.
-function PhotoCheck({ claimId, filename, photo, name, confirmed, pickup: known, onChat, onAnswered, onClose, onBrowse, onReportLost }) {
+function PhotoCheck({ claimId, filename, photo, name, confirmed, pickup: known, notReceived, onChat, onAnswered, onClose, onBrowse, onReportLost }) {
   const toast = useToast();
   const [answer, setAnswer] = useState(confirmed ? "yes" : null);
   const [busy, setBusy] = useState(false);
   const [pickup, setPickup] = useState(known); // null = a guard has to decide; undefined from an older server
 
+  const [coming, setComing] = useState(notReceived); // approved, but its finder still has it
+
   const reply = async (isMine) => {
     setBusy(true);
     try {
-      setPickup((await API.confirmClaim(claimId, isMine)).pickup);
+      const saved = await API.confirmClaim(claimId, isMine);
+      setPickup(saved.pickup);
+      setComing(saved.not_received);
       onAnswered?.();
       toast.clear();
       setAnswer(isMine ? "yes" : "no");
@@ -51,6 +55,12 @@ function PhotoCheck({ claimId, filename, photo, name, confirmed, pickup: known, 
         <>
           <h4><CheckCircleIcon size={20} /> Ready to collect</h4>
           <PickupCode pickup={pickup} filename={filename} onChat={onChat} />
+          <div className="photo-check-buttons"><button type="button" className="btn-primary" onClick={onClose}>Got it</button></div>
+        </>
+      ) : answer === "yes" && coming ? (
+        <>
+          <h4><CheckCircleIcon size={20} /> Approved, it&apos;s yours</h4>
+          <p>Its finder hasn&apos;t handed it in yet. We asked them to, and we&apos;ll tell you as soon as you can collect it.</p>
           <div className="photo-check-buttons"><button type="button" className="btn-primary" onClick={onClose}>Got it</button></div>
         </>
       ) : answer === "yes" && pickup === null ? (
@@ -261,7 +271,7 @@ export default function ClaimVerifyModal({ item, resume = false, onClose, onSubm
           )}
 
           {step === "photo" && (
-            <PhotoCheck claimId={claimId} filename={item.filename} photo={result.clearPhoto} name={item.description || "The item"} confirmed={result.confirmed} pickup={result.pickup} onChat={onChat} onAnswered={onSubmitted} onClose={onClose} onBrowse={onBrowse} onReportLost={onReportLost} />
+            <PhotoCheck claimId={claimId} filename={item.filename} photo={result.clearPhoto} name={item.description || "The item"} confirmed={result.confirmed} pickup={result.pickup} notReceived={result.confirmed && result.not_received} onChat={onChat} onAnswered={onSubmitted} onClose={onClose} onBrowse={onBrowse} onReportLost={onReportLost} />
           )}
 
           {step === "result" && result && (

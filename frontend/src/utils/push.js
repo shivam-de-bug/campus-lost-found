@@ -19,6 +19,26 @@ const current = async () => {
   return registration ? registration.pushManager.getSubscription() : null;
 };
 
+// The browser registers with its maker's own service (Google's for Chrome), which can be out of reach
+const askService = async (registration, applicationServerKey) => {
+  const ask = () => registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
+  const unreachable = (err) => err.name === "AbortError";
+  try {
+    return await ask();
+  } catch (err) {
+    if (!unreachable(err)) throw err;
+  }
+  await new Promise((done) => setTimeout(done, 1500)); // often only for a moment
+  try {
+    return await ask();
+  } catch (err) {
+    if (!unreachable(err)) throw err;
+    throw new Error(navigator.brave
+      ? "In Brave, turn on \"Use Google services for push messaging\" under Settings, Privacy and security. Then restart Brave."
+      : "Your browser could not reach its notification service. Try another network, without a VPN.", { cause: err });
+  }
+};
+
 const subscribe = async () => {
   const { key } = await API.getPushKey();
   if (!key) throw new Error("The server cannot send notifications yet");
@@ -30,7 +50,7 @@ const subscribe = async () => {
     await subscription.unsubscribe();
     subscription = null;
   }
-  subscription ||= await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
+  subscription ||= await askService(registration, applicationServerKey);
   await API.subscribeToPush(subscription.toJSON());
 };
 

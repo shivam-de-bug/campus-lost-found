@@ -188,6 +188,11 @@ def test_a_scan_and_then_the_message_are_emailed_to_the_owner(notifier, main):
     assert site.post("/api/qr/tag/notify", json={"location": "Library"}, headers=finder).status_code == 200
     [mail] = Gmail.mails
     assert f"To: {ANA}" in mail and "QR Tag Scanned: Bottle" in mail and "Library" in mail
+    # Ana sees every visit: the message belongs to Ravi's scan, and Meera's has none
+    seen = lambda: sorted((s["scanner_email"], s["finder_location"]) for s in site.get("/api/registry/tag/scans", headers=auth(main, ANA)).json()["scans"])
+    assert seen() == [("meera@iiitd.ac.in", None), ("ravi@iiitd.ac.in", "Library")]
+    site.post("/api/qr/tag/notify", json={"location": "Gate"}, headers=finder)  # a second message is kept too
+    assert ("ravi@iiitd.ac.in", "Gate") in seen() and len(seen()) == 3
 
 
 def test_the_log_says_at_the_start_what_is_missing_without_the_password(notifier):

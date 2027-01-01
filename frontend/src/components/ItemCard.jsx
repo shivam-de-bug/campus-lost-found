@@ -14,8 +14,8 @@ const CATEGORY_ICONS = {
   Others: "fa-cube",
 };
 
-const badgeFor = ({ status, pickup }) => {
-  if (status === "ready") return [pickup ? "Ready" : "Reserved", "done"];
+const badgeFor = ({ status, pickup, claimed_by_me }) => {
+  if (status === "ready") return [pickup ? "Ready" : claimed_by_me ? "Approved" : "Reserved", "done"];
   if (status === "claimed") return ["Handed over", "done"];
   if (status === "lost") return ["Lost", "lost"];
   return ["Found", "found"];

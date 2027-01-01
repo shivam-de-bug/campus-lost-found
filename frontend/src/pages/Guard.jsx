@@ -13,7 +13,10 @@ import Desk from "../components/guard/Desk";
 import Claims from "../components/guard/Claims";
 import HandOver from "../components/guard/HandOver";
 import HandedOver from "../components/guard/HandedOver";
+import ShiftSummary from "../components/guard/ShiftSummary";
+import ConfirmModal from "../components/ConfirmModal";
 import { isAnswered, isPending } from "../utils/claimStatus";
+import useShift from "../utils/useShift";
 import useFreshClaims from "../utils/useFreshClaims";
 import useAlerts from "../utils/useAlerts";
 import { useBackCloses, useBackSteps } from "../utils/back";
@@ -22,6 +25,7 @@ import { closeSmoothly } from "../utils/motion";
 import { NO_FILTERS } from "../utils/deskFilters";
 import StaffItemDetails from "../components/StaffItemDetails";
 import { useLanguage } from "../components/LanguageContext";
+import { stateOf } from "../utils/handIn";
 import useWide from "../utils/useWide";
 import { countWaiting, guardLinks } from "../utils/staffLinks";
 
@@ -41,7 +45,10 @@ export default function Guard() {
   const [handOverItem, setHandOverItem] = useState(null); // its form covers the open tab
   const [claimsFor, setClaimsFor] = useState(null); // show only this item's claims
   const [claimsTab, setClaimsTab] = useState("waiting");
-  const [deskView, setDeskView] = useState("held"); // held | ready | saved
+  const [deskView, setDeskView] = useState("held"); // held | fresh | ready | saved
+  const me = API.getCurrentUser()?.email;
+  const [lastVisit, startVisitNow] = useShift(me);
+  const [undoing, setUndoing] = useState(null); // the item whose handover may be taken back
   const [keptPlaces, setKeptPlaces] = useState(null); // places used before; null if the server can't save them yet
   const [detailItem, setDetailItem] = useState(null);
   const itemToOpen = useRef(asked?.item); // from a shared link
@@ -102,7 +109,8 @@ export default function Guard() {
     setBusy(true);
     try {
       await API.decideClaim(claimId, decision);
-      toast.success(decision === "approved" && keptPlaces ? "Approved. We sent the student a code to collect it." : `Claim ${decision}`);
+      toast.success(decision === "approved" && keptPlaces ? items.find((i) => i.filename === claims.find((c) => c.id === claimId)?.item_filename)?.not_received
+        ? "Approved. We asked the finder to hand the item in first." : "Approved. We sent the student a code to collect it." : `Claim ${decision}`);
       loadInventory();
     } catch (err) {
       toast.failed("Could not save the decision", err, () => handleDecideClaim(claimId, decision));
@@ -172,8 +180,9 @@ export default function Guard() {
   const confirmHandOver = async (item, { code = null, name = null, roll = null }) => {
     setBusy(true);
     try {
-      await API.updateItemStatus(item.filename, "claimed", roll, name, code);
-      toast.success("Item handed over");
+      const { can_undo } = await API.updateItemStatus(item.filename, "claimed", roll, name, code);
+      if (can_undo) toast.undoable("Item handed over", () => setUndoing(item));
+      else toast.success("Item handed over");
       setHandOverItem(null);
       loadInventory();
     } catch (error) {
@@ -203,12 +212,34 @@ export default function Guard() {
     setBusy(true);
     try {
       await API.updateItemStatus(item.filename, "held");
-      toast.success("Back at the desk. We told the student.");
+      toast.success(item.not_received ? "Approval cancelled. We told the student." : "Back at the desk. We told the student.");
       setHandOverItem(null);
       loadInventory();
     } catch (error) {
       toast.failed("Could not put the item back", error, () => putBack(item));
     } finally { setBusy(false); }
+  };
+
+  const undoHandover = async (item) => {
+    setUndoing(null);
+    try {
+      await API.undoHandover(item.filename);
+      toast.success("Taken back. The item is at the desk again.");
+      loadInventory(true);
+    } catch (error) {
+      toast.failed("Could not undo the handover", error, () => undoHandover(item));
+    }
+  };
+
+  const receive = async (item) => {
+    try {
+      await API.receiveItem(item.filename);
+      toast.success(item.status === "ready" ? "Received. We told the owner to collect it." : "Received. The item is at the desk now.");
+      setDetailItem((open) => open && { ...open, not_received: 0 });
+    } catch (error) {
+      toast.failed("Could not mark it as received", error, () => receive(item));
+    }
+    loadInventory(true);
   };
 
   const saveKeptAt = async (item, keptAt) => {
@@ -238,6 +269,9 @@ export default function Guard() {
 
   const locations = Array.from(new Set(items.map((i) => (i.location || "").trim()).filter(Boolean)));
   const toDecide = claims.filter((c) => isPending(c) && isAnswered(c));
+  // Since the last visit, and not by this guard
+  const isNew = (i) => ["held", "ready"].includes(i.status || "held") && i.timestamp > lastVisit && i.reported_by !== me;
+  const newReady = items.filter((i) => stateOf(i) === "ready" && i.ready_at > lastVisit && claims.find((c) => c.id === i.ready_claim_id)?.decided_by !== me);
   const showing = handOverItem ? "handover" : activeTab;
   const titles = { desk: t("desk"), add: t("addItem"), claims: t("claims"), given: t("handedOver"), chat: t("chat"), alerts: t("alerts"), handover: t(handOverItem?.status === "ready" ? "giveItem" : "handOver") };
 
@@ -264,9 +298,15 @@ export default function Guard() {
             locations={locations}
             onAdd={() => go("add")}
             onOpen={setDetailItem}
+            onReceived={receive}
             onHandOver={startHandOver}
             onScan={openScanned}
             onReview={(item) => { go("claims"); setClaimsFor(item.filename); }}
+            isNew={isNew}
+            summary={keptPlaces && (
+              <ShiftSummary since={lastVisit} came={items.filter(isNew).length} ready={newReady.length} claims={toDecide.filter((c) => c.updated_at > lastVisit).length}
+                onCame={() => setDeskView("fresh")} onReady={() => setDeskView("ready")} onClaims={() => go("claims")} onClose={() => { startVisitNow(); if (deskView === "fresh") setDeskView("held"); }} />
+            )}
           />
         )}
         {showing === "add" && (
@@ -288,7 +328,7 @@ export default function Guard() {
             onOpenItem={setDetailItem}
           />
         )}
-        {showing === "given" && <HandedOver items={items} locations={locations} onOpen={setDetailItem} />}
+        {showing === "given" && <HandedOver items={items} locations={locations} onOpen={setDetailItem} onUndo={setUndoing} />}
         {showing === "alerts" && <StaffAlerts items={items} notifications={alerts} setNotifications={setAlerts} onOpenItem={setDetailItem} onOpenChat={() => go("chat")} onChanged={() => loadInventory(true)} />}
         {sameItemModal}
         {showing === "chat" && <CampusChat portalRole="guard" />}
@@ -300,11 +340,17 @@ export default function Guard() {
         <StaffItemDetails
           item={detailItem}
           onClose={() => closeSmoothly(".details-overlay", () => setDetailItem(null))}
+          onReceived={receive}
           onHandOver={startHandOver}
+          onUndo={setUndoing}
           onEdited={showEdited}
           keptPlaces={keptPlaces}
           onKeptAt={saveKeptAt}
         />
+      )}
+      {undoing && (
+        <ConfirmModal title={t("undoTitle")} message={t("undoText")} confirmLabel={t("undoYes")}
+          onCancel={() => closeSmoothly(".modal-overlay", () => setUndoing(null))} onConfirm={() => undoHandover(undoing)} />
       )}
     </div>
   );

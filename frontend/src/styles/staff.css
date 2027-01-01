@@ -407,3 +407,72 @@
   .item-boxes .report-status { position: static; align-self: start; gap: 5px; padding: 5px 9px; font-size: 0.6875rem; transform: none; }
   .item-boxes .desk-row-side { position: absolute; right: 3px; bottom: 3px; }
 }
+
+/* ---- What happened to an item, in its details ---- */
+.item-history { margin-top: 12px; border: 1px solid var(--c-line); border-radius: 12px; }
+.item-history > button { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 46px; padding: 6px 12px; border: none; border-radius: 12px; background: none; color: var(--c-ink-soft); font: inherit; text-align: left; cursor: pointer; }
+.item-history > button > span { flex: 1; min-width: 0; }
+.item-history > button > svg { flex-shrink: 0; }
+.item-history > button > svg:last-child { transition: transform 200ms var(--ease-out); }
+.item-history.is-open > button > svg:last-child { transform: rotate(90deg); }
+.item-history strong { color: var(--c-ink); font-size: 0.8125rem; font-weight: 600; }
+.item-history small { display: block; color: var(--c-ink-muted); font-size: 0.75rem; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; }
+.item-history ol { margin: 0; padding: 4px 12px 2px; list-style: none; }
+.item-history li { position: relative; display: flex; gap: 11px; padding-bottom: 13px; }
+.item-history li:not(:last-child)::before { content: ""; position: absolute; top: 28px; bottom: 0; left: 13px; width: 1px; background: var(--c-line-green); }
+.item-history li > i { display: grid; flex-shrink: 0; place-items: center; width: 27px; height: 27px; border-radius: 50%; background: var(--c-mint); color: var(--c-green); }
+.item-history li > div { min-width: 0; }
+.item-history li p { margin: 3px 0 0; color: var(--c-ink); font-size: 0.8125rem; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+
+/* ---- Since the guard's last visit ---- */
+.shift { margin-bottom: 14px; padding: 10px 16px 8px !important; }
+.shift.card:hover { transform: none; }
+.shift-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.shift-top p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; min-width: 0; margin: 0; }
+.shift-top strong { color: var(--c-ink); font-size: 0.875rem; }
+.shift-top span { color: var(--c-ink-muted); font-size: 0.75rem; }
+.shift-top button { display: grid; flex-shrink: 0; place-items: center; width: 36px; height: 36px; margin-right: -8px; border: none; border-radius: 10px; background: none; color: var(--c-ink-muted); cursor: pointer; }
+.shift-lines { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.shift-lines button { display: flex; align-items: center; justify-content: flex-start; border-radius: 0; gap: 10px; min-height: 42px; padding: 0; border: none; background: none; color: var(--c-ink-strong); font: inherit; font-size: 0.8125rem; text-align: left; cursor: pointer; }
+.shift-lines button > span { min-width: 0; }
+.shift-lines svg { flex-shrink: 0; color: var(--c-green); }
+.shift-lines b { color: var(--c-ink); font-weight: 700; }
+@media (max-width: 767px) {
+  .shift { padding: 8px 14px 4px !important; }
+  .shift-lines { grid-template-columns: minmax(0, 1fr); }
+  .shift-lines button { border-top: 1px solid var(--c-line); }
+  .shift-lines button > span { flex: 1; }
+}
+
+/* A student whose claims keep failing */
+.case-warning { display: flex; align-items: flex-start; gap: 9px; margin: 10px 0; padding: 9px 12px; border-radius: 11px; background: var(--c-amber-tint); color: var(--c-amber); font-size: 0.78rem; font-weight: 600; line-height: 1.45; }
+.case-warning svg { flex-shrink: 0; margin-top: 1px; }
+
+/* ---- Choosing several items, and the deleted ones ---- */
+.list-tools { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; }
+.list-tools > span { margin-right: auto; color: var(--c-ink-muted); font-size: 0.8125rem; white-space: nowrap; }
+.list-tools button { padding: 0 13px; white-space: nowrap; }
+.pick-box { display: grid; flex-shrink: 0; align-self: center; place-items: center; width: 22px; height: 22px; border: 1.5px solid var(--c-line-strong); border-radius: 7px; background: var(--c-surface); color: #ffffff; }
+.is-picked .pick-box { border-color: #047857; background: #047857; }
+.item-boxes .desk-row.is-picked { border-color: var(--c-line-green); background: var(--c-mint-soft); }
+.item-boxes.is-picking .report-status { right: 16px; }
+.pick-bar { position: sticky; bottom: 16px; z-index: 5; display: flex; align-items: center; gap: 8px; width: fit-content; margin: 14px auto 0; padding: 8px 10px; border: 1px solid var(--c-line-green); border-radius: 16px; background: var(--c-surface); box-shadow: 0 6px 24px rgba(15, 23, 42, 0.16); }
+.pick-bar > span { margin-right: 14px; color: var(--c-ink); font-size: 0.8125rem; font-weight: 600; white-space: nowrap; }
+.pick-bar button { min-height: 40px; }
+.pick-bar .pick-close { display: grid; place-items: center; width: 36px; padding: 0; border: none; border-radius: 10px; background: none; color: var(--c-ink-muted); cursor: pointer; }
+.pick-bar .is-danger { background: var(--c-red-soft); color: var(--c-red); }
+.pick-bar button:disabled { opacity: 0.5; cursor: default; }
+.deleted-items .desk-row-text { padding-right: 0; }
+.deleted-items .desk-row-text > strong { color: var(--c-ink); font-size: 0.92rem; line-height: 1.35; overflow-wrap: anywhere; }
+.deleted-items .desk-row-side .soft-btn { min-width: 0; }
+@media (max-width: 767px) {
+  .pick-bar { bottom: calc(82px + env(safe-area-inset-bottom, 0px)); gap: 6px; width: auto; padding: 7px 8px; }
+  .pick-bar > span { margin-right: auto; }
+  .pick-bar button:not(.pick-close) { padding: 0 12px; }
+}
+@container (max-width: 560px) {
+  .item-boxes.is-picking .desk-row-text > p { padding-right: 0; }
+  .deleted-items .desk-row-text { display: block; }
+  .deleted-items .desk-row-text > p { padding-right: 0; }
+  .deleted-items .desk-row-side { position: static; align-self: center; gap: 0; }
+}

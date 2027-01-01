@@ -1,3 +1,5 @@
+import { notHandedIn } from "./handIn";
+
 const STATUS = {
   claimed: { label: "Handed over", tone: "done", next: "It has been given to its owner. The entry is removed two weeks after that." },
   resolved: { label: "Closed", tone: "done", next: "This report is closed. Nothing more is needed." },
@@ -7,5 +9,9 @@ const STATUS = {
 };
 const HELD = { label: "Held at security", tone: "held", next: "It stays with security until its owner claims it." };
 
+const BRING = "Please take it to the Security Desk. This changes as soon as a guard has received it.";
+const COMING = { label: "Hand it in", tone: "alert", next: BRING };
+const WANTED = { label: "Owner waiting", tone: "alert", next: `The owner was found and is waiting. ${BRING}` };
+
 // { label, tone, next }: a report's state in words, its colour, and what happens next.
-export const reportStatus = (item) => STATUS[item.status] || HELD;
+export const reportStatus = (item) => (notHandedIn(item) && (item.status === "ready" ? WANTED : COMING)) || STATUS[item.status] || HELD;

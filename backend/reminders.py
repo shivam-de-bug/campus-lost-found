@@ -1,4 +1,4 @@
-"""Hourly nudges: collect an approved item, items that are about to be erased, and lost reports
+"""Hourly nudges: hand in a found item, collect an approved one, items that are about to be erased, and lost reports
 that may be out of date."""
 import claims
 
@@ -8,6 +8,10 @@ COLLECT_UNTIL = 12 * DAY  # after that staff can put the item back at the desk
 LEAVING_AFTER = 27 * DAY  # unclaimed items are erased after 30 days
 ASK_AFTER = 30 * DAY
 CLOSE_AFTER = 7 * DAY  # without an answer
+
+HAND_IN_AFTER = DAY  # the first time, then every three days
+HAND_IN_EVERY = 3 * DAY
+HAND_IN_UNTIL = 14 * DAY
 
 COLLECT_TITLE = "Reminder: collect your item"
 MISSING_TITLE = "Still missing?"
@@ -19,14 +23,28 @@ def run(db, matcher, notifier, now: int) -> bool:
     collected = _remind_to_collect(db, notifier, items, now)
     leaving = _warn_staff(db, notifier, items, now)
     asked = _ask_if_still_missing(db, matcher, notifier, items, now)
-    return collected or leaving or asked
+    hand_in = _remind_to_hand_in(db, notifier, items, now)
+    return collected or leaving or asked or hand_in
+
+
+def _remind_to_hand_in(db, notifier, items, now) -> bool:
+    sent = False
+    for item in items:
+        if not item.get("not_received") or (item.get("status") or "held") not in ("held", "ready"):
+            continue
+        asked_at = item.get("handin_asked_at")
+        due = asked_at + HAND_IN_EVERY if asked_at else item["timestamp"] + HAND_IN_AFTER
+        if due <= now <= item["timestamp"] + HAND_IN_UNTIL:
+            claims.ask_finder(db, notifier, item, now)
+            sent = True
+    return sent
 
 
 def _remind_to_collect(db, notifier, items, now) -> bool:
     sent = False
     for item in items:
         ready_at = item.get("ready_at")
-        if item.get("status") != "ready" or not ready_at or now - ready_at > COLLECT_UNTIL:
+        if item.get("status") != "ready" or item.get("not_received") or not ready_at or now - ready_at > COLLECT_UNTIL:
             continue
         if now - max(ready_at, item.get("reminded_at") or 0) < COLLECT_EVERY:
             continue

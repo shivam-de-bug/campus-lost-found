@@ -16,6 +16,7 @@ import ReportCard from "../components/ReportCard";
 import ReportStart from "../components/ReportStart";
 import ItemRows from "../components/ItemRows";
 import { reportStatus } from "../utils/reportStatus";
+import { comingForMe, notHandedIn } from "../utils/handIn";
 import { myClaimRows } from "../utils/claimStatus";
 import EditReportModal from "../components/EditReportModal";
 import AlertsPanel from "../components/AlertsPanel";
@@ -298,8 +299,8 @@ export default function Home() {
         }
         toast.success(
           res.proactive_alerts > 0
-            ? "Item reported. We told someone who may have lost it."
-            : "Item reported"
+            ? "Item reported. We told someone who may have lost it. Please take it to the Security Desk."
+            : "Item reported. Please take it to the Security Desk."
         );
       } else {
         const res = await API.reportLost(form);
@@ -420,6 +421,7 @@ export default function Home() {
   const cardActions = (item) => {
     const own = isOwnReport(item);
     if (item.pickup) return <PickupCode compact pickup={item.pickup} />;
+    if (comingForMe(item)) return <p className="item-own">Not at the desk yet</p>;
     if (own && item.status !== "claimed") return <p className="item-own">You reported this</p>;
     if (item.status === "lost") return <button type="button" className="btn-primary" onClick={() => openFoundTip(item)}>I found this</button>;
     if (item.status === "ready") return (
@@ -441,7 +443,7 @@ export default function Home() {
     );
   };
 
-  const listRank = (item) => (item.pickup ? -1 : isOwnReport(item) ? 2 : ["claimed", "ready"].includes(item.status) ? 1 : 0);
+  const listRank = (item) => (item.pickup || comingForMe(item) ? -1 : isOwnReport(item) ? 2 : ["claimed", "ready"].includes(item.status) ? 1 : 0);
 
   const visibleFoundItems = activeListSource
     .filter((item) => {
@@ -517,7 +519,7 @@ export default function Home() {
   const chatItems = [
     ...foundItems.filter((i) => i.pickup).map((i) => [i, "Ready to collect"]),
     ...myReportedItems.filter((i) => i.status === "lost").map((i) => [i, "Still lost"]),
-    ...myReportedItems.filter((i) => (i.status || "held") === "held").map((i) => [i, "Waiting for its owner"]),
+    ...myReportedItems.filter((i) => (i.status || "held") === "held").map((i) => [i, notHandedIn(i) ? "Not handed in yet" : "Waiting for its owner"]),
   ].slice(0, 3);
 
   const listedItem = (n) => foundItems.find((i) => i.filename === n.found_filename);

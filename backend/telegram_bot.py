@@ -592,6 +592,8 @@ class TelegramBotHandler:
                 meta["vlm_tags"] = json.dumps(data.get("vlm_tags", {}))
                 meta["hidden_detail"] = hidden
                 meta["privacy_blurred"] = data.get("privacy_blurred", 0)
+                by_staff = (self.db.get_user_by_email(linked_email) or {}).get("role") in ("guard", "admin")
+                meta["not_received"] = 0 if by_staff else 1
 
                 self.db.add_item(meta)
                 self._unsaved.set()
@@ -605,7 +607,8 @@ class TelegramBotHandler:
                 f"• <b>Description:</b> {html.escape(data['description'])}\n"
                 f"• <b>Category:</b> {html.escape(data['category'])}\n"
                 f"• <b>Location:</b> {html.escape(data['location'])}\n"
-                f"• <b>Proactive alerts sent:</b> {len(alerts)}",
+                f"• <b>Proactive alerts sent:</b> {len(alerts)}"
+                + ("" if by_staff else "\n\nPlease hand it in at the Security Desk, so its owner can collect it."),
                 inline_markup=START_INLINE,
             )
 
@@ -807,10 +810,12 @@ class TelegramBotHandler:
         approved = claims.settle(self.db, self.notifier, state["claim_id"], item, user, eval_res)
         ready = claims.keep_for(self.db, self.matcher, self.db.get_claim_verification(state["claim_id"]), only_held=True) if approved else None
         if ready:  # on the website only: the reply below already says it here
-            self.db.add_notification(user["email"], "in_app", claims.READY_TITLE, claims.ready_message(ready), item["filename"])
+            title, message = claims.approved_news(ready)
+            self.db.add_notification(user["email"], "in_app", title, message, item["filename"])
+            claims.ask_finder(self.db, self.notifier, ready, int(time.time()))
         self._unsaved.set()
         if ready:
-            result = f"<b>AI check: Passed</b>\n{html.escape(claims.ready_message(ready), quote=False)}"
+            result = f"<b>AI check: Passed</b>\n{html.escape(message, quote=False)}"
         elif approved:  # someone else was approved, or a dispute was raised, a moment ago
             result = "<b>AI check: Passed</b>\nA guard has to check who the item belongs to. Please visit the Security Desk with your student ID."
         elif eval_res["recommendation"] == "reject":

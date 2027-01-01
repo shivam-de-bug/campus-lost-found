@@ -12,6 +12,9 @@ const STEPS = {
   tip: "Sending your message",
   sendPhoto: "Sending the photo",
   deleteItem: "Deleting the item",
+  deleteItems: "Deleting the items",
+  restoreItem: "Bringing it back",
+  moveItems: "Moving the items",
   deleteAll: "Deleting all data",
 };
 const SLOW_AFTER = 30000; // then the person may stop waiting

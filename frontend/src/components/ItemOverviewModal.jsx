@@ -4,6 +4,7 @@ import API from "../api/apiClient";
 import { formatLocation } from "../utils/formatLocation";
 import { useBackCloses } from "../utils/back";
 import PickupCode from "./PickupCode";
+import { comingForMe, notHandedIn } from "../utils/handIn";
 import { ShareIcon } from "./Icons";
 import { useToast } from "./ToastContext";
 import shareItem from "../utils/shareItem";
@@ -40,7 +41,7 @@ export default function ItemOverviewModal({
 
   const statusRaw = (item.status || "held").toLowerCase();
   const statusLabel =
-    { claimed: "Handed over", resolved: "Resolved", lost: "Lost", disputed: "Disputed", ready: item.pickup ? "Ready to collect" : "Being collected" }[statusRaw] || "Held at security";
+    comingForMe(item) ? "Approved, not at the desk yet" : notHandedIn(item) && statusRaw === "held" ? "Not at the desk yet" : { claimed: "Handed over", resolved: "Resolved", lost: "Lost", disputed: "Disputed", ready: item.pickup ? "Ready to collect" : "Being collected" }[statusRaw] || "Held at security";
 
   const description = item.description || "No description provided.";
   const title = titleOf(item, description);
@@ -107,6 +108,9 @@ export default function ItemOverviewModal({
           {title !== description && <p className="details-text">{description}</p>}
 
           {item.pickup && <PickupCode pickup={item.pickup} filename={item.filename} onChat={onChat} />}
+
+          {comingForMe(item) && <p className="details-text">Its finder hasn&apos;t handed it in yet. We&apos;ll tell you when you can collect it.</p>}
+          {isOwner && notHandedIn(item) && <p className="details-text">Please take it to the Security Desk, so its owner can collect it.</p>}
 
           <dl className="details-facts">
             {facts.map(([label, value]) => (

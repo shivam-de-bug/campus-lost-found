@@ -1,4 +1,5 @@
 import { aiVerdict } from "./claimStatus";
+import { notHandedIn } from "./handIn";
 
 const REPORTS = {
   inventory: "Inventory report",
@@ -18,7 +19,7 @@ const dateTime = (seconds) => (seconds ? new Date(seconds * 1000).toLocaleString
 
 const itemRows = (items) => [
   ["Filename", "Description", "Category", "Location", "Status", "Reported By", "Contact", "Date"],
-  ...items.map((i) => [i.filename, i.description, i.category || "Others", i.location, i.status || "held", i.reported_by || "anonymous", i.contact, dateTime(i.timestamp)]),
+  ...items.map((i) => [i.filename, i.description, i.category || "Others", i.location, notHandedIn(i) ? "not handed in" : i.status || "held", i.reported_by || "anonymous", i.contact, dateTime(i.timestamp)]),
 ];
 
 // Rows of a report, headings first. `records` also has items that live on only as text.

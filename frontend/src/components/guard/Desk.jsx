@@ -7,6 +7,7 @@ import CameraView from "../CameraView";
 import { BoxIcon, ClipboardCheckIcon, PlusCircleIcon, QrIcon } from "../Icons";
 import { daysUntilRemoval, formatDay } from "../../utils/deskTime";
 import { formatLocation } from "../../utils/formatLocation";
+import { notHandedIn, stateOf } from "../../utils/handIn";
 import { matchesFilters } from "../../utils/deskFilters";
 import { readSaved } from "../../utils/savedItems";
 import API from "../../api/apiClient";
@@ -14,15 +15,17 @@ import ItemStatus from "../admin/ItemStatus";
 
 // Items at the security desk, with what is waiting for the guard on each, and those whose
 // approved owner is coming to collect them.
-export default function Desk({ items, view, onView, waitingFor, loading, filters, onFilters, locations, onAdd, onOpen, onHandOver, onScan, onReview }) {
+export default function Desk({ items, view, onView, waitingFor, loading, filters, onFilters, locations, onAdd, onOpen, onReceived, onHandOver, onScan, onReview, summary, isNew }) {
   const { t, tx } = useLanguage();
   const [now] = useState(() => Date.now() / 1000);
-  const held = items.filter((i) => (i.status || "held") === "held");
+  const held = items.filter((i) => stateOf(i) === "held");
+  const coming = items.filter(notHandedIn).sort((a, b) => (b.status === "ready") - (a.status === "ready") || b.timestamp - a.timestamp);
   const handedOver = items.filter((i) => i.status === "claimed").length;
-  const ready = items.filter((i) => i.status === "ready").sort((a, b) => a.ready_at - b.ready_at);
+  const ready = items.filter((i) => stateOf(i) === "ready").sort((a, b) => a.ready_at - b.ready_at);
   const savedNames = readSaved(API.getCurrentUser()?.email);
   const saved = items.filter((i) => savedNames.includes(i.filename));
-  const list = { held, ready, saved }[view];
+  const fresh = items.filter(isNew).sort((a, b) => b.timestamp - a.timestamp);
+  const list = { held, coming, ready, saved, fresh }[view];
   const shown = list.filter((i) => matchesFilters(i, filters, [i.kept_at, i.claimed_by_name]));
   const waited = (item) => {
     const days = Math.floor((now - item.ready_at) / 86400);
@@ -37,9 +40,10 @@ export default function Desk({ items, view, onView, waitingFor, loading, filters
   return (
     <div className="animate-slide-up">
       <PageBanner scene="guard-desk" title={t("desk")} line={`${held.length} ${t("itemsHeld")}, ${handedOver} ${t("itemsHandedOver")}`} action={<div className="desk-actions">{scanButton}{addButton}</div>} />
+      {summary}
       {onView && (
         <div className="pill-row">
-          {[["held", t("atDesk"), held], ["ready", t("readyToCollect"), ready], ...(saved.length || view === "saved" ? [["saved", t("saved"), saved]] : [])].map(([id, label, inView]) => (
+          {[["held", t("atDesk"), held], ...(coming.length || view === "coming" ? [["coming", t("notHandedIn"), coming]] : []), ...(fresh.length || view === "fresh" ? [["fresh", t("newItems"), fresh]] : []), ["ready", t("readyToCollect"), ready], ...(saved.length || view === "saved" ? [["saved", t("saved"), saved]] : [])].map(([id, label, inView]) => (
             <button key={id} type="button" className="pill" aria-pressed={view === id} onClick={() => onView(id)}>{label} ({inView.length})</button>
           ))}
         </div>
@@ -51,7 +55,7 @@ export default function Desk({ items, view, onView, waitingFor, loading, filters
       {loading && items.length === 0 ? <DeskRowsLoading /> : shown.length === 0 ? (
         <div className="alerts-empty">
           {view === "ready" ? <ClipboardCheckIcon size={28} /> : <BoxIcon size={28} />}
-          <p>{list.length ? t("nothingMatches") : t({ ready: "noneReady", saved: "noneSaved" }[view] || "emptyDesk")}</p>
+          <p>{list.length ? t("nothingMatches") : t({ ready: "noneReady", coming: "noneComing", saved: "noneSaved" }[view] || "emptyDesk")}</p>
         </div>
       ) : view === "ready" ? (
         <ul className="card desk-list">
@@ -80,7 +84,8 @@ export default function Desk({ items, view, onView, waitingFor, loading, filters
                 filename={item.filename}
                 title={tx(item.description) || item.category || "Unnamed item"}
                 onOpen={() => onOpen(item)}
-                side={!["held", "disputed", "ready"].includes(item.status || "held") ? <ItemStatus status={item.status} /> : waiting > 0
+                side={!["held", "disputed", "ready"].includes(item.status || "held") ? <ItemStatus status={item.status} /> : notHandedIn(item)
+                  ? <button type="button" className="btn-primary" onClick={() => onReceived(item)}>{t("received")}</button> : waiting > 0
                   ? <button type="button" className="btn-primary" onClick={() => onReview(item)}>{t("review")}</button>
                   : <button type="button" className="soft-btn" onClick={() => onHandOver(item)}>{t("handOver")}</button>}
               >
@@ -89,6 +94,7 @@ export default function Desk({ items, view, onView, waitingFor, loading, filters
                   {item.contact && <span className="desk-contact"> · {t("contact")}: {item.contact}</span>}
                 </p>
                 {item.kept_at && <p>{t("keptAt")} {item.kept_at}</p>}
+                {notHandedIn(item) && (item.status === "ready" || view !== "coming") && <p className="desk-note warn">{item.status === "ready" ? `${t("ownerWaiting")} ${item.claimed_by_name}` : t("notHandedIn")}</p>}
                 {waiting > 0 && <p className="desk-note good">{waiting} {waiting === 1 ? t("claimWaiting") : t("claimsWaiting")}</p>}
                 {left !== null && <p className="desk-note warn">{left > 0 ? t(left === 1 ? "removedTomorrow" : "removedIn").replace("{n}", left) : t("removedSoon")}</p>}
               </DeskRow>

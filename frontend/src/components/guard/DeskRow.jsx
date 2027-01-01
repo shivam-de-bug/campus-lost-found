@@ -1,13 +1,16 @@
 import API from "../../api/apiClient";
 import { fadeInPhoto } from "../../utils/motion";
+import { CheckIcon } from "../Icons";
 
-// One line of a guard list: photo, name and facts. Tapping it opens the details.
-export default function DeskRow({ filename, title, onOpen, children, badge, side, ...rest }) {
+// One line of a guard list: photo, name and facts. Tapping it opens the details, or chooses it
+// where several can be chosen (`picked` is true or false then).
+export default function DeskRow({ filename, title, onOpen, children, badge, side, picked, ...rest }) {
   return (
-    <li className="desk-row" {...rest}>
+    <li className={`desk-row ${picked ? "is-picked" : ""}`} {...rest}>
+      {picked !== undefined && <span className="pick-box" aria-hidden="true">{picked && <CheckIcon size={15} />}</span>}
       <img src={API.getImageUrl(filename || "")} alt="" onLoad={fadeInPhoto} onError={(e) => { e.target.onerror = null; e.target.src = "/placeholder.svg"; }} />
       <div className="desk-row-text">
-        <button type="button" onClick={onOpen}>{title}</button>
+        {onOpen ? <button type="button" aria-pressed={picked} onClick={onOpen}>{title}</button> : <strong>{title}</strong>}
         {badge}
         {children}
       </div>

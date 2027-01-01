@@ -3,6 +3,7 @@ import { useState } from "react";
 import API from "../api/apiClient";
 import { formatLocation } from "../utils/formatLocation";
 import { reportStatus } from "../utils/reportStatus";
+import { notHandedIn } from "../utils/handIn";
 import { CalendarIcon, PencilIcon, PinIcon, TrashIcon } from "./Icons";
 
 // The three steps of a report, and how many of them are finished.
@@ -19,7 +20,7 @@ export default function ReportCard({ item, large = false, onOpen, onEdit, onRemo
   const [photoFailed, setPhotoFailed] = useState(false);
   const photo = API.getPhotoUrl(item.filename);
   const status = reportStatus(item);
-  const { steps, done } = progress(item.status);
+  const { steps, done } = notHandedIn(item) ? { steps: ["Submitted", "Take to the desk", "Handed over"], done: 1 } : progress(item.status);
   const editable = !item.status || item.status === "held" || item.status === "lost";
 
   return (

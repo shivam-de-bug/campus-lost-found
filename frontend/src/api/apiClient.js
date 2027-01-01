@@ -277,6 +277,62 @@ const API = {
     if (!response.ok) throw await problem(response, "Failed to save the place");
   },
 
+  async receiveItem(filename) {
+    const response = await authFetch(`${this.baseURL}/api/items/${encodeURIComponent(filename)}/received`, { method: "POST", headers: this.getHeaders() });
+    if (!response.ok) throw await problem(response, "Failed to mark the item as received");
+  },
+
+  async getItemHistory(filename) {
+    const response = await authFetch(`${this.baseURL}/api/items/${encodeURIComponent(filename)}/history`, { headers: this.getHeaders() });
+    if (!response.ok) throw await problem(response, "Failed to load the history");
+    return response.json();
+  },
+
+  async undoHandover(filename) {
+    const response = await authFetch(`${this.baseURL}/api/items/${encodeURIComponent(filename)}/undo-handover`, { method: "POST", headers: this.getHeaders() });
+    if (!response.ok) throw await problem(response, "Failed to undo the handover");
+    return response.json();
+  },
+
+  // What admins deleted in the last week, or null from a server that deletes for good
+  async getDeletedItems() {
+    const response = await authFetch(`${this.baseURL}/api/admin/deleted`, { headers: this.getHeaders() });
+    if (!response.ok) return null;
+    const { items } = await response.json();
+    rememberPhotoLinks(items);
+    return items;
+  },
+
+  async restoreItem(filename) {
+    const response = await authFetch(`${this.baseURL}/api/admin/deleted/${encodeURIComponent(filename)}/restore`, { method: "POST", headers: this.getHeaders() });
+    if (!response.ok) throw await problem(response, "Failed to restore the item");
+  },
+
+  async eraseDeletedItem(filename) {
+    const response = await authFetch(`${this.baseURL}/api/admin/deleted/${encodeURIComponent(filename)}`, { method: "DELETE", headers: this.getHeaders() });
+    if (!response.ok) throw await problem(response, "Failed to erase the item");
+  },
+
+  async deleteItems(filenames) {
+    const response = await authFetch(`${this.baseURL}/api/items/delete`, {
+      method: "POST",
+      headers: this.getHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ filenames }),
+    });
+    if (!response.ok) throw await problem(response, "Failed to delete the items");
+    return response.json();
+  },
+
+  async moveItems(filenames, keptAt) {
+    const response = await authFetch(`${this.baseURL}/api/items/move`, {
+      method: "POST",
+      headers: this.getHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ filenames, kept_at: keptAt }),
+    });
+    if (!response.ok) throw await problem(response, "Failed to move the items");
+    return response.json();
+  },
+
   async deleteItem(filename) {
     try {
       const response = await authFetch(`${this.baseURL}/api/items/${encodeURIComponent(filename)}`, {
@@ -760,6 +816,10 @@ Object.entries({
   submitLostTip: "tip",
   sendChatMedia: "sendPhoto",
   deleteItem: "deleteItem",
+  deleteItems: "deleteItems",
+  eraseDeletedItem: "deleteItem",
+  restoreItem: "restoreItem",
+  moveItems: "moveItems",
   resetSiteData: "deleteAll",
 }).forEach(([name, step]) => {
   const send = API[name];

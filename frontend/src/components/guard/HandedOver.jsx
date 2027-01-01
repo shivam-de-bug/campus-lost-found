@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import CustomSelect from "../CustomSelect";
 import DeskRow from "./DeskRow";
 import ItemFilters from "./ItemFilters";
 import PageBanner from "../PageBanner";
 import { useLanguage } from "../LanguageContext";
-import { ClipboardCheckIcon } from "../Icons";
+import { ClipboardCheckIcon, UndoIcon } from "../Icons";
 import { formatDayTime } from "../../utils/deskTime";
 import { formatLocation } from "../../utils/formatLocation";
 import { matchesFilters, NO_FILTERS } from "../../utils/deskFilters";
@@ -12,9 +12,14 @@ import { matchesFilters, NO_FILTERS } from "../../utils/deskFilters";
 const givenAt = (item) => item.claimed_at || item.timestamp || 0;
 
 // Items already given back, newest first.
-export default function HandedOver({ items, locations, onOpen }) {
+export default function HandedOver({ items, locations, onOpen, onUndo }) {
   const { t, tx } = useLanguage();
-  const [now] = useState(() => Date.now() / 1000);
+  const [now, setNow] = useState(() => Date.now() / 1000);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now() / 1000), 15000);
+    return () => clearInterval(timer);
+  }, []);
+  const minutes = (item) => (item.undo_until > now ? Math.ceil((item.undo_until - now) / 60) : 0);
   const [filters, setFilters] = useState(NO_FILTERS);
   const [days, setDays] = useState("30");
   const given = items.filter((i) => i.status === "claimed");
@@ -36,9 +41,11 @@ export default function HandedOver({ items, locations, onOpen }) {
       ) : (
         <ul className="card desk-list">
           {shown.map((item) => (
-            <DeskRow key={item.filename} filename={item.filename} title={tx(item.description) || item.category || "Unnamed item"} onOpen={() => onOpen(item)}>
+            <DeskRow key={item.filename} filename={item.filename} title={tx(item.description) || item.category || "Unnamed item"} onOpen={() => onOpen(item)}
+              side={minutes(item) > 0 && <button type="button" className="soft-btn" onClick={() => onUndo(item)}><UndoIcon size={16} />{t("undo")}</button>}>
               <p className="desk-given">{t("givenTo")} <strong>{item.claimed_by_name || "N/A"}</strong> ({item.claimed_by || "N/A"})</p>
               <p>{givenAt(item) ? formatDayTime(givenAt(item)) : "Recently"} · {t("by")} {item.handed_over_by || "Gate Desk"}</p>
+              {minutes(item) > 0 && <p className="desk-note good">{t(minutes(item) === 1 ? "undoLeftOne" : "undoLeft").replace("{n}", minutes(item))}</p>}
               <p>{t("foundAt")} {formatLocation(item.location) || "Campus"} · {item.category || "Others"}</p>
             </DeskRow>
           ))}

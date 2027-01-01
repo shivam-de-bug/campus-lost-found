@@ -2,6 +2,7 @@
 import json
 import secrets
 
+import history
 from vlm_service import asks_where_or_when
 
 ALREADY_TRIED = (
@@ -157,9 +158,35 @@ def ready_message(item: dict) -> str:
             f"Show the guard this code: {item['pickup_code']}. Bring your college ID.")
 
 
+def approved_news(item: dict) -> tuple[str, str]:
+    """Title and message for the person whose claim was approved. Nobody is sent to the desk for an
+    item that is not there yet."""
+    if item.get("not_received"):
+        return "Claim approved", (f"'{item_name(item)}' is yours, but its finder has not handed it in yet. "
+                                  "Please wait: we tell you as soon as you can collect it.")
+    return READY_TITLE, ready_message(item)
+
+
+HAND_IN_TITLE = "Please hand in the item"
+
+
+def ask_finder(db, notifier, item: dict, now: int):
+    """Asks the student who still has the item to bring it to the desk."""
+    if not item.get("not_received"):
+        return
+    db.set_item_times(item["filename"], handin_asked_at=now)
+    start = f"The owner of '{item_name(item)}' is waiting for it." if item.get("status") == "ready" else f"'{item_name(item)}' is not at the desk yet."
+    notifier.notify_user(
+        user_email=item["reported_by"],
+        title=HAND_IN_TITLE,
+        message=f"{start} Please take it to the Security Desk. If you already did, ask the guard to mark it as received.",
+        found_filename=item["filename"],
+    )
+
+
 def pickup_for(item: dict, user: dict) -> dict | None:
-    """The code and place, only for the person the item is kept for."""
-    if item.get("status") != "ready" or not was_handed_to(item, user):
+    """The code and place, only for the person the item is kept for, and once it is at the desk."""
+    if item.get("status") != "ready" or item.get("not_received") or not was_handed_to(item, user):
         return None
     return {"code": item["pickup_code"], "place": pickup_place(item)}
 
@@ -185,12 +212,13 @@ def refresh(db, matcher, filename: str) -> dict | None:
     return item
 
 
-def keep_for(db, matcher, claim: dict, only_held: bool = False) -> dict | None:
-    """After an approval: the item waits for its owner, with a new code. Returns the item, or None
-    if it could not be kept for them."""
+def keep_for(db, matcher, claim: dict, only_held: bool = False, by: dict | None = None) -> dict | None:
+    """After an approval by this guard, or else by the AI check: the item waits for its owner, with
+    a new code. Returns the item, or None if it could not be kept for them."""
     code = f"{secrets.randbelow(10000):04d}"
     if not db.make_ready(claim["item_filename"], claim["id"], claim["claimant_email"], claim["claimant_name"], code, only_held):
         return None
+    history.note(db, claim["item_filename"], "approved", f"Claim by {claim['claimant_name']} approved", by, claim_id=claim["id"])
     return refresh(db, matcher, claim["item_filename"])
 
 

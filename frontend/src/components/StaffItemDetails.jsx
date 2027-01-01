@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import API from "../api/apiClient";
 import { useBackCloses } from "../utils/back";
 import { formatLocation } from "../utils/formatLocation";
+import { notHandedIn, stateOf } from "../utils/handIn";
 import { extraPhotos, formatDay, formatMoment, titleOf, useDetailsFocus } from "../utils/itemDetails";
 import { closeSmoothly } from "../utils/motion";
 import { readSaved, writeSaved } from "../utils/savedItems";
@@ -13,17 +14,18 @@ import {
   OutlinePinIcon, PencilIcon, SearchIcon, ShareIcon, ShieldCheckIcon, SwapIcon, TagIcon, TrashIcon, UndoIcon, UserCheckIcon, UserIcon, ZoomInIcon,
 } from "./Icons";
 import ImageLightbox from "./ImageLightbox";
+import ItemHistory from "./ItemHistory";
 import KeptAt from "./KeptAt";
 import { useToast } from "./ToastContext";
 
 const STATUS = {
   held: ["At the Desk", ShieldCheckIcon], ready: ["Ready to Collect", CalendarCheckIcon], claimed: ["Handed Over", SwapIcon],
-  disputed: ["Disputed", GavelIcon], lost: ["Lost", SearchIcon], resolved: ["Resolved", ShieldCheckIcon],
+  coming: ["Not Handed In", HandIcon], disputed: ["Disputed", GavelIcon], lost: ["Lost", SearchIcon], resolved: ["Resolved", ShieldCheckIcon],
 };
 const GIVE = { held: "Hand Over", ready: "Give Item", disputed: "Resolve Dispute" };
 
 // Everything about one item, for guards and admins. Only the actions that are passed in are offered.
-export default function StaffItemDetails({ item, onClose, onHandOver, onPutBack, onDelete, onEdited, keptPlaces, onKeptAt }) {
+export default function StaffItemDetails({ item, onClose, onReceived, onHandOver, onUndo, onPutBack, onDelete, onEdited, keptPlaces, onKeptAt }) {
   const toast = useToast();
   const closeRef = useDetailsFocus(onClose);
   useBackCloses(onClose);
@@ -31,10 +33,12 @@ export default function StaffItemDetails({ item, onClose, onHandOver, onPutBack,
   const [shown, setShown] = useState(0);
   const [enlarged, setEnlarged] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [now] = useState(() => Date.now() / 1000);
   const [saved, setSaved] = useState(() => readSaved(email).includes(item.filename));
 
   const status = item.status || "held";
-  const [statusLabel, StatusIcon] = STATUS[status] || STATUS.held;
+  const [statusLabel, StatusIcon] = STATUS[stateOf(item)] || STATUS.held;
+  const coming = notHandedIn(item);
   const description = item.description || item.category || "Unnamed item";
   const title = titleOf(item, description);
   const photos = [item.filename, ...extraPhotos(item)].filter((f) => f && API.getPhotoUrl(f));
@@ -126,13 +130,16 @@ export default function StaffItemDetails({ item, onClose, onHandOver, onPutBack,
                 </div>
               ))}
             </dl>
-            {keptPlaces && !["lost", "claimed", "resolved"].includes(status) && (
+            {keptPlaces && !coming && !["lost", "claimed", "resolved"].includes(status) && (
               <KeptAt key={item.kept_at || ""} value={item.kept_at} places={keptPlaces} onSave={(place) => onKeptAt(item, place)} />
             )}
+            <ItemHistory key={JSON.stringify([item.filename, status, coming, item.kept_at, item.description, item.location, item.category, item.contact, item.time_window])} filename={item.filename} />
             <div className="staff-details-actions">
               <button type="button" className="soft-btn" onClick={() => setEditing(true)}><PencilIcon size={18} />Edit Details</button>
-              {onPutBack && status === "ready" && <button type="button" className="soft-btn" onClick={then(onPutBack)}><UndoIcon size={18} />Put Back</button>}
-              {onHandOver && GIVE[status] && <button type="button" className="btn-primary" onClick={then(onHandOver)}><HandIcon size={19} />{GIVE[status]}</button>}
+              {onUndo && item.undo_until > now && <button type="button" className="soft-btn" onClick={then(onUndo)}><UndoIcon size={18} />Undo Handover</button>}
+              {onPutBack && status === "ready" && <button type="button" className="soft-btn" onClick={then(onPutBack)}><UndoIcon size={18} />{coming ? "Cancel Approval" : "Put Back"}</button>}
+              {coming && <button type="button" className="btn-primary" onClick={() => onReceived(item)}><BoxIcon size={19} />Mark Received</button>}
+              {!coming && onHandOver && GIVE[status] && <button type="button" className="btn-primary" onClick={then(onHandOver)}><HandIcon size={19} />{GIVE[status]}</button>}
               {onDelete && <button type="button" className="is-danger" onClick={then(onDelete)}><TrashIcon size={18} />Delete</button>}
             </div>
           </section>

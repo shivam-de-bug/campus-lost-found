@@ -134,6 +134,7 @@ def test_where_an_item_is_kept(main, client):
     assert report(GUARD, "guard", "  Gate 1,  shelf B ")["kept_at"] == "Gate 1, shelf B"
     mine = report(OTHER, "student", "my room")
     assert mine["kept_at"] is None
+    assert client.post(f"/api/items/{mine['filename']}/received", headers=guard(main)).status_code == 200
     assert client.put(f"/api/items/{mine['filename']}/kept-at", json={"kept_at": "Main Gate"}, headers=guard(main)).status_code == 200
     data = client.get("/all-found", headers=guard(main)).json()
     assert set(data["kept_places"]) == {"Gate 1, shelf B", "Main Gate"}

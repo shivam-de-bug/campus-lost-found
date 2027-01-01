@@ -306,6 +306,7 @@
 .scan-entry strong { color: var(--c-ink); }
 .scan-entry time { float: right; }
 .scan-entry p { margin: 2px 0 0; }
+.scan-entry + .report-actions { margin-top: 12px; }
 
 /* Alerts */
 .alert-group .card + .card, .pill-row + .alert-card, .alert-card + .alert-card { margin-top: 12px; }

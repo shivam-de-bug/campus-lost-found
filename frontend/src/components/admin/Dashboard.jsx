@@ -1,6 +1,7 @@
 import { useState } from "react";
 import ActivityChart from "./ActivityChart";
 import ItemStatus from "./ItemStatus";
+import { stateOf } from "../../utils/handIn";
 import Numbers from "./Numbers";
 import API from "../../api/apiClient";
 import DeskRow from "../guard/DeskRow";
@@ -21,8 +22,8 @@ export default function Dashboard({ items, records, claims, users, qrTags, loadi
   const waiting = claims.filter((c) => isPending(c) && isAnswered(c));
   const passed = waiting.filter((c) => c.recommendation === "accept").length;
   const disputes = items.filter((i) => i.status === "disputed");
-  const held = items.filter((i) => (i.status || "held") === "held");
-  const leaving = held.filter((i) => daysUntilRemoval(i, now) !== null).sort((a, b) => a.timestamp - b.timestamp);
+  const held = items.filter((i) => stateOf(i) === "held");
+  const leaving = items.filter((i) => (i.status || "held") === "held" && daysUntilRemoval(i, now) !== null).sort((a, b) => a.timestamp - b.timestamp);
   const returned = records.filter((i) => i.status === "claimed").length;
   const latest = [...items].sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0)).slice(0, 5);
 
@@ -94,7 +95,7 @@ export default function Dashboard({ items, records, claims, users, qrTags, loadi
           {latest.length === 0 ? <p className="panel-empty">{loading ? "Loading…" : "Nothing reported yet."}</p> : (
             <ul className="latest-items">
               {latest.map((item) => (
-                <DeskRow key={item.filename} filename={item.filename} title={nameOf(item)} onOpen={() => onOpen(item)} side={<ItemStatus withIcon status={item.status} />}>
+                <DeskRow key={item.filename} filename={item.filename} title={nameOf(item)} onOpen={() => onOpen(item)} side={<ItemStatus withIcon status={stateOf(item)} />}>
                   <p><PinIcon size={14} /><span>{formatLocation(item.location) || "Campus"}</span>{item.timestamp && <time>{formatDay(item.timestamp)}</time>}</p>
                 </DeskRow>
               ))}
