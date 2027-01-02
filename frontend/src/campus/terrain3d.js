@@ -71,6 +71,21 @@ function clipped(i, j) {
   return ring;
 }
 
+// Most of the campus is even. Where a large tile of cells is one plane, it is drawn with few triangles instead of two for every cell.
+const TILE = 4, EVEN = 0.006, evens = new Map(); // metres
+function isEven(I, J, size = TILE) {
+  const key = `${I} ${J} ${size}`;
+  if (!evens.has(key)) evens.set(key, (() => {
+    const i = I * size, j = J * size;
+    if (i < 1 || j < 1 || i + size > across - 1 || j + size > rows - 1) return false;
+    for (let y = j; y < j + size; y += 1) for (let x = i; x < i + size; x += 1) { const n = y * wide + x; if (!inside[n] || cut.has(n) || fine.has(n) || flat.has(n)) return false; }
+    const low = heightAt(i, j), dx = (heightAt(i + size, j) - low) / size, dy = (heightAt(i, j + size) - low) / size;
+    for (let y = 0; y <= size; y += 1) for (let x = 0; x <= size; x += 1) if (Math.abs(heightAt(i + x, j + y) - low - dx * x - dy * y) > EVEN) return false;
+    return true;
+  })());
+  return evens.get(key);
+}
+
 export const top3d = (() => {
   const at = [], normal = [], index = [], known = new Map();
   const tilt = (i, j) => {
@@ -81,7 +96,18 @@ export const top3d = (() => {
   };
   const add = ([x, y], high, way) => { at.push(x, high + 0.03, -y); normal.push(...way); return at.length / 3 - 1; };
   const node = (i, j) => { const n = j * wide + i; if (!known.has(n)) known.set(n, add(spotOf(i, j), heightAt(i, j), tilt(i, j))); return known.get(n); };
+  // An even tile: from its middle to every point of its edge, so that it fits the cells around it without a gap
+  const fan = (I, J, size) => {
+    const i = I * size, j = J * size, middle = node(i + size / 2, j + size / 2), steps = Array.from({ length: size }, (_, n) => n);
+    const around = [...steps.map((n) => [i + n, j]), ...steps.map((n) => [i + size, j + n]), ...steps.map((n) => [i + size - n, j + size]), ...steps.map((n) => [i, j + size - n])].map(([a, b]) => node(a, b));
+    around.forEach((a, n) => index.push(middle, a, around[(n + 1) % around.length]));
+  };
+  const half = (n) => Math.floor(n / 2), TWICE = TILE * 2;
+  for (let J = 0; J * TILE < rows; J += 1) for (let I = 0; I * TILE < across; I += 1) {
+    if (isEven(half(I), half(J), TWICE)) { if (I % 2 === 0 && J % 2 === 0) fan(I / 2, J / 2, TWICE); } else if (isEven(I, J)) fan(I, J, TILE);
+  }
   for (let j = 1; j < rows - 1; j += 1) for (let i = 1; i < across - 1; i += 1) {
+    if (isEven(Math.floor(i / TILE), Math.floor(j / TILE)) || isEven(Math.floor(i / TWICE), Math.floor(j / TWICE), TWICE)) continue;
     if (cut.has(j * wide + i)) {
       for (const half of halves(clipped(i, j), i, j)) {
         const part = half.map((p) => new Vector2(...p)), own = half.map((p) => add(p, heightOn(p), tilt(i, j)));
@@ -124,17 +150,21 @@ export function skirt(depth) {
 export function settle(geometry) {
   const from = geometry.index ? geometry.toNonIndexed() : geometry, { position } = from.attributes, out = [];
   const read = (i) => [position.getX(i), -position.getZ(i)];
-  const slices = (ring, axis, start) => {
-    const on = ring.map((p) => (p[axis] - start) / CELL), first = Math.floor(Math.min(...on)), last = Math.floor(Math.max(...on));
+  const slices = (ring, axis, start, size = CELL) => {
+    const on = ring.map((p) => (p[axis] - start) / size), first = Math.floor(Math.min(...on)), last = Math.floor(Math.max(...on));
     if (first === last) return [[first, ring]];
     return Array.from({ length: last - first + 1 }, (_, n) => first + n)
-      .map((n) => [n, keep(keep(ring, (p) => p[axis] - start - n * CELL), (p) => start + (n + 1) * CELL - p[axis])]).filter(([, part]) => part.length > 2);
+      .map((n) => [n, keep(keep(ring, (p) => p[axis] - start - n * size), (p) => start + (n + 1) * size - p[axis])]).filter(([, part]) => part.length > 2);
   };
   for (let n = 0; n < position.count; n += 3) {
     const high = position.getY(n);
-    for (const [i, column] of slices([read(n), read(n + 1), read(n + 2)], 0, left)) for (const [j, cell] of slices(column, 1, bottom)) for (const part of halves(cell, i, j)) {
+    const lay = (part) => {
       const spots = part.map((p) => [p[0], high + heightOn(p), -p[1]]);
       for (let k = 2; k < spots.length; k += 1) out.push(...spots[0], ...spots[k - 1], ...spots[k]);
+    };
+    for (const [I, band] of slices([read(n), read(n + 1), read(n + 2)], 0, left, CELL * TILE)) for (const [J, tile] of slices(band, 1, bottom, CELL * TILE)) {
+      if (isEven(I, J)) lay(tile);
+      else for (const [i, column] of slices(tile, 0, left)) for (const [j, cell] of slices(column, 1, bottom)) halves(cell, i, j).forEach(lay);
     }
   }
   const laid = new BufferGeometry();

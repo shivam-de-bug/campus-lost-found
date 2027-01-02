@@ -121,13 +121,14 @@ export function crownOf(masses, { cell = "broad", cards = 44, size = 0.34, squas
   const low = Math.min(...masses.map(([, y, , r, f = 1]) => y - (r * f) / squash)), high = Math.max(...masses.map(([, y, , r, f = 1]) => y + (r * f) / squash)), part = (y) => Math.min(1, Math.max(0, (y - low) / (high - low)));
   const whole = masses.reduce((sum, [, , , r]) => sum + r * r, 0), middle = [0, low + (high - low) * 0.35, 0], out = [];
   const count = Math.round(cards * (weak ? 0.6 : 1)), big = size * (weak ? 1.25 : 1);
+  const coreOf = ([x, y, z, r, f = 1], detail, big = 0.98) => {
+    const g = new IcosahedronGeometry(1, detail), p = g.attributes.position, n = g.attributes.normal;
+    for (let i = 0; i < p.count; i += 1) n.setXYZ(i, p.getX(i), p.getY(i), p.getZ(i));
+    const one = covered(g.scale(r * big, (r * f * big) / squash, r * big).translate(x, y, z), (h) => tint(part(h) * 0.8, core + 0.2), () => blows);
+    for (let i = 0, a = one.attributes.normal, v = new Vector3(); i < a.count; i += 1) { v.fromBufferAttribute(a, i).normalize(); a.setXYZ(i, v.x, v.y, v.z); }
+    return one;
+  };
   masses.forEach(([x, y, z, r, f = 1], m) => {
-    if (!only) {
-      const g = new IcosahedronGeometry(1, weak ? 0 : round), p = g.attributes.position, n = g.attributes.normal;
-      for (let i = 0; i < p.count; i += 1) n.setXYZ(i, p.getX(i), p.getY(i), p.getZ(i));
-      out.push(covered(g.scale(r * 0.98, (r * f * 0.98) / squash, r * 0.98).translate(x, y, z), (h) => tint(part(h) * 0.8, core + 0.2), () => blows));
-      for (let i = 0, a = out.at(-1).attributes.normal, v = new Vector3(); i < a.count; i += 1) { v.fromBufferAttribute(a, i).normalize(); a.setXYZ(i, v.x, v.y, v.z); }
-    }
     const mine = Math.max(3, Math.round((count * r * r) / whole));
     for (let i = 0; i < mine; i += 1) {
       const up = 1 - ((i + 0.5) / mine) * 1.72, w = i * 2.39996 + m, flat = Math.sqrt(Math.max(0, 1 - up * up)), d = [Math.cos(w) * flat, up, Math.sin(w) * flat];
@@ -138,7 +139,11 @@ export function crownOf(masses, { cell = "broad", cards = 44, size = 0.34, squas
       out.push(card(cell, at, big * (0.85 + random() * 0.3) * Math.min(1.1, 0.55 + r * 0.8), n.toArray(), tint(part(at[1]), 0.96 + random() * 0.08), blows * 1.3));
     }
   });
-  return mergeGeometries(out);
+  if (only) return mergeGeometries(out);
+  const own = mergeGeometries([...masses.map((m) => coreOf(m, weak ? 0 : round)), ...out]);
+  // From far away the same leaves around a simpler core
+  if (round && !weak) own.userData.far = mergeGeometries([...masses.map((m) => coreOf(m, 0, 1.08)), ...out]);
+  return own;
 }
 // How high the top of such a crown is at a point, or null beside it
 export const topOf = (masses, x, z, squash = 1.5) => masses.reduce((best, [a, b, c, r, f = 1]) => { const k = 1 - ((x - a) / r) ** 2 - ((z - c) / r) ** 2; return k > 0.12 ? Math.max(best ?? -9, b + (Math.sqrt(k) * r * f) / squash) : best; }, null);

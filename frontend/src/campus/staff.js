@@ -1,5 +1,5 @@
 // The campus's Facility Management Services (FMS): sweepers with a collection tricycle, and gardeners who water, prune, plant or mow.
-// Asked for by the project owner, who also described how they work. Made up like all who move on the map: nobody real, no real duty list.
+// And the guards: one or two near each gate, and some on patrol. All asked for by the project owner, who also described how they work. Made up like all who move on the map: nobody real, no real duty list.
 import { LIFT, stepOn, turnTo } from "./gait";
 import { beds, hedges, lamps, roundBeds, seats, shrubs, trees } from "./landscape";
 import { levelAt } from "./levels";
@@ -228,3 +228,37 @@ const large = trees.filter((t) => t.r > 1.6), green = [...beds, ...roundBeds, ..
 for (let i = 0; i < (weak ? 1 : 3); i += 1) gardener(i % 2 ? large : green, "can", 1.5, water());
 for (let i = 0; i < (weak ? 1 : 3); i += 1) gardener(hedges, "shears", 1.2, prune());
 for (let i = 0; i < (weak ? 1 : 2); i += 1) { planter(); mower(); }
+
+/* Guards. Those at a gate stand beside the road and look at who comes, and now and then around. */
+const GUARD = { look: "staff 2", works: true, pitch: 0, yaw: 0 };
+function gateGuards({ at }, count) {
+  const own = [];
+  for (let far = 3.5; far < 13 && own.length < count; far += 0.75) for (let a = 0; a < 6.28 && own.length < count; a += 0.35) {
+    const p = from(at, a, far, 0);
+    if (isClear(p) && !isByWay(p, 0.5) && !plants.some((o) => apart(o.at, p) < o.r + 0.3) && own.every((o) => apart(o, p) > 4)) own.push(p);
+  }
+  own.forEach((p, i) => {
+    const out = Math.atan2(at[1] - p[1], at[0] - p[0]), m = person(p, 0, { ...GUARD, work: [0, 0, 0, 0], turn: out });
+    let t = between(0, 8), to = out;
+    team.push(m);
+    addGame((dt) => { t -= dt; if (t < 0) { t = between(4, 11); to = out + (Math.random() < 0.55 ? 0 : between(-1.3, 1.3)); } face(m, to, dt * 0.6); stand(m, dt); pose(m, dt, i % 2 ? [0, 0.1, 0.1, 1] : [0, 0, 0, 0.2], 0); });
+  });
+}
+// Those on patrol walk a long way up and down, and stop at times to look around
+function patrol(list) {
+  const round = farthest(Array.from({ length: 30 }, () => roundOf(any(list))).filter((r) => r.every((p, i) => isOpen(p, r[(i + 1) % r.length]))), (r) => r[0]);
+  if (!round) return;
+  const m = person(round[0], 0, { ...GUARD, work: [0, 0, 0, 0] });
+  let n = 1, wait = 0, to = 0;
+  team.push(m);
+  addGame((dt) => {
+    pose(m, dt, [0, 0, 0, 0], 0);
+    if (wait > 0) { wait -= dt; face(m, to + Math.sin(wait * 0.9) * 0.9, dt * 0.6); stand(m, dt); return; }
+    if (!go(m, round[n], dt, 1.15)) return;
+    to = m.turn; n = (n + 1) % round.length;
+    if (Math.random() < 0.3) wait = between(3, 7);
+  });
+}
+for (const gate of places.filter((p) => p.kind === "gate")) gateGuards(gate, !weak && ["north-gate", "gate-1"].includes(gate.id) ? 2 : 1);
+const long = pieces.filter(({ a, b }) => apart(a, b) > 32);
+for (let i = 0; i < (weak ? 1 : 3); i += 1) patrol(long.length ? long : pieces);

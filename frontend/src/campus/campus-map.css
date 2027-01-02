@@ -43,6 +43,7 @@
 .cm-road.is-outside { stroke: var(--map-out); }
 .cm-road-edge { stroke: var(--map-road-edge); }
 .cm-footpath { stroke: var(--map-foot); }
+.cm-corner, .cm-corner-edge { fill: var(--map-road); pointer-events: none; } .cm-corner.is-foot { fill: var(--map-foot); } .cm-corner-edge { fill: var(--map-road-edge); }
 .cm-garden { fill: var(--map-garden); }
 .cm-pitch { fill: var(--map-pitch); }
 .cm-apron { fill: var(--map-apron); } .cm-strip { fill: var(--map-strip); } .cm-rocks { fill: var(--map-boulder); pointer-events: none; } .cm-steps, .cm-fence { fill: none; stroke: var(--map-step); stroke-width: .4; pointer-events: none; } .cm-fence { stroke: var(--map-rail); stroke-dasharray: 1.2 .5; } .cm-parking { fill: var(--map-parking); } .cm-charging { fill: var(--map-charging); } .cm-rock { fill: var(--map-rock); } .cm-canvas .cm-no-tap { stroke: none; pointer-events: none; }
@@ -131,15 +132,17 @@
 .cm-stage canvas { display: block; touch-action: none; outline: none; }
 .cm-stage canvas.is-over { cursor: pointer; }
 .cm-names { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+/* Each on a layer of its own: otherwise all their soft edges are painted again for every picture while the map turns */
+.cm-name3d, .cm-pin3d, .cm-station { will-change: transform; }
 .cm-name3d, .cm-pin3d { position: absolute; top: 0; left: 0; }
 .cm-name3d { color: var(--map-name); font-size: 11.5px; font-weight: 500; line-height: 14px; text-align: center; white-space: nowrap; transition: opacity 0.25s, background-color 0.35s, color 0.35s; text-shadow: 0 0 2px var(--map-halo), 0 0 3px var(--map-halo), 0 0 4px var(--map-halo), 1px 0 1px var(--map-halo), -1px 0 1px var(--map-halo); }
 .cm-name3d.is-building { padding: 2px 7px; border-radius: 8px; background: var(--map-tag); color: var(--map-name); font-size: 12px; font-weight: 600; text-shadow: none; box-shadow: 0 1px 2px rgb(15 35 28 / 0.16), 0 4px 10px -4px rgb(15 35 28 / 0.3); }
 .cm-name3d.is-selected { font-weight: 700; } .cm-name3d.is-selected, .cm-name3d.is-building.is-selected { padding: 2px 7px; border-radius: 8px; background: var(--map-pick); color: var(--map-on-pick); text-shadow: none; }
 .cm-name3d span { display: block; }
 /* The thin line from a raised name down to its roof, as long as the map says */
-.cm-name3d.is-building::before, .cm-name3d.is-building::after { content: ""; position: absolute; top: 100%; left: 50%; background: inherit; opacity: var(--held, 0); transition: opacity 0.2s; }
-.cm-name3d.is-building::before { width: 2px; height: var(--stem, 0); margin-left: -1px; }
-.cm-name3d.is-building::after { width: 6px; height: 6px; margin: calc(var(--stem, 0px) - 3px) 0 0 -3px; border-radius: 50%; }
+.cm-stem, .cm-dot { position: absolute; top: 100%; left: 50%; background: inherit; opacity: 0; transition: opacity 0.2s; }
+.cm-stem { width: 2px; height: 50px; margin-left: -1px; transform-origin: top; }
+.cm-dot { width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; }
 .cm-pin3d { display: block; padding: 7px; pointer-events: auto; cursor: pointer; }
 .cm-pin3d svg { display: block; }
 .cm-pin3d.is-selected circle { stroke: var(--map-pick); stroke-width: 4; }
@@ -255,12 +258,6 @@
 .cm-chips button[aria-pressed="true"], .cm-floors button[aria-pressed="true"], .cm-days button[aria-pressed="true"] { background: #047857; color: #ffffff; }
 .cm-inside { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 42px; margin-top: 8px; border: 1px solid var(--c-line); border-radius: 12px; background: none; color: var(--c-ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .cm-inside:hover { background: var(--c-mint-soft); }
-.cm-in { margin-top: 12px; animation: cm-appear 0.3s ease-out; }
-.cm-stack { display: block; width: 100%; max-width: 320px; margin: 0 auto 12px; overflow: visible; }
-.cm-stack g { cursor: pointer; transition: opacity 0.25s; } .cm-stack path { transition: fill 0.25s; }
-.cm-slab { fill: var(--c-line-green); } .cm-floor { fill: var(--c-mint-soft); stroke: var(--c-line-green); stroke-width: 1; } .cm-floor.has-items { fill: var(--c-mint-strong); }
-.cm-stack .is-off { opacity: 0.16; } .cm-stack .is-on .cm-floor { fill: #0f8c66; stroke: #0b6b4f; } .cm-stack .is-on .cm-slab { fill: #0b6b4f; }
-.cm-dot-item { fill: #ffc94d; stroke: #3d2c00; stroke-width: 1; }
 
 /* Where did you go? */
 .cm-asks { display: flex; gap: 8px; flex: none; margin: 0 10px 10px; }
@@ -376,3 +373,37 @@
 }
 @media (max-width: 380px) { .cm-game-tools button { width: 42px; } .cm-game-row button { padding: 0 5px; font-size: 12px; white-space: nowrap; } }
 @media (prefers-reduced-motion: reduce) { .cm-game-note, .cm-live-emoji, .cm-live-said, .cm-live-honk { animation: none; } }
+
+/* Inside a building */
+.cm {
+  --in-class: #bfe3d3; --in-lab: #bcd5f0; --in-office: #f2e2c0; --in-open: #eceae4; --in-study: #d6caee; --in-food: #f9d6ae; --in-play: #cfe7bb; --in-water: #b4e0ef; --in-living: #f4d7c6; --in-health: #f6c8c6; --in-service: #d3d7d8; --in-blank: #f4f2ec;
+  --in-wall: #fdfbf5; --in-outer: #e9ddc6; --in-floor: #e2dfd6; --in-under: #cfc4ae; --in-band: #eadfca; --in-glass: #9fd2e0; --in-dim: 1;
+}
+:root[data-theme="dark"] .cm, .cm.is-evening {
+  --in-class: #3f5f52; --in-lab: #3f536b; --in-office: #665a42; --in-open: #454442; --in-study: #524a68; --in-food: #6b5238; --in-play: #4a5f3c; --in-water: #3b5c68; --in-living: #694f42; --in-health: #6e4543; --in-service: #4a4c4e; --in-blank: #353432;
+  --in-wall: #a5a29b; --in-outer: #8b8272; --in-floor: #504e4a; --in-under: #47433b; --in-band: #66604f; --in-glass: #e6b25e; --in-dim: 0.62;
+}
+.cm-outdoors { display: contents; }
+.cm-rooms { position: absolute; inset: 0; z-index: 1; background: radial-gradient(circle at 58% 45%, var(--map-back) 20%, var(--map-back-far) 100%); animation: cm-open 0.3s ease-out; }
+@keyframes cm-open { from { opacity: 0; } }
+.cm-rooms canvas { display: block; touch-action: none; outline: none; }
+.cm-room-name { position: absolute; top: 0; left: 0; display: flex; align-items: center; gap: 5px; padding: 1px 6px; border-radius: 7px; background: var(--map-tag); color: var(--map-name); font-size: 11.5px; font-weight: 600; line-height: 18px; white-space: nowrap; box-shadow: 0 1px 2px rgb(15 35 28 / 0.16), 0 4px 10px -4px rgb(15 35 28 / 0.3); transition: opacity 0.2s; }
+.cm-room-name.is-selected { background: var(--map-pick); color: var(--map-on-pick); }
+.cm-room-name b { min-width: 16px; padding: 0 4px; border-radius: 8px; background: var(--map-pick); color: var(--map-on-pick); font-size: 10.5px; line-height: 16px; text-align: center; } .cm-room-name.is-selected b { background: var(--map-on-pick); color: var(--map-pick); }
+.cm-room-dot { position: absolute; top: -6px; left: -6px; width: 12px; height: 12px; border: 1.5px solid #3d2c00; border-radius: 50%; background: #ffc94d; }
+.cm-plan { animation: cm-appear 0.3s ease-out; }
+.cm-plan-floor { fill: var(--in-floor); } .cm-plan-room { cursor: pointer; } .cm-canvas .cm-plan-room.is-selected { stroke: none; fill: color-mix(in srgb, var(--map-pick) 55%, var(--in-floor)); }
+.cm-plan-things { fill: var(--map-name); fill-opacity: 0.1; stroke: var(--map-name); stroke-opacity: 0.3; stroke-width: 0.04; pointer-events: none; } .cm-plan-walls { fill: var(--map-name); fill-opacity: 0.75; pointer-events: none; } .cm-plan-panes { fill: var(--in-glass); pointer-events: none; }
+.cm-inside-info .cm-info-top { justify-content: flex-start; } .cm-inside-info .cm-info-top > div { flex: 1; min-width: 0; } .cm-info .cm-inside-back { margin: -2px 0 0 -8px; }
+.cm-inside-info .cm-floors { grid-template-columns: repeat(auto-fill, minmax(58px, 1fr)); margin-top: 12px; }
+.cm-room-list { margin: 10px 0 0; padding: 0; list-style: none; } .cm-room-list li + li { border-top: 1px solid var(--c-line); }
+.cm-room-list button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 42px; padding: 7px 4px; border: 0; background: none; color: var(--c-ink); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+.cm-room-list button[aria-expanded="true"] strong { color: var(--c-green); }
+.cm-room-list i { flex: none; width: 12px; height: 12px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--map-edge); }
+.cm-room-list span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .cm-room-list strong { display: block; font-weight: 600; } .cm-room-list small, .cm-room-found small { display: block; color: var(--c-ink-muted); font-size: 12px; line-height: 1.35; }
+.cm-room-list b { flex: none; min-width: 20px; padding: 0 5px; border-radius: 10px; background: var(--map-pick); color: var(--map-on-pick); font-size: 11.5px; line-height: 20px; text-align: center; }
+.cm-room-more { padding: 0 4px 10px 26px; animation: cm-appear 0.25s ease-out; } .cm-info .cm-inside-note { margin-top: 10px; font-size: 12px; line-height: 1.45; } .cm-info .cm-inside-none { margin-top: 14px; }
+.cm.is-inside .cm-sheet { z-index: 3; } .is-inside .cm-credit { z-index: 1; }
+.cm.is-inside:not(.is-wide, .is-beside) .cm-sheet { height: 46%; max-height: none; }
+.is-inside:not(.is-wide, .is-beside) .cm-rooms .cm-controls { bottom: calc(46% + 10px); } .is-inside:not(.is-wide, .is-beside) .cm-rooms :is(.cm-north, .cm-scale) { display: none; }
+@media (prefers-reduced-motion: reduce) { .cm-rooms, .cm-plan, .cm-room-more { animation: none; } }

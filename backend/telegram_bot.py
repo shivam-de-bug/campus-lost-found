@@ -548,7 +548,7 @@ class TelegramBotHandler:
             data["category"] = tags.get("suggested_category", "Others") if text.lower() == "skip" or not text else text
             state.update({"step": "location", "data": data})
             self.db.set_telegram_state(chat_id, state)
-            return self._reply(chat_id, "<b>Step 4/5:</b> Where did you find it? Tap a place, or type it with the room (e.g. <i>Library 2nd floor, LHC C01</i>):", inline_markup=PLACE_INLINE)
+            return self._reply(chat_id, "<b>Step 4/5:</b> Where did you find it? Tap a place, or type it with the room (e.g. <i>Library 2nd floor, LHC C101</i>):", inline_markup=PLACE_INLINE)
 
         if step in ("location", "contact"):  # "contact": a report begun when the bot still asked for it
             if step == "location":
@@ -663,7 +663,7 @@ class TelegramBotHandler:
             data["category"] = "Others" if text.lower() == "skip" or not text else text
             state.update({"step": "location", "data": data})
             self.db.set_telegram_state(chat_id, state)
-            return self._reply(chat_id, "<b>Step 4/5:</b> Where did you approximately lose it? Tap a place, or type it (e.g. <i>LHC C01</i>):", inline_markup=PLACE_INLINE)
+            return self._reply(chat_id, "<b>Step 4/5:</b> Where did you approximately lose it? Tap a place, or type it (e.g. <i>LHC C101</i>):", inline_markup=PLACE_INLINE)
 
         if step == "location":
             data["location"] = text or "Campus"

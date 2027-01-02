@@ -2,6 +2,9 @@ import { memo, useEffect, useMemo, useRef } from "react";
 import { useThree } from "@react-three/fiber";
 import { BoxGeometry, BufferGeometry, CanvasTexture, CircleGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, InstancedBufferAttribute, Object3D, SRGBColorSpace, SphereGeometry, TorusGeometry, Vector3 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { askPicture, onBeat } from "./beat";
+import { coarse } from "./coarse";
+import { onDetail } from "./detail";
 import { LIFT, SHOULDER, drives, handOf, lampsOn, tintWhite, walks, works } from "./gait";
 import { BEAMS, beam, beamLook } from "./headlights";
 import { isSpraying } from "./mist";
@@ -11,13 +14,12 @@ import { mistGuns } from "./roofs3d";
 import { painted } from "./shapes3d";
 import { litter, saplings } from "./staff"; // who also joins the list of players
 import { runTrains, trains } from "./trains";
-import { KINDS, crowd, moveMover, newMover, player, stands, walkWith } from "./traffic";
+import { KINDS, crowd, moveMover, newMover, stands, walkWith } from "./traffic";
 import { MODELS, PAINTS } from "./vehicles3d";
 
 const weak = navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4;
 const COUNT = weak ? { car: 4, cab: 2, auto: 2, sweeper: 1, motorbike: 3, cycle: 2, rider: 3, courier: 2, person: 16 } : { car: 6, cab: 2, auto: 4, sweeper: 2, motorbike: 5, cycle: 5, rider: 6, courier: 5, person: 40 };
 const WHEELBASE = { car: 2.44, cab: 2.7, sweeper: 1.25 }; // their front wheels are seen to turn
-const RATE = weak ? 20 : 30; // pictures a second
 const isStaff = (name) => name.startsWith("staff");
 // The model with room for the step of each one, and for what the staff do with their arms
 function walking(name, count) { const g = MODELS[name].clone(); g.setAttribute("gait", new InstancedBufferAttribute(new Float32Array(count * 4), 4)); if (isStaff(name)) g.setAttribute("work", new InstancedBufferAttribute(new Float32Array(count * 4), 4)); return g; }
@@ -28,6 +30,8 @@ const isOnFoot = (name) => name === "courier" || name.startsWith("person") || na
 const PEOPLE = Object.keys(MODELS).filter((n) => n.startsWith("person"));
 const ATHLETES = [...new Set(players.map((p) => p.look || p.kind))];
 const MESHES = [...Object.entries(COUNT).flatMap(([kind, count]) => (kind === "person" ? PEOPLE : [kind]).map((name) => [name, count])), ...ATHLETES.map((name) => [name, players.length])].map(([name, count]) => [name, count, (isOnFoot(name) ? walking : rolling)(name, count)]);
+// The same ones from far away. Both share the room for the steps.
+const FAR = Object.fromEntries(MESHES.map(([name, , near]) => { const g = coarse(near, isOnFoot(name) || name === "cycle" ? 0.1 : 0.15); for (const n of ["gait", "work", "rolled"]) if (near.attributes[n]) g.setAttribute(n, near.attributes[n]); return [name, g]; }));
 const NAMES = MESHES.map(([name]) => name);
 const ALL = Object.values(COUNT).reduce((a, b) => a + b) + players.length, DRIVEN = Object.entries(COUNT).reduce((sum, [kind, n]) => sum + (KINDS[kind].walks ? 0 : n), 0);
 // What players hold, pointing down from the hand, and the balls in their colours
@@ -110,7 +114,7 @@ export default memo(function Movers({ colours, moves }) {
         holder.position.y += 0.03; holder.scale.set(size * o.size * SHADE[kind][0], 1, size * o.size * SHADE[kind][1]); holder.updateMatrix();
         m.shades.setMatrixAt(shades, holder.matrix); shades += 1;
       });
-      for (const n of NAMES) { m[n].count = used[n]; if (isStaff(n)) m[n].geometry.attributes.work.needsUpdate = true; (m[n].geometry.attributes.gait || m[n].geometry.attributes.rolled).needsUpdate = true; m[n].instanceMatrix.needsUpdate = true; if (m[n].instanceColor) m[n].instanceColor.needsUpdate = true; }
+      for (const n of NAMES) { m[n].count = used[n]; m[n].visible = used[n] > 0; if (!used[n]) continue; if (isStaff(n)) m[n].geometry.attributes.work.needsUpdate = true; (m[n].geometry.attributes.gait || m[n].geometry.attributes.rolled).needsUpdate = true; m[n].instanceMatrix.needsUpdate = true; if (m[n].instanceColor) m[n].instanceColor.needsUpdate = true; }
       m.beams.count = beams; m.beams.instanceMatrix.needsUpdate = true;
       balls.forEach((b, i) => { holder.position.set(b.at[0], b.high, -b.at[1]); holder.rotation.set(0, 0, 0); holder.scale.setScalar(b.r * Math.min(2, Math.max(1.15, 14 / zoom))); holder.updateMatrix(); m.balls.setMatrixAt(i, holder.matrix); m.balls.setColorAt(i, BALLS.find(([to]) => b.tint <= to)[1]); });
       m.balls.instanceMatrix.needsUpdate = true;
@@ -131,16 +135,13 @@ export default memo(function Movers({ colours, moves }) {
         m[name].instanceMatrix.needsUpdate = true;
       }
       m.shades.count = shades; m.shades.instanceMatrix.needsUpdate = true;
-      get().invalidate();
+      askPicture(get());
     };
     draw();
-    const leave = () => { crowd.list = []; };
+    const endDetail = onDetail((isFar) => { for (const [n, , near] of MESHES) m[n].geometry = isFar ? FAR[n] : near; });
+    const leave = () => { crowd.list = []; endDetail(); };
     if (still) return leave; // they are there, but stand still
-    let last = performance.now(), ask = requestAnimationFrame(function next(now) {
-      ask = requestAnimationFrame(next);
-      if (now - last < (player.size > 0 ? 0 : 1000 / RATE - 2)) return; // in the game with every picture, as the map moves along
-      const dt = Math.min(0.1, (now - last) / 1000);
-      last = now;
+    const end = onBeat((dt) => {
       play(dt); runTrains(dt);
       for (const o of own) {
         if (o.mate) walkWith(o, dt, all); else moveMover(o, dt, all);
@@ -148,7 +149,7 @@ export default memo(function Movers({ colours, moves }) {
       }
       if (all.some(isSeen) || trains.some((t) => (t.speed > 0 && t.rests <= 0) && t.cars.some((c) => !c.isOut && isSeen(c))) || (isSpraying() && mistGuns.some(isSeen))) draw();
     });
-    return () => { cancelAnimationFrame(ask); leave(); };
+    return () => { end(); leave(); };
   }, [get, moves, colours]);
 
   return (

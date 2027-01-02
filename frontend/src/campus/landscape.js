@@ -1,6 +1,7 @@
 // Greenery and ground details for both maps, in metres. None of it is surveyed: trees and shrubs fill the free ground
 // beside mapped roads, gardens and courts, and the lines on the courts are the usual ones. Everything keeps clear of
 // mapped roads, paths, buildings and entrances, and comes out the same every time.
+import { corners } from "./corners";
 import { edge, isFar, isIn, paths, places, toEdge, widthOf } from "./places";
 import { bayLines, chargers, chargingBays, lots, planters, shades } from "./parking";
 import { isOnBank } from "./banks";
@@ -137,7 +138,8 @@ const yardRings = [generatorYard, duct].filter(Boolean).map((y) => y.ring);
 export const lamps = paths.filter((p) => p.kind === "road" && !p.outside).flatMap((road, n) => beside(road.line, 26, (n % 2 ? 1 : -1) * (widthOf(road) / 2 + 1.1)))
   .filter((p, i, all) => isIn(p, edge.ring) && toEdge(p, edge.ring) > 0.9 && !onPath(p, 0.5) && !onLot(p, 0.3) && awayFrom(p, rings, 1) && awayFrom(p, courts.map((c) => c.ring), 0.3)
     && pins.every((q) => apart(q.at, p) > 5) && doors.every((d) => apart(d, p) > 3) && all.slice(0, i).every((q) => apart(p, q) > 12))
-  .map((at) => ({ at, turn: 0 }));
+  .map((at) => ({ at, turn: 0 }))
+  .filter(({ at }) => !corners.some((c) => isIn(at, [...c.ring, c.ring[0]])));
 // None on the sign, none in front that would hide its letters, and none at the generators and the air duct
 export const trees = planted.filter(({ at, r }) => {
   const [e, n] = [at[0] - sign.at[0], at[1] - sign.at[1]], front = e * sign.facing[0] + n * sign.facing[1], side = Math.abs(e * sign.facing[1] - n * sign.facing[0]);

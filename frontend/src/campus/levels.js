@@ -37,7 +37,7 @@ function far(p, sides) {
 const ease = (k) => k * k * (3 - 2 * k);
 
 // The slope of the whole campus, which the roads follow
-const back = sidesOf(paths.find((p) => p.id === BACK.path)?.line.slice(0, BACK.points) || []);
+const back = sidesOf(paths.find((p) => p.id === BACK.path)?.plain.slice(0, BACK.points) || []);
 const even = (p) => (back.length ? BACK.high * (1 - ease(Math.min(1, far(p, back) / BACK.reach))) : 0);
 
 // The road between the New and the Old Boys Hostel goes down steeply to the courts, as the project owner says

@@ -85,11 +85,17 @@ const VEST = "#e8842c", LETTERS = [[[0, 0, 0, 2], [0, 2, 1, 2], [0, 1, 0.8, 1]],
 const WORK = [{ top: "tee", sleeve: 0.5, hair: "short", trousers: "#38424f", shoe: "#3b2f28" }, { top: "tee", sleeve: 0.5, hair: "bun", trousers: "#2f4a63", shoe: "#6b4a35", lips: "#9c4f47" }];
 // A young plant in its little heap of earth, as the gardeners set it
 export const sapling = mergeGeometries([many.ball("#6b4a30", 0.13, 0, 0.015, 0, [1, 0.4, 1]), many.limb("#4f7d35", [0, 0.03, 0], [0.01, 0.24, 0], 0.011, 0.008), ...Array.from({ length: 7 }, (_, i) => { const w = i * 2.4, y = 0.1 + i * 0.022; return many.ball(i % 2 ? "#5b9a3c" : "#72b34a", 0.055, Math.cos(w) * 0.075, y, Math.sin(w) * 0.075, [1.25, 0.35, 0.8], 0.3); }), ...[[0.01, 0.27, 0], [0.06, 0.22, 0.05], [-0.05, 0.23, -0.05]].map(([x, y, z]) => many.ball(OWN, 0.038, x, y, z, [1, 0.7, 1]))]);
-const vested = (list) => list.map((g) => { const c = g.attributes.color, own = new Color(VEST); for (let i = 0; i < c.count; i += 1) if (Math.min(c.getX(i), c.getY(i), c.getZ(i)) > 0.99) c.setXYZ(i, own.r, own.g, own.b); return g; });
+const vested = (list, vest = VEST) => list.map((g) => { const c = g.attributes.color, own = new Color(vest); for (let i = 0; i < c.count; i += 1) if (Math.min(c.getX(i), c.getY(i), c.getZ(i)) > 0.99) c.setXYZ(i, own.r, own.g, own.b); return g; });
 export const staff = WORK.map((look, n) => mergeGeometries([...vested([...mark(0, 1, bodyOf(many, SKINS[n + 2], look)), ...limbsOf(many, SKINS[n + 2], look)]), ...mark(0, 1, [
   many.ball("#2f5d46", 0.136, 0.006, 1.735, 0, [1.08, 0.8, 1]), many.ball("#2f5d46", 0.085, 0.135, 1.74, 0, [1, 0.16, 1.05]),
   // The letters are read from behind, so from left to right is from -z to +z
   ...LETTERS.map(([a, b, c, d]) => many.limb("#fffaf0", [-0.139, 1.2 + b * 0.045, (a - 2.2) * 0.045], [-0.139, 1.2 + d * 0.045, (c - 2.2) * 0.045], 0.0095, 0.0095, false)),
+])]));
+// A guard on duty: a blue uniform, a cap with a badge, a belt and a baton. The one who sits is further below.
+const DUTY = { top: "shirt", sleeve: 0.5, hair: "short", trousers: "#262f3d", shoe: "#15171a" }, NAVY = "#1c2f47", BRASS = "#d9b24a";
+staff.push(mergeGeometries([...vested([...mark(0, 1, bodyOf(many, SKINS[2], DUTY)), ...limbsOf(many, SKINS[2], DUTY)], "#4f7fb0"), ...mark(0, 1, [
+  many.ball(NAVY, 0.138, 0.004, 1.75, 0, [1.06, 0.62, 1]), many.ball(NAVY, 0.09, 0.125, 1.725, 0, [1, 0.16, 1.05]), many.ball(BRASS, 0.022, 0.138, 1.77, 0, [0.5, 1, 1]), many.limb(BRASS, [0.118, 1.31, 0.07], [0.12, 1.28, 0.07], 0.018, 0.014),
+  many.turned("#15171a", [[0.155, 0.9], [0.158, 0.945]], [1.15, 0.76]), many.limb("#3b2a1e", [-0.02, 0.9, 0.185], [-0.06, 0.45, 0.2], 0.018, 0.018), ...[1, -1].map((z) => many.ball(NAVY, 0.03, 0, 1.452, z * 0.15, [1.3, 0.35, 1.5])),
 ])]));
 export const athletes = PLAY.map((look, n) => mergeGeometries([...mark(0, 1, bodyOf(many, SKINS[n], look)), ...limbsOf(many, SKINS[n], look)]));
 const HERO = { top: "tee", sleeve: 0.5, hair: "short", shoe: "#d9473a" };

@@ -5,8 +5,8 @@ const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matche
 
 // Drag, pinch, wheel and button control of a flat map. The view is the map point at the centre and the pixels per metre.
 // `box` (metres) is what the whole-campus view shows; `room` is the space on each side kept clear of it, in pixels.
-// `range` is how far the middle of the picture can be moved.
-export function usePanZoom(box, room, range = box) {
+// `range` is how far the middle of the picture can be moved, and `most` the closest it gets.
+export function usePanZoom(box, room, range = box, most = MAX_ZOOM) {
   const ref = useRef(null);
   const [size, setSize] = useState(null);
   const [moved, setMoved] = useState(null); // null: the whole campus
@@ -33,10 +33,10 @@ export function usePanZoom(box, room, range = box) {
   useEffect(() => { now.current = view; });
 
   const keep = useCallback((v) => ({
-    k: Math.min(MAX_ZOOM, Math.max(fitK * 0.8, v.k)),
+    k: Math.min(most, Math.max(fitK * 0.8, v.k)),
     x: Math.min(range.right, Math.max(range.left, v.x)),
     y: Math.min(range.top, Math.max(range.bottom, v.y)),
-  }), [fitK, range]);
+  }), [fitK, range, most]);
 
   const set = useCallback((v) => { now.current = keep(v); setMoved(now.current); }, [keep]);
 

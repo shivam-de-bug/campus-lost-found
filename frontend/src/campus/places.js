@@ -115,6 +115,24 @@ for (const { osm } of shapes.filter((s) => s.kind === "gate" && s.osm)) {
   own.nodes = isFirst ? [next.nodes[n], ...own.nodes] : [...own.nodes, next.nodes[n]];
 }
 
+// OpenStreetMap draws a bend with a few straight pieces. Every such corner is rounded here, for the maps and for all who move on
+// them. Where ways meet nothing is changed. `plain` keeps the line as it was.
+const meets = new Map();
+for (const p of paths) for (const q of p.line) { const key = q.map((v) => v.toFixed(2)).join(); meets.set(key, (meets.get(key) || 0) + 1); }
+for (const p of paths) {
+  if (p.door || p.stairs) continue;
+  const reach = p.kind === "road" ? 8 : 3, { line } = p;
+  p.plain = line;
+  p.line = line.flatMap((q, i) => {
+    const a = line[i - 1], b = line[i + 1];
+    if (!a || !b || meets.get(q.map((v) => v.toFixed(2)).join()) > 1) return [q];
+    const before = Math.hypot(q[0] - a[0], q[1] - a[1]), after = Math.hypot(b[0] - q[0], b[1] - q[1]), turn = Math.abs(Math.atan2((q[0] - a[0]) * (b[1] - q[1]) - (q[1] - a[1]) * (b[0] - q[0]), (q[0] - a[0]) * (b[0] - q[0]) + (q[1] - a[1]) * (b[1] - q[1])));
+    if (turn < 0.05) return [q];
+    const u = Math.min(reach, before * 0.49) / before, v = Math.min(reach, after * 0.49) / after, steps = Math.max(2, Math.ceil(turn / 0.13));
+    return Array.from({ length: steps + 1 }, (_, n) => { const w = n / steps, k = [(1 - w) ** 2 * u, w * w * v]; return [0, 1].map((c) => q[c] + (a[c] - q[c]) * k[0] + (b[c] - q[c]) * k[1]); });
+  });
+}
+
 // Roads through a gate lead far out of the campus; the others belong inside it
 const isWayOut = (path) => path.line.some((p) => !isIn(p, wall.ring) && toEdge(p, wall.ring) > 7);
 const inside = paths.filter((p) => !p.outside && !isWayOut(p));

@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
-import { ConeGeometry, CylinderGeometry, DoubleSide, Color, GreaterDepth, InstancedBufferAttribute, RingGeometry, Vector3 } from "three";
+import { ConeGeometry, CylinderGeometry, DoubleSide, Color, GreaterDepth, InstancedBufferAttribute, RingGeometry } from "three";
 import { amphitheatre } from "./amphitheatre3d";
 import Cockpit from "./Cockpit";
 import { SIZE } from "./explore";
@@ -11,7 +11,7 @@ import { landmark } from "./landmark3d";
 import { baseOf, levelAt } from "./levels";
 import { placeById } from "./places";
 import { closeHole, moveHole } from "./seeThrough";
-import { showNear } from "./near";
+import { groundSeen, showNear } from "./near";
 import { SEES } from "./streetCamera";
 import { PLAYERS, THINGS, bagAt } from "./vehicles3d";
 
@@ -61,15 +61,6 @@ function floorAt([x, y]) {
   return high > -Infinity ? high + own.base + 0.02 : undefined;
 }
 
-// The ground that is on the screen: its middle, and how far it reaches
-const MARGIN = 26; // metres more, for what is tall and for the way until it is looked up again
-const corner = new Vector3(), looking = new Vector3();
-function groundSeen(camera, high) {
-  camera.getWorldDirection(looking);
-  const ends = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => { corner.set(x, y, 0).unproject(camera); const k = (high - corner.y) / looking.y; return [corner.x + looking.x * k, corner.z + looking.z * k]; });
-  const at = [0, 1].map((i) => ends.reduce((sum, e) => sum + e[i], 0) / 4);
-  return { at, r: Math.max(...ends.map((e) => Math.hypot(e[0] - at[0], e[1] - at[1]))) + MARGIN };
-}
 const SPREAD = 190; // metres; a view wider than this shows most of the campus anyway
 
 // The player, what they look for or carry, and an arrow that shows the way

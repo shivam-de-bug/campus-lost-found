@@ -3,6 +3,8 @@
 import { BoxGeometry, BufferGeometry, CylinderGeometry, Float32BufferAttribute } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { FADES, approachHigh, approaches, closestOn, metro, middleOf, pointOn, railway, stations } from "./railways";
+import { EASE, mouthOf } from "./mouths";
+import { edge, isIn } from "./places";
 import { painted, shapesOf } from "./shapes3d";
 import { DECK, LONG, RAIL } from "./trains";
 
@@ -25,7 +27,7 @@ const spot = ({ at, n }, off) => [at[0] + n[0] * off, at[1] + n[1] * off];
 function sweep(colour, rows, section) {
   const points = [];
   rows.slice(1).forEach((r, i) => section.slice(1).forEach((q, j) => {
-    const p = section[j], corner = (row, [k, more, high]) => { const [x, y] = spot(row, -(k * row.half + more)); return [x, high === LOW ? LOW : high + (row.high || 0), -y]; };
+    const p = section[j], corner = (row, [k, more, high]) => { const [x, y] = spot(row, -(k * row.half + more)); return [x, high === LOW ? LOW : high + (row.warps ? approachHigh([x, y]) : row.high || 0), -y]; };
     const [a, b, c, d] = [corner(rows[i], p), corner(r, p), corner(r, q), corner(rows[i], q)];
     points.push(...a, ...b, ...c, ...a, ...c, ...d);
   }));
@@ -108,19 +110,24 @@ stations.forEach(build);
 // The roads and footpaths from the gates to the stations, on a strip of ground of their own
 const dot = new BoxGeometry(1.5, 0.04, 0.4);
 for (const [n, { line, wide, isWalk }] of approaches.entries()) {
-  const points = [];
-  line.slice(1).forEach((q, i) => { const p = line[i], far = Math.hypot(q[0] - p[0], q[1] - p[1]), steps = Math.ceil(far / 8); for (let k = 0; k < steps; k += 1) points.push([p[0] + ((q[0] - p[0]) * k) / steps, p[1] + ((q[1] - p[1]) * k) / steps]); });
+  const points = [], mouth = mouthOf(line), led = [mouth.at, ...mouth.rest];
+  led.slice(1).forEach((q, i) => { const p = led[i], far = Math.hypot(q[0] - p[0], q[1] - p[1]), steps = Math.ceil(far / (i ? 8 : 1)); for (let k = 0; k < steps; k += 1) points.push([p[0] + ((q[0] - p[0]) * k) / steps, p[1] + ((q[1] - p[1]) * k) / steps]); });
   points.push(line.at(-1));
-  const rows = across(points.map((at) => ({ at, half: wide / 2 }))).map((r) => ({ ...r, high: approachHigh(r.at) })), up = n * 0.004, more = isWalk ? 1.2 : 2.6; // no two lie exactly as high where they meet
-  sweep("garden", rows, [[1, more, -0.1 + up], [-1, -more, -0.1 + up]]);
-  sweep("side", rows, [[1, more, LOW], [1, more, -0.1 + up]]); sweep("side", rows, [[-1, -more, -0.1 + up], [-1, -more, LOW]]);
-  for (const r of [rows[0], rows.at(-1)]) stand("side", new BoxGeometry(0.1, -LOW - 0.2 + r.high, (r.half + more) * 2).translate(0, (LOW + r.high - 0.2) / 2, 0), r, 0, 0); // closes its ends
+  const open = isWalk ? wide / 2 + 0.3 : 3.7, rows = across(points.map((at) => ({ at, half: wide / 2 }))).map((r) => {
+    const far = Math.min(1, Math.hypot(r.at[0] - mouth.at[0], r.at[1] - mouth.at[1]) / EASE), k = far * far * (3 - 2 * far), x = mouth.n[0] + (r.n[0] - mouth.n[0]) * k, y = mouth.n[1] + (r.n[1] - mouth.n[1]) * k, long = Math.hypot(x, y);
+    return { ...r, n: [x / long, y / long], half: open + (r.half - open) * k, high: approachHigh(r.at), warps: far < 1 };
+  }), up = n * 0.004, more = isWalk ? 1.2 : 2.6; // no two lie exactly as high where they meet
+  // Goes on a little way under the land, so that nothing shows between them, and over the kerb of the road inside
+  const within = (far) => [1, -1].map((w) => ({ ...rows[0], at: [rows[0].at[0] - rows[0].n[1] * far * w, rows[0].at[1] + rows[0].n[0] * far * w] })).find((r, k) => k || isIn(r.at, edge.ring)), sunk = { ...within(2.5), warps: false, high: rows[0].high - 1.4 };
+  sweep("garden", [sunk, ...rows], [[1, more, -0.1 + up], [-1, -more, -0.1 + up]]);
+  sweep("side", [sunk, ...rows], [[1, more, LOW], [1, more, -0.1 + up]]); sweep("side", [sunk, ...rows], [[-1, -more, -0.1 + up], [-1, -more, LOW]]);
+  sweep(isWalk ? "foot" : "road", [within(2.6), rows[0]], [[1, 0, up + 0.012], [-1, 0, up + 0.012]]);
+  { const r = rows.at(-1); stand("side", new BoxGeometry(0.1, -LOW - 0.2 + r.high, (r.half + more) * 2).translate(0, (LOW + r.high - 0.2) / 2, 0), r, 0, 0); } // closes its end
   if (isWalk) for (const w of [1, -1]) sweep("step", rows, w > 0 ? [[1, 0.16, up - 0.1], [1, 0.16, up + 0.07], [1, 0, up + 0.07], [1, 0, up]] : [[-1, 0, up], [-1, 0, up + 0.07], [-1, -0.16, up + 0.07], [-1, -0.16, up - 0.1]]); // kerbs on both sides of the footpath
   sweep(isWalk ? "foot" : "road", rows, [[1, 0, -0.1], [1, 0, up], [-1, 0, up], [-1, 0, -0.1]]);
-  for (let i = 0; i < points.length - 1; i += 1) { // dots in the colour of the metro show the way from the gate
-    const [p, q] = [points[i], points[i + 1]], long = Math.hypot(q[0] - p[0], q[1] - p[1]), count = Math.max(1, Math.round(long / 4));
-    for (let k = 0; k < count; k += 1) { const at = [p[0] + ((q[0] - p[0]) * (k + 0.5)) / count, p[1] + ((q[1] - p[1]) * (k + 0.5)) / count]; stand("violet", dot, { at, n: [0, 0], turn: Math.atan2(q[1] - p[1], q[0] - p[0]) }, 0, approachHigh(at) + 0.06); }
-  }
+  const marks = [0];
+  points.slice(1).forEach((q, i) => marks.push(marks[i] + Math.hypot(q[0] - points[i][0], q[1] - points[i][1])));
+  for (let d = 2; d < marks.at(-1); d += 4) { const [x, y, turn] = pointOn({ line: points, marks }, d); stand("violet", dot, { at: [x, y], n: [0, 0], turn }, 0, approachHigh([x, y]) + 0.06); } // dots in the colour of the metro show the way from the gate
 }
 export const railwayParts = [...shapes].map(([key, list]) => ({ key, kind: key.split(" ")[0], colour: key.split(" ")[1], geometry: mergeGeometries(list) }));
 for (const list of shapes.values()) list.forEach((g) => g.dispose());

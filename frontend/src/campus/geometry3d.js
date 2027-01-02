@@ -2,6 +2,7 @@
 // Made once, when the 3D map is first opened.
 import { BufferGeometry, CircleGeometry, EdgesGeometry, Float32BufferAttribute, Mesh, Raycaster, Shape, ShapeGeometry, Vector2, Vector3 } from "three";
 import { masses } from "./buildings3d";
+import { cornerEdges, corners } from "./corners";
 import { aprons } from "./landscape";
 import { baseOf } from "./levels";
 import { paths, places, waysOut, widthOf } from "./places";
@@ -25,7 +26,7 @@ function bands(list, extra) {
     }
     for (let i = 2; i < left.length; i += 1) for (const [x, y] of [left[0], left[i - 1], left[i]]) points.push(x, 0, -y);
   };
-  const corner = new CircleGeometry(1, 12), at = corner.attributes.position, index = corner.index.array;
+  const corner = new CircleGeometry(1, 20), at = corner.attributes.position, index = corner.index.array;
   for (const path of list) {
     const r = (widthOf(path) + extra) / 2, cut = waysOut.get(path);
     path.line.forEach(([x, y], i) => {
@@ -46,11 +47,18 @@ function bands(list, extra) {
 }
 
 const campusPaths = paths.filter((p) => !p.outside);
+// Ways with the round corners between them
+function ways(list, extra, rings) {
+  const geometry = bands(list, extra), points = rings.flatMap(({ ring }) => ring.slice(2).flatMap((q, i) => [ring[0], q, ring[i + 1]].flatMap(([x, y]) => [x, 0, -y]))), all = [...geometry.attributes.position.array, ...points];
+  geometry.setAttribute("position", new Float32BufferAttribute(all, 3));
+  geometry.setAttribute("normal", new Float32BufferAttribute(all.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  return settle(geometry);
+}
 export const LAND_DEPTH = 5;
 export const land = skirt(LAND_DEPTH);
-export const roadEdges = settle(bands(campusPaths, 1.4));
-export const roads = settle(bands(campusPaths.filter((p) => p.kind === "road"), 0));
-export const footpaths = settle(bands(campusPaths.filter((p) => p.kind === "footpath"), 0));
+export const roadEdges = ways(campusPaths, 1.4, cornerEdges);
+export const roads = ways(campusPaths.filter((p) => p.kind === "road"), 0, corners.filter((c) => !c.isFoot));
+export const footpaths = ways(campusPaths.filter((p) => p.kind === "footpath"), 0, corners.filter((c) => c.isFoot));
 
 export const apronShapes = aprons.map(({ colour, ring, high = 0.07 }) => ({ colour, geometry: settle(lay(new ShapeGeometry(shapeOf(ring))).translate(0, high, 0)) }));
 

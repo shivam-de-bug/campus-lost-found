@@ -1,6 +1,8 @@
 import { Fragment, memo, useEffect, useMemo, useRef } from "react";
+import { askPicture, onBeat } from "./beat";
+import { isChanged } from "./stillness";
 import { useThree } from "@react-three/fiber";
-import { BufferGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, DoubleSide, Euler, Float32BufferAttribute, IcosahedronGeometry, InstancedBufferAttribute, Matrix4, Object3D, Quaternion, TubeGeometry, Vector3 } from "three";
+import { BufferGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, DoubleSide, Euler, Float32BufferAttribute, IcosahedronGeometry, InstancedBufferAttribute, Matrix4, Object3D, Quaternion, TubeGeometry, Vector3, InstancedMesh } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { leafy } from "./foliage";
 import { isBehind } from "./geometry3d";
@@ -92,9 +94,9 @@ leaf.setAttribute("normal", new Float32BufferAttribute(Array.from({ length: 6 },
 const spotShade = new CylinderGeometry(0.75, 0.75, 0.01, 14), touch = new IcosahedronGeometry(1, 1);
 
 const weak = navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4;
-const MONKEYS = weak ? 3 : 6, GROUPS = weak ? 5 : 8, SPRIGS = 5, BIRDS = GROUPS * 7, FLYERS = 12, LEAVES = 48, RATE = weak ? 20 : 30; // pictures a second
+const MONKEYS = weak ? 3 : 6, GROUPS = weak ? 5 : 8, SPRIGS = 5, BIRDS = GROUPS * 7, FLYERS = 12, LEAVES = 48, SHAKES = 5; // pixels a metre, from where one can see that a tree shakes
 monkey(runner, MONKEYS); monkey(sitter, MONKEYS);
-const SETS = ["runners", "sitters", ...Object.keys(BODIES), "right", "left", "leaves", "sprigs", "shades", "touch"];
+const SETS = ["bent", "runners", "sitters", ...Object.keys(BODIES), "right", "left", "leaves", "sprigs", "shades", "touch"];
 const holder = new Object3D(), joint = new Object3D(), gone = new Matrix4().makeScale(0, 0, 0);
 holder.rotation.order = "YZX";
 const place = (at, high, turn, tip, size) => {
@@ -113,7 +115,7 @@ export default memo(function Animals({ colours, treeMeshes, moves }) {
   useEffect(() => {
     life.current ??= { monkeys: Array.from({ length: MONKEYS }, newMonkey), groups: Array.from({ length: GROUPS }, (_, i) => newGroup(i)), flock: newFlock(), leaves: [], shaken: new Set() };
     const { monkeys, groups, flock, leaves, shaken } = life.current, m = parts.current, point = new Vector3();
-    const all = SETS.map((n) => m[n]);
+    const all = SETS.slice(1).map((n) => m[n]);
     const onScreen = ([x, y], high, edge = 1) => { const p = point.set(x, high || levelAt([x, y]), -y).project(get().camera); return p.z < 1 && Math.abs(p.x) < edge && Math.abs(p.y) < edge; };
     const eyes = {
       isSeen: (at, high) => onScreen(at, high, 1.05),
@@ -124,19 +126,33 @@ export default memo(function Animals({ colours, treeMeshes, moves }) {
       },
       middle: () => { const t = get().controls?.target; return t ? [t.x, -t.z] : [0, 0]; },
     };
-    // Leans a tree around its foot, or puts it back
-    const leanTree = (tree, lean) => {
-      const low = levelAt(tree.at);
+    // Leans a tree around its foot, or puts it back. A tree that leans is drawn here, and hidden among those that stand still,
+    // so that the campus does not have to be drawn again for it.
+    const bent = new Map(), group = parts.current.bent; // name of a mesh to the one with its leaning copies
+    const bentOf = (name, mesh) => {
+      if (!bent.has(name)) { const own = new InstancedMesh(mesh.geometry, mesh.material, MONKEYS); own.frustumCulled = false; own.receiveShadow = true; own.raycast = () => null; own.count = 0; group.add(own); bent.set(name, own); }
+      const own = bent.get(name);
+      own.geometry = mesh.geometry;
+      return own;
+    };
+    const eachPart = (tree, f) => {
       for (const [name, n, base] of treeParts[trees.indexOf(tree)]) {
         const mesh = treeMeshes.current.get(name), at = mesh?.userData.slots ? mesh.userData.slots[n] : n;
-        if (!mesh || at < 0) continue;
-        if (lean) {
-          both.makeTranslation(tree.at[0], low, -tree.at[1]).multiply(tilt.makeRotationFromEuler(bend.set(lean[1], 0, lean[0]))).multiply(away.makeTranslation(-tree.at[0], -low, tree.at[1])).multiply(base);
-          mesh.setMatrixAt(at, both);
-        } else mesh.setMatrixAt(at, base);
-        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh && at >= 0) f(name, mesh, at, base);
       }
     };
+    const leanTree = (tree, lean) => {
+      const low = levelAt(tree.at);
+      both.makeTranslation(tree.at[0], low, -tree.at[1]).multiply(tilt.makeRotationFromEuler(bend.set(lean[1], 0, lean[0]))).multiply(away.makeTranslation(-tree.at[0], -low, tree.at[1]));
+      eachPart(tree, (name, mesh, at, base) => {
+        if (mesh.instanceMatrix.array[at * 16 + 5] !== 0) { mesh.setMatrixAt(at, gone); mesh.instanceMatrix.needsUpdate = true; isChanged(); }
+        const own = bentOf(name, mesh), n = own.count;
+        if (n >= MONKEYS) return;
+        own.count += 1; own.setMatrixAt(n, tilt.multiplyMatrices(both, base)); own.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) { mesh.getColorAt(at, shadeNow); own.setColorAt(n, shadeNow); own.instanceColor.needsUpdate = true; }
+      });
+    };
+    const standTree = (tree) => eachPart(tree, (name, mesh, at, base) => { mesh.setMatrixAt(at, base); mesh.instanceMatrix.needsUpdate = true; isChanged(); });
     // The colour of a tree's leaves as it is drawn
     const shadeOf = (tree) => { return shadeNow.set(colours.tree).multiply(crownTint(trees.indexOf(tree))); };
     const draw = () => {
@@ -154,6 +170,8 @@ export default memo(function Animals({ colours, treeMeshes, moves }) {
         });
         wingsUsed += 1;
       };
+      const leans = new Set();
+      for (const own of bent.values()) own.count = 0;
       monkeys.forEach((k, i) => {
         const sits = ["sit", "perch", "shake", "appear"].includes(k.does), body = place(k.at, k.high, k.facing ?? k.turn, k.tip, k.size * big);
         for (const g of [runner, sitter]) { g.attributes.act.setXYZW(i, k.phase || 0, k.stride || 0, k.look || 0, k.scratch || 0); g.attributes.act.needsUpdate = true; }
@@ -167,9 +185,9 @@ export default memo(function Animals({ colours, treeMeshes, moves }) {
           m.sprigs.setMatrixAt(i * SPRIGS + n, k.up ? place([k.at[0] + Math.cos(w) * r, k.at[1] + Math.sin(w) * r], k.high + [-0.1, -0.06, 0, 0.04, 0.06][n] * big, w, 0, size) : gone);
           if (tint) m.sprigs.setColorAt(i * SPRIGS + n, tint);
         }
-        if (k.lean) { leanTree(k.tree, k.lean); shaken.add(k.tree); }
+        if (k.lean && zoom > SHAKES && !leans.has(k.tree)) { leanTree(k.tree, k.lean); shaken.add(k.tree); leans.add(k.tree); }
       });
-      for (const tree of shaken) if (!monkeys.some((k) => k.lean && k.tree === tree)) { leanTree(tree, null); shaken.delete(tree); }
+      for (const tree of shaken) if (!leans.has(tree)) { standTree(tree); shaken.delete(tree); }
       groups.forEach((g, i) => {
         g.birds.forEach((b, n) => { const f = birdOf(g, b, n); bird(g.kind === "egret" && f.flap !== null ? "flyer" : g.kind, WING[g.kind], f, KINDS[g.kind].size * (0.92 + b.tone * 0.16) * grown); if (f.flap === null && !g.spot.tree && g.does === "peck") { m.shades.setMatrixAt(shadesUsed, place(f.at, f.high + 0.02, 0, 0, KINDS[g.kind].size * 0.62 * grown)); shadesUsed += 1; } });
         m.touch.setMatrixAt(MONKEYS + i, g.does === "peck" ? place(g.at, g.rest[0].high, 0, 0, 2.8) : gone);
@@ -181,7 +199,7 @@ export default memo(function Animals({ colours, treeMeshes, moves }) {
       leaves.forEach((l, i) => m.leaves.setMatrixAt(i, place([l.at[0] + Math.sin(l.t * 4 + l.sway) * 0.5, l.at[1] + Math.cos(l.t * 3 + l.sway) * 0.4], l.high, l.t * 3 + l.sway, Math.sin(l.t * 5 + l.sway) * 0.8, 1)));
       m.leaves.count = leaves.length;
       for (const mesh of all) { mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; mesh.boundingSphere = null; }
-      get().invalidate();
+      askPicture(get());
     };
     const step = (dt) => {
       let moves = false;
@@ -202,14 +220,8 @@ export default memo(function Animals({ colours, treeMeshes, moves }) {
     };
     draw();
     if (!moves) return undefined; // they are there, but keep still
-    let last = performance.now(), ask = requestAnimationFrame(function next(now) {
-      ask = requestAnimationFrame(next);
-      if (now - last < 1000 / RATE - 2) return;
-      const dt = Math.min(0.1, (now - last) / 1000);
-      last = now;
-      step(dt);
-    });
-    return () => { cancelAnimationFrame(ask); for (const tree of shaken) leanTree(tree, null); shaken.clear(); };
+    const end = onBeat(step);
+    return () => { end(); for (const tree of shaken) standTree(tree); shaken.clear(); for (const own of bent.values()) { group.remove(own); own.dispose(); } };
   }, [get, treeMeshes, colours, moves]);
 
   const tap = (e) => {
@@ -222,6 +234,7 @@ export default memo(function Animals({ colours, treeMeshes, moves }) {
   const flock = (name, geometry, count) => <instancedMesh ref={keep[name]} args={[geometry, undefined, count]} frustumCulled={false} raycast={() => null}>{lit}</instancedMesh>;
   return (
     <>
+      <group ref={keep.bent} />
       {[["runners", runner], ["sitters", sitter]].map(([name, geometry]) => <instancedMesh key={name} ref={keep[name]} args={[geometry, undefined, MONKEYS]} frustumCulled={false} raycast={() => null}><meshLambertMaterial color={colours.flower} vertexColors onBeforeCompile={bendsMonkey} /></instancedMesh>)}{Object.entries(BODIES).map(([name, geometry]) => <Fragment key={name}>{flock(name, geometry, BIRDS + FLYERS)}</Fragment>)}
       {["right", "left"].map((n, i) => (
         <instancedMesh key={n} ref={keep[n]} args={[wings[i], undefined, BIRDS + FLYERS]} frustumCulled={false} raycast={() => null}><meshLambertMaterial color={colours.flower} side={DoubleSide} /></instancedMesh>

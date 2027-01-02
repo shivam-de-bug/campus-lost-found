@@ -26,9 +26,9 @@ DEFAULT_HYBRID_WEIGHTS = {
 
 CAMPUS_ZONES = {
     "library": ["library", "lib", "reading room"],
-    "lhc": ["lhc", "lecture hall", "c01", "c02", "c11", "c21", "c101", "c102"],
-    "acad": ["academic", "acad", "r&d", "rnd", "old acad", "new acad", "lab"],
-    "hostel": ["hostel", "h1", "h2", "boys hostel", "girls hostel", "old boys", "dorm"],
+    "lhc": ["lhc", "lecture hall", "auditorium", "c101", "c102", "c201", "c208", "c209", "c210", "c211", "c212", "c213", "c214", "c215", "c216"],
+    "acad": ["academic", "acad", "r&d", "rnd", "old acad", "new acad", "lab", "c01", "c02", "c03", "c11", "c12", "c13", "c21", "c22", "c23", "c24"],
+    "hostel": ["hostel", "h1", "h2", "boys hostel", "girls hostel", "old boys", "dorm", "health cent", "infirmary"],
     "mess": ["mess", "canteen", "cafeteria", "cdx", "tapri", "nescafe"],
     "sports": ["sports", "gym", "ground", "court", "swimming", "badminton"],
     "gate": ["gate", "main gate", "guard", "security"],

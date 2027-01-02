@@ -6,6 +6,7 @@ import { details } from "./buildings3d";
 import { amphitheatre, nameSpot } from "./amphitheatre3d";
 import { equipment, litGround, netLines, netSheets } from "./equipment3d";
 import { bankParts } from "./banks3d";
+import { gateParts } from "./gates3d";
 import { extras, guards, paintPlates, plates } from "./extras3d";
 import { fencePanes, fenceWire, sportsParts } from "./sports3d";
 import { landmark, signSpot } from "./landmark3d";
@@ -30,6 +31,10 @@ import RailScene from "./RailScene";
 import StationTag from "./StationTag";
 import { boxOfTag, range, stations, tagSpots } from "./railways";
 import { DECK } from "./trains";
+import { holdBeat, playBeat } from "./beat";
+import { onDetail } from "./detail";
+import Painter from "./Painter";
+import { isChanged, stillness } from "./stillness";
 import { keepNear, nearCopies, nearTriangles } from "./near";
 import { cutHole } from "./seeThrough";
 import { brick, glazed, hollow, slabs } from "./facade";
@@ -52,20 +57,22 @@ const nameOf = (place) => {
 };
 // A marked spot in a building is shown on its roof
 const heightAt = (at) => { const place = places.find((p) => p.kind === "building" && (isIn(at, p.ring) || (p.wing && isIn(at, p.wing)))); return place ? height3d(place) : levelAt(at) + 0.5; };
+const sharpAt = (v) => Math.round(v * 4) / 4; // letters between two pixels look soft
+const STEM = 50; // px; as long as the line below a name is before it is stretched
 const TAP = 8; // px; a press that moves further is a drag
 
 // How far something has come between off (0) and on (1). `draw` is called while it changes, and the map keeps drawing.
 const FADE = 0.45; // seconds
 function useFade(on, draw) {
   const at = useRef(0), invalidate = useThree((s) => s.invalidate);
-  useLayoutEffect(() => { draw(at.current); invalidate(); });
+  useLayoutEffect(() => { draw(at.current); isChanged(); invalidate(); });
   useFrame((_, delta) => {
     const to = on ? 1 : 0;
     if (at.current === to) return;
     const step = Math.min(delta, 0.05) / FADE;
     at.current = on ? Math.min(1, at.current + step) : Math.max(0, at.current - step);
     draw(at.current * at.current * (3 - 2 * at.current));
-    invalidate();
+    isChanged(); invalidate();
   });
 }
 
@@ -133,9 +140,10 @@ const Ground = memo(function Ground({ colours, heat, selectedId, onPick }) {
   );
 });
 
-// The wind in the leaves. It does not draw the map again by itself: it blows while something else moves.
+// The wind in the leaves. It does not draw the map again by itself: it blows while something else moves, and waits while the
+// campus is shown from its kept picture.
 function Wind() {
-  useFrame((_, delta) => { wind.value += Math.min(delta, 0.05); watched.value = wind.value; });
+  useFrame((_, delta) => { const much = Math.min(delta, 0.05); watched.value += much; if (!stillness.isKept) wind.value += much; });
   return null;
 }
 
@@ -148,6 +156,7 @@ const Plants = memo(function Plants({ name, geometry, at, tints, colour, glow, m
     mesh.current.instanceMatrix.needsUpdate = true;
     return keepNear(nearCopies(mesh.current));
   }, [at, tints]);
+  useLayoutEffect(() => { const { far } = geometry.userData; return far && onDetail((isFar) => { mesh.current.geometry = isFar ? far : geometry; isChanged(); }); }, [geometry]);
   return (
     <instancedMesh ref={mesh} args={[geometry, undefined, at.length]} castShadow={!small} receiveShadow frustumCulled={false} raycast={() => null}>
       {leaves ? <meshLambertMaterial color={colour} {...leafy()} /> : <meshLambertMaterial color={colour} emissive={glow} vertexColors={Boolean(painted)} {...(painted && { onBeforeCompile: isAwake ? watches : tintWhite })} side={small ? DoubleSide : FrontSide} />}
@@ -197,6 +206,7 @@ const Extras = memo(function Extras({ colours }) {
   return (
     <>
       {extras.map(({ colour, geometry }) => <Part key={colour} geometry={geometry} castShadow receiveShadow raycast={() => null}><meshLambertMaterial onBeforeCompile={cutHole} color={colours[colour]} /></Part>)}
+      {gateParts.map(({ colour, geometry }) => <Part key={colour} geometry={geometry} castShadow receiveShadow raycast={() => null}><meshLambertMaterial onBeforeCompile={cutHole} color={colours[colour]} emissive={colour === "lamp" ? colours.glow : "#000000"} /></Part>)}
       {bankParts.map(({ colour, geometry }) => <Part key={colour} geometry={geometry} castShadow receiveShadow raycast={() => null}><meshLambertMaterial side={DoubleSide} onBeforeCompile={cutHole} color={colours[colour]} /></Part>)}
       {plates && <mesh geometry={plates.face} receiveShadow raycast={() => null}><meshLambertMaterial map={words} side={DoubleSide} /></mesh>}
       {plates && <mesh geometry={plates.side} raycast={() => null}><meshLambertMaterial color="#5a3a1c" side={DoubleSide} /></mesh>}
@@ -274,6 +284,7 @@ function Director({ control, game, room, homeTurn, selectedId, counts, here, spo
   const behindNow = useRef(new Set());
   const lookedAt = useRef(-1);
   const fresh = useRef(false); // once the map has come to rest, every name may take its best spot again
+  const isBehindOld = useRef(false); // the camera has moved since it was looked up what is behind a building
   const covers = useRef({ time: -1, boxes: [] });
   const settled = useRef({ key: "", time: 0 }); // nothing to do for the names while only animals move
   useLayoutEffect(() => { settled.current.key = ""; });
@@ -397,7 +408,7 @@ function Director({ control, game, room, homeTurn, selectedId, counts, here, spo
         el.style.opacity = tag ? 1 : 0;
         if (!tag) return;
         if (tag.turn === null) { const [x, y] = onScreen(stations[i].at[0], DECK + 9, stations[i].at[1]); tag.at = [x, y - 16]; }
-        el.style.transform = `translate(${tag.at[0]}px, ${tag.at[1]}px) translate(-50%, -50%)`; el.style.setProperty("--way", `${tag.turn || 0}rad`); el.classList.toggle("is-away", tag.turn !== null); taken.push(boxOfTag(tag, i));
+        el.style.transform = `translate(${tag.at[0]}px, ${tag.at[1]}px) translate(-50%, -50%)`; el.lastElementChild.style.transform = `rotate(${(tag.turn || 0).toFixed(3)}rad)`; el.classList.toggle("is-away", tag.turn !== null); taken.push(boxOfTag(tag, i));
       });
     }
     const spots = new Map(labels.map((l) => {
@@ -407,14 +418,15 @@ function Director({ control, game, room, homeTurn, selectedId, counts, here, spo
     }));
     // A name is not written on the building that hides its place; the signs of gates and parking stay, but faded
     // Looked up again when a glide has ended, so that names do not come and go on the way
-    // (now and then only while the map follows the player)
-    if (!glide.current && (!f || time - lookedAt.current > 0.3)) { lookedAt.current = time; behindNow.current = new Set(isStreet ? [] : labels.filter((l) => isBehind(l.place.at, height3d(l.place), looking)).map((l) => l.place.id)); }
+    // and only now and then while the map is turned or follows the player
+    isBehindOld.current = !glide.current && !fresh.current && stands !== settled.current.stands && time - lookedAt.current < 0.3;
+    if (!glide.current && !isBehindOld.current) { lookedAt.current = time; behindNow.current = new Set(isStreet ? [] : labels.filter((l) => isBehind(l.place.at, height3d(l.place), looking)).map((l) => l.place.id)); }
     const hidden = behindNow.current, ease = 1 - Math.exp(-Math.min(delta, 0.05) * 11);
-    let settling = false;
+    let settling = isBehindOld.current;
     const stems = []; // the lines from raised names down to their roofs
     for (const l of inOrder(selectedId, counts)) {
       const el = names.current.get(l.place.id);
-      if (!el) continue;
+      if (!el?.name) continue;
       const [x, y] = spots.get(l.place.id), isFar = Boolean(f) && (x < -400 || y < -400 || x > size.width + 400 || y > size.height + 400);
       if (isFar) { // in the game most places are nowhere near the screen
         if (!spotsNow.current.get(l.place.id)?.isFar) { el.name.style.opacity = 0; if (el.pin) el.pin.style.opacity = 0; spotsNow.current.set(l.place.id, { off: [0, 0], spot: 0, seen: false, isFar }); }
@@ -441,14 +453,17 @@ function Director({ control, game, room, homeTurn, selectedId, counts, here, spo
       if (own) taken.push(own);
       if (tag) {
         const stem = -off[1] - tall / 2;
-        el.name.style.setProperty("--stem", `${Math.max(0, stem)}px`);
-        stems.push({ el: el.name, own, line: stem > 6 && Math.abs(off[0]) < 2 && [x - 2, cy + tall / 2 + 1, x + 2, y] });
+        if (el.stem) el.stem.style.transform = `scaleY(${(Math.max(0, stem) / STEM).toFixed(3)})`; // not as a value of its own for the style sheet: that made the browser work out all names anew
+        stems.push({ el: el.stem, dot: el.dot, high: Math.max(0, stem), own, line: stem > 6 && Math.abs(off[0]) < 2 && [x - 2, cy + tall / 2 + 1, x + 2, y] });
       }
       el.name.style.opacity = spot ? 1 : 0;
-      el.name.style.transform = `translate(${cx}px, ${cy}px) translate(-50%, -50%)`;
+      const out = x < -200 || y < -200 || x > size.width + 200 || y > size.height + 200 ? "hidden" : ""; // nothing to draw for those far off the screen
+      if (el.name.style.visibility !== out) { el.name.style.visibility = out; if (el.pin) el.pin.style.visibility = out; }
+      if (out) continue;
+      el.name.style.transform = `translate(${sharpAt(cx)}px, ${sharpAt(cy)}px) translate(-50%, -50%)`;
       if (el.pin) {
         el.pin.style.opacity = behind ? 0.5 : 1; // it is there, but at the back of the building
-        el.pin.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)`;
+        el.pin.style.transform = `translate(${sharpAt(x)}px, ${sharpAt(y)}px) translate(-50%, -50%)`;
       }
     }
     for (const [name, at, high, part] of [["here", here, here && levelAt(here) + 1, 50], ["spot", spot, spot && heightAt(spot), 94]]) {
@@ -456,9 +471,13 @@ function Director({ control, game, room, homeTurn, selectedId, counts, here, spo
       if (mark) { const [x, y] = onScreen(at[0], high, at[1]); mark.style.transform = `translate(${x}px, ${y}px) translate(-50%, -${part}%)`; }
     }
     // A line that would cross another name is left out
-    for (const { el, own, line } of stems) el.style.setProperty("--held", line && isClear(line, taken.filter((t) => t !== own)) ? 1 : 0);
+    for (const { el, dot, high, own, line } of stems) {
+      if (!el || !dot) continue;
+      el.style.opacity = dot.style.opacity = line && isClear(line, taken.filter((t) => t !== own)) ? 1 : 0;
+      dot.style.transform = `translateY(${sharpAt(high)}px)`;
+    }
     fresh.current = false;
-    settled.current = { key: settling ? "" : stands, time };
+    settled.current = { key: settling ? "" : stands, stands: isBehindOld.current ? "" : stands, time };
     if (settling) state.invalidate();
     const turn = state.controls.getAzimuthalAngle(), key = `${camera.zoom.toFixed(3)} ${turn.toFixed(3)}`;
     if (key !== shown.current) { shown.current = key; onView({ k: camera.zoom, turn }); }
@@ -474,13 +493,14 @@ function LiveTools({ ref, homeTurn, ...more }) {
   return <MapTools k={view.k} turn={view.turn} {...more} />;
 }
 
-// How sharp the picture of the game is: as the screen can show it, but less where the device cannot keep up
-const SHARP = Math.min(window.devicePixelRatio || 1, weak || window.matchMedia("(pointer: coarse)").matches ? 1.5 : 2), LEAST = Math.min(1, SHARP * 0.8);
+// How sharp the picture is: as the screen can show it, but less where the device cannot keep up
+const SHARP = Math.min(window.devicePixelRatio || 1, weak ? 1.5 : 2), GAME_SHARP = window.matchMedia("(pointer: coarse)").matches ? 1.5 : 2, LEAST = Math.min(1, SHARP * 0.8);
 const PICTURES = 50; // looked at together
-function Pace({ sharp, onSharp }) {
+function Pace({ sharp, least, onSharp }) {
   const seen = useRef({ n: -20, time: 0 }), tried = useRef(null); // the first pictures load things and do not count
   useFrame((_, delta) => {
     const now = seen.current;
+    if (stillness.isKept) return; // little is drawn then
     now.n += 1;
     if (now.n <= 0 || delta > 0.25) return; // the page was away
     now.time += delta;
@@ -489,21 +509,30 @@ function Pace({ sharp, onSharp }) {
     seen.current = { n: -5, time: 0 };
     if (last?.ends) return;
     if (last && each > last.each * 0.93) { tried.current = { ends: true }; onSharp(last.sharp); return; } // it did not help, so that is not the reason
-    if (each < 1 / 48 || sharp <= LEAST) { tried.current = null; return; }
+    if (each < 1 / least || sharp <= LEAST) { tried.current = null; return; }
     tried.current = { each, sharp };
     onSharp(Math.max(LEAST, sharp * 0.78));
   });
   return null;
 }
 
+// Draws the map again when it comes back into view
+function Wake({ isOn }) {
+  const get = useThree((s) => s.get);
+  useEffect(() => { if (isOn) { isChanged(); get().invalidate(); } }, [isOn, get]);
+  return null;
+}
+
 // The campus in 3D. It is only drawn again when something moves or changes.
-export default function CampusMap3D({ ref: control, room, homeTurn, selectedId, counts, heat, route, here, spot, calm, pointsOut, game, onSelect, onReset, onReady, onNear, onFail }) {
+export default function CampusMap3D({ ref: control, room, homeTurn, selectedId, counts, heat, route, here, spot, calm, asleep, pointsOut, game, onSelect, onReset, onReady, onNear, onFail }) {
   const moves = useMoves(); // in the game everybody always moves
   const box = useRef(null);
   const names = useRef(new Map());
   const stage = useRef(null);
   const treeMeshes = useRef(new Map());
   const open = useRef(true);
+  const [isSeen, setIsSeen] = useState(true); // false while the page is scrolled past the map
+  const sleeps = Boolean(asleep) || !isSeen;
   const [colours, setColours] = useState(null);
   useEffect(() => { lampsOn.value = colours && colours.glow !== "#000000" ? 0.9 : 0; }, [colours]); // the lamps of the vehicles
   const tools = useRef(null);
@@ -525,6 +554,14 @@ export default function CampusMap3D({ ref: control, room, homeTurn, selectedId, 
     return () => watch.disconnect();
   }, []);
 
+  useEffect(() => {
+    const watch = new IntersectionObserver(([e]) => setIsSeen(e.isIntersecting));
+    watch.observe(box.current);
+    return () => watch.disconnect();
+  }, []);
+  useEffect(() => { holdBeat(sleeps); return () => holdBeat(false); }, [sleeps]);
+  useEffect(() => { playBeat(Boolean(game)); return () => playBeat(false); }, [game]);
+
   useImperativeHandle(control, () => ({ goTo: (...a) => stage.current?.goTo(...a), reset: () => stage.current?.reset() }));
   const choose = useRef(onSelect);
   useEffect(() => { choose.current = onSelect; });
@@ -537,14 +574,14 @@ export default function CampusMap3D({ ref: control, room, homeTurn, selectedId, 
   const showView = useCallback((v) => tools.current?.show(v), []);
   const keep = (id, part) => (el) => {
     const own = names.current.get(id) || {};
-    if (el) names.current.set(id, { ...own, [part]: el }); else names.current.delete(id);
+    names.current.set(id, { ...own, [part]: el });
   };
 
   return (
     <div ref={box} className={`cm-canvas cm-stage${shown ? " is-shown" : ""}`}>
       {!shown && <p className="cm-wait" role="status">Loading the 3D map</p>}
       {colours && (
-        <Canvas orthographic flat shadows={weak ? "basic" : "percentage"} frameloop="demand" dpr={game ? sharp : [1, weak ? 1.5 : 2]}
+        <Canvas orthographic flat shadows={weak ? "basic" : "percentage"} frameloop={sleeps ? "never" : "demand"} dpr={game ? Math.min(sharp, GAME_SHARP) : sharp}
           camera={{ near: 1, far: 2400, zoom: 1, position: standAt({ x: 0, z: 0, turn: homeTurn, tilt: TILT }) }}
           onPointerMissed={(e) => { if (e.type === "click") onSelect(null); }}
           onCreated={({ gl }) => {
@@ -558,27 +595,33 @@ export default function CampusMap3D({ ref: control, room, homeTurn, selectedId, 
             <orthographicCamera attach="shadow-camera" args={[-380, 380, 380, -380, 1, 1200]} />
           </directionalLight>
           <directionalLight position={[260, 120, -250]} color={colours.sky} intensity={0.8} /> {/* keeps the shaded walls readable */}
-          <Ground colours={colours} heat={heat} selectedId={selectedId} onPick={pick} />
-          {(moves || game) && !calm && <Wind />}
-          <Rings colour={colours.ring} selectedId={selectedId} />
-          {greenery.filter((g) => !weak || !g.small || g.leaves).map(({ shaken, ...g }) => <Plants key={g.geometry.uuid} {...g} meshes={shaken ? treeMeshes : undefined} colour={colours[g.colour]} glow={g.colour === "lamp" ? colours.glow : undefined} />)}
-          <Model id="amphitheatre" parts={amphitheatre} turns="step" colours={colours} selected={selectedId === "amphitheatre"} onPick={pick} />
-          <Model id="iiitd-sign" parts={landmark} turns="redstone" colours={colours} selected={selectedId === "iiitd-sign"} onPick={pick} />
-          <Equipment colours={colours} />
-          <Extras colours={colours} />
-          {guards.map((g) => <Plants key={g.geometry.uuid} {...g} painted isAwake colour={colours.flower} />)}
-          {parkedVehicles.map((g) => <Plants key={g.geometry.uuid} {...g} colour={colours.flower} />)}
-          {!calm && (moves || game) && <MistDrops colour={colours.mist} />}
-          {!calm && <Movers colours={colours} moves={moves || Boolean(game)} />}
-          {!calm && <RailScene colours={colours} />}
-          {!calm && <Animals colours={colours} treeMeshes={treeMeshes} moves={moves || Boolean(game)} />}
-          {game && <Explorer game={game} colours={colours} />}
-          {game?.live && <Others game={game} />}
-          {game && <Street game={game} colours={colours} />}
-          {game && <Pace sharp={sharp} onSharp={setSharp} />}
-          {route && <Route line={route.line} colours={colours} isWalked={Boolean(game)} />}
-          <Details colours={colours} />
-          <Buildings colours={colours} heat={heat} selectedId={selectedId} onPick={pick} />
+          <Painter isGame={Boolean(game)} look={colours} heat={heat} selectedId={selectedId} route={route} moving={(
+            <>
+              {guards.map((g) => <Plants key={g.geometry.uuid} {...g} painted isAwake colour={colours.flower} />)}
+              {!calm && (moves || game) && <MistDrops colour={colours.mist} />}
+              {!calm && <Movers colours={colours} moves={moves || Boolean(game)} />}
+              {!calm && <RailScene colours={colours} />}
+              {!calm && <Animals colours={colours} treeMeshes={treeMeshes} moves={moves || Boolean(game)} />}
+              {game && <Explorer game={game} colours={colours} />}
+              {game?.live && <Others game={game} />}
+              {game && <Street game={game} colours={colours} />}
+            </>
+          )}>
+            <Ground colours={colours} heat={heat} selectedId={selectedId} onPick={pick} />
+            {(moves || game) && !calm && <Wind />}
+            <Rings colour={colours.ring} selectedId={selectedId} />
+            {greenery.filter((g) => !weak || !g.small || g.leaves).map(({ shaken, ...g }) => <Plants key={g.geometry.uuid} {...g} meshes={shaken ? treeMeshes : undefined} colour={colours[g.colour]} glow={g.colour === "lamp" ? colours.glow : undefined} />)}
+            <Model id="amphitheatre" parts={amphitheatre} turns="step" colours={colours} selected={selectedId === "amphitheatre"} onPick={pick} />
+            <Model id="iiitd-sign" parts={landmark} turns="redstone" colours={colours} selected={selectedId === "iiitd-sign"} onPick={pick} />
+            <Equipment colours={colours} />
+            <Extras colours={colours} />
+            {parkedVehicles.map((g) => <Plants key={g.geometry.uuid} {...g} colour={colours.flower} />)}
+            {route && <Route line={route.line} colours={colours} isWalked={Boolean(game)} />}
+            <Details colours={colours} />
+            <Buildings colours={colours} heat={heat} selectedId={selectedId} onPick={pick} />
+          </Painter>
+          <Pace key={game ? "game" : "map"} least={game ? 48 : 25} sharp={sharp} onSharp={setSharp} />
+          <Wake isOn={!sleeps} />
           <Controls makeDefault enabled={!game} rotateSpeed={0.7} enableDamping dampingFactor={0.12} zoomToCursor maxZoom={game ? 40 : MAX_ZOOM} minPolarAngle={0.02} maxPolarAngle={LOWEST}
             mouseButtons={{ LEFT: MOUSE.ROTATE, MIDDLE: MOUSE.PAN, RIGHT: MOUSE.PAN }} touches={{ ONE: TOUCH.ROTATE, TWO: TOUCH.DOLLY_PAN }} />
           <Director control={stage} game={game} room={room} homeTurn={homeTurn} selectedId={selectedId} counts={counts} here={here} spot={spot} names={names} pointsOut={pointsOut && !route && !selectedId} onView={showView} onMoved={setMoved} onReady={onReady} onShown={show} />
@@ -595,7 +638,7 @@ export default function CampusMap3D({ ref: control, room, homeTurn, selectedId, 
                 <svg viewBox="-11 -11 22 22" width="22" height="22" className={`cm-pin cm-pin-${place.kind}`}><circle r="9" /><PinMark kind={place.kind} /></svg>
               </span>
             )}
-            <span ref={keep(place.id, "name")} className={`cm-name3d is-${place.kind}${place.id === selectedId ? " is-selected" : ""}`}><span>{lines.map((t) => <span key={t}>{t}</span>)}</span>{counts?.get(place.id) ? <Tag value={counts.get(place.id)} /> : null}</span>
+            <span ref={keep(place.id, "name")} className={`cm-name3d is-${place.kind}${place.id === selectedId ? " is-selected" : ""}`}><span>{lines.map((t) => <span key={t}>{t}</span>)}</span>{counts?.get(place.id) ? <Tag value={counts.get(place.id)} /> : null}{place.kind === "building" && <><i ref={keep(place.id, "stem")} className="cm-stem" /><i ref={keep(place.id, "dot")} className="cm-dot" /></>}</span>
           </div>
         ))}
       </div>

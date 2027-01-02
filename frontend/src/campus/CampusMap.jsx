@@ -7,12 +7,15 @@ import { useEvening } from "./evening";
 import ExplorePanel from "./ExplorePanel";
 import { newGame } from "./explore";
 import { newLive } from "./live";
-import { FloorChips, FloorStack } from "./Floors";
+import { FloorChips } from "./Floors";
 import HotspotInfo from "./Hotspots";
 import { CloseButton, Icon, Tag } from "./Icon";
 import { edge, findPlaces, isIn, metresToSpot, placeById, places, spotToMetres, toEdge } from "./places";
 import { collectionsNear, farFrom, placeNear, useHere } from "./here";
 import { nextTurn, routeBetween } from "./routes";
+import InsideInfo from "./InsideInfo";
+import InsidePlan from "./InsidePlan";
+import { INSIDE, findRooms, insideOf } from "./rooms";
 import JourneyInfo from "./JourneyInfo";
 import { journeyStops } from "./journey";
 import { foundOnTrail, trailRoute } from "./trail";
@@ -25,16 +28,19 @@ import CustomSelect from "../components/CustomSelect";
 import ItemRows from "../components/ItemRows";
 import { useToast } from "../components/ToastContext";
 import { useBackCloses } from "../utils/back";
-import { floorName, floorOf } from "../utils/floors";
+import { shortFloor } from "../utils/floors";
 import { formatLocation } from "../utils/formatLocation";
 import { GROUPS, placeIdOf, placeOf } from "../utils/places";
 import "./campus-map.css";
 
 const CampusMap3D = lazy(() => import("./CampusMap3D")); // large, so only when it is used
+const InsideView = lazy(() => import("./InsideView"));
 const PANEL = 332; // the laptop side panel with its gap, in pixels
 // The details beside the map, where it is part of a laptop page, with their gaps: they grow with the map (`--card` in the styles)
 const partOf = (width) => Math.min(296, Math.max(232, width * 0.3)) + 24;
 const SHEET = 250; // about how much of the phone screen the details sheet covers
+
+const INDOOR = 0.46; // the part of a phone screen that the sheet takes while a building is open, as in the styles
 
 const WALK = 75; // metres a minute, an easy pace
 const KINDS = [["all", "All"], ["lost", "Lost"], ["found", "Found"]];
@@ -141,20 +147,16 @@ function PickInfo({ place, exact, floor, spot, onFloor, onPick, onClose }) {
   );
 }
 
-const floorIn = (item, place) => { const n = floorOf(item.location); return n !== null && n < place.levels ? n : null; };
+// An item as a row of a list
+const rowOf = (item, kind, onOpen) => ({
+  id: item.filename, item, title: item.description || item.category || "Unnamed item",
+  text: [isLost(item) ? "Lost" : "Found", kind === "kept" ? formatLocation(item.location) : item.kept_at && `kept at ${item.kept_at}`].filter(Boolean).join(" · "),
+  side: item.timestamp && dayOf(item.timestamp), onOpen,
+});
 
-function PlaceInfo({ place, items, kind, way, desk, hot, canWatch, onWay, onOpenItem, onClose }) {
+function PlaceInfo({ place, items, kind, way, desk, hot, canWatch, onWay, onEnter, onOpenItem, onClose }) {
   const group = GROUPS.find(([id]) => id === place.group)?.[1];
-  const [inside, setInside] = useState(false), [floor, setFloor] = useState(null);
   const listed = items && !way && kind !== "desks" && kind !== "hot";
-  const floors = useMemo(() => {
-    const all = new Map();
-    for (const item of items || []) { const n = floorIn(item, place); if (n !== null) all.set(n, (all.get(n) || 0) + 1); }
-    return all;
-  }, [items, place]);
-  const canEnter = listed && kind !== "kept" && place.kind === "building" && place.levels > 1;
-  const open = canEnter && inside, here = open && floor !== null ? items.filter((i) => floorIn(i, place) === floor) : items;
-  const spots = open ? items.filter((i) => i.spot).map((i) => ({ id: i.filename, floor: floorIn(i, place), at: spotToMetres(i.spot) })) : [];
   return (
     <section className="cm-info" aria-label={place.name}>
       <div className="cm-info-top">
@@ -167,25 +169,24 @@ function PlaceInfo({ place, items, kind, way, desk, hot, canWatch, onWay, onOpen
       <>
           {way ? <Directions place={place} {...way} />
             : <button type="button" className="soft-btn cm-go" onClick={onWay}><Icon d="M3 11 21 3l-8 18-2-8-8-2z" />Show the way here</button>}
+          {!way && INSIDE[place.id] && <button type="button" className="cm-inside" onClick={onEnter}><Icon d="M12 3 3 8l9 5 9-5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5" />Look inside</button>}
           {!way && place.also.length > 0 && <p className="cm-also">Also called {place.also.join(", ")}</p>}
           {place.collection && <p className={`cm-collect is-${place.collection}`}>{COLLECT[place.collection]}</p>}
           {place.collection && !way && <DeskHours place={place} {...desk} />}
           {canWatch && !way && <WatchPlace place={place} />}
           {kind === "hot" && !way && hot && <p className="cm-hot-here"><strong>{hot.all}</strong>{hot.all === 1 ? "report" : "reports"} here: {hot.lost} lost, {hot.found} found</p>}
-          {canEnter && <button type="button" className="cm-inside" aria-expanded={open} onClick={() => { setInside(!inside); setFloor(null); }}><Icon d="M12 3 3 8l9 5 9-5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5" />{open ? "Close the floors" : "Look inside"}</button>}
-          {open && <div className="cm-in"><FloorStack place={place} value={floor} counts={floors} spots={spots} onChange={setFloor} /><FloorChips levels={place.levels} value={floor} counts={floors} onChange={setFloor} /></div>}
-          {listed && <h3>{open && floor !== null ? `On the ${floorName(floor)}` : kind === "kept" ? "Kept here" : kind === "all" ? "Lost and found here" : `${kind === "lost" ? "Lost" : "Found"} here`}</h3>}
-          {listed && (here.length ? (
-            <ItemRows rows={here.map((item) => ({
-              id: item.filename, item, title: item.description || item.category || "Unnamed item",
-              text: [isLost(item) ? "Lost" : "Found", kind === "kept" ? formatLocation(item.location) : item.kept_at && `kept at ${item.kept_at}`].filter(Boolean).join(" · "),
-              side: item.timestamp && dayOf(item.timestamp),
-              onOpen: () => onOpenItem(item, place.id),
-            }))} />
-          ) : <p>{open && floor !== null ? "No item here names this floor." : "Nothing right now."}</p>)}
+          {listed && <h3>{kind === "kept" ? "Kept here" : kind === "all" ? "Lost and found here" : `${kind === "lost" ? "Lost" : "Found"} here`}</h3>}
+          {listed && (items.length ? <ItemRows rows={items.map((item) => rowOf(item, kind, () => onOpenItem(item, place.id)))} /> : <p>Nothing right now.</p>)}
       </>
     </section>
   );
+}
+
+// The floor to open first: the one with the most items, or else the ground floor
+function mostItems(place, items = []) {
+  const all = new Map();
+  for (const item of items) { const { floor } = insideOf(item, place); if (floor !== null) all.set(floor, (all.get(floor) || 0) + 1); }
+  return [...all].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 0;
 }
 
 const beginGame = () => { const game = newGame(); game.live = newLive(game); return game; };
@@ -216,6 +217,7 @@ export default function CampusMap({ items, staff = false, admin = false, start =
   const [text, setText] = useState("");
   const [listOpen, setListOpen] = useState(Boolean(onPick) && !start.place);
   const [here, locate] = useHere();
+  const [inside, setInside] = useState(null); // the building that is open: { id, floor, room }
   const [near, setNear] = useState(false); // showing what is near the person
   const searchBox = useRef(null);
   const map = useRef(null);
@@ -224,6 +226,7 @@ export default function CampusMap({ items, staff = false, admin = false, start =
   const room = useMemo(() => (wide ? { left: PANEL + 24, right: 72, top: 52, bottom: 44 } : { left: 14, right: 14, top, bottom: 100 }), [wide, top]);
   const selected = placeById.get(selectedId);
   const found = useMemo(() => findPlaces(text), [text]);
+  const roomsFound = useMemo(() => (visit ? [] : findRooms(text)), [text, visit]);
   const byId = useMemo(() => items && byPlace(items, kind), [items, kind]);
   const trailWay = useMemo(() => trail && trailRoute(trail.ids), [trail]);
   const trailFound = useMemo(() => trail && foundOnTrail(items, trail.ids, trailWay, trail.since), [items, trail, trailWay]);
@@ -246,16 +249,39 @@ export default function CampusMap({ items, staff = false, admin = false, start =
   const nearby = near && here && !selected;
   const overlay = trail || stops || (kind === "hot" && !selected && !nearby); // takes the place of the list until somebody searches
   const showList = wide && !overlay ? !selected && !nearby : listOpen;
-  const whole = useRef(null), [mapWidth, setMapWidth] = useState(900);
+  const whole = useRef(null), [mapWidth, setMapWidth] = useState(900), [mapHeight, setMapHeight] = useState(700);
   useEffect(() => {
-    const watch = new ResizeObserver(([e]) => setMapWidth(Math.round(e.contentRect.width)));
+    const watch = new ResizeObserver(([e]) => { setMapWidth(Math.round(e.contentRect.width)); setMapHeight(Math.round(e.contentRect.height)); });
     watch.observe(whole.current);
     return () => watch.disconnect();
   }, []);
   const cover = wide ? { left: PANEL } : laptop ? { left: partOf(mapWidth) } : { bottom: onPick && !exact ? 110 : SHEET };
 
-  const close = () => { setSelectedId(null); setWay(null); setNear(false); setStops(null); if (!visit) setTrail(null); setSpot(null); setFloor(null); };
+  const close = () => { setInside(null); setSelectedId(null); setWay(null); setNear(false); setStops(null); if (!visit) setTrail(null); setSpot(null); setFloor(null); };
   useBackCloses(close, Boolean(selected || nearby || trail) && !visit && !(wide && onPick));
+  // Inside a building
+  const indoors = useMemo(() => {
+    if (!inside) return null;
+    const place = placeById.get(inside.id), all = items && !["kept", "desks", "hot"].includes(kind) ? (byId.get(inside.id) || []).map((item) => ({ item, ...insideOf(item, place) })) : null;
+    const counts = new Map();
+    for (const f of all || []) if (f.floor === inside.floor && f.room) counts.set(f.room.id, (counts.get(f.room.id) || 0) + 1);
+    return { place, found: all, counts, dots: (all || []).filter((f) => f.floor === inside.floor && f.item.spot).map((f) => ({ id: f.item.filename, at: spotToMetres(f.item.spot) })).filter((d) => d.at) };
+  }, [inside, items, kind, byId]);
+  const spaces = useMemo(() => (wide ? { left: PANEL + 20, right: 76, top: 28, bottom: 48 } : laptop ? { left: partOf(mapWidth) + 12, right: 76, top: 28, bottom: 40 } : { left: 14, right: 14, top: part ? 60 : 78, bottom: Math.round(mapHeight * INDOOR) + 62 }), [wide, laptop, part, mapWidth, mapHeight]);
+  const enter = (id, at, room = null) => {
+    const own = at ?? 0;
+    setText(""); setListOpen(false); setWay(null); setNear(false); setStops(null); searchBox.current?.blur();
+    if (id !== selectedId) { setSelectedId(id); map.current?.goTo(placeById.get(id), cover, true); }
+    setInside({ id, floor: own, room });
+  };
+  const leave = () => setInside(null);
+  useBackCloses(leave, Boolean(inside));
+  const openRoom = ({ place: id, room }) => {
+    if (trail) { choose(id, true); return; }
+    if (!onPick) { enter(id, room.floor, room.id); return; }
+    choose(id, true);
+    if (exact) setFloor(room.floor);
+  };
   const play = () => { close(); showKind("all"); setText(""); setListOpen(false); setMode("3d"); setGame(beginGame()); };
   const stopPlaying = () => { game?.leave(); setGame(null); map.current?.reset(); };
   useBackCloses(stopPlaying, Boolean(game));
@@ -299,6 +325,7 @@ export default function CampusMap({ items, staff = false, admin = false, start =
     else if (next.ids.length) map.current?.goTo(placeById.get(next.ids[0]), cover);
   };
   const choose = (id, fromList, point) => {
+    setInside(null);
     if (trail) {
       setListOpen(false);
       if (fromList) setText("");
@@ -328,19 +355,22 @@ export default function CampusMap({ items, staff = false, admin = false, start =
   const playing = game || walking?.game;
   const view = {
     ref: map, room, selectedId, counts: playing ? undefined : counts, route, game: playing, here, onNear: trail || stops ? undefined : showNear,
-    heat, spot, calm: Boolean(onPick), pointsOut: !onPick && !part && !visit, onSelect: (id, point) => choose(id, false, point),
+    heat, spot, calm: Boolean(onPick), asleep: Boolean(inside), pointsOut: !onPick && !part && !visit, onSelect: (id, point) => choose(id, false, point),
     onReset: () => { close(); map.current?.reset(); },
     onReady: () => { if (route) fitLine(route.line, true); else if (trail?.ids.length) changeTrail(trail); else if (selected) map.current?.goTo(selected, cover, true); else if (kind === "hot") fitCampus(true); },
   };
   const fail = () => { kept3D(false); playing?.leave(); setGame(null); setWalking(null); setNo3D(true); setMode("2d"); };
-  const info = trail ? <TrailInfo trail={trail} found={trailFound} onChange={changeTrail} visiting={Boolean(visit)} onDone={visit && (() => visit.onDone(trail.ids))} onOpenItem={onOpenItem} onClose={close} /> : stops ? (
+  const info = indoors ? (
+    <InsideInfo key={inside.id} {...indoors} floor={inside.floor} room={inside.room} rowOf={(item) => rowOf(item, kind, () => onOpenItem(item, inside.id))}
+      onFloor={(n) => setInside({ ...inside, floor: n, room: null })} onRoom={(room) => setInside({ ...inside, room })} onBack={leave} onClose={close} />
+  ) : trail ? <TrailInfo trail={trail} found={trailFound} onChange={changeTrail} visiting={Boolean(visit)} onDone={visit && (() => visit.onDone(trail.ids))} onOpenItem={onOpenItem} onClose={close} /> : stops ? (
     <JourneyInfo stops={stops} onClose={close} onWay={(id) => { setStops(null); setSelectedId(id); setWay({ from: "" }); map.current?.goTo(placeById.get(id), cover); }} />
   ) : nearby ? <NearYou here={here} hours={hours} onClose={close} onOpen={(id) => choose(id, true)} onGo={(id) => showWay(ME, here, id)} /> : selected && onPick ? (
     <PickInfo key={selected.id} place={selected} exact={exact} floor={floor} spot={spot} onFloor={setFloor} onPick={onPick} onClose={close} />
   ) : selected ? (
     <PlaceInfo key={selected.id} place={selected} items={byId && (byId.get(selected.id) || [])} kind={kind} desk={{ hours, onHours: setHours, admin }} hot={hot.places?.get(selected.id) || { lost: 0, found: 0, all: 0 }} onOpenItem={onOpenItem} onClose={close}
       canWatch={Boolean(items) && !staff && !part}
-      way={way && { from: way.from, here, route, onFrom: setOut, onPlay: no3D ? undefined : playWalk }} onWay={() => setWay({ from: "" })} />
+      onEnter={() => enter(selected.id, mostItems(selected, byId?.get(selected.id)))} way={way && { from: way.from, here, route, onFrom: setOut, onPlay: no3D ? undefined : playWalk }} onWay={() => setWay({ from: "" })} />
   ) : kind === "hot" ? <HotspotInfo hot={hot} onOpen={(id) => choose(id, true)} onClose={closeHot} /> : null;
   const elsewhere = (!trail && !stops && kind !== "desks" && kind !== "hot" && counts?.get("")) || 0;
 
@@ -351,23 +381,29 @@ export default function CampusMap({ items, staff = false, admin = false, start =
   );
 
   return (
-    <div ref={whole} className={`cm${wide ? " is-wide" : ""}${part ? ` is-part${laptop ? " is-beside" : ""}` : items ? " has-kinds" : ""}${staff && items ? " is-staff" : ""}${evening ? " is-evening" : ""}${playing ? " is-playing" : ""}${walking ? " is-walking" : ""}`}>
-      {mode === "3d" ? (
+    <div ref={whole} className={`cm${wide ? " is-wide" : ""}${part ? ` is-part${laptop ? " is-beside" : ""}` : items ? " has-kinds" : ""}${staff && items ? " is-staff" : ""}${evening ? " is-evening" : ""}${playing ? " is-playing" : ""}${inside ? " is-inside" : ""}${walking ? " is-walking" : ""}`}>
+      <div className="cm-outdoors" inert={Boolean(inside)}>{mode === "3d" ? (
         <Guarded onFail={fail}>
           <Suspense fallback={<p className="cm-wait" role="status">Loading the 3D map</p>}>
             {/* On phones the long side of the campus runs up the screen, on laptops across it */}
             <CampusMap3D {...view} key={laptop ? "wide" : "narrow"} homeTurn={laptop ? -1.15 : -0.3} onFail={fail} />
           </Suspense>
         </Guarded>
-      ) : <CampusMap2D {...view} />}
+      ) : <CampusMap2D {...view} />}</div>
+      {indoors && (mode === "3d" ? (
+        <Guarded onFail={fail}><Suspense fallback={<div className="cm-rooms"><p className="cm-wait" role="status">Opening the building</p></div>}>
+          <InsideView {...inside} counts={indoors.counts} dots={indoors.dots} spaces={spaces} onRoom={(room) => setInside((now) => now && { ...now, room })} />
+        </Suspense></Guarded>
+      ) : <InsidePlan key={inside.id} {...inside} counts={indoors.counts} dots={indoors.dots} spaces={spaces} onRoom={(room) => setInside((now) => now && { ...now, room })} />)}
 
       {walking ? <WalkPanel game={walking.game} to={selected?.name} onLeave={stopWalk} /> : game ? <ExplorePanel game={game} onLeave={stopPlaying} /> : part ? modes : <div className={`cm-panel${showList ? " has-list" : ""}`}>
         <div className="cm-search">
           <Icon d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3" />
-          <input ref={searchBox} type="search" value={text} placeholder="Search places" aria-label="Search a building or place" autoComplete="off"
+          <input ref={searchBox} type="search" value={text} placeholder="Find a place or room" aria-label="Search a building, room or place" autoComplete="off"
             onFocus={() => { setListOpen(true); if (wide && !trail) close(); }} onChange={(e) => { setText(e.target.value); setListOpen(true); }}
             onKeyDown={(e) => {
               if (e.key === "Enter" && found.length) choose(found[0].id, true);
+              else if (e.key === "Enter" && roomsFound.length) openRoom(roomsFound[0]);
               if (e.key === "Escape") { setText(""); setListOpen(false); e.currentTarget.blur(); }
             }} />
           {!wide && listOpen
@@ -376,12 +412,12 @@ export default function CampusMap({ items, staff = false, admin = false, start =
               : <button type="button" className="cm-icon-btn" onClick={() => { setText(""); setListOpen(false); }} aria-label="Close the list"><Icon d="M6 6l12 12M18 6L6 18" /></button>
             : modes}
         </div>
-        {items && !visit && (wide || !(way || trail || stops)) && (
+        {items && !visit && (wide || !(way || trail || stops || inside)) && (
           <div className="cm-kinds" role="group" aria-label="Items on the map">
             {kinds.map(([id, label]) => <button key={id} type="button" aria-pressed={kind === id} onClick={() => showKind(id)}>{label}</button>)}
           </div>
         )}
-        {!trail && !stops && !text && !onPick && (wide ? !way : !listOpen && !info) && (items && !staff || !no3D) && (
+        {!trail && !stops && !inside && !text && !onPick && (wide ? !way : !listOpen && !info) && (items && !staff || !no3D) && (
           <div className="cm-asks">
             {items && !staff && <button type="button" className="cm-ask" onClick={() => { close(); showKind("all"); setTrail({ ids: [], since: "week" }); }}>{TRAIL}Lost something?</button>}
             {!no3D && <button type="button" className="cm-ask" onClick={play}><Icon d="M7 8h10a5 5 0 0 1 4.8 6.3l-.6 2.2a2.3 2.3 0 0 1-4 .9L15.5 15h-7l-1.7 2.4a2.3 2.3 0 0 1-4-.9l-.6-2.2A5 5 0 0 1 7 8zM8 10.5v3M6.5 12h3M16 11v.01M17.5 13v.01" />Explore game</button>}
@@ -403,7 +439,17 @@ export default function CampusMap({ items, staff = false, admin = false, start =
                 </section>
               );
             })}
-            {!found.length && <p className="cm-none">No place called “{text}” on the map</p>}
+            {roomsFound.length > 0 && (
+              <section>
+                <h3>Rooms</h3>
+                {roomsFound.map((f) => (
+                  <button type="button" key={f.place + f.room.id} className="cm-room-found" onClick={() => openRoom(f)}>
+                    <i className={`cm-dot cm-dot-g-${placeById.get(f.place).group}`} /><span>{f.room.title}{f.room.code && f.room.name && `, ${f.room.name}`}<small>{placeById.get(f.place).name}, {f.room.floor ? `${shortFloor(f.room.floor)} floor` : "ground floor"}</small></span>
+                  </button>
+                ))}
+              </section>
+            )}
+            {!found.length && !roomsFound.length && <p className="cm-none">No place called “{text}” on the map</p>}
             {elsewhere > 0 && !text && <p className="cm-none">{elsewhere === 1 ? "1 more item has" : `${elsewhere} more items have`} a place that is not on this map.</p>}
           </div>
         )}

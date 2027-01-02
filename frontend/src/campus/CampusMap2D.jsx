@@ -2,6 +2,7 @@ import { memo, useEffect, useImperativeHandle, useMemo, useRef } from "react";
 import { DESK, PinMark } from "./Icon";
 import MapTools from "./MapTools";
 import { COUNT_WIDE, inOrder, isClear, labels } from "./labels";
+import { cornerEdges, corners } from "./corners";
 import { bankSteps, bankWalls } from "./banks";
 import { fence, stairLines, wallStrips } from "./sports";
 import { aprons, beds, hedges, joints, marks, playGround, sign, strips, trees, walks } from "./landscape";
@@ -51,6 +52,7 @@ const Ways = () => (
   </g>
 );
 // This road goes along the wall from Gate 1, and where the map ends it would look like one that leads nowhere
+const rounds = (list) => list.map(({ ring }) => outline([...ring, ring[0]])).join("");
 const insideWays = paths.filter((p) => !p.outside && p.id !== "path-812408441");
 
 export const Land = memo(function Land({ selectedId, heat, ways }) {
@@ -63,7 +65,9 @@ export const Land = memo(function Land({ selectedId, heat, ways }) {
       {aprons.map((a, i) => <path key={i} d={outline(a.ring)} className={`cm-${a.colour} cm-no-tap`} />)}
       {grounds.map((p) => <Area key={p.id} place={p} selected={p.id === selectedId} heat={heat} />)}
       {insideWays.map((p) => <path key={p.id} d={line(p.line)} className="cm-road-edge" strokeWidth={widthOf(p) + 1.2} />)}
+      <path d={rounds(cornerEdges)} className="cm-corner-edge" />
       {insideWays.map((p) => <path key={p.id} d={line(p.line)} className={`cm-${p.kind}`} strokeWidth={widthOf(p)} />)}
+      <path d={rounds(corners.filter((c) => c.isFoot))} className="cm-corner is-foot" /><path d={rounds(corners.filter((c) => !c.isFoot))} className="cm-corner" />
       <path d={[...wallStrips, ...bankWalls].map(outline).join("")} className="cm-rocks" /><path d={[...stairLines, ...bankSteps].map(line).join("")} className="cm-steps" /><path d={[fence.onWall, ...fence.onGround].map(line).join("")} className="cm-fence" />
       <path d={playGround.map(outline).join("")} className="cm-play" /><path d={walks.map((q) => outline([...q, q[0]])).join("")} className="cm-walk" />
       <path d={strips.map(outline).join("")} className="cm-strip cm-no-tap" /><path d={markShapes} className="cm-marks" /><path d={jointShapes} className="cm-joints" /><path d={hedgeShapes} className="cm-hedges" /><path d={bedShapes} className="cm-hedges cm-beds" /><path d={treeShapes} className="cm-trees" />

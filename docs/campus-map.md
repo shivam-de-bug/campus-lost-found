@@ -118,6 +118,9 @@ Marked by the project owner on pictures of the 3D map, so each may be a few metr
 - **Girls Hostel, door to the road:** named by the project owner; that it is in the middle of the short end wall beside the bronze plates, and at the level of the road, is an estimate.
 - **Plants on the rocky ground beside the Old Boys Hostel:** asked for by the project owner; where each one stands is made up.
 - **Paths to the entrances:** asked for by the project owner. OpenStreetMap does not have them. `join-doors.mjs` works out the way from every marked entrance to the next road or path, clear of walls and courts, and writes it into `places.json` with "door". Real paths may run differently. Where one climbs a bank, the ground gets an even slope with steps (`ramps` in `levels.js`). After an entrance has changed, run `node scripts/campus/join-doors.mjs` and then `build-campus.mjs`. Buildings without a marked entrance have none: Library, Service Block, Bio Waste Manager, both faculty residences, Nescafe (Library) and Tapri. Nescafe (Hostels) has only its back door marked.
+- **Rooms inside the buildings** (`rooms.js`, `plans.js`, `furniture.js`): the project owner gave the list of rooms and their use. There are no floor plans, so where a room lies on its floor, its size and its furniture are estimates, and so is the floor where the list names two. The view says so. Plain areas have no details yet. Married Scholars' Housing (22 apartments) is on the list but not on the map, because its place is not known. The list gives the Lecture Hall Complex 4 floors, the map 6.
+- **Look of the gates** (`gates3d.js`): the project owner asked for gates instead of open walls. Pillars, iron leaves and the raised barrier are estimates; no photograph was at hand.
+- **Round bends and corners of roads:** asked for by the project owner. OpenStreetMap draws bends with a few straight pieces. `places.js` rounds them (at most 8 m from a corner on roads, 3 m on footpaths), and `corners.js` fills the inner corners where ways meet. Ways run as mapped otherwise. `mouths.js` joins the roads outside to the gates.
 - **Gates:** North Gate, Gate 1, East Gate and Faculty Gate are OpenStreetMap's own points. New Gate and Gate 5 were on the map until January 2027.
 
 ## Decoration, not surveyed
@@ -125,6 +128,7 @@ Marked by the project owner on pictures of the 3D map, so each may be a few metr
 These are in `frontend/src/campus/landscape.js`. They show no real position and must not be used as data.
 
 - **Staff of the Facility Management Services** (`staff.js`): asked for by the project owner, who described their work. Sweepers stop to sweep up leaves and have a collection tricycle beside them; a small sweeping machine drives on the roads; gardeners water, prune, plant or mow. Their number, places and uniform are made up.
+- **Guards** (`staff.js`): asked for by the project owner: two at North Gate and Gate 1, one at the other gates, and up to three on patrol. Numbers, places and uniform are made up, and show nothing about real security.
 - **Trees, hedges and flower beds:** the project owner says the greenery is kept trimmed like the hedges on road dividers, with flower beds. Placed by a fixed rule in gardens, beside roads and along building walls. They keep clear of mapped roads, paths, buildings, entrances and the stage.
 - **Where trees stand:** the project owner says the R&D Park and the Academic Park are open lawns with trees along their boundary, that the hostels have few trees, of one kind and in rows at the entrances, and that nothing grows between the Sports Block and the football ground. Spacing and exact spots are guesses.
 - **Rocks and plants beside the Girls Hostel:** the project owner says the ground between the hostel and the Student Centre is a mix of rocky terrain and plantation. The bare patches are guesses (`rockyPatches` in `yards.js`).
@@ -152,6 +156,13 @@ These are in `frontend/src/campus/landscape.js`. They show no real position and 
 ## How the 3D map is made
 
 The 3D and 2D maps use the same file, `frontend/src/campus/campus.geo.json`. The 3D buildings stand on those outlines; every corner was checked and matches to within a millimetre. Their details are in `frontend/src/campus/buildings3d.js`. Without 3D support, or if 3D stops working, the flat map is shown.
+
+What keeps it smooth:
+
+- **The still campus is drawn once.** When the camera rests, `Painter.jsx` keeps a picture of everything that stands still and draws only what moves over it. Whatever changes the still part must call `isChanged()` (`stillness.js`), or the change is not seen.
+- **One clock** for all that moves (`beat.js`). It slows down by itself where a device cannot keep up.
+- **Simpler shapes from far away** (`detail.js`, `coarse.js`), and flat ground in big pieces (`terrain3d.js`).
+- **Names** are moved with `transform` and `opacity` only. Values for the style sheet (`--name`) that change with every picture made turning the map slower and slower.
 
 ## Correcting something
 
@@ -188,7 +199,7 @@ Edit `frontend/scripts/campus/places.json`, then in `frontend` run `node scripts
 - **Desks.** Marks every collection point. Admins set the opening hours on the map (table `desk_hours`); until then none are shown.
 - **On the way.** From "My location" the distance, the next turn and the arrival follow the person. The position stays on the device.
 - **Hotspots.** For guards and admins (`/campus-map?show=hotspots`): reports of each place in a week, a month or 6 months, with the items whose photos are already erased. Lost reports that were deleted after closing are not counted.
-- **Look inside.** A building's floors in its true outline, with the items that name each floor. Rooms are not drawn, because there are no floor plans.
+- **Look inside.** A building's floors in its true outline, with its rooms, their furniture and the items that name each floor, in 3D (`InsideView.jsx`) and 2D (`InsidePlan.jsx`). Rooms can be searched on the map. Which rooms there are comes from the project owner's list (`rooms.js`); see "Estimated" for the rest.
 - **Evening.** Between sunset and sunrise, by the clock of the person's own device and with the sun times of the campus, the 3D map shows its dark look in the light theme too. Worked out on the device, without a service.
 - **Play and pause.** A button on the 3D map stops or starts people, vehicles and animals (`moving.js`). Devices that ask for reduced motion start with a still map. The choice is kept in the browser (`campus-moves`).
 - **Without signing in.** `/campus-map` shows places and ways only, and asks the server for nothing.

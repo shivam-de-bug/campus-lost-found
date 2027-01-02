@@ -1,6 +1,7 @@
 // Small models of vehicles and people, which look along x. White parts take the colour of each one (`PAINTS`).
 import { Color, Float32BufferAttribute, Matrix4, Object3D } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { coarse } from "./coarse";
 import { levelAt } from "./levels";
 import { part, takenBays } from "./parking";
 import { backpackOf, cartonOf, athletes, courier, hero, riderOf, staff, students } from "./people3d";
@@ -160,7 +161,7 @@ export const PAINTS = {
 // What stands in the bays: most of them are taken, by the same ones every time
 const holder = new Object3D();
 const stood = takenBays();
-const parked = (list, geometry, paints) => ({
+const parked = (list, geometry, paints) => { geometry.userData.far = coarse(geometry, 0.15); return {
   colour: "flower", painted: true, geometry, tints: list.map(({ n }) => paints[Math.floor(part(n + 500) * paints.length)]),
   at: list.map(({ at, turn, n }) => {
     const way = part(n + 90) < 0.6 ? 0 : Math.PI, c = Math.cos(turn) * 1.2, s = Math.sin(turn) * 1.2;
@@ -168,7 +169,7 @@ const parked = (list, geometry, paints) => ({
     holder.rotation.set(0, turn + way, Math.atan2(levelAt([at[0] + c, at[1] + s]) - levelAt([at[0] - c, at[1] - s]), 2.4) * (way ? -1 : 1)); holder.updateMatrix();
     return new Matrix4().copy(holder.matrix);
   }),
-});
+}; };
 const cars = stood.filter((b) => b.kind === "car"), small = stood.filter((b) => b.kind === "bike");
 export const parkedVehicles = [
   parked(cars.filter((b) => b.n % 11 !== 4), car, PAINTS.car), parked(cars.filter((b) => b.n % 11 === 4), auto, PAINTS.auto),

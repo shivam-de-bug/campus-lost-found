@@ -259,7 +259,7 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
                   value={formData.location}
                   spot={formData.spot}
                   onChange={(location, spot) => setFormData((prev) => ({ ...prev, location, spot }))}
-                  placeholder="E.g., Library, LHC C01"
+                  placeholder="E.g., Library, LHC C101"
                   style={{ height: 44 }}
                   required
                 />
