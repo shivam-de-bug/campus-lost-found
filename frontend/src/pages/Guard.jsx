@@ -8,6 +8,7 @@ import StaffAlerts from "../components/StaffAlerts";
 import useReportFound from "../utils/useReportFound";
 import PageBanner from "../components/PageBanner";
 import ReportForm from "../components/ReportForm";
+import BatchIntake from "../components/guard/BatchIntake";
 import CampusChat from "../components/CampusChat";
 import Desk from "../components/guard/Desk";
 import Claims from "../components/guard/Claims";
@@ -29,6 +30,8 @@ import { stateOf } from "../utils/handIn";
 import useWide from "../utils/useWide";
 import { countWaiting, guardLinks } from "../utils/staffLinks";
 import { placeLabels } from "../utils/places";
+
+const NO_BATCH = { rows: [], location: "Main Gate", spot: "", contact: "111111111", kept_at: "", agreed: false };
 
 export default function Guard() {
   const toast = useToast();
@@ -54,6 +57,8 @@ export default function Guard() {
   const [detailItem, setDetailItem] = useState(null);
   const itemToOpen = useRef(asked?.item); // from a shared link
   const [scan, setScan] = useState({ code: "", times: 0 }); // for the item that is being handed over
+  const [adding, setAdding] = useState("found"); // found | lost | several
+  const [batch, setBatch] = useState(NO_BATCH); // several found items, until they are added
   const [deskFilters, setDeskFilters] = useState(NO_FILTERS);
 
   useEffect(() => { window.scrollTo(0, 0); }, [activeTab, handOverItem]);
@@ -315,7 +320,11 @@ export default function Guard() {
         {showing === "add" && (
           <div className="add-item animate-slide-up">
             <PageBanner scene="guard-add" title={t("addItem")} line={t("addItemLine")} onBack={phone && (() => go("desk"))} backLabel={t("back")} />
-            <ReportForm hideHeader keptPlaces={keptPlaces} onSubmit={handleReportIntake} loading={loading} onCancel={() => go("desk")} />
+            {adding === "several" ? (
+              <BatchIntake batch={batch} setBatch={setBatch} keptPlaces={keptPlaces} items={items} onTab={setAdding} onAdded={() => loadInventory(true)} onDone={() => { setBatch(NO_BATCH); go("desk"); }} />
+            ) : (
+              <ReportForm hideHeader initialType={adding} onSeveral={() => setAdding("several")} keptPlaces={keptPlaces} onSubmit={handleReportIntake} loading={loading} onCancel={() => go("desk")} />
+            )}
           </div>
         )}
         {showing === "claims" && (

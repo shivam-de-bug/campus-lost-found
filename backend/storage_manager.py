@@ -106,21 +106,22 @@ class StorageManager:
         threading.Thread(target=run, name="storage-upload").start()
 
     def upload_data(self, local_dir):
-        """Flushes SQLite WAL and uploads local files to the dataset."""
+        """Flushes SQLite WAL and uploads local files to the dataset. One at a time, from the flush on:
+        requests that wait for their upload must not overlap with the ones in the background."""
         if not self.repo_id or not self.token:
             print("STORAGE_DEBUG: DATASET_ID or HF_TOKEN missing, skipping sync-up.")
             return
-        try:
-            db_path = os.path.join(local_dir, "database.db")
-            if os.path.exists(db_path):
-                try:
-                    with sqlite3.connect(db_path) as conn:
-                        conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-                except Exception as wal_err:
-                    print(f"STORAGE_DEBUG: WAL checkpoint note: {wal_err}")
-            self._ensure_repo()
-            print(f"STORAGE_DEBUG: Syncing data to dataset {self.repo_id}...")
-            with self._sync_lock:
+        with self._sync_lock:
+            try:
+                db_path = os.path.join(local_dir, "database.db")
+                if os.path.exists(db_path):
+                    try:
+                        with sqlite3.connect(db_path) as conn:
+                            conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+                    except Exception as wal_err:
+                        print(f"STORAGE_DEBUG: WAL checkpoint note: {wal_err}")
+                self._ensure_repo()
+                print(f"STORAGE_DEBUG: Syncing data to dataset {self.repo_id}...")
                 self.api.upload_folder(
                     folder_path=local_dir,
                     repo_id=self.repo_id,
@@ -128,6 +129,6 @@ class StorageManager:
                     path_in_repo=".",
                     allow_patterns=PERSIST_PATTERNS,
                 )
-            print("STORAGE_DEBUG: Sync-up complete.")
-        except Exception as e:
-            print(f"STORAGE_DEBUG: Sync-up failed: {e}")
+                print("STORAGE_DEBUG: Sync-up complete.")
+            except Exception as e:
+                print(f"STORAGE_DEBUG: Sync-up failed: {e}")

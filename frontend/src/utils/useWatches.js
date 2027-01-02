@@ -27,7 +27,8 @@ export const removeWatch = async (id) => {
   set({ ...now, list: now.list.filter((w) => w.id !== id) });
 };
 
-export const watchName = ({ what, place_id: place }) => (!place ? what : what ? `${what}, ${placeName(place)}` : `Anything from ${placeName(place)}`);
+const nameOf = (id) => placeName(id) || "a place no longer on the map"; // such as a gate that was closed
+export const watchName = ({ what, place_id: place }) => (!place ? what : what ? `${what}, ${nameOf(place)}` : `Anything from ${nameOf(place)}`);
 
 export default function useWatches() {
   useEffect(load, []);

@@ -127,6 +127,8 @@ Top-K matches with confidence labels (High / Medium / Low)
 campus-lost-found/
 ├── backend/                          # Python FastAPI backend
 │   ├── main.py                       # FastAPI application
+│   ├── core.py                       # Shared services, sign-in checks and settings
+│   ├── routers/                      # The endpoints, by subject
 │   ├── matcher_siglip.py            # SigLIP2 AI matching engine
 │   ├── storage_manager.py           # Cloud storage integration
 │   ├── requirements.txt             # Python dependencies
@@ -183,6 +185,8 @@ pip install -r requirements.txt
 # Start the uvicorn API server
 python main.py
 ```
+
+A new, empty database has no accounts. To start with one demo student, guard and admin, set `SEED_DEMO_USERS=true` before the first start. Their passwords are public, so leave it out on a real server.
 The FastAPI server will boot up and host on `http://localhost:7860`.
 
 ### 2. Frontend Setup

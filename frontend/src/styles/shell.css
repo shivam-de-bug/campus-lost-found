@@ -958,3 +958,15 @@ input:autofill { animation: autofilled 1ms; }
 /* A part of the site that is still coming, or that did not */
 .part-waits { display: grid; gap: 14px; padding: 20px 16px; } .part-waits > div { height: 92px; border-radius: 14px; } .part-waits > :first-child { width: 55%; height: 40px; }
 .part-failed { margin: 24px 16px; padding: var(--space-5); text-align: center; } .part-failed p { margin: 0 0 14px; color: var(--c-ink-strong); }
+
+/* All QR tags on one sheet */
+.registry-all { margin-top: 4px; }
+.sheet-preview > img { width: auto; max-width: 100%; height: min(34svh, 250px); border: 1px solid var(--c-line-strong); border-radius: 4px; aspect-ratio: auto; image-rendering: auto; }
+.sheet-tip { margin: 0; color: var(--c-ink-muted); font-size: 0.75rem; line-height: 1.45; }
+
+/* Camera for one photo after another */
+.camera-taken, .camera-done { position: absolute; top: 50%; transform: translateY(-50%); }
+.camera-taken { left: 20px; display: grid; justify-items: center; gap: 4px; font-size: 0.75rem; font-weight: 600; text-shadow: 0 1px 3px #000000; }
+.camera-taken img { width: 48px; height: 48px; border: 2px solid #ffffff; border-radius: 10px; object-fit: cover; animation: fadeIn 200ms ease-out; }
+.camera-done { right: 20px; min-height: 44px; padding: 0 20px; border: none; border-radius: 12px; background: #047857; color: #ffffff; font: inherit; font-size: 0.875rem; font-weight: 600; cursor: pointer; }
+.progress-box h3 span { display: block; margin-top: 4px; color: var(--c-ink-muted); font-size: 0.85rem; font-weight: 600; font-variant-numeric: tabular-nums; }

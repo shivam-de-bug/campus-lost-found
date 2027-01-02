@@ -1,4 +1,5 @@
 import functools
+import hashlib
 import math
 import os
 import json
@@ -34,8 +35,17 @@ CAMPUS_ZONES = {
 }
 
 
+def vector_id(filename: str) -> int:
+    """The number of an item's vector in the index, always the same for the same item."""
+    return int.from_bytes(hashlib.blake2b(filename.encode(), digest_size=8).digest(), "big") >> 1
+
+
+def new_index():
+    return faiss.IndexIDMap2(faiss.IndexFlatIP(768))
+
+
 def _locked(method):
-    """metadata[i] describes vector i of the index, so nobody may read them while they change."""
+    """The index and the list of items belong together, so nobody may read them while they change."""
     @functools.wraps(method)
     def run(self, *args, **kwargs):
         with self.lock:
@@ -50,7 +60,7 @@ class LostAndFoundMatcher:
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
         self.processor = SiglipProcessor.from_pretrained("google/siglip2-base-patch16-224")
         self.model = SiglipModel.from_pretrained("google/siglip2-base-patch16-224").to(self.device).eval()
-        self.index = faiss.IndexFlatIP(768)
+        self.index = new_index()
         self.metadata = []
         self.color_hists = {}  # filename -> np.ndarray
         self.weights = dict(DEFAULT_HYBRID_WEIGHTS)
@@ -261,7 +271,7 @@ class LostAndFoundMatcher:
             emb = self.get_text_embedding_multi(text_desc if text_desc else "unknown item")
             filename = f"no_image_{int(time.time())}_{uuid.uuid4().hex[:8]}.png"
 
-        self.index.add(emb)
+        self.index.add_with_ids(emb, np.array([vector_id(filename)], dtype="int64"))
         self.metadata.append({
             "filename": filename,
             "location": location,
@@ -351,13 +361,14 @@ class LostAndFoundMatcher:
         k = min(max(candidate_k, top_k), self.index.ntotal)
         scores, indices = self.index.search(query, k=k)
 
+        by_id = {vector_id(i["filename"]): i for i in self.metadata}
         raw_threshold = 0.04 if is_text else 0.14
         scored_results = []
 
         for score, idx in zip(scores[0], indices[0]):
-            if idx == -1 or idx >= len(self.metadata):
+            item = by_id.get(int(idx))
+            if not item:
                 continue
-            item = self.metadata[idx]
             if status_exclude and item.get("status", "held") in status_exclude:
                 continue
 
@@ -482,37 +493,71 @@ class LostAndFoundMatcher:
         print("Saved index!")
 
     def load(self, path="./"):
-        if os.path.exists(os.path.join(path, "found_items.index")):
-            self.index = faiss.read_index(os.path.join(path, "found_items.index"))
-            print(f"Loaded index with {self.index.ntotal} items")
+        file = os.path.join(path, "found_items.index")
+        if not os.path.exists(file):
+            return
+        saved = faiss.read_index(file)
+        if not isinstance(saved, faiss.IndexIDMap2):
+            # From before vectors carried the id of their item. The start-up then makes them anew, once
+            print("The saved index has no item ids, so it is made again")
+            return
+        self.index = saved
+        print(f"Loaded index with {self.index.ntotal} items")
+
+    # ------------------------------------------------------------------
+    # Keeping the index and the list of items alike
+    # ------------------------------------------------------------------
+    def _ids_in_index(self) -> set:
+        return set(faiss.vector_to_array(self.index.id_map).tolist())
+
+    def matches_items(self) -> bool:
+        """Whether every item has its vector, and no vector is left from an item that is gone."""
+        return self.index.ntotal == len(self.metadata) and self._ids_in_index() == {vector_id(i["filename"]) for i in self.metadata}
+
+    @_locked
+    def remove_vectors(self, filenames):
+        """Takes these items out of the index. No photo is read."""
+        ids = np.array([vector_id(f) for f in filenames], dtype="int64")
+        if len(ids):
+            self.index.remove_ids(ids)
+        for filename in filenames:
+            self.color_hists.pop(filename, None)
+
+    @_locked
+    def remove_items(self, filenames):
+        """Takes these items out of the list and the index."""
+        gone = set(filenames)
+        self.metadata = [i for i in self.metadata if i["filename"] not in gone]
+        self.remove_vectors(gone)
 
     @_locked
     def rebuild_index(self, base_dir):
-        """Rebuilds FAISS index to ensure it perfectly matches the metadata array"""
-        self.index = faiss.IndexFlatIP(768)
-        for item in self.metadata:
-            filename = item.get("filename", "")
-            found_path = os.path.join(base_dir, "found_items", filename)
-            lost_path = os.path.join(base_dir, "lost_items", filename)
+        """Makes the index match the list of items. Only photos that are not in it yet are read."""
+        wanted = {vector_id(i["filename"]): i for i in self.metadata}
+        if self.index.ntotal != len(self._ids_in_index()):
+            self.index = new_index()  # one item twice: it cannot be told which vector is right
+        stale = self._ids_in_index() - wanted.keys()
+        if stale:
+            self.index.remove_ids(np.array(list(stale), dtype="int64"))
+        missing = wanted.keys() - self._ids_in_index()
+        for number, item in wanted.items():
+            if number in missing:
+                self.index.add_with_ids(self._embedding_of(item, base_dir), np.array([number], dtype="int64"))
+        print(f"Index matches the {len(self.metadata)} items: {len(stale)} taken out, {len(missing)} added")
 
+    def _embedding_of(self, item, base_dir):
+        filename = item.get("filename", "")
+        found_path = os.path.join(base_dir, "found_items", filename)
+        lost_path = os.path.join(base_dir, "lost_items", filename)
+        if os.path.exists(found_path):
             extra_paths = []
             extra_raw = item.get("extra_photos")
             if isinstance(extra_raw, str) and extra_raw.strip():
                 try:
-                    extra_names = json.loads(extra_raw)
-                    extra_paths = [os.path.join(base_dir, "found_items", n) for n in extra_names]
+                    extra_paths = [os.path.join(base_dir, "found_items", n) for n in json.loads(extra_raw)]
                 except Exception:
                     pass
-
-            if os.path.exists(found_path):
-                emb = self.get_multi_photo_embedding([found_path] + extra_paths)
-                if emb is None:
-                    emb = self.get_embedding(found_path)
-            elif os.path.exists(lost_path):
-                emb = self.get_embedding(lost_path)
-            else:
-                text_desc = f"{item.get('category', '')} {item.get('description', '')}".strip()
-                emb = self.get_text_embedding_multi(text_desc if text_desc else "unknown item")
-
-            self.index.add(emb)
-        print(f"Rebuilt index with {self.index.ntotal} items to match metadata length {len(self.metadata)}")
+            return self.get_multi_photo_embedding([found_path] + extra_paths)
+        if os.path.exists(lost_path):
+            return self.get_embedding(lost_path)
+        return self.get_text_embedding_multi(f"{item.get('category', '')} {item.get('description', '')}".strip() or "unknown item")

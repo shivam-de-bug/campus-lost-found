@@ -8,12 +8,14 @@ import { CameraIcon, CloseIcon } from "./Icons";
 // the gallery instead. `children` is that other way, shown when the camera cannot be used here.
 // With `onScan` it reads QR codes instead of taking a photo: it gets the texts it sees, and gives
 // true to close the camera, words to show under the frame, or nothing to go on looking.
-export default function CameraView({ onPhoto, onScan, hint, onClose, children }) {
+// With `stay` it remains open for one photo after another.
+export default function CameraView({ onPhoto, onScan, hint, onClose, children, stay = false }) {
   useBackCloses(onClose);
   const videoRef = useRef(null);
   const [ready, setReady] = useState(false);
   const [problem, setProblem] = useState("");
   const [answer, setAnswer] = useState("");
+  const [taken, setTaken] = useState([]); // small pictures, newest last
   const latest = useRef();
   useEffect(() => { latest.current = { onScan, onClose }; });
 
@@ -69,7 +71,14 @@ export default function CameraView({ onPhoto, onScan, hint, onClose, children })
     // Not toBlob(): browsers put that off while the page is busy
     const blob = await (await fetch(canvas.toDataURL("image/jpeg", 0.9))).blob();
     onPhoto(new File([blob], `photo-${Date.now()}.jpg`, { type: "image/jpeg" }));
-    onClose();
+    if (!stay) { onClose(); return; }
+    navigator.vibrate?.(30);
+    video.animate([{ opacity: 0.2 }, { opacity: 1 }], 220);
+    const small = document.createElement("canvas");
+    small.width = small.height = 96;
+    const side = Math.min(canvas.width, canvas.height);
+    small.getContext("2d").drawImage(canvas, (canvas.width - side) / 2, (canvas.height - side) / 2, side, side, 0, 0, 96, 96);
+    setTaken((all) => [...all, small.toDataURL("image/jpeg", 0.7)]);
   };
 
   return createPortal(
@@ -89,6 +98,10 @@ export default function CameraView({ onPhoto, onScan, hint, onClose, children })
             <div className="camera-scan"><span></span><p role="status">{answer || hint}</p></div>
           ) : <div className="camera-bar">
             <button type="button" className="camera-shutter" aria-label="Take photo" disabled={!ready} onClick={takePhoto}></button>
+            {stay && taken.length > 0 && <>
+              <span className="camera-taken" role="status"><img key={taken.length} src={taken.at(-1)} alt="" />{taken.length} taken</span>
+              <button type="button" className="camera-done" onClick={onClose}>Done</button>
+            </>}
           </div>}
         </>
       )}

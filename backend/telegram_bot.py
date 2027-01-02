@@ -804,18 +804,19 @@ class TelegramBotHandler:
         item = self.db.get_item_by_filename(state["item_filename"])
         if not item:
             return self._reply(chat_id, "That item is no longer listed.", inline_markup=START_INLINE)
-        blocked = claims.block_reason(self.db, item, user)
-        if blocked:
-            return self._reply(chat_id, f"{html.escape(blocked)}.".replace("..", "."), inline_markup=START_INLINE)
-        eval_res = self.vlm.evaluate_claim(item, questions, answers)
-        saved = self.db.update_claim_evaluation(
-            state["claim_id"],
-            answers,
-            eval_res["recommendation"],
-            eval_res["confidence"],
-            eval_res["reasoning"],
-            eval_res.get("expected_answers"),
-        )
+        with claims.checking(self.db, item["filename"], user["email"]) as may_go_on:
+            blocked = claims.block_reason(self.db, item, user) if may_go_on else claims.BEING_CHECKED
+            if blocked:
+                return self._reply(chat_id, f"{html.escape(blocked)}.".replace("..", "."), inline_markup=START_INLINE)
+            eval_res = self.vlm.evaluate_claim(item, questions, answers)
+            saved = self.db.update_claim_evaluation(
+                state["claim_id"],
+                answers,
+                eval_res["recommendation"],
+                eval_res["confidence"],
+                eval_res["reasoning"],
+                eval_res.get("expected_answers"),
+            )
         if not saved:
             return self._reply(chat_id, "Your answers could not be saved. Please start the claim again.", inline_markup=START_INLINE)
         approved = claims.settle(self.db, self.notifier, state["claim_id"], item, user, eval_res)

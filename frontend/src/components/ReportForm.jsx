@@ -8,10 +8,12 @@ import PhotoWays from "./PhotoWays";
 import { readDraft, writeDraft } from "../utils/reportDraft";
 import PlaceInput from "./PlaceInput";
 import VisitedPlaces from "./VisitedPlaces";
+import IntakeTabs from "./guard/IntakeTabs";
+import { CATEGORIES } from "../utils/categories";
 
 const MAX_EXTRA = 2;
 
-export default function ReportForm({ onSubmit, loading, onCancel, initialType = "found", hideHeader = false, keptPlaces = null, items, onOpenItem }) {
+export default function ReportForm({ onSubmit, loading, onCancel, initialType = "found", hideHeader = false, keptPlaces = null, items, onOpenItem, onSeveral }) {
   const currentUser = API.getCurrentUser();
   const defaultContact = currentUser?.role === "guard" ? "111111111" : (currentUser?.email || "");
   const defaultLocation = currentUser?.role === "guard" ? "Main Gate" : "";
@@ -66,7 +68,6 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
   };
 
   const categoryChosen = useRef(Boolean(draft?.category)); // the AI's guess must not replace the person's own choice
-  const categories = ["Electronics", "Bottles", "ID Cards", "Bags", "Books", "Accessories", "Others"];
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -135,14 +136,7 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
           </div>
         </>
       ) : (
-        <div className="tab-switcher mb-5" style={{ width: "100%", maxWidth: "100%" }}>
-          <button type="button" onClick={() => setReportType("found")} className={reportType === "found" ? "active" : ""}>
-            <i className="fas fa-cube mr-1"></i> Report Found Item
-          </button>
-          <button type="button" onClick={() => setReportType("lost")} className={reportType === "lost" ? "active" : ""}>
-            <i className="fas fa-search mr-1"></i> Report Lost Item
-          </button>
-        </div>
+        <IntakeTabs value={reportType} onChange={(type) => (type === "several" ? onSeveral() : setReportType(type))} />
       )}
 
       <div className="card" style={{ borderRadius: "var(--radius-xl)" }}>
@@ -276,7 +270,7 @@ export default function ReportForm({ onSubmit, loading, onCancel, initialType = 
                 <label style={{ display: "block", fontSize: "0.75rem", fontWeight: 700, color: "var(--text-primary)", marginBottom: 6 }}>
                   Category *
                 </label>
-                <CustomSelect field name="category" required label="Category" placeholder="Select category" value={formData.category} onChange={(value) => handleChange({ target: { name: "category", value } })} options={categories} />
+                <CustomSelect field name="category" required label="Category" placeholder="Select category" value={formData.category} onChange={(value) => handleChange({ target: { name: "category", value } })} options={CATEGORIES} />
                 <FieldNote name="category">Choose a category</FieldNote>
               </div>
 

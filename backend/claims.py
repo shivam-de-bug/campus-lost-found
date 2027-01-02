@@ -2,6 +2,7 @@
 import json
 import os
 import secrets
+from contextlib import contextmanager
 
 import history
 import places
@@ -11,6 +12,8 @@ ALREADY_TRIED = (
     "You have already attempted the AI interview for this item. Please claim it by meeting an "
     "Admin or Security Guard in person with your campus ID."
 )
+
+BEING_CHECKED = "Your answers for this item are being checked already. Please wait a moment."
 
 
 def _same(a, b) -> bool:
@@ -38,6 +41,18 @@ def already_tried(db, filename: str, email: str) -> bool:
         _same(c.get("claimant_email"), email) and c.get("recommendation") != "pending"
         for c in db.get_claim_verifications(item_filename=filename)
     )
+
+
+@contextmanager
+def checking(db, filename: str, email: str):
+    """For the time that the AI checks an answer. Without it, answers sent twice at the same moment
+    would both be checked, as neither is saved yet. Yields whether this one may go on."""
+    mine = db.begin_claim_check(filename, email)
+    try:
+        yield mine
+    finally:
+        if mine:
+            db.end_claim_check(filename, email)
 
 
 def unanswered(db, filename: str, email: str) -> dict | None:

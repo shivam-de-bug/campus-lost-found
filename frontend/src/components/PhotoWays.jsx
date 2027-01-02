@@ -5,7 +5,8 @@ import shrinkPhoto from "../utils/shrinkPhoto";
 
 // Two ways to give a picture. A laptop opens the same file window for both, so it only shows one.
 // `onPick` gets one photo at a time. `fullSize` keeps every detail, for reading a QR code.
-export default function PhotoWays({ onPick, camera = true, gallery, multiple = false, fullSize = false }) {
+// With `session` the camera stays open for one photo after another.
+export default function PhotoWays({ onPick, camera = true, gallery, multiple = false, fullSize = false, session = false }) {
   const [cameraOpen, setCameraOpen] = useState(false);
   const closeCamera = useCallback(() => setCameraOpen(false), []);
   const give = async (files) => {
@@ -28,7 +29,7 @@ export default function PhotoWays({ onPick, camera = true, gallery, multiple = f
         <ImageIcon size={20} />{gallery || <><span className="touch-only">Gallery</span><span className="mouse-only">Choose a photo</span></>}
       </label>
       {cameraOpen && (
-        <CameraView onPhoto={(file) => give([file])} onClose={closeCamera}>
+        <CameraView stay={session} onPhoto={(file) => give([file])} onClose={closeCamera}>
           <label className="camera-other">{phoneCamera}Use the phone's camera app</label>
         </CameraView>
       )}

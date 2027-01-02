@@ -5,6 +5,7 @@ import { getProgress, hideProgress, watchProgress } from "../utils/progress";
 const STEPS = {
   search: "Searching for matches",
   report: "Sending the report",
+  batch: "Adding the items",
   readPhoto: "Reading the photo",
   questions: "Preparing your questions",
   answers: "Checking your answers",
@@ -19,7 +20,7 @@ const STEPS = {
 };
 const SLOW_AFTER = 30000; // then the person may stop waiting
 
-function ProgressWindow({ step }) {
+function ProgressWindow({ step, note }) {
   const { t, lang } = useLanguage();
   const box = useRef(null);
   const [slow, setSlow] = useState(false);
@@ -43,7 +44,7 @@ function ProgressWindow({ step }) {
       onKeyDown={(e) => { if (e.key === "Escape") e.preventDefault(); }}
     >
       <div className="progress-box" tabIndex={-1} autoFocus>
-        <h3 id="progress-title">{say(`progress_${step}`, STEPS[step])}</h3>
+        <h3 id="progress-title">{say(`progress_${step}`, STEPS[step])}{note && <span>{note}</span>}</h3>
         <p role="status">{slow
           ? say("progressSlow", "This is taking longer than usual.")
           : say("progressWait", "Please stay on this page until it's done.")}</p>
@@ -56,5 +57,5 @@ function ProgressWindow({ step }) {
 
 export default function Progress() {
   const progress = useSyncExternalStore(watchProgress, getProgress);
-  return progress && <ProgressWindow step={progress.step} />;
+  return progress && <ProgressWindow step={progress.step} note={progress.note} />;
 }

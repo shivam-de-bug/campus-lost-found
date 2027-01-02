@@ -17,6 +17,7 @@ OPEN = {
     "/api/auth/google/config",
     "/api/auth/google/authorize",
     "/api/auth/google/callback",
+    "/api/auth/oauth-exchange",
     "/{catchall:path}",
 }
 

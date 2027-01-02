@@ -5,6 +5,8 @@ import json
 import secrets
 import time
 
+CLAIM_CHECK_SECONDS = 180  # longer than the AI may take for one check
+
 
 class DatabaseManager:
     def __init__(self, db_path):
@@ -221,6 +223,14 @@ class DatabaseManager:
                 )
             """)
 
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS claim_checks (
+                    item_filename TEXT NOT NULL,
+                    claimant_email TEXT NOT NULL,
+                    started_at INTEGER NOT NULL,
+                    PRIMARY KEY (item_filename, claimant_email)
+                )
+            """)
             self._ensure_columns(cursor, "claim_verifications", {
                 "expected_answers_json": "TEXT",
                 "owner_confirmed": "INTEGER",  # after seeing the photo: 1 it is theirs, 0 it is not
@@ -859,6 +869,23 @@ class DatabaseManager:
             return [dict(row) for row in cursor.fetchall()]
 
     # --- Agentic Claim Verification ---
+    def begin_claim_check(self, item_filename, claimant_email):
+        """Takes the one place for checking this person's answers about this item, in a single
+        statement, so two requests at the same moment cannot both have it. False if it is taken.
+        One left behind by a crash is free again after CLAIM_CHECK_SECONDS."""
+        now = int(time.time())
+        with self.get_connection() as conn:
+            return conn.execute("""
+                INSERT INTO claim_checks (item_filename, claimant_email, started_at) VALUES (?, ?, ?)
+                ON CONFLICT(item_filename, claimant_email) DO UPDATE SET started_at = excluded.started_at
+                WHERE claim_checks.started_at <= ?
+            """, (item_filename, claimant_email.strip().lower(), now, now - CLAIM_CHECK_SECONDS)).rowcount > 0
+
+    def end_claim_check(self, item_filename, claimant_email):
+        with self.get_connection() as conn:
+            conn.execute("DELETE FROM claim_checks WHERE item_filename = ? AND claimant_email = ?",
+                         (item_filename, claimant_email.strip().lower()))
+
     def create_claim_verification(self, data):
         with self.get_connection() as conn:
             cursor = conn.cursor()
@@ -1190,6 +1217,7 @@ class DatabaseManager:
                 "registry_items",
                 "qr_scans",
                 "claim_verifications",
+                "claim_checks",
                 "notifications",
                 "chat_messages",
                 "chat_hidden",

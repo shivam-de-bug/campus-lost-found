@@ -90,6 +90,20 @@ const API = {
     }
   },
 
+  // After Google: the address holds a code that gives the login once
+  async finishGoogleLogin(code) {
+    const response = await fetch(`${this.baseURL}/api/auth/oauth-exchange`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ code }),
+    });
+    if (!response.ok) throw await problem(response, "Google sign-in failed");
+    const data = await response.json();
+    localStorage.setItem("token", data.token);
+    localStorage.setItem("user", JSON.stringify(data.user));
+    return data;
+  },
+
   async getMe() {
     try {
       const response = await authFetch(`${this.baseURL}/api/auth/me`, {
@@ -175,12 +189,19 @@ const API = {
         headers: this.getHeaders(), // Appends authorization token
         body: formData, // Already FormData with file
       });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      if (!response.ok) throw await problem(response, `HTTP ${response.status}`);
       return await response.json();
     } catch (error) {
       console.error("Error reporting found item:", error);
       throw error;
     }
+  },
+
+  // A few found items at once, for staff. Gives a result for each.
+  async reportFoundBatch(formData) {
+    const response = await authFetch(`${this.baseURL}/api/items/batch-found`, { method: "POST", headers: this.getHeaders(), body: formData });
+    if (!response.ok) throw await problem(response, `HTTP ${response.status}`);
+    return response.json();
   },
 
   async reportLost(formData) {
@@ -190,7 +211,7 @@ const API = {
         headers: this.getHeaders(),
         body: formData,
       });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      if (!response.ok) throw await problem(response, `HTTP ${response.status}`);
       return await response.json();
     } catch (error) {
       console.error("Error reporting lost item:", error);
@@ -421,7 +442,12 @@ const API = {
     return data;
   },
 
-  async autoTagImage(file, category = "") {
+  autoTagImage(file, category) {
+    return this.readItemPhoto(file, category);
+  },
+
+  // The same without the in-progress window, for reading photos while others are still being added
+  async readItemPhoto(file, category = "") {
     const formData = new FormData();
     formData.append("file", file);
     if (category) formData.append("category", category);
@@ -540,6 +566,14 @@ const API = {
     const origin = encodeURIComponent(window.location.origin);
     const link = photoLinks.get(`qr:${qrToken}`);
     return link ? `${this.baseURL}${link}&base_url=${origin}` : "/placeholder.svg";
+  },
+
+  // The same picture, for drawing it somewhere
+  async getQrPicture(qrToken) {
+    if (!photoLinks.has(`qr:${qrToken}`)) throw new Error("No link to this QR code");
+    const response = await fetch(this.getQrPngUrl(qrToken), { cache: "no-store" });
+    if (!response.ok) throw await problem(response, `HTTP ${response.status}`);
+    return createImageBitmap(await response.blob());
   },
 
   async getQrPublicInfo(qrToken) {

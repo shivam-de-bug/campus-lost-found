@@ -51,30 +51,18 @@ export default function Login() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const oauthToken = params.get("oauth_token");
+    const oauthCode = params.get("oauth_code");
     const oauthError = params.get("oauth_error");
 
     if (oauthError) {
       toast.error(oauthError);
       window.history.replaceState({}, "", "/login");
-    } else if (oauthToken) {
+    } else if (oauthCode) {
       setLoading(true);
-      localStorage.setItem("token", oauthToken);
       window.history.replaceState({}, "", "/login");
-      API.getMe()
-        .then((res) => {
-          if (res?.user) {
-            localStorage.setItem("user", JSON.stringify(res.user));
-            redirectUser(res.user.role);
-          } else {
-            throw new Error("Could not load user profile");
-          }
-        })
-        .catch((err) => {
-          localStorage.removeItem("token");
-          localStorage.removeItem("user");
-          toast.failed("Could not sign in with Google", err);
-        })
+      API.finishGoogleLogin(oauthCode)
+        .then(({ user }) => { toast.clear(); redirectUser(user.role); })
+        .catch((err) => toast.failed("Could not sign in with Google", err))
         .finally(() => setLoading(false));
     }
 

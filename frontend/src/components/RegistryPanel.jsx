@@ -10,6 +10,7 @@ import ConfirmModal from "./ConfirmModal";
 import PhotoChoice from "./PhotoChoice";
 import PhotoWays from "./PhotoWays";
 import QrSlides from "./QrSlides";
+import TagSheetModal from "./TagSheetModal";
 import { useBackCloses, useBackSteps } from "../utils/back";
 import useWide from "../utils/useWide";
 import {
@@ -54,6 +55,7 @@ export default function RegistryPanel() {
 
   // Download / Print QR Sticker Modal
   const [stickerItem, setStickerItem] = useState(null);
+  const [sheetOpen, setSheetOpen] = useState(false); // all tags on one sheet
   const [stickerMm, setStickerMm] = useState(25);
   const [stickerHeightMm, setStickerHeightMm] = useState(25);
   const [lockAspect, setLockAspect] = useState(true);
@@ -391,7 +393,7 @@ export default function RegistryPanel() {
 
             <div className="link-rows">
               <LinkRow Icon={QrIcon} title="Register a New Item" text="Add an item and generate a QR tag" onOpen={() => goTo("new")} />
-              <LinkRow Icon={LayersIcon} title={`My Registered Items${items.length ? ` (${items.length})` : ""}`} text="View scans, save the QR or remove items" onOpen={() => goTo("items")} />
+              <LinkRow Icon={LayersIcon} title={`My Registered Items${items.length ? ` (${items.length})` : ""}`} text="View scans, print all tags or remove items" onOpen={() => goTo("items")} />
               <LinkRow Icon={ScanIcon} title="Scan a QR Tag" text="Found something with a tag? Tell its owner" onOpen={openScanner} />
             </div>
           </div>
@@ -471,6 +473,11 @@ export default function RegistryPanel() {
             {!loading && <button type="button" className="btn-primary" onClick={() => goTo("new")}>Register an item</button>}
           </div>
         ) : (
+          <>
+          <div className="section-line registry-all">
+            <h3>{items.length} {items.length === 1 ? "item" : "items"}</h3>
+            <button type="button" onClick={() => setSheetOpen(true)}><i className="fas fa-print"></i>Print all tags</button>
+          </div>
           <div className="registry-list">
             {items.map((reg) => {
               const scans = scansOf(reg.qr_token);
@@ -499,8 +506,11 @@ export default function RegistryPanel() {
               );
             })}
           </div>
+          </>
         )
       )}
+
+      {sheetOpen && <TagSheetModal items={items} sizes={STICKER_SIZES} onClose={() => setSheetOpen(false)} />}
 
       {removing && (
         <ConfirmModal danger title={`Remove ${removing.item_name}?`} message="Its QR tag stops working, so nobody who scans it can reach you. This cannot be undone."

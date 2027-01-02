@@ -152,6 +152,7 @@ const DICTIONARY = {
     language: "Bhasha",
     languageLine: "Aapke sabhi pages aur chats ke liye",
     progress_report: "Report bhej rahe hain",
+    progress_batch: "Items add kar rahe hain",
     progress_readPhoto: "Photo dekh rahe hain",
     progress_sendPhoto: "Photo bhej rahe hain",
     progressWait: "Jab tak yeh poora na ho, isi page par rahein.",
