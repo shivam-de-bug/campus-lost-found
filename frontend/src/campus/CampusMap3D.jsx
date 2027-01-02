@@ -279,10 +279,11 @@ function liftTarget(controls) {
   controls.target.copy(to);
 }
 
+const lift = (e) => liftTarget(e.target); // always the same function: with a new one the controls begin anew, and a drag would stop
 // They belong to the camera of the map, also while the game looks through another one
 function Controls(more) {
   const get = useThree((s) => s.get), [camera] = useState(() => get().camera);
-  return <MapControls camera={camera} onStart={(e) => liftTarget(e.target)} {...more} />;
+  return <MapControls camera={camera} onStart={lift} {...more} />;
 }
 
 // Moves the camera, and after each drawn picture puts the names where their places are
