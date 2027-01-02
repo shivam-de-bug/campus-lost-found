@@ -14,7 +14,7 @@ const weak = navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4;
 const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const readColours = (el) => {
   const css = getComputedStyle(el), own = (name) => css.getPropertyValue(name).trim();
-  return { ...Object.fromEntries([...TONES, ...SHELL].map((t) => [t, own(`--in-${t}`)])), pick: own("--map-pick"), dim: Number(own("--in-dim")) };
+  return { ...Object.fromEntries([...TONES, ...SHELL].map((t) => [t, own(`--in-${t}`)])), pick: own("--map-ring"), dim: Number(own("--in-dim")) };
 };
 const TILT = 0.78, DEEP = 1.25, FAR = 300; // how steeply one looks down, the flattest view, and how far away the camera stands
 const MOST = 60; // pixels for a metre

@@ -293,7 +293,13 @@ function court([x, y], [dx, dy], draw) {
 const has = (id) => places.some((p) => p.id === id);
 if (has("football-ground")) court([78.9, 136.5], [0.282, 0.959], ({ at, line, box, oval }) => {
   frames.football = at;
-  for (let i = 0; i < 11; i += 2) { const u = -32 + i * (64 / 11); mown.push([at(u, -21), at(u + 64 / 11, -21), at(u + 64 / 11, 21), at(u, 21)]); }
+  // Mown to the very edge of the ground, in the same stripes as between the goals
+  const across = (p) => (p[0] - 78.9) * o[0] + (p[1] - 136.5) * o[1], cut = (ring, u, side) => ring.flatMap((p, i) => {
+    const q = ring[(i + 1) % ring.length], a = (across(p) - u) * side, b = (across(q) - u) * side, k = a / (a - b);
+    return [...(a >= 0 ? [p] : []), ...(a * b < 0 ? [[p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k]] : [])];
+  });
+  const plot = places.find((p) => p.id === "football-ground").ring.slice(0, -1), o = at(1, 0).map((v, c) => v - at(0, 0)[c]);
+  for (let i = -30; i < 40; i += 2) { const u = -32 + i * (64 / 11), stripe = cut(cut(plot, u, 1), u + 64 / 11, -1); if (stripe.length > 2) mown.push(stripe); }
   box(-32, -21, 32, 21); line([0, -21], [0, 21]); oval(0, 0, 6);
   for (const s of [1, -1]) { box(s * 32, -11, s * 22, 11); box(s * 32, -5, s * 28, 5); }
 });
@@ -305,6 +311,27 @@ if (has("cricket-nets")) court([173, 237.6], [-0.695, -0.719], ({ at, line, box 
     for (const u of [-9, 9]) line([u, v - 1.3], [u, v + 1.3]);
   }
 });
+// A long jump, a shot put and benches beside the cricket nets, asked for by the project owner. Where each one lies is made up;
+// the sizes are the usual ones, with a shorter runway and landing area, as the ground has no room for more.
+// u: along the outer edge of the ground from its western corner, v: from that edge into the ground
+const pits = [], pads = [], fieldSeats = [];
+if (has("cricket-nets")) {
+  const [west, , north] = [0, 1, 7].map((i) => places.find((p) => p.id === "cricket-nets").ring[i]), long = Math.hypot(north[0] - west[0], north[1] - west[1]), t = [(north[0] - west[0]) / long, (north[1] - west[1]) / long];
+  const at = (u, v) => [west[0] + t[0] * u + t[1] * v, west[1] + t[1] * u - t[0] * v], box = (u0, v0, u1, v1) => [at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)];
+  const line = (...points) => points.slice(1).forEach((p, i) => marks.push([at(...points[i]), at(...p)]));
+  const arc = (u, v, r, from, to, steps) => Array.from({ length: steps + 1 }, (_, i) => { const w = ((from + ((to - from) * i) / steps) * Math.PI) / 180; return [u + r * Math.cos(w), v + r * Math.sin(w)]; });
+  const turn = (Math.atan2(t[1], t[0]) * 180) / Math.PI;
+  strips.push(box(8, 4.3, 39, 5.7)); pits.push(box(39, 3.4, 48, 6.6));
+  for (const v of [4.3, 5.7]) line([8, v], [39, v]);
+  line([37, 4.3], [37, 5.7]); line([39, 3.4], [48, 3.4], [48, 6.6], [39, 6.6], [39, 3.4]);
+  const [u, v] = [14, 14.5], ring = arc(u, v, 1.07, 0, 360, 18);
+  for (let i = 1; i < 17; i += 2) pads.push([ring[0], ring[i], ring[i + 1], ring[Math.min(i + 2, 18)]].map((p) => at(...p)));
+  line(...ring); line(...arc(u, v, 1.25, -33, 33, 4));
+  for (const w of [-17.46, 17.46]) line(...[1.07, 18].map((r) => arc(u, v, r, w, w, 1)[0]));
+  for (const r of [6, 10, 14, 18]) line(...arc(u, v, r, -17.46, 17.46, 6));
+  for (const s of [16, 25, 34]) fieldSeats.push({ at: at(s, 1.9), turn });
+  for (const s of [10, 17]) fieldSeats.push({ at: at(53.5, s), turn: turn - 90 });
+}
 if (has("basketball-court")) court([115.7, 208.3], [-17.2, 28], ({ at, line, box, oval }) => {
   frames.basketball = at;
   box(-13, -7, 13, 7); line([0, -7], [0, 7]); oval(0, 0, 1.8);
@@ -339,7 +366,7 @@ light("football", 15, [1, -1].flatMap((s) => [1, -1].map((t) => [s * 34.6, t * 2
 light("tennis", 10, [[0, 0]]);
 light("volleyball", 7, [-1, 1].flatMap((s) => [-12.9, 0, 12.9].map((v) => [s * 8.25, v, [0, v * 0.5]])));
 light("basketball", 7, [-1, 1].flatMap((s) => [-11.5, 0, 11.5].map((u) => [u, s * 7.9, [u * 0.5, 0]])));
-export { frames, marks, mown, nets, strips }; // `strips`: the clay one bowls on
+export { fieldSeats, frames, marks, mown, nets, pads, pits, strips }; // `strips`: the clay one bowls on
 
 // The joints between the concrete slabs of the roads and footpaths, left out where they meet
 const campusPaths = paths.filter((p) => !p.outside);

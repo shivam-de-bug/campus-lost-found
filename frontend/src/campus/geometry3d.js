@@ -88,9 +88,8 @@ export const buildings = masses.map((m) => {
   return { ...m, geometry, walls, roofs, edges: new EdgesGeometry(geometry, 20) };
 });
 
-// A band around a place, to show that it is selected
+// A band along a line: a route, or the glow around a place
 export const ribbon = (line, wide, high) => settle(bands([{ line, width: 0 }], wide)).translate(0, high, 0);
-export const ringAround = (place) => settle(bands([...[place.ring, place.wing].filter(Boolean).map((line) => ({ line, width: 0 }))], 10));
 
 // Whether a building stands between a point and the camera, which looks along `direction`
 const solids = buildings.map(({ geometry }) => new Mesh(geometry));

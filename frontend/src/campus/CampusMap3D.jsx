@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { MapControls } from "@react-three/drei";
-import { Color, CustomBlending, DoubleSide, DstColorFactor, FrontSide, LessDepth, MOUSE, OneFactor, TOUCH, Vector3, ZeroFactor } from "three";
+import { Color, CustomBlending, DoubleSide, DstColorFactor, FrontSide, MOUSE, OneFactor, TOUCH, Vector3, ZeroFactor } from "three";
 import { details } from "./buildings3d";
 import { amphitheatre, nameSpot } from "./amphitheatre3d";
 import { equipment, litGround, netLines, netSheets } from "./equipment3d";
@@ -15,7 +15,7 @@ import { baseOf, levelAt } from "./levels";
 import MapTools from "./MapTools";
 import { toggleMoves, useMoves } from "./moving";
 import { LOWEST, MAX_ZOOM, STEADY, TILT, followView, placeView, shiftOf, standAt, wholeView } from "./camera";
-import { LAND_DEPTH, apronShapes, buildings, footpaths, ribbon, grounds, isBehind, land, ringAround, roadEdges, roads } from "./geometry3d";
+import { LAND_DEPTH, apronShapes, buildings, footpaths, ribbon, grounds, isBehind, land, roadEdges, roads } from "./geometry3d";
 import { COUNT_WIDE, inOrder, isClear, labels } from "./labels";
 import { greenery, groundDetails, paintGround, paintUnder, standing, top3d, under } from "./landscape3d";
 import Animals from "./Animals";
@@ -34,6 +34,8 @@ import { DECK } from "./trains";
 import { holdBeat, playBeat } from "./beat";
 import { onDetail } from "./detail";
 import Painter from "./Painter";
+import Glows from "./Glow";
+import { useFade } from "./fade";
 import { isChanged, stillness } from "./stillness";
 import { keepNear, nearCopies, nearTriangles } from "./near";
 import { cutHole } from "./seeThrough";
@@ -61,43 +63,11 @@ const sharpAt = (v) => Math.round(v * 4) / 4; // letters between two pixels look
 const STEM = 50; // px; as long as the line below a name is before it is stretched
 const TAP = 8; // px; a press that moves further is a drag
 
-// How far something has come between off (0) and on (1). `draw` is called while it changes, and the map keeps drawing.
-const FADE = 0.45; // seconds
-function useFade(on, draw) {
-  const at = useRef(0), invalidate = useThree((s) => s.invalidate);
-  useLayoutEffect(() => { draw(at.current); isChanged(); invalidate(); });
-  useFrame((_, delta) => {
-    const to = on ? 1 : 0;
-    if (at.current === to) return;
-    const step = Math.min(delta, 0.05) / FADE;
-    at.current = on ? Math.min(1, at.current + step) : Math.max(0, at.current - step);
-    draw(at.current * at.current * (3 - 2 * at.current));
-    isChanged(); invalidate();
-  });
-}
-
-// A surface that turns to the selected colour and back
-function Surface({ colour, pick, on, part = 0.85, ...more }) {
+// A surface that gets a little lighter while it is selected
+function Surface({ colour, pick, on, part = 0.25, ...more }) {
   const material = useRef(null);
   useFade(on, (k) => material.current.color.set(colour).lerp(new Color(pick), k * part));
   return <meshLambertMaterial ref={material} onBeforeCompile={cutHole} {...more} />;
-}
-
-// A golden band on the ground around the selected place
-function Ring({ id, colour, on }) {
-  const place = placeById.get(id), geometry = useMemo(() => ringAround(place), [place]), material = useRef(null), mesh = useRef(null);
-  useEffect(() => () => geometry.dispose(), [geometry]);
-  useFade(on, (k) => { material.current.opacity = k * 0.85; mesh.current.visible = k > 0; });
-  return (
-    <mesh ref={mesh} geometry={geometry} position-y={place.kind === "building" ? 0.6 : 0.06} raycast={() => null}>
-      <meshBasicMaterial ref={material} color={colour} transparent depthFunc={LessDepth} />
-    </mesh>
-  );
-}
-function Rings({ colour, selectedId }) {
-  const [recent, setRecent] = useState([]); // the last one is still fading when the next appears
-  if (selectedId && placeById.get(selectedId).ring && recent[0] !== selectedId) setRecent([selectedId, ...recent.slice(0, 1)]);
-  return recent.map((id) => <Ring key={id} id={id} colour={colour} on={id === selectedId} />);
 }
 
 // A large surface, of which the game draws only what is near
@@ -130,7 +100,7 @@ const Ground = memo(function Ground({ colours, heat, selectedId, onPick }) {
       ))}
       {grounds.map(({ place, geometry }) => (
         <mesh key={place.id} geometry={geometry} receiveShadow onClick={(e) => onPick(e, place.id)}>
-          <Surface colour={heat?.has(place.id) ? heatColour(colours, heat.get(place.id)) : colours[place.kind]} pick={colours.pick} on={place.id === selectedId} part={0.55} />
+          <Surface colour={heat?.has(place.id) ? heatColour(colours, heat.get(place.id)) : colours[place.kind]} pick="#ffffff" on={place.id === selectedId} part={0} />
         </mesh>
       ))}
       {flat(roadEdges, "road-edge", 0.3)}
@@ -168,12 +138,12 @@ const BRICKS = new Set(["brown", "blush", "coral", "redstone"]);
 const Buildings = memo(function Buildings({ colours, heat, selectedId, onPick }) {
   const canvas = useThree((s) => s.gl.domElement);
   return buildings.map(({ place, walls, roofs, edges, colour }) => {
-    const own = !heat ? colours[colour || GROUP_COLOUR[place.group] || place.group] : heat.has(place.id) ? heatColour(colours, heat.get(place.id)) : colours.cold, look = { pick: colours.pick, on: place.id === selectedId, vertexColors: true, part: 1, onBeforeCompile: BRICKS.has(colour) ? brick : slabs };
+    const own = !heat ? colours[colour || GROUP_COLOUR[place.group] || place.group] : heat.has(place.id) ? heatColour(colours, heat.get(place.id)) : colours.cold, look = { pick: "#ffffff", on: place.id === selectedId, vertexColors: true, onBeforeCompile: BRICKS.has(colour) ? brick : slabs };
     return (
       <group key={place.id} onClick={(e) => onPick(e, place.id)}
         onPointerOver={() => canvas.classList.add("is-over")} onPointerOut={() => canvas.classList.remove("is-over")}>
         <mesh geometry={walls} castShadow receiveShadow><Surface colour={own} {...look} /></mesh>
-        <mesh geometry={roofs} castShadow receiveShadow><Surface colour={`#${new Color(own).lerp(new Color(colours.roof), 0.5).getHexString()}`} {...look} part={0.82} /></mesh>
+        <mesh geometry={roofs} castShadow receiveShadow><Surface colour={`#${new Color(own).lerp(new Color(colours.roof), 0.5).getHexString()}`} {...look} /></mesh>
         <lineSegments geometry={edges} raycast={() => null}><lineBasicMaterial onBeforeCompile={cutHole} color={colours.name} transparent opacity={0.28} /></lineSegments>
       </group>
     );
@@ -231,12 +201,12 @@ const Equipment = memo(({ colours }) => (
   </>
 ));
 
-// The amphitheatre and the IIITD sign. `turns` is the colour that shows that it is selected.
+// The amphitheatre and the IIITD sign. `turns` is the part that gets lighter while it is selected.
 function Model({ id, parts, turns, colours, selected, onPick }) {
   return parts.map(({ colour, geometry, edges }) => (
     <group key={colour} position-y={baseOf(placeById.get(id))}>
       <mesh geometry={geometry} castShadow receiveShadow onClick={(e) => onPick(e, id)}>
-        <Surface colour={colours[colour]} pick={colours.pick} on={selected && colour === turns} part={0.7} vertexColors={Boolean(geometry.attributes.color)} />
+        <Surface colour={colours[colour]} pick="#ffffff" on={selected && colour === turns} part={0.15} vertexColors={Boolean(geometry.attributes.color)} />
       </mesh>
       {edges && <lineSegments geometry={edges}><lineBasicMaterial color={colours.name} transparent opacity={0.3} /></lineSegments>}
     </group>
@@ -609,7 +579,7 @@ export default function CampusMap3D({ ref: control, room, homeTurn, selectedId, 
           )}>
             <Ground colours={colours} heat={heat} selectedId={selectedId} onPick={pick} />
             {(moves || game) && !calm && <Wind />}
-            <Rings colour={colours.ring} selectedId={selectedId} />
+            <Glows colour={colours.ring} selectedId={selectedId} />
             {greenery.filter((g) => !weak || !g.small || g.leaves).map(({ shaken, ...g }) => <Plants key={g.geometry.uuid} {...g} meshes={shaken ? treeMeshes : undefined} colour={colours[g.colour]} glow={g.colour === "lamp" ? colours.glow : undefined} />)}
             <Model id="amphitheatre" parts={amphitheatre} turns="step" colours={colours} selected={selectedId === "amphitheatre"} onPick={pick} />
             <Model id="iiitd-sign" parts={landmark} turns="redstone" colours={colours} selected={selectedId === "iiitd-sign"} onPick={pick} />

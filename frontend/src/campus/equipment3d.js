@@ -3,7 +3,7 @@
 import { BufferGeometry, ConeGeometry, CylinderGeometry, Float32BufferAttribute, Quaternion, TorusGeometry, Vector3 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { levelAt } from "./levels";
-import { frames, masts, nets, parks, seats } from "./landscape";
+import { fieldSeats, frames, masts, nets, parks, seats } from "./landscape";
 import { litHigh } from "./sports3d";
 import { plot } from "./sports";
 import { edge, isIn, toEdge } from "./places";
@@ -189,7 +189,7 @@ function bench(at, turn) {
   board("accent", [to(-0.95, 0.3, 0.65), to(0.95, 0.3, 0.65), to(0.95, 0.42, 1.1), to(-0.95, 0.42, 1.1)], 0.08);
   for (const u of [-0.75, 0.75]) bar("frame", to(u, 0, 0), to(u, 0, 0.5), 0.07);
 }
-for (const s of seats) bench(s.at, s.turn);
+for (const s of [...seats, ...fieldSeats]) bench(s.at, s.turn);
 function shelter([x, y]) {
   const to = turned([x, y], 0);
   add("stone", new CylinderGeometry(3, 3, 0.3, 6).translate(x, 0.15, -y));

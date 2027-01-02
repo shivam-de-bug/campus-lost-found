@@ -136,6 +136,7 @@ These are in `frontend/src/campus/landscape.js`. They show no real position and 
 - **Bronze plates of the batches:** from a photograph and the words of the project owner: a green rack near the Girls Hostel with an oval plate for every B.Tech. batch. The photograph shows 2008 to 2022. Later plates appear by themselves: `lastBatch` in `extras3d.js` adds one every July for the batch that came four years before. This rule is worked out from the photograph, so check it once a new plate is up. The exact spot is a guess.
 - **Court and pitch lines, mown stripes:** the usual markings, fitted into the mapped grounds.
 - **Surfaced ground around the courts:** the project owner says the whole plot of the tennis, basketball and volleyball courts is surfaced, not only where one plays. Its edges follow the roads and the next ground. OpenStreetMap has the courts alone.
+- **Long jump, shot put and benches beside the cricket nets:** asked for by the project owner. Exact spots are made up; sizes are the usual ones, with a shorter runway and landing area to fit the ground (`pits`, `pads` and `fieldSeats` in `landscape.js`).
 - **Clay in the cricket nets:** two strips of 3.2 m; colour and width are guesses.
 - **Goals, baskets, nets and the two cricket nets:** usual sizes, placed on those markings. The project owner chose the corner of the plot for the cricket nets and the side their open end faces; the exact spot is fitted there, clear of the roads.
 - **Court lights:** four floodlights at the corners of the football ground, one light to all sides between the tennis courts, and six around each of the volleyball and basketball grounds. Asked for by the project owner; heights, numbers and exact spots are guesses. In the dark look the light on the ground is worked out from each lamp (`lightAt` in `equipment3d.js`): brightest where it points, weaker with the distance, and added up where two beams meet, so darker places stay between and at the edges.
@@ -162,6 +163,7 @@ What keeps it smooth:
 - **The still campus is drawn once.** When the camera rests, `Painter.jsx` keeps a picture of everything that stands still and draws only what moves over it. Whatever changes the still part must call `isChanged()` (`stillness.js`), or the change is not seen.
 - **One clock** for all that moves (`beat.js`). It slows down by itself where a device cannot keep up.
 - **Simpler shapes from far away** (`detail.js`, `coarse.js`), and flat ground in big pieces (`terrain3d.js`).
+- **The chosen place glows** (`Glow.jsx`): a bright line with a soft edge, green by day and white in the dark look (`--map-ring`), as the project owner chose. The place keeps its own colours.
 - **Names** are moved with `transform` and `opacity` only. Values for the style sheet (`--name`) that change with every picture made turning the map slower and slower.
 
 ## Correcting something

@@ -1,10 +1,10 @@
 // The greenery, court lines and campus wall as solid shapes, and the soft colours of the ground
-import { BufferGeometry, CanvasTexture, Color, CylinderGeometry, DodecahedronGeometry, Float32BufferAttribute, IcosahedronGeometry, Matrix4, Object3D, SRGBColorSpace, Vector3 } from "three";
+import { BufferGeometry, CanvasTexture, Color, CylinderGeometry, DodecahedronGeometry, Float32BufferAttribute, IcosahedronGeometry, Matrix4, Object3D, SRGBColorSpace, ShapeUtils, Vector2, Vector3 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { stagePlants } from "./amphitheatre3d";
 import { card, covered, crownOf, lightOf, palmOf, stemOf, topOf } from "./foliage";
 import { signPlants } from "./landmark3d";
-import { PIECE, beds, boulders, hedges, joints, lamps, marks, mown, parks, playGround, posts, roundBeds, shrubs, strips, trees, tufts, walks, wallRuns } from "./landscape";
+import { PIECE, beds, boulders, hedges, joints, lamps, marks, mown, pads, parks, pits, playGround, posts, roundBeds, shrubs, strips, trees, tufts, walks, wallRuns } from "./landscape";
 import { baseOf, climbs, levelAt } from "./levels";
 import { edge, placeById, places } from "./places";
 import { prism } from "./solids";
@@ -135,12 +135,13 @@ const strip = ([a, b], wide) => {
   const long = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [(-(b[1] - a[1]) / long) * wide / 2, ((b[0] - a[0]) / long) * wide / 2];
   return [[a[0] - n[0], a[1] - n[1]], [b[0] - n[0], b[1] - n[1]], [b[0] + n[0], b[1] + n[1]], [a[0] + n[0], a[1] + n[1]]];
 };
+const threes = (ring) => ShapeUtils.triangulateShape(ring.map((p) => new Vector2(...p)), []).map(([a, b, c]) => [ring[a], ring[b], ring[c], ring[c]]);
 const post = ([x, y], half) => [[x - half, y - half], [x + half, y - half], [x + half, y + half], [x - half, y + half]];
 
 export const groundDetails = [
-  { colour: "sand", geometry: flat(playGround.flatMap((ring, n) => ring.slice(1).map((p, i) => [parks[n].at, ring[i], p, p])), 0.14) },
-  { colour: "foot", geometry: flat(walks, 0.15) },
-  { colour: "mown", geometry: flat(mown, 0.14) },
+  { colour: "sand", geometry: mergeGeometries([flat(playGround.flatMap((ring, n) => ring.slice(1).map((p, i) => [parks[n].at, ring[i], p, p])), 0.14), ...(pits.length ? [flat(pits, 0.2)] : [])]) },
+  { colour: "foot", geometry: mergeGeometries([flat(walks, 0.15), ...(pads.length ? [flat(pads, 0.2)] : [])]) },
+  { colour: "mown", geometry: flat(mown.flatMap(threes), 0.14) },
   { colour: "strip", geometry: flat(strips, 0.2) },
   { colour: "mark", geometry: flat(marks.map((m) => strip(m, 0.22)), 0.26) },
   { colour: "joint", geometry: mergeGeometries([flat(joints.road.map((j) => strip(j, 0.14)), 0.46), flat(joints.footpath.map((j) => strip(j, 0.1)), 0.56)]) },
