@@ -29,14 +29,16 @@ def place_of(text: str | None) -> str | None:
 
 
 _FLOORS = "ground first second third fourth fifth sixth seventh eighth ninth tenth eleventh".split()
-_FLOOR = re.compile(rf"\b(?:({'|'.join(_FLOORS)})|(\d{{1,2}}) ?(?:st|nd|rd|th)?) floor\b|\bfloor (\d{{1,2}})\b")
+_FLOOR = re.compile(rf"\b(?:({'|'.join(_FLOORS)})|(\d{{1,2}}) ?(?:st|nd|rd|th)?) floor\b|\bfloor (\d{{1,2}})\b|\b(lower level|basement)\b")
 
 
 def floor_of(text: str | None) -> int | None:
-    """The floor a written location names, 0 for the ground floor. The website does the same in places.js."""
+    """The floor a written location names, 0 for the ground floor and -1 for a level below it. The website does the same in places.js."""
     match = _FLOOR.search(_plain(text or ""))
     if not match:
         return None
+    if match[4]:
+        return -1
     return _FLOORS.index(match[1]) if match[1] else int(match[2] or match[3])
 
 

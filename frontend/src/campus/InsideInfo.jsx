@@ -3,7 +3,7 @@ import ItemRows from "../components/ItemRows";
 import { floorName } from "../utils/floors";
 import { FloorChips } from "./Floors";
 import { CloseButton, Icon } from "./Icon";
-import { INSIDE, isDescribed, listOn, textOf } from "./rooms";
+import { INSIDE, isDescribed, listOn, lowestOf, textOf } from "./rooms";
 import { toneOf } from "./plans";
 
 const START = (text) => text[0].toUpperCase() + text.slice(1);
@@ -22,7 +22,7 @@ export default function InsideInfo({ place, floor, room, found, counts, rowOf, o
         <div><h2>{place.name}</h2><p>{START(floorName(floor))}</p></div>
         <CloseButton onClick={onClose} />
       </div>
-      <FloorChips levels={place.levels} value={floor} counts={floors} onChange={(n) => n !== null && onFloor(n)} />
+      <FloorChips levels={place.levels} lowest={lowestOf(place.id)} value={floor} counts={floors} onChange={(n) => n !== null && onFloor(n)} />
       {isDescribed(place.id, floor) ? (
         <ul className="cm-room-list" ref={list}>
           {rooms.map((r) => {

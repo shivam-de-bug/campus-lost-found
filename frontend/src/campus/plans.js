@@ -100,17 +100,25 @@ function seedPlan({ seeds }, ring, rooms) {
 }
 
 const made = new Map();
-// { rings: the outlines, cells: [{ room, ring, heart, u, v, origin, long, deep }] } of one floor. `slabs`: the outlines without
-// the parts that have no floor, and `seen`: the rooms of the floor below that one looks down into there
+// { rings: the outlines, cells: [{ room, ring, heart, u, v, origin, long, deep }] } of one floor. Where a part has no floor (`holes`),
+// `mass` are the outlines without that side, `slabs` the same with the bridges over it, and `seen` the rooms below that one looks
+// down into, each with `down`: how many floors below it lies.
 export function planOf(id, floor) {
   const key = `${id} ${floor}`;
   if (!made.has(key)) {
     const place = placeById.get(id), arms = ARMS[id], rooms = roomsOn(id, floor), open = (r) => r.slice(0, -1);
-    const rings = [open(place.ring), ...(place.wing && floor < 2 ? [open(place.wing)] : [])];
-    const cells = arms.seeds ? seedPlan(arms, rings[0], rooms) : arms.filter((a) => !a.floors || a.floors.includes(floor)).flatMap((a, _, now) => armPlan(a, now, rings, rooms.filter((r) => r.arm === a.id)));
-    const holes = cells.filter((c) => c.room.kind === "void"), slabs = holes.reduce((list, c) => list.map((r) => clean(cut(r, c.origin, [-c.v[0], -c.v[1]]))), rings);
-    const seen = holes.length ? planOf(id, floor - 1).cells.filter((c) => holes.some((h) => isIn(c.heart, [...h.ring, h.ring[0]]))) : [];
-    made.set(key, { rings, cells, slabs, holes, seen });
+    let rings = [open(place.ring), ...(place.wing && floor < 2 ? [open(place.wing)] : [])];
+    const now = arms.seeds ? [] : arms.filter((a) => !a.floors || a.floors.includes(floor));
+    if (floor < 0) { // only as wide as its rooms and the corridor
+      const { line: [a, b], half } = now[0], long = Math.hypot(...sub(b, a)), n = [(b[1] - a[1]) / long, -(b[0] - a[0]) / long];
+      rings = rings.map((r) => clean(cut(r, [a[0] - n[0] * half, a[1] - n[1] * half], n)));
+    }
+    const cells = arms.seeds ? seedPlan(arms, rings[0], rooms) : now.flatMap((a) => armPlan(a, now, rings, rooms.filter((r) => r.arm === a.id)));
+    const holes = cells.filter((c) => c.room.kind === "void"), mass = holes.reduce((list, c) => list.map((r) => clean(cut(r, c.origin, [-c.v[0], -c.v[1]]))), rings);
+    const slabs = [...mass, ...cells.filter((c) => !holes.includes(c) && holes.some((h) => dot(h.v, c.v) > 0.5)).map((c) => c.ring)];
+    const isOver = (c) => holes.some((h) => [c.heart, ...c.ring.map((p) => [p[0] * 0.8 + c.heart[0] * 0.2, p[1] * 0.8 + c.heart[1] * 0.2])].some((p) => isIn(p, [...h.ring, h.ring[0]])));
+    const lower = holes.length ? planOf(id, floor - 1) : null, seen = lower ? [...lower.cells.filter((c) => c.room.kind !== "void").map((c) => ({ ...c, down: 1 })), ...lower.seen.map((c) => ({ ...c, down: c.down + 1 }))].filter(isOver) : [];
+    made.set(key, { rings, cells, holes, mass, slabs, seen });
   }
   return made.get(key);
 }

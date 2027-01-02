@@ -15,7 +15,7 @@ import { collectionsNear, farFrom, placeNear, useHere } from "./here";
 import { nextTurn, routeBetween } from "./routes";
 import InsideInfo from "./InsideInfo";
 import InsidePlan from "./InsidePlan";
-import { INSIDE, findRooms, insideOf } from "./rooms";
+import { INSIDE, findRooms, insideOf, lowestOf } from "./rooms";
 import JourneyInfo from "./JourneyInfo";
 import { journeyStops } from "./journey";
 import { foundOnTrail, trailRoute } from "./trail";
@@ -28,7 +28,7 @@ import CustomSelect from "../components/CustomSelect";
 import ItemRows from "../components/ItemRows";
 import { useToast } from "../components/ToastContext";
 import { useBackCloses } from "../utils/back";
-import { shortFloor } from "../utils/floors";
+import { floorName } from "../utils/floors";
 import { formatLocation } from "../utils/formatLocation";
 import { GROUPS, placeIdOf, placeOf } from "../utils/places";
 import "./campus-map.css";
@@ -141,7 +141,7 @@ function PickInfo({ place, exact, floor, spot, onFloor, onPick, onClose }) {
   return (
     <section className="cm-info" aria-label={place.name}>
       <div className="cm-info-top"><div><h2>{place.name}</h2>{exact && <p>{spot ? "Exact spot marked. Tap again to move it." : "Know the exact spot? Tap it on the map."}</p>}</div><CloseButton onClick={onClose} /></div>
-      {floors && <><h3>Which floor, if you know it</h3><FloorChips levels={place.levels} value={floor} onChange={onFloor} /></>}
+      {floors && <><h3>Which floor, if you know it</h3><FloorChips levels={place.levels} lowest={lowestOf(place.id)} value={floor} onChange={onFloor} /></>}
       <button type="button" className="btn-primary cm-go" onClick={() => onPick(place.id, { floor: floors ? floor : null, spot: spot ? metresToSpot(spot) : "" })}>Choose this place</button>
     </section>
   );
@@ -444,7 +444,7 @@ export default function CampusMap({ items, staff = false, admin = false, start =
                 <h3>Rooms</h3>
                 {roomsFound.map((f) => (
                   <button type="button" key={f.place + f.room.id} className="cm-room-found" onClick={() => openRoom(f)}>
-                    <i className={`cm-dot cm-dot-g-${placeById.get(f.place).group}`} /><span>{f.room.title}{f.room.code && f.room.name && `, ${f.room.name}`}<small>{placeById.get(f.place).name}, {f.room.floor ? `${shortFloor(f.room.floor)} floor` : "ground floor"}</small></span>
+                    <i className={`cm-dot cm-dot-g-${placeById.get(f.place).group}`} /><span>{f.room.title}{f.room.code && f.room.name && `, ${f.room.name}`}<small>{placeById.get(f.place).name}, {floorName(f.room.floor)}</small></span>
                   </button>
                 ))}
               </section>

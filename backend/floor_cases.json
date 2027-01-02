@@ -6,6 +6,8 @@
   ["Girls Hostel floor 4, near the stairs", 4],
   ["New Boys Hostel, 9 floor", 9],
   ["11th floor Faculty Residence", 11],
+  ["Sports Block, lower level, Indoor swimming pool", -1],
+  ["Basement of the R&D Block", -1],
   ["Ground", null],
   ["floor", null],
   ["", null]

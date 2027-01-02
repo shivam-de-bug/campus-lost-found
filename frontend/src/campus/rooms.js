@@ -4,7 +4,7 @@
 import { floorOf } from "../utils/floors";
 
 // A room is [arm, kind, code, name, more]. `arm` is the part of the building, see ARMS. `more`: { note, size: metres along the
-// corridor, full: over the whole width, words: other ways to write it }
+// corridor, open: without walls, turned: its courts lie along the corridor, full: over the whole width, words: other ways to write it }
 export const KINDS = {
   classroom: { label: "Classroom", tone: "class", size: 11 }, tiered: { label: "Tiered lecture hall", tone: "class", size: 20 }, auditorium: { label: "Auditorium", tone: "class", size: 34, full: true },
   seminar: { label: "Tutorial or seminar room", tone: "class", size: 9 }, lab: { label: "Lab", tone: "lab", size: 11 }, computers: { label: "Computer lab", tone: "lab", size: 12 },
@@ -36,7 +36,7 @@ export const ARMS = {
   "girls-hostel": [arm("A", [[96.8, 70.3], [145.2, 64.5]], 0.9, 7.5, 6), arm("B", [[145.2, 64.5], [153.3, 92.8]], 0.9, 0, 7), arm("C", [[153.3, 92.8], [107.6, 109.6]], 0.9, 6, 8)],
   "old-boys-hostel": [arm("A", [[138.8, 175], [180.2, 150]], 0.9, 7, 6), arm("E", [[180.2, 150], [164.2, 124.5]], 0.9, 7, 0), arm("B", [[164.2, 124.5], [115, 143.2]], 0.9, 6, 8)],
   "new-boys-hostel": [arm("H1", [[204.4, 165.6], [173, 211.3]], 1, 8.5, 8.5), arm("H2", [[173, 211.3], [221.6, 244.9]], 1, 9, 9)],
-  "sports-block": [arm("M", [[21.9, 118.2], [40, 178]], 1.3, 26, 16)],
+  "sports-block": [arm("M", [[21.9, 118.2], [40, 178]], 1.3, 26, 16, { floors: [0, 1, 2] }), arm("H", [[21.9, 118.2], [40, 178]], 1.3, 0, 16, { floors: [-1] })],
   "faculty-residence": { seeds: [["1", [-192.5, -197.5]], ["2", [-186, -213.5]], ["3", [-169, -199]], ["L", [-180, -201.5]]] },
   "old-faculty-residence": { seeds: [["1", [-148, -222.5]], ["2", [-132, -231.5]], ["3", [-114.5, -224]], ["L", [-131, -221.5]]] },
 };
@@ -110,9 +110,11 @@ export const INSIDE = {
   "sports-block": {
     about: "Indoor sports, with four guest rooms on the upper floor.",
     every: [["M", "stairs", "", "", { side: "left" }]],
-    // The order of the rooms on the left is the project owner's. On the 1st floor the other half has no floor of its own.
+    // The order of the rooms on the left is the project owner's. The other half is a hall as high as the building, with its floor one
+    // level below the ground floor. A bridge leads over it from the door at the football ground.
     floors: {
-      0: [["M", "pool", "", "Indoor swimming pool", { note: "Heated.", words: ["swimming pool"], side: "right" }], ["M", "badminton", "", "Indoor badminton courts", { side: "right" }],
+      [-1]: [["badminton", "Indoor badminton courts", 21.6], ["pool", "Indoor swimming pool", 27, { note: "Heated.", words: ["swimming pool"] }], ["walkway", "", 2], ["squash", "Squash courts", 11.9, { open: true, turned: true }]].map(([kind, name, size, more]) => ["H", kind, "", name, { size, ...more }]),
+      0: [["M", "void", "", "Open to the courts below", { size: 30.6, side: "right" }], ["M", "walkway", "", "", { size: 2.4, side: "right" }], ["M", "void", "", "Open to the pool below", { size: 29.5, side: "right" }],
         ...[["desk", "Reception", 8], ["squash", "Squash courts", 17], ["store", "Store room", 7], ["toilets", "", 8], ["store", "Store room", 8]].map(([kind, name, size]) => ["M", kind, "", name, { size, side: "left" }])],
       1: [["M", "void", "", "Open to the pool and courts below", { side: "right" }],
         ...[["toilets", "", 4], ["gym", "Gymnasium", 11], ["walkway", "", 2], ["tabletennis", "Table tennis arena", 11], ["yoga", "Yoga and aerobics studio", 11], ["snooker", "Snooker and pool tables", 11], ["walkway", "", 2], ["gym", "Gymnasium", 9]]
@@ -164,10 +166,12 @@ export function roomsOn(id, floor) {
   const key = `${id} ${floor}`;
   if (!made.has(key)) {
     const own = INSIDE[id], read = ([arm, kind, code = "", name = "", more = {}], n) => ({ ...more, id: `${floor}-${n}`, floor, arm, kind, code, name, title: code || name || KINDS[kind].label, full: more.full ?? KINDS[kind].full, size: more.size ?? KINDS[kind].size });
-    made.set(key, [...own.every, ...(own.floors[floor] || [])].map(read));
+    made.set(key, [...(floor < 0 ? [] : own.every), ...(own.floors[floor] || [])].map(read));
   }
   return made.get(key);
 }
+// The lowest floor: 0, or -1 where there is a level below the ground floor
+export const lowestOf = (id) => (INSIDE[id]?.floors[-1] ? -1 : 0);
 export const isDescribed = (id, floor) => Boolean(INSIDE[id]?.floors[floor]);
 // What the list and the search show of a floor
 export const listOn = (id, floor) => roomsOn(id, floor).filter((r) => !isService(r.kind) && (r.kind !== "lobby" || r.name));
@@ -198,9 +202,9 @@ export function roomIn(place, text, floor) {
   return named.length === 1 ? named[0].room : null;
 }
 
-const inFloors = (n, levels) => (n !== null && n < levels ? n : null);
+const inFloors = (n, { id, levels }) => (n !== null && n < levels && n >= lowestOf(id) ? n : null);
 // Where an item lies in a building, as far as its written location says: { floor, room }, each of them or null
 export function insideOf(item, place) {
-  const said = inFloors(floorOf(item.location), place.levels), room = INSIDE[place.id] ? roomIn(place.id, item.location, said) : null;
+  const said = inFloors(floorOf(item.location), place), room = INSIDE[place.id] ? roomIn(place.id, item.location, said) : null;
   return { floor: said ?? room?.floor ?? null, room };
 }

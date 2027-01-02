@@ -97,8 +97,27 @@ export function furnish(cell) {
       for (let k = 1; k < 5; k += 1) for (let i = 0; i < 24; i += 1) box(i % 4 < 2 ? "red" : "white", s - w / 2 + ((i + 0.5) * w) / 24, d - t / 2 + (t * k) / 5, 0.17, [w / 24 - 0.06, 0.07, 0.07]);
       for (let k = 0; k < 5; k += 1) box("white", s - w / 2 - 0.3, d - t / 2 + (t * (k + 0.5)) / 5, 0.16, [0.5, 0.45, 0.55]);
     },
-    badminton: () => grid(14, 6.9, [0.2, Math.min(long - 0.2, 28.3)], [0.3, deep - 0.3], (s, d) => { box("court", s, d, 0, [13.4, 0.03, 6.1]); const line = (a, b, w, t) => box("white", s + a, d + b, 0.03, [w, 0.008, t]); for (const b of [-3.03, -2.57, 2.57, 3.03]) line(0, b, 13.4, 0.05); for (const a of [-6.68, -5.9, -1.98, 1.98, 5.9, 6.68]) line(a, 0, 0.05, 6.1); line(-4.3, 0, 4.7, 0.05); line(4.3, 0, 4.7, 0.05); box("net", s, d, 0.79, [0.03, 0.72, 6.1]); box("white", s, d, 1.5, [0.05, 0.05, 6.1]); for (const b of [-3.1, 3.1]) round("metal", s, d + b, 0, 0.04, 1.55); }),
-    squash: () => { for (let s = 1.6; s < long - 1; s += 3.2) for (const d of [12.4, 15]) box("wood", s, d, 0.3, [2.2, 0.14, 0.5]); grid(6.9, 9.9, [0.2, long - 0.2], [0.3, 10.5], (s, d) => { box("wood", s, d, 0, [6.4, 0.03, 9.6]); box("red", s, d + 0.7, 0.03, [6.4, 0.008, 0.06]); box("red", s, d - 2.1, 0.03, [0.06, 0.008, 5.4]); box("white", s, d + 4.8, 0, [6.4, 1.45, 0.1]); box("red", s, d + 4.74, 0.45, [6.4, 0.06, 0.02]); for (const a of [-3.25, 3.25]) box("white", s + a, d, 0, [0.1, 1.45, 9.6]); box("glass", s, d - 4.8, 0, [6.4, 1.45, 0.06]); }); },
+    // The courts lie across the hall; the pieces of each at [a, b] from its middle
+    badminton: () => grid(6.9, 14, [0.2, long - 0.2], [0.2, deep - 0.2], (s, d) => {
+      const put = (colour, a, b, low, [w, h, t]) => box(colour, s + b, d + a, low, [t, h, w]), line = (a, b, w, t) => put("white", a, b, 0.03, [w, 0.008, t]);
+      put("court", 0, 0, 0, [13.4, 0.03, 6.1]);
+      for (const b of [-3.03, -2.57, 2.57, 3.03]) line(0, b, 13.4, 0.05);
+      for (const a of [-6.68, -5.9, -1.98, 1.98, 5.9, 6.68]) line(a, 0, 0.05, 6.1);
+      line(-4.3, 0, 4.7, 0.05); line(4.3, 0, 4.7, 0.05);
+      put("net", 0, 0, 0.79, [0.03, 0.72, 6.1]); put("white", 0, 0, 1.5, [0.05, 0.05, 6.1]);
+      for (const b of [-3.1, 3.1]) round("metal", s + b, d, 0, 0.04, 1.55);
+    }),
+    squash: () => {
+      const isTurned = room.turned, size = isTurned ? [9.9, 6.9] : [6.9, 9.9];
+      if (!isTurned) for (let s = 1.6; s < long - 1; s += 3.2) for (const d of [12.4, 15]) box("wood", s, d, 0.3, [2.2, 0.14, 0.5]);
+      grid(...size, [0.2, long - 0.2], isTurned ? [0.3, deep - 0.3] : [0.3, 10.5], (s, d) => {
+        const put = (colour, a, b, low, [w, h, t]) => (isTurned ? box(colour, s + b, d + a, low, [t, h, w]) : box(colour, s + a, d + b, low, [w, h, t]));
+        put("wood", 0, 0, 0, [6.4, 0.03, 9.6]); put("red", 0, 0.7, 0.03, [6.4, 0.008, 0.06]); put("red", 0, -2.1, 0.03, [0.06, 0.008, 5.4]);
+        put("white", 0, 4.8, 0, [6.4, 1.45, 0.1]); put("red", 0, 4.74, 0.45, [6.4, 0.06, 0.02]);
+        for (const a of [-3.25, 3.25]) put("white", a, 0, 0, [0.1, 1.45, 9.6]);
+        put("glass", 0, -4.8, 0, [6.4, 1.45, 0.06]);
+      });
+    },
     gym: () => grid(2.7, 2.6, ...all, (s, d, i, k) => { const n = (i + k * 2) % 4; if (n < 2) { box("dark", s, d, 0.05, [0.75, 0.16, 1.7]); box("metal", s - 0.36, d + 0.6, 0.2, [0.05, 1, 0.05]); box("metal", s + 0.36, d + 0.6, 0.2, [0.05, 1, 0.05]); box("dark", s, d + 0.65, 1.1, [0.75, 0.25, 0.08]); } else if (n === 2) { box("dark", s, d, 0.38, [0.34, 0.1, 1.2]); for (const a of [-0.5, 0.5]) box("metal", s + a, d + 0.45, 0, [0.06, 1.05, 0.06]); box("metal", s, d + 0.45, 1.02, [1.9, 0.035, 0.035]); for (const a of [-0.85, 0.85]) { box("dark", s + a, d + 0.45, 0.84, [0.1, 0.4, 0.4]); box("red", s + a * 0.9, d + 0.45, 0.89, [0.08, 0.3, 0.3]); } } else { box("metal", s, d, 0.3, [1.8, 0.06, 0.4]); box("metal", s, d, 0.7, [1.8, 0.06, 0.4]); for (let a = -0.7; a < 0.8; a += 0.35) for (const h of [0.42, 0.82]) { ball("dark", s + a - 0.07, d, h, 0.075); ball("dark", s + a + 0.07, d, h, 0.075); } } }),
     snooker: () => grid(3, 4.6, ...all, (s, d, i, k) => { // the tables stand away from the corridor
       const isBig = (i + k) % 2 === 0, [w, t] = isBig ? [1.85, 3.5] : [1.4, 2.5];

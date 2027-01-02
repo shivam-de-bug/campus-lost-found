@@ -27,10 +27,11 @@ function run(out, a, b, [s, t], colour, low, high, thick, more = 0) {
 }
 
 // The outer wall: a sill, windows between posts, and a rail. On the ground floor it is open at the entrances.
-function outerWall(out, ring, doors) {
+function outerWall(out, ring, doors, isBelow) {
   ring.forEach((a, i) => {
     const b = ring[(i + 1) % ring.length], d = sub(b, a), long = Math.hypot(...d);
     if (long < 0.05) return;
+    if (isBelow) { run(out, a, b, [0, long], "outer", 0, HIGH, 0.28); return; }
     const gaps = doors.map((p) => [dot(sub(p, a), d) / long, Math.abs((p[0] - a[0]) * d[1] - (p[1] - a[1]) * d[0]) / long]).filter(([at, off]) => off < 2.5 && at > 1 && at < long - 1).map(([at]) => [at, 2.6]);
     for (const part of around(a, b, gaps)) {
       const [s, t] = part, wide = t - s;
@@ -47,7 +48,7 @@ function outerWall(out, ring, doors) {
 // The walls of a room that are not the outer wall, with a door to the corridor
 function roomWalls(out, cell, rings, drawn) {
   const { ring, room, u, v, origin, full, isAlone, mid } = cell, isHome = room.kind === "home";
-  if (room.kind === "lobby" || room.kind === "walkway") return;
+  if (room.kind === "lobby" || room.kind === "walkway" || room.open) return;
   const isOuter = (p) => rings.some((r) => toEdge(p, r) < 0.08);
   ring.forEach((a, i) => {
     const b = ring[(i + 1) % ring.length], d = sub(b, a), long = Math.hypot(...d), half = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
@@ -73,14 +74,14 @@ const made = new Map();
 export function floorPieces(id, floor) {
   const key = `${id} ${floor}`;
   if (!made.has(key)) {
-    const place = placeById.get(id), { rings, cells, holes, seen } = planOf(id, floor), closed = rings.map((r) => [...r, r[0]]), all = [], now = cells.map((c) => ({ ...c }));
-    for (const r of rings) outerWall(all, r, floor ? [] : (place.entrances || []).map((e) => e.at));
+    const place = placeById.get(id), { rings, cells, mass, slabs, holes, seen } = planOf(id, floor), closed = rings.map((r) => [...r, r[0]]), all = [], now = cells.map((c) => ({ ...c }));
+    for (const r of rings) outerWall(all, r, floor ? [] : (place.entrances || []).map((e) => e.at), floor < 0);
     for (const c of now) { roomWalls(all, c, closed, now); for (const p of furnish(c)) all.push(p); }
     // Where there is no floor: the rooms below, and the outer walls down to them
     if (seen.length) {
       const under = floorPieces(id, floor - 1), isOwn = (p) => p.colour !== "outer" && p.colour !== "pane" && seen.some((c) => isIn(p.at, [...c.ring, c.ring[0]]));
       for (const p of [...under.box, ...under.round, ...under.ball, ...under.panes]) if (isOwn(p)) all.push({ ...p, high: p.high - STOREY });
-      for (const { ring } of holes) ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length], half = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (closed.some((r) => toEdge(half, r) < 0.08)) run(all, a, b, [0, Math.hypot(...sub(b, a))], "outer", -STOREY, STOREY, 0.28); });
+      for (const ring of [...holes.map((c) => c.ring), ...slabs.slice(mass.length)]) ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length], down = STOREY * Math.max(...seen.map((c) => c.down)), half = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (closed.some((r) => toEdge(half, r) < 0.08)) run(all, a, b, [0, Math.hypot(...sub(b, a))], "outer", -down, down, 0.28); });
     }
     const isPane = (p) => p.colour === "pane" || p.colour === "glass";
     made.set(key, { box: all.filter((p) => p.shape === "box" && !isPane(p)), round: all.filter((p) => p.shape === "round"), ball: all.filter((p) => p.shape === "ball"), panes: all.filter(isPane) });
