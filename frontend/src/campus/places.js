@@ -71,12 +71,25 @@ function onWall(entrance, rings) {
   return { ...entrance, ...walls.reduce((best, w) => (far(w) < far(best) ? w : best)) };
 }
 
+// At the faculty homes the lines of the roads in OpenStreetMap run so close to the walls that a road as wide as it is drawn here
+// went into the building. These points of the roads are moved aside by 1 to 3.4 m, [from, to]; the buildings stay where they are.
+const ASIDE = [
+  [[-163.9, -235.5], [-160.6, -236.2]], [[-156.6, -200.2], [-153.3, -200.9]], // between the two
+  [[-202.2, -220], [-203.6, -221]], [[-203.5, -217.4], [-205.6, -217.9]], [[-204.1, -213.7], [-206.5, -213.5]], [[-200.3, -173.1], [-202.7, -172.9]], // west of the new one
+  [[-108.5, -238.5], [-105.6, -239]], [[-106.5, -225.4], [-103.6, -225.8]], [[-106, -222.2], [-103, -222.6]], [[-103.8, -208.7], [-102.6, -208.9]], // east of the old one
+];
+const beside = (p) => ASIDE.find(([from]) => Math.hypot(from[0] - p[0], from[1] - p[1]) < 0.4)?.[1] || p;
+
+// One road goes straight past a corner of the Lecture Hall Complex, 0.4 m from its middle. It is led round it by these points.
+const ROUND = { "path-1076323817": [[44.7, -138.5], [55.3, -148.3], [65.8, -154.1], [79.7, -157.8]] };
+const withRound = (id, line) => (ROUND[id] ? [line[0], ...ROUND[id], ...line.slice(1)] : line);
+
 const shapes = campus.features.map(({ id, properties, geometry }) => {
   if (geometry.type === "Point") {
     const at = toMetres(geometry.coordinates);
     return { ...properties, id, at, box: boxOf([at]) };
   }
-  if (geometry.type === "LineString") return { ...properties, id, line: geometry.coordinates.map(toMetres) };
+  if (geometry.type === "LineString") return { ...properties, id, line: withRound(id, geometry.coordinates.map(toMetres).map(beside)) };
   const ring = geometry.coordinates[0].map(toMetres);
   const wing = properties.wing?.map(toMetres);
   return { ...properties, id, ring, wing, box: boxOf(ring), area: Math.round(areaOf(ring)), entrances: (properties.entrances || []).map((e) => onWall(e, wing ? [ring, wing] : [ring])) };
@@ -91,6 +104,16 @@ export const widthOf = (path) => path.width ?? (path.kind === "footpath" ? 2.2 :
 export const wall = shapes.find((s) => s.kind === "wall");
 export const neighbour = shapes.find((s) => s.kind === "neighbour");
 export const paths = shapes.filter((s) => s.line);
+
+// OpenStreetMap ends some roads at a gate, and another one goes on outside. The first one is led on through the gate, so that it
+// does not end in a loop in front of it.
+for (const { osm } of shapes.filter((s) => s.kind === "gate" && s.osm)) {
+  const node = Number(osm[0].split("/")[1]), own = paths.find((p) => !p.outside && p.kind === "road" && [p.nodes[0], p.nodes.at(-1)].includes(node)), next = paths.find((p) => p.outside && p.kind === "road" && [p.nodes[0], p.nodes.at(-1)].includes(node));
+  if (!own || !next) continue;
+  const n = next.nodes[0] === node ? 1 : next.nodes.length - 2, isFirst = own.nodes[0] === node;
+  own.line = isFirst ? [next.line[n], ...own.line] : [...own.line, next.line[n]];
+  own.nodes = isFirst ? [next.nodes[n], ...own.nodes] : [...own.nodes, next.nodes[n]];
+}
 
 // Roads through a gate lead far out of the campus; the others belong inside it
 const isWayOut = (path) => path.line.some((p) => !isIn(p, wall.ring) && toEdge(p, wall.ring) > 7);
@@ -141,7 +164,7 @@ export const edge = { ring: edgeRing, box: boxOf(edgeRing) };
 const crossing = (path) => {
   const i = edgeRing.slice(1).findIndex((b, n) => path.line.slice(1).some((q, k) => {
     const a = edgeRing[n], p = path.line[k], side = (u, v, w) => (v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0]);
-    return side(a, b, p) * side(a, b, q) < 0 && side(p, q, a) * side(p, q, b) < 0;
+    return side(a, b, p) * side(a, b, q) < 1e-6 && side(p, q, a) * side(p, q, b) < 1e-6; // a gate may be a corner of the wall itself
   }));
   if (i < 0) return null;
   const [a, b] = [edgeRing[i], edgeRing[i + 1]], long = Math.hypot(b[0] - a[0], b[1] - a[1]), n = [-(b[1] - a[1]) / long, (b[0] - a[0]) / long];

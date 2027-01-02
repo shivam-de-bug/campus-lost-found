@@ -40,8 +40,7 @@
     {"id": "faculty-park", "osm": ["way/1074415658"], "name": "Faculty Park", "also": [], "kind": "garden", "group": "gardens"},
     {"id": "north-gate", "osm": ["node/1740130343"], "name": "North Gate", "also": ["Main Gate", "Main entry"], "kind": "gate", "group": "gates", "nameFrom": "odyssey"},
     {"id": "gate-1", "osm": ["node/1740130349"], "name": "Gate 1", "also": [], "kind": "gate", "group": "gates", "nameFrom": "odyssey"},
-    {"id": "new-gate", "name": "New Gate", "also": [], "kind": "gate", "group": "gates", "shapeFrom": "odyssey", "shape": {"type": "point", "at": [77.2711874, 28.5449531]}},
-    {"id": "gate-5", "name": "Gate 5", "also": [], "kind": "gate", "group": "gates", "shapeFrom": "odyssey", "shape": {"type": "point", "at": [77.2733181, 28.5453751]}},
+    {"id": "faculty-gate", "osm": ["node/2347264083"], "name": "Faculty Gate", "also": [], "kind": "gate", "group": "gates", "nameFrom": "owner"},
     {"id": "east-gate", "osm": ["node/13051305470"], "name": "East Gate", "also": [], "kind": "gate", "group": "gates", "nameFrom": "odyssey"},
     {"id": "parking-main", "osm": ["node/2415850180"], "name": "Parking", "also": [], "kind": "parking", "group": "parking"},
     {"id": "parking-lecture-halls", "osm": ["node/3084298457"], "name": "Lecture Hall Parking", "also": ["Academic Block Parking"], "kind": "parking", "group": "parking"},
@@ -49,7 +48,6 @@
   ],
   "paths": [
     {"id": "lecture-hall-path", "kind": "footpath", "from": "owner", "at": [[77.2726871,28.5448462], [77.2728046,28.5451187], [77.2728567,28.5451764], [77.2729139,28.5452576], [77.2729487,28.5453479], [77.2729446,28.5454381], [77.2729323,28.545522], [77.2729405,28.5456005], [77.2729977,28.545735], [77.2730641,28.5459046], [77.2730835,28.5459551]]},
-    {"id": "new-gate-road", "kind": "road", "from": "odyssey", "at": [["way/461944544", 5], ["new-gate"], ["way/812408441", 16]]},
     {"id": "library-path", "kind": "footpath", "from": "owner", "at": [[77.2727535,28.5440062], [77.2727014,28.5440386], [77.2726493,28.5440558], [77.2725532,28.544063], [77.2724847,28.5440774], [77.27245,28.5440928], ["way/273984504", 4], [77.2723846,28.5440847], [77.272356,28.544044], [77.2723335,28.5440016], [77.2723131,28.5439674], [77.2722967,28.5439132], [77.2722865,28.5438455], [77.2722712,28.5437923]]},
     {"id": "old-academic-path", "kind": "footpath", "from": "owner", "at": [[77.2723662,28.5441406], [77.2724112,28.5441704], [77.2724572,28.5441974], [77.2724679, 28.5442173]]},
     {"id": "stairs-girls", "kind": "footpath", "from": "owner", "door": "nescafe", "stairs": true, "at": [[77.2736875,28.5471714],[77.2736619,28.5471822],[77.273244,28.54721],[77.2732115,28.5472196],[77.273234,28.5472795],[77.2732127,28.5472858],[77.273195,28.5472387],[77.2731518,28.5472513]]},

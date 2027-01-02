@@ -1,6 +1,6 @@
 // People: students in several looks, couriers, riders and the guard. They look along x and stand on y = 0.
 // `gait.js` moves the limbs, so every part is marked with what it is and its side. White parts take the colour of each one.
-import { Float32BufferAttribute, SphereGeometry } from "three";
+import { Color, Float32BufferAttribute, SphereGeometry } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { ELBOW, HIP, KNEE, SHOULDER } from "./gait";
 import { painted, shapesOf } from "./shapes3d";
@@ -39,9 +39,9 @@ const TOPS = {
 };
 TOPS.shirt = (s) => [...TOPS.tee(s), ...[1, -1].map((z) => s.ball(OWN, 0.045, 0.05, 1.458, z * 0.045, [1, 0.35, 0.8], -0.5))];
 const hips = (s, colour) => s.turned(colour, [[0.02, 0.8], [0.118, 0.815], [0.148, 0.87], [0.142, 0.93], [0.1, 0.97]], [1.12, 0.78]);
-const legOf = (s, side, { trousers = JEANS, shoe = "#33363d", slim = 1 }) => [
+const legOf = (s, side, { trousers = JEANS, shoe = "#33363d", slim = 1, shin = trousers }) => [
   ...mark(1, side, [s.turned(trousers, [[0.02, KNEE - 0.045], [0.056, KNEE - 0.02], [0.063 * slim, KNEE + 0.05], [0.076 * slim, 0.68], [0.086, 0.82], [0.07, HIP - 0.01]], [1, 1.06], [0, side * 0.082])]),
-  ...mark(2, side, [s.turned(trousers, [[0.045 * slim, 0.085], [0.052 * slim, 0.1], [0.057 * slim, 0.28], [0.063 * slim, 0.4], [0.058 * slim, KNEE], [0.02, KNEE + 0.05]], [1, 1.06], [0, side * 0.082]),
+  ...mark(2, side, [s.turned(shin, [[0.045 * slim, 0.085], [0.052 * slim, 0.1], [0.057 * slim, 0.28], [0.063 * slim, 0.4], [0.058 * slim, KNEE], [0.02, KNEE + 0.05]], [1, 1.06], [0, side * 0.082]),
     s.hull(SOLE, [[-0.085, 0.004, 0.034, 0.03, 0.03, 3], [-0.06, 0, 0.036, 0.046, 0.046, 4], [0.05, 0, 0.036, 0.05, 0.05, 4], [0.13, 0.002, 0.034, 0.045, 0.045, 4], [0.172, 0.008, 0.032, 0.022, 0.022, 3]], 2, [0, 0, side * 0.086]),
     s.hull(shoe, [[-0.08, 0.03, 0.085, 0.026, 0.02, 3], [-0.055, 0.028, 0.118, 0.042, 0.036, 3], [0.02, 0.028, 0.115, 0.045, 0.034, 3], [0.085, 0.028, 0.082, 0.045, 0.034, 3], [0.14, 0.028, 0.064, 0.036, 0.026, 3], [0.166, 0.03, 0.048, 0.016, 0.012, 3]], 2, [0, 0, side * 0.086])]),
 ];
@@ -78,6 +78,20 @@ const studentOf = (s, n) => {
 const weak = navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4;
 const best = shapesOf(weak ? 0.6 : 1), many = shapesOf(weak ? 0.3 : 0.38);
 export const students = LOOKS.map((_, n) => studentOf(many, n));
+// Those who play: in shorts, without a bag
+const PLAY = [{ top: "tee", sleeve: 0.5, hair: "short", trousers: "#22324f", shin: SKINS[0], slim: 0.95, shoe: "#e9ecef" }, { top: "tee", sleeve: 0.5, hair: "tail", trousers: "#2b2f36", shin: SKINS[1], slim: 0.9, shoe: "#d9473a", lips: "#b0524c" }];
+// The staff of the Facility Management Services: an orange shirt with FMS on the back, and a cap
+const VEST = "#e8842c", LETTERS = [[[0, 0, 0, 2], [0, 2, 1, 2], [0, 1, 0.8, 1]], [[1.6, 0, 1.6, 2], [1.6, 2, 2.2, 1], [2.2, 1, 2.8, 2], [2.8, 2, 2.8, 0]], [[3.4, 0, 4.4, 0], [4.4, 0, 4.4, 1], [4.4, 1, 3.4, 1], [3.4, 1, 3.4, 2], [3.4, 2, 4.4, 2]]].flat();
+const WORK = [{ top: "tee", sleeve: 0.5, hair: "short", trousers: "#38424f", shoe: "#3b2f28" }, { top: "tee", sleeve: 0.5, hair: "bun", trousers: "#2f4a63", shoe: "#6b4a35", lips: "#9c4f47" }];
+// A young plant in its little heap of earth, as the gardeners set it
+export const sapling = mergeGeometries([many.ball("#6b4a30", 0.13, 0, 0.015, 0, [1, 0.4, 1]), many.limb("#4f7d35", [0, 0.03, 0], [0.01, 0.24, 0], 0.011, 0.008), ...Array.from({ length: 7 }, (_, i) => { const w = i * 2.4, y = 0.1 + i * 0.022; return many.ball(i % 2 ? "#5b9a3c" : "#72b34a", 0.055, Math.cos(w) * 0.075, y, Math.sin(w) * 0.075, [1.25, 0.35, 0.8], 0.3); }), ...[[0.01, 0.27, 0], [0.06, 0.22, 0.05], [-0.05, 0.23, -0.05]].map(([x, y, z]) => many.ball(OWN, 0.038, x, y, z, [1, 0.7, 1]))]);
+const vested = (list) => list.map((g) => { const c = g.attributes.color, own = new Color(VEST); for (let i = 0; i < c.count; i += 1) if (Math.min(c.getX(i), c.getY(i), c.getZ(i)) > 0.99) c.setXYZ(i, own.r, own.g, own.b); return g; });
+export const staff = WORK.map((look, n) => mergeGeometries([...vested([...mark(0, 1, bodyOf(many, SKINS[n + 2], look)), ...limbsOf(many, SKINS[n + 2], look)]), ...mark(0, 1, [
+  many.ball("#2f5d46", 0.136, 0.006, 1.735, 0, [1.08, 0.8, 1]), many.ball("#2f5d46", 0.085, 0.135, 1.74, 0, [1, 0.16, 1.05]),
+  // The letters are read from behind, so from left to right is from -z to +z
+  ...LETTERS.map(([a, b, c, d]) => many.limb("#fffaf0", [-0.139, 1.2 + b * 0.045, (a - 2.2) * 0.045], [-0.139, 1.2 + d * 0.045, (c - 2.2) * 0.045], 0.0095, 0.0095, false)),
+])]));
+export const athletes = PLAY.map((look, n) => mergeGeometries([...mark(0, 1, bodyOf(many, SKINS[n], look)), ...limbsOf(many, SKINS[n], look)]));
 const HERO = { top: "tee", sleeve: 0.5, hair: "short", shoe: "#d9473a" };
 export const hero = mergeGeometries([...mark(0, 1, [...bodyOf(best, SKINS[0], HERO), ...backpackOf(best, -0.1, 0.97)]), ...limbsOf(best, SKINS[0], HERO)]);
 

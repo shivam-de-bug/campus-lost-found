@@ -2,10 +2,10 @@
 .cm {
   --map-heat-low: #ffcf70; --map-heat-high: #c8281a; --map-cold: #dcdfdc; --map-around: #eef1ec; --map-neighbour: #e6eae3; --map-land: #f6ecd4; --map-wall: #9fb3aa;
   --map-road: #cfcdc6; --map-road-edge: #a5a39b; --map-foot: #dddbd4; --map-joint: #b0aea6; --map-redstone: #b9654a; --map-sign: #ffffff; --map-ink: #1b1d20; --map-brand: #0e9477; --map-out: #dfe3db;
-  --map-garden: #8cc476; --map-pitch: #79ba69; --map-court: #55a6b3; --map-apron: #3f8d9b; --map-sand: #f1d08c; --map-strip: #c98f52; --map-parking: #b4b3ae; --map-rock: #bfa986; --map-boulder: #a39a8d; --map-tuft: #74b45f; --map-paved: #efd9b6; --map-stone: #c9d3d0; --map-sandstone: #f5dcae; --map-brown: #d08c66; --map-blush: #eba581; --map-coral: #ee8160; --map-cream: #f8e7c8; --map-concrete: #b7cbcf;
+  --map-garden: #8cc476; --map-pitch: #79ba69; --map-court: #55a6b3; --map-apron: #3f8d9b; --map-sand: #f1d08c; --map-strip: #c98f52; --map-parking: #b4b3ae; --map-charging: #7fbf9f; --map-tank: #2b3036; --map-mist: #ffffff; --map-rock: #bfa986; --map-boulder: #a39a8d; --map-tuft: #74b45f; --map-paved: #efd9b6; --map-stone: #c9d3d0; --map-sandstone: #f5dcae; --map-brown: #d08c66; --map-blush: #eba581; --map-coral: #ee8160; --map-redstone: #f2ad92; --map-cream: #f8e7c8; --map-concrete: #b7cbcf;
   --map-glass: #2f8d98; --map-window: #4f7f8c; --map-opening: #63504a; --map-frame: #77685f; --map-trim: #fffaf0; --map-step: #c3c1ba; --map-line: #dcb87f; --map-accent: #f2a53a; --map-sail: #7ccfb1; --map-solar: #1f4784; --map-cell: #cfe0ee; --map-entry: #0b7a58;
   --map-lawn: #aed391; --map-mown: #8ac878; --map-mark: #ffffff; --map-tree: #58a556; --map-shrub: #68b15a; --map-trunk: #8a6046; --map-fence: #fbe9c9; --map-side: #2f6b5b; --map-shade: rgb(24 66 56 / 0.4);
-  --map-lit: #4f7f8c; --map-glow: #000000; --map-flood: #000000; --map-rail: #7b8a86; --map-sun: #ffeacb; --map-sky: #edf5ff; --map-air: #dfeaf0; --map-zenith: #86b7e0; --map-bounce: #c9b792;
+  --map-metro: #7a4fa3; --map-violet: #7a4fa3; --map-gravel: #a8a196; --map-sleeper: #857f77; --map-mast: #7d8588; --map-canopy: #e9eef0; --map-track: #8b8f8c; --map-bed: #d9d5cb; --map-lit: #4f7f8c; --map-glow: #000000; --map-flood: #000000; --map-rail: #7b8a86; --map-sun: #ffeacb; --map-sky: #edf5ff; --map-air: #dfeaf0; --map-zenith: #86b7e0; --map-bounce: #c9b792;
   --map-teaching: #63b9a5; --map-life: #f2b95f; --map-living: #e9a582; --map-sports: #72abdc; --map-services: #a9babf;
   --map-edge: rgb(40 66 58 / 0.5); --map-name: #17332b; --map-halo: rgb(255 255 255 / 0.86); --map-tag: #fffefa; --map-on-pick: #ffffff; --map-pick: #0f8c66; --map-roof: #fff3dc; --map-ring: #ffc94d; --map-route: #1f6fe5; --map-flower: #ffffff; --map-bloom: #f2865e; --map-lamp: #fff6df; --map-back: #e4f1e8; --map-back-far: #b4d6c8; --map-contour: rgb(255 255 255 / 0.55);
   position: relative; width: 100%; height: 100%; min-height: 320px; overflow: hidden; background: var(--map-around);
@@ -15,10 +15,10 @@
 :root[data-theme="dark"] .cm, .cm.is-evening {
   --map-heat-low: #6b4a2a; --map-heat-high: #ff7a4d; --map-cold: #4a4a4a; --map-around: #0a0a0a; --map-neighbour: #161616; --map-land: #2b2a27; --map-wall: #6e6e6e;
   --map-road: #7b7a76; --map-road-edge: #1c1b19; --map-foot: #8d8c87; --map-joint: #5d5c58; --map-redstone: #8d4c38; --map-sign: #d6d6d6; --map-ink: #0c0d0e; --map-brand: #17a585; --map-out: #2a2a2a;
-  --map-garden: #33592c; --map-pitch: #3a6632; --map-court: #365f8c; --map-apron: #294a70; --map-sand: #8a7340; --map-strip: #8a5c33; --map-parking: #5f5e5b; --map-rock: #574d3f; --map-boulder: #77716a; --map-tuft: #3c6b33; --map-paved: #5c5544; --map-stone: #6e6e6c; --map-sandstone: #a68d66; --map-brown: #98604a; --map-blush: #a87058; --map-coral: #b35f47; --map-cream: #ad9b78; --map-concrete: #6f7174;
+  --map-garden: #33592c; --map-pitch: #3a6632; --map-court: #365f8c; --map-apron: #294a70; --map-sand: #8a7340; --map-strip: #8a5c33; --map-parking: #5f5e5b; --map-charging: #35614b; --map-tank: #1d2024; --map-mist: #b9c2cc; --map-rock: #574d3f; --map-boulder: #77716a; --map-tuft: #3c6b33; --map-paved: #5c5544; --map-stone: #6e6e6c; --map-sandstone: #a68d66; --map-brown: #98604a; --map-blush: #a87058; --map-coral: #b35f47; --map-redstone: #bb7c69; --map-cream: #ad9b78; --map-concrete: #6f7174;
   --map-glass: #4b5f72; --map-window: #2a3036; --map-opening: #2a2825; --map-frame: #4b4a48; --map-trim: #cfc3a8; --map-step: #85837e; --map-line: #7d6a49; --map-accent: #c98a35; --map-sail: #8fae92; --map-solar: #1b3a66; --map-cell: #7d97b3; --map-entry: #58b070;
   --map-lawn: #2a4425; --map-mown: #437839; --map-mark: #b9b9b9; --map-tree: #4a7d3c; --map-shrub: #528542; --map-trunk: #564838; --map-fence: #8a7f67; --map-side: #1b1a18; --map-shade: rgb(0 0 0 / 0.6);
-  --map-lit: #e6a84e; --map-glow: #c98430; --map-flood: #b9b3a6; --map-rail: #9b9a95; --map-sun: #d8dae2; --map-sky: #c6c9d2; --map-air: #26272b; --map-zenith: #07080a; --map-bounce: #555350;
+  --map-metro: #a983d1; --map-violet: #6b4a90; --map-gravel: #4a4742; --map-sleeper: #6b665f; --map-mast: #6f7376; --map-canopy: #7e8488; --map-track: #6c6a66; --map-bed: #2c2b29; --map-lit: #e6a84e; --map-glow: #c98430; --map-flood: #b9b3a6; --map-rail: #9b9a95; --map-sun: #d8dae2; --map-sky: #c6c9d2; --map-air: #26272b; --map-zenith: #07080a; --map-bounce: #555350;
   --map-teaching: #6f9160; --map-life: #94773f; --map-living: #85694f; --map-sports: #546f8c; --map-services: #6b6b6b;
   --map-edge: rgb(0 0 0 / 0.7); --map-name: #f4f4f4; --map-halo: rgb(0 0 0 / 0.8); --map-tag: #1c1c1c; --map-on-pick: #06130d; --map-pick: #52cba0; --map-roof: #cdb78e; --map-ring: #ffc94d; --map-route: #5ba8ff; --map-flower: #a9a9a9; --map-bloom: #b9614a; --map-lamp: #ffd27a; --map-back: #1e1e1e; --map-back-far: #000000; --map-contour: rgb(255 255 255 / 0.05);
 }
@@ -31,6 +31,12 @@
 
 .cm-neighbour { fill: var(--map-neighbour); }
 .cm-campus { fill: var(--map-land); fill: color-mix(in srgb, var(--map-lawn) 62%, var(--map-land)); }
+.cm-approach { stroke: var(--map-road); stroke-linecap: round; } .cm-approach.is-walk { stroke: var(--map-foot); } .cm-approach-edge { stroke: var(--map-road-edge); stroke-linecap: round; } .cm-to-metro { fill: none; stroke: var(--map-metro); stroke-width: 1.7; stroke-linecap: round; stroke-dasharray: 0.1 5; pointer-events: none; }
+.cm-tracks { pointer-events: none; } .cm-tracks path { fill: none; stroke-linejoin: round; }
+.cm-rail-bed { stroke: var(--map-bed); stroke-width: 6.5; } .cm-rail { stroke: var(--map-track); stroke-width: 1.5; } .cm-sleepers { stroke: var(--map-track); stroke-width: 3.2; stroke-dasharray: 0.9 5; }
+.cm-metro-edge { stroke: var(--map-track); stroke-width: 5.4; opacity: 0.35; } .cm-metro { stroke: var(--map-metro); stroke-width: 4; } .cm-metro-door { fill: var(--map-metro); stroke: var(--map-tag); stroke-width: 1.5; } .cm-metro-stop { fill: var(--map-tag); stroke: var(--map-metro); stroke-width: 3.5; }
+.cm-station { position: absolute; top: 0; left: 0; display: flex; align-items: center; justify-content: center; gap: 5px; border-radius: 9px; background: var(--map-tag); color: var(--map-name); font-size: 11.5px; font-weight: 600; white-space: nowrap; pointer-events: none; box-shadow: 0 1px 2px rgb(15 35 28 / 0.16), 0 4px 10px -4px rgb(15 35 28 / 0.3); transition: opacity 0.25s; }
+.cm-station svg { flex: none; fill: none; stroke: var(--map-metro); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; } .cm-station .cm-station-way { display: none; transform: rotate(var(--way)); } .cm-station.is-away .cm-station-way { display: block; }
 .cm-wall { fill: none; stroke: var(--map-wall); stroke-width: 1.6; stroke-linejoin: round; pointer-events: none; }
 .cm-road, .cm-footpath, .cm-road-edge { fill: none; stroke-linejoin: round; stroke-linecap: round; pointer-events: none; }
 .cm-road { stroke: var(--map-road); }
@@ -39,7 +45,7 @@
 .cm-footpath { stroke: var(--map-foot); }
 .cm-garden { fill: var(--map-garden); }
 .cm-pitch { fill: var(--map-pitch); }
-.cm-apron { fill: var(--map-apron); } .cm-strip { fill: var(--map-strip); } .cm-rocks { fill: var(--map-boulder); pointer-events: none; } .cm-steps, .cm-fence { fill: none; stroke: var(--map-step); stroke-width: .4; pointer-events: none; } .cm-fence { stroke: var(--map-rail); stroke-dasharray: 1.2 .5; } .cm-parking { fill: var(--map-parking); } .cm-rock { fill: var(--map-rock); } .cm-canvas .cm-no-tap { stroke: none; pointer-events: none; }
+.cm-apron { fill: var(--map-apron); } .cm-strip { fill: var(--map-strip); } .cm-rocks { fill: var(--map-boulder); pointer-events: none; } .cm-steps, .cm-fence { fill: none; stroke: var(--map-step); stroke-width: .4; pointer-events: none; } .cm-fence { stroke: var(--map-rail); stroke-dasharray: 1.2 .5; } .cm-parking { fill: var(--map-parking); } .cm-charging { fill: var(--map-charging); } .cm-rock { fill: var(--map-rock); } .cm-canvas .cm-no-tap { stroke: none; pointer-events: none; }
 .cm-court { fill: var(--map-court); }
 .cm-sand { fill: var(--map-sand); }
 .cm-paved { fill: var(--map-paved); }
@@ -321,9 +327,11 @@
 .cm-game-note { position: absolute; z-index: 2; left: 50%; bottom: 104px; width: max-content; max-width: min(360px, calc(100% - 148px)); transform: translateX(-50%); padding: 10px 16px; border-radius: 14px; background: #111111; color: #ffffff; text-align: center; font-size: 13px; line-height: 1.4; pointer-events: none; animation: cm-note 0.3s ease-out; }
 .cm-game-note.is-street { bottom: 212px; } .is-wide .cm-game-note.is-street { bottom: 104px; max-width: min(360px, calc(100% - 260px)); }
 .cm-game-note strong { display: block; font-size: 15px; }
+.cm-game-note.is-warning { background: #fbbf24; color: #1f1500; } .cm-game-note.is-warning svg { width: 18px; height: 18px; margin-right: 6px; vertical-align: -3px; }
 @keyframes cm-note { from { opacity: 0; transform: translate(-50%, 10px); } }
-.cm-game-tools { position: absolute; z-index: 2; left: 50%; bottom: 40px; display: flex; transform: translateX(-50%); border-radius: 14px; background: var(--c-surface); box-shadow: 0 1px 2px rgb(15 35 28 / 0.1), 0 10px 28px -14px rgb(15 35 28 / 0.4); overflow: hidden; }
-.cm-game-tools button { display: grid; place-items: center; width: 46px; height: 46px; border: 0; background: none; color: var(--c-ink); cursor: pointer; } .cm-game-tools button:hover { background: var(--c-mint-soft); }
+/* The selected one lies inside the bar with its own round corners: cut off by the bar, its green edge looked jagged */
+.cm-game-tools { position: absolute; z-index: 2; left: 0; right: 0; bottom: 36px; display: flex; gap: 2px; width: max-content; margin: 0 auto; padding: 4px; border-radius: 16px; background: var(--c-surface); box-shadow: 0 1px 2px rgb(15 35 28 / 0.1), 0 10px 28px -14px rgb(15 35 28 / 0.4); }
+.cm-game-tools button { display: grid; place-items: center; width: 46px; height: 44px; border: 0; border-radius: 12px; background: none; color: var(--c-ink); cursor: pointer; transition: background-color 0.15s, color 0.15s; } .cm-game-tools button:hover { background: var(--c-mint-soft); }
 .cm-game-tools button[aria-pressed="true"] { background: #047857; color: #ffffff; }
 .cm-game-tools svg { width: 21px; height: 21px; }
 .cm-game-tools button[aria-expanded="true"] { background: var(--c-mint-soft); color: var(--c-green); }
@@ -347,8 +355,8 @@
 .cm-game-ask > strong { display: block; margin: 0 2px 12px; font-size: 17px; } .cm-game-ask button { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 14px; border: 1px solid var(--c-line); border-radius: 14px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .cm-game-ask button + button { margin-top: 8px; }
 .cm-game-ask button:hover { background: var(--c-mint-soft); } .cm-game-ask button[aria-pressed="true"] { border-color: #0f8c66; } .cm-game-ask svg { flex: none; width: 26px; height: 26px; color: var(--c-green); } .cm-game-ask span { min-width: 0; font-size: 13px; line-height: 1.4; color: var(--c-ink-soft); } .cm-game-ask b { display: block; font-size: 15px; color: var(--c-ink); }
 /* What one reaches with the right thumb */
-.cm-game-side { position: absolute; z-index: 2; right: 12px; bottom: 170px; display: flex; flex-direction: column; border-radius: 14px; background: var(--c-surface); box-shadow: 0 1px 2px rgb(15 35 28 / 0.1), 0 10px 28px -14px rgb(15 35 28 / 0.4); overflow: hidden; }
-.cm-game-side button { position: relative; display: grid; place-items: center; width: 46px; height: 44px; border: 0; background: none; color: var(--c-ink); cursor: pointer; } .cm-game-side button + button { border-top: 1px solid var(--c-line); } .cm-game-side button:hover, .cm-game-side button[aria-expanded="true"] { background: var(--c-mint-soft); } .cm-game-side button[aria-expanded="true"] { color: var(--c-green); } .cm-game-side svg { width: 21px; height: 21px; }
+.cm-game-side { position: absolute; z-index: 2; right: 12px; bottom: 170px; display: flex; flex-direction: column; border-radius: 14px; background: var(--c-surface); box-shadow: 0 1px 2px rgb(15 35 28 / 0.1), 0 10px 28px -14px rgb(15 35 28 / 0.4); }
+.cm-game-side button { position: relative; display: grid; place-items: center; width: 46px; height: 44px; border: 0; background: none; color: var(--c-ink); cursor: pointer; } .cm-game-side button:first-child { border-radius: 14px 14px 0 0; } .cm-game-side button:last-child { border-radius: 0 0 14px 14px; } .cm-game-side button + button { border-top: 1px solid var(--c-line); } .cm-game-side button:hover, .cm-game-side button[aria-expanded="true"] { background: var(--c-mint-soft); } .cm-game-side button[aria-expanded="true"] { color: var(--c-green); } .cm-game-side svg { width: 21px; height: 21px; }
 .cm-game-side .has-near::after { content: ""; position: absolute; top: 8px; right: 9px; width: 9px; height: 9px; border: 2px solid var(--c-surface); border-radius: 50%; background: #10b981; }
 .cm-game-horn { position: absolute; z-index: 2; right: 12px; bottom: 100px; display: grid; place-items: center; width: 58px; height: 58px; border: 0; border-radius: 50%; background: #111111; color: #ffffff; box-shadow: 0 6px 18px -6px rgb(0 0 0 / 0.6); cursor: pointer; touch-action: manipulation; transition: transform 0.12s; } .cm-game-horn:active { transform: scale(0.9); } .cm-game-horn svg { width: 25px; height: 25px; }
 .cm-game-now .cm-game-fold, .cm-game-now .cm-icon-btn { flex: none; } .cm-game-fold svg { transition: transform 0.2s; } .cm-game-fold[aria-expanded="true"] svg { transform: rotate(180deg); }

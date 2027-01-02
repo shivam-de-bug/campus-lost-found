@@ -12,7 +12,7 @@ OpenStreetMap data taken 1 January 2027. No map service is contacted when the ma
 ## Decided by the project owner
 
 - Names and shapes follow OpenStreetMap, with two exceptions asked for by the owner: its "Academic Block" is called Lecture Hall Complex, as on IIITD's plan, and its cricket ground is called Cricket Nets. The old names still work in search.
-- Gate names follow the Odyssey map, without its West Gate.
+- Gate names follow the Odyssey map, without its West Gate, and without New Gate and Gate 5, which the college has closed (January 2027). Faculty Gate, where the road of the faculty homes leaves the campus, is named by the owner.
 - Students collect items from security in the Student Centre. Every other building has its own collection point for lost items.
 - The estimates below are accepted. More footpaths and parking outlines are not needed, and there are no bridges. Greenery was asked for later and is decorative (see below).
 - Building entrances are added only where the project owner marks them.
@@ -53,6 +53,15 @@ No source gives heights. The project owner described them, and every number here
 - **Road between the New and the Old Boys Hostel:** goes down steeply to the courts, from 6 m to 1.7 m. The ground between it and the Old Boys Hostel is rocky and uneven. Both as the project owner describes them; the steepness, the rocks and the exact edge of the rocky ground are estimates.
 - **Library:** level with the top row of the amphitheatre (3.6 m above its floor), together with the path along its front. Concrete stairs go down from there.
 
+## Railway and metro
+
+The four railway tracks east of the campus, the metro tracks, the stations Harkesh Nagar Okhla and Govind Puri with their entrances, and the ways to them come from OpenStreetMap (`scripts/campus/build-railways.mjs` writes `railways.geo.json`). Nothing else of the city is shown. The tracks fade out at the ends, and none of this is part of reports. Small labels at the edge of the map point to the stations.
+
+- **To Govind Puri:** a road from Gate 1 (about 960 m), one from North Gate and one from Faculty Gate (about 635 m), which all join.
+- **To Harkesh Nagar Okhla:** a footpath from East Gate (about 305 m), for people on foot only.
+
+Estimates, marked `estimated` in the file where they are a line of their own: the first 196 m from Gate 1 (the project owner says the cabs leave through Gate 1; OpenStreetMap has no road that joins that opening to the road to Govind Puri), and the last metres to the entrances (26 m and 10 m), where OpenStreetMap ends its lines. Inside, the road past the corner of the Lecture Hall Complex is led up to 3.2 m aside, because OpenStreetMap has the corner 0.4 m from its middle. Bends are drawn rounder than they are mapped. The houses at the entrances and the bridges to the stations are made up.
+
 ## Building details
 
 The outlines stay OpenStreetMap's. What stands on them follows photographs in IIITD's gallery and building documents. Window numbers and sizes, tower heights and colours are estimates.
@@ -76,7 +85,7 @@ Sides not seen have plain rows of windows, one row for each floor.
 
 Marked by the project owner on pictures of the 3D map, so each may be a few metres off along its wall. They are kept as `entrances` in `places.json`. The 3D map draws a door under a green canopy and the flat map a small green arrow; these are markers, not how the real doors look.
 
-- **Lecture Hall Complex:** the long back wall facing the boundary road, just north of the step in it, south of Gate 5.
+- **Lecture Hall Complex:** the long back wall facing the boundary road, just north of the step in it.
 - **Student Centre:** the narrow side with green sails, facing the Lecture Hall Complex, near its inner corner; the opposite side, facing the Girls Hostel; and the middle of the two walls that stand out next to these, one on each side. All four are for entry and exit. The owner's picture shows only the one towards the Girls Hostel; the other was taken as its counterpart.
 - **Old Academic Block:** both ends of the low front wing, and the back wall where the footpaths by the Nescafe and the Library meet.
 - **R&D Block:** middle of the glass front, where the footpath on the map meets it, and middle of the back.
@@ -109,12 +118,13 @@ Marked by the project owner on pictures of the 3D map, so each may be a few metr
 - **Girls Hostel, door to the road:** named by the project owner; that it is in the middle of the short end wall beside the bronze plates, and at the level of the road, is an estimate.
 - **Plants on the rocky ground beside the Old Boys Hostel:** asked for by the project owner; where each one stands is made up.
 - **Paths to the entrances:** asked for by the project owner. OpenStreetMap does not have them. `join-doors.mjs` works out the way from every marked entrance to the next road or path, clear of walls and courts, and writes it into `places.json` with "door". Real paths may run differently. Where one climbs a bank, the ground gets an even slope with steps (`ramps` in `levels.js`). After an entrance has changed, run `node scripts/campus/join-doors.mjs` and then `build-campus.mjs`. Buildings without a marked entrance have none: Library, Service Block, Bio Waste Manager, both faculty residences, Nescafe (Library) and Tapri. Nescafe (Hostels) has only its back door marked.
-- **New Gate and Gate 5:** placed from the Odyssey map, then moved onto the nearest point of the campus wall (9 m for New Gate, under 1 m for Gate 5). The short road through New Gate is drawn to join the two roads beside it. North Gate, Gate 1 and East Gate are OpenStreetMap's own points.
+- **Gates:** North Gate, Gate 1, East Gate and Faculty Gate are OpenStreetMap's own points. New Gate and Gate 5 were on the map until January 2027.
 
 ## Decoration, not surveyed
 
 These are in `frontend/src/campus/landscape.js`. They show no real position and must not be used as data.
 
+- **Staff of the Facility Management Services** (`staff.js`): asked for by the project owner, who described their work. Sweepers stop to sweep up leaves and have a collection tricycle beside them; a small sweeping machine drives on the roads; gardeners water, prune, plant or mow. Their number, places and uniform are made up.
 - **Trees, hedges and flower beds:** the project owner says the greenery is kept trimmed like the hedges on road dividers, with flower beds. Placed by a fixed rule in gardens, beside roads and along building walls. They keep clear of mapped roads, paths, buildings, entrances and the stage.
 - **Where trees stand:** the project owner says the R&D Park and the Academic Park are open lawns with trees along their boundary, that the hostels have few trees, of one kind and in rows at the entrances, and that nothing grows between the Sports Block and the football ground. Spacing and exact spots are guesses.
 - **Rocks and plants beside the Girls Hostel:** the project owner says the ground between the hostel and the Student Centre is a mix of rocky terrain and plantation. The bare patches are guesses (`rockyPatches` in `yards.js`).
@@ -128,8 +138,11 @@ These are in `frontend/src/campus/landscape.js`. They show no real position and 
 - **Park equipment:** swings, slides, seesaws, a roundabout, benches, a shelter and a walk, in Faculty Park and on the open lawn beside it. Asked for by the project owner; nothing was surveyed.
 - **Benches in the parks:** asked for by the project owner; placed by a fixed rule along the edge of every park.
 - **People and vehicles (3D only):** asked for by the project owner. Students, cars, autos, motorbikes and cycles move along the mapped roads and paths by chance (`traffic.js`, drawn by `Movers.jsx`, models in `vehicles3d.js`), and others stand in the parking bays. People walk with bending knees and swinging arms (`gait.js`), and their steps follow how far they really go. They show no real traffic and not how full a parking is. Like the animals they keep still where the device asks for less movement, and those that move are left out while somebody chooses a place.
+  Vehicles speed up, slow down before bends, keep their distance, lean, give way to what crosses in front of them, leave out turns that are too sharp, and drive round whoever works or walks on the road (`drive` in `traffic.js`). People turn, pause, look around and make room (`walk`, `walkWith`). Players on the courts and the staff speed up and turn in the same soft way (`run` in `players.js`, `turnTo` in `gait.js`).
+- **The two cabs to the metro (3D only):** asked for by the project owner: two 7-seaters go from the IIITD Sign to Govind Puri and back, out and in through Gate 1. Their look, where exactly they wait, and their times are guesses; they are not a timetable. That they serve Govind Puri is a guess, as the road from Gate 1 leads there. They carry a small label when one looks from close by.
+- **Trains (3D only):** asked for by the project owner. The tracks are real (see "Railway and metro"); the trains, their times, the pillars, the wires and the look of the station are guesses (`trains.js`, `railways3d.js`). In the game they are heard softly nearby (`engines.js`).
 - **Delivery riders and couriers (3D only):** asked for by the project owner; they move like the other traffic. Their colours belong to no real company.
-- **Monkeys and birds (3D only):** asked for by the project owner. What they do and where is by chance, different on every visit (`wildlife.js`, drawn by `Animals.jsx`). Monkeys run between trees, climb the trunk and sit in the side of the crown with leaves of that tree around them (`seatsIn` in `landscape3d.js` finds the places), and shake it. Small groups of pigeons, mynas, parakeets, crows, sparrows and egrets peck on open ground beside the roads or sit on the crowns, and fly off when a tree shakes or the player comes close; egrets or parakeets cross the sky. A tap makes a monkey climb or shake, and birds fly. Whatever stands on the ground takes its height from `surfaceAt` (`surface.js`), which knows that roads and courts lie above the ground. They are drawn larger than life. They keep still where the device asks for less movement, and are left out while somebody chooses a place for a report.
+- **Monkeys and birds (3D only):** asked for by the project owner. What they do and where is by chance, different on every visit (`wildlife.js`, drawn by `Animals.jsx`). Monkeys gallop between trees, jump over hedges, climb the trunk and sit in the side of the crown with leaves of that tree around them (`seatsIn` in `landscape3d.js` finds the places), and shake it. Small groups of pigeons, mynas, parakeets, crows, sparrows and egrets peck on open ground beside the roads or sit on the crowns, and fly off when a tree shakes or the player comes close; egrets or parakeets cross the sky. A tap makes a monkey climb or shake, and birds fly. Whatever stands on the ground takes its height from `surfaceAt` (`surface.js`), which knows that roads and courts lie above the ground. They are drawn larger than life. They keep still where the device asks for less movement, and are left out while somebody chooses a place for a report.
 - **Solar panels:** the project owner says every building has them. Photographs show them on two roofs only, so their number and rows are guesses. Stalls have none.
 - **Colours and lamps:** richer than the real materials, chosen to tell buildings, grounds and roads apart. Orange trees, street lamps and the lines behind the campus have no meaning.
 - **Concrete colour and slab joints of roads and footpaths:** asked for by the project owner; the joints show no real ones.
@@ -152,7 +165,7 @@ Edit `frontend/scripts/campus/places.json`, then in `frontend` run `node scripts
 - IIITD architect notice for Phase III, May 2025 (captioned photographs, land area).
 - IIITD self-study report, 2014 (Student Centre floors, as quoted in a web search; the report itself was not opened).
 - https://iiitd.ac.in/gallery/ and building photographs in IIITD documents (looked at for building details; no picture is used in the map).
-- https://odyssey.iiitd.edu.in/map (gate names, two gate positions, three floor counts). No artwork or models were taken from it.
+- https://odyssey.iiitd.edu.in/map (gate names, three floor counts). No artwork or models were taken from it.
 
 ## How the app uses the map
 

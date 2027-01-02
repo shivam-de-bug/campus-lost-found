@@ -24,21 +24,23 @@ export function parapet(ring, top, high = 0.6, thick = 0.45) {
   return new ExtrudeGeometry(shape, { depth: high, bevelEnabled: false }).rotateX(-Math.PI / 2).translate(0, top, 0);
 }
 
+const NONE = [0, 0, 0, 0], WITH_PANES = new Set(["window", "lit", "glass", "opening"]);
 // Collects flat pieces by colour, so that all buildings together are only a few meshes
 export function makePieces() {
   const byColour = new Map();
   let base = 0; // the height of the ground under what is drawn now
-  const add = (colour, corners, normal) => {
-    if (!byColour.has(colour)) byColour.set(colour, { at: [], normal: [] });
+  const add = (colour, corners, normal, pane) => { // `pane`: for every corner its place on a window, [across, up, width, height]
+    if (!byColour.has(colour)) byColour.set(colour, { at: [], normal: [], pane: [] });
     const own = byColour.get(colour);
-    for (const i of [0, 1, 2, 0, 2, 3]) { const [x, y, z] = corners[i]; own.at.push(x, y + base, z); own.normal.push(...normal); }
+    for (const i of [0, 1, 2, 0, 2, 3]) { const [x, y, z] = corners[i]; own.at.push(x, y + base, z); own.normal.push(...normal); own.pane.push(...(pane ? pane[i] : NONE)); }
   };
   const addGeometry = (colour, geometry) => {
     const g = geometry.index ? geometry.toNonIndexed() : geometry;
-    if (!byColour.has(colour)) byColour.set(colour, { at: [], normal: [] });
+    if (!byColour.has(colour)) byColour.set(colour, { at: [], normal: [], pane: [] });
     const own = byColour.get(colour);
     g.attributes.position.array.forEach((v, i) => own.at.push(i % 3 === 1 ? v + base : v));
     for (const v of g.attributes.normal.array) own.normal.push(v);
+    for (let i = 0; i < g.attributes.position.count; i += 1) own.pane.push(...NONE);
   };
   // A flat face between four points of the 3D map, seen from above
   const face = (colour, corners) => {
@@ -63,6 +65,7 @@ export function makePieces() {
       add("frame", [back[0], back[1], down(back[1]), down(back[0])], out); add("frame", [down(back[0]), down(back[1]), back[1], back[0]], out);
     },
     solid: (colour, ring, low, high) => addGeometry(colour, prism(ring, low, high)),
+    shape: addGeometry,
     drum: (colour, [x, y], r, low, high) => addGeometry(colour, new CylinderGeometry(r, r, high - low, 20).translate(x, (low + high) / 2, -y)),
     dome: (colour, [x, y], r, low) => addGeometry(colour, new SphereGeometry(r, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2).translate(x, low, -y)),
     // One wall of a ring, drawn on from the outside. `u` runs along the wall, `d` is how far a piece stands out.
@@ -72,7 +75,7 @@ export function makePieces() {
       const at = (u, h, d) => [a[0] + t[0] * u + n[0] * d, h, -(a[1] + t[1] * u + n[1] * d)];
       const turned = (corners) => (isLeftTurning(ring) ? corners : [...corners].reverse());
       const face = [n[0], 0, -n[1]], side = [t[0], 0, -t[1]];
-      const panel = (colour, u0, u1, h0, h1, d = 0.08) => add(colour, turned([at(u0, h0, d), at(u1, h0, d), at(u1, h1, d), at(u0, h1, d)]), face);
+      const panel = (colour, u0, u1, h0, h1, d = 0.08) => add(colour, turned([at(u0, h0, d), at(u1, h0, d), at(u1, h1, d), at(u0, h1, d)]), face, turned([[0, 0], [u1 - u0, 0], [u1 - u0, h1 - h0], [0, h1 - h0]].map((p) => [...p, u1 - u0, h1 - h0])));
       return {
         long, panel,
         left: (u) => (isLeftTurning(ring) ? u : long - u), // for `plate`
@@ -93,10 +96,11 @@ export function makePieces() {
         },
       };
     },
-    geometries: () => [...byColour].map(([colour, { at, normal }]) => {
+    geometries: () => [...byColour].map(([colour, { at, normal, pane }]) => {
       const geometry = new BufferGeometry();
       geometry.setAttribute("position", new Float32BufferAttribute(at, 3));
       geometry.setAttribute("normal", new Float32BufferAttribute(normal, 3));
+      if (WITH_PANES.has(colour)) geometry.setAttribute("pane", new Float32BufferAttribute(pane, 4));
       return { colour, geometry };
     }),
   };

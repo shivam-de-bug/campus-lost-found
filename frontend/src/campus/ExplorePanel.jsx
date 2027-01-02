@@ -44,7 +44,7 @@ async function goLarge(game) {
 
 // What lies on the map while somebody plays: the errand if they want one, the places found, what to ride, and the field to steer on
 export default function ExplorePanel({ game, onLeave }) {
-  const { ride, look, errand, metres, note, found, errands } = useSyncExternalStore(game.subscribe, () => game.view);
+  const { ride, look, isOff, errand, metres, note, found, errands } = useSyncExternalStore(game.subscribe, () => game.view);
   const { state, count, near } = useLiveView(game.live);
   const [stick, setStick] = useState(null); // where the finger went down and how far it has moved
   const rest = useRef(null); // the joystick at its place, always there in the street views
@@ -148,7 +148,7 @@ export default function ExplorePanel({ game, onLeave }) {
     if (eye.current?.id === e.pointerId) eye.current = null;
     if (stick?.id === e.pointerId) { setStick(null); game.steer(0, 0); }
   };
-  const told = note && note.key !== gone ? note : hint && hands ? { key: "hint", title: HANDS[hands].text, text: !isTouch ? HANDS[hands].more : isLow ? "Errands are for fun, nothing here is real" : "Hold your phone sideways for a wider view" } : null;
+  const told = isOff ? { key: "off", isWarning: true, title: "You are off the road", text: ride === "cycle" ? "Parks are for walking. Go back to a road or path." : "Parks are for walking. Go back to the road." } : note && note.key !== gone ? note : hint && hands ? { key: "hint", title: HANDS[hands].text, text: !isTouch ? HANDS[hands].more : isLow ? "Errands are for fun, nothing here is real" : "Hold your phone sideways for a wider view" } : null;
   const press = (act) => (e) => { playSound("click"); act(); if (e.detail && !isTouch) e.currentTarget.blur(); }; // or the space bar would press it again
   const others = state === "on" && count > 1 ? `${count} on the map · ` : "";
 
@@ -186,7 +186,7 @@ export default function ExplorePanel({ game, onLeave }) {
           )}
         </section>
       )}
-      <div aria-live="polite">{told && !asks && !listOpen && !loudOpen && !talkOpen && <p key={told.key} className={`cm-game-note${hands === "stick" ? " is-street" : ""}`}><strong>{told.title}</strong>{told.text}</p>}</div>
+      <div aria-live="polite">{told && !asks && !listOpen && !loudOpen && !talkOpen && <p key={told.key} className={`cm-game-note${hands === "stick" ? " is-street" : ""}${told.isWarning ? " is-warning" : ""}`}><strong>{told.isWarning && <Icon d="M12 4L2.8 20h18.4zM12 10v4.5M12 17.4v.1" />}{told.title}</strong>{told.text}</p>}</div>
       {asks && (
         <section className="cm-game-ask" aria-label="How do you want to play?">
           <strong>How do you want to play?</strong>

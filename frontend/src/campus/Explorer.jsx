@@ -4,7 +4,9 @@ import { ConeGeometry, CylinderGeometry, DoubleSide, Color, GreaterDepth, Instan
 import { amphitheatre } from "./amphitheatre3d";
 import Cockpit from "./Cockpit";
 import { SIZE } from "./explore";
-import { acts, tintWhite } from "./gait";
+import { acts, drives, lampsOn } from "./gait";
+import { listen } from "./engines";
+import { BEAMS, beam as roadLight, beamLook } from "./headlights";
 import { landmark } from "./landmark3d";
 import { baseOf, levelAt } from "./levels";
 import { placeById } from "./places";
@@ -20,6 +22,7 @@ const SHIRT = "#10b981", OWN = new Color(SHIRT), PLAIN = new Color("#ffffff");
 const walker = PLAYERS.foot;
 walker.setAttribute("gait", new InstancedBufferAttribute(new Float32Array(2), 2));
 walker.setAttribute("act", new InstancedBufferAttribute(new Float32Array(3), 3));
+for (const [ride, g] of Object.entries(PLAYERS)) if (ride !== "foot") g.setAttribute("rolled", new InstancedBufferAttribute(new Float32Array(2), 2));
 const LOOKS = PLAYERS;
 const ease = (k) => k * k * (3 - 2 * k), part = (t, from, to) => ease(Math.min(1, Math.max(0, (t - from) / (to - from))));
 
@@ -71,18 +74,26 @@ const SPREAD = 190; // metres; a view wider than this shows most of the campus a
 
 // The player, what they look for or carry, and an arrow that shows the way
 export default function Explorer({ game, colours }) {
-  const me = useRef(null), looks = useRef({}), under = useRef(null), points = useRef(null), goal = useRef(null), glow = useRef(null), things = useRef({}), time = useRef(0);
+  const me = useRef(null), looks = useRef({}), under = useRef(null), points = useRef(null), goal = useRef(null), glow = useRef(null), things = useRef({}), time = useRef(0), rolled = useRef(0), steer = useRef({ now: 0, turn: 0 }), ahead = useRef(null);
 
   useEffect(() => { game.setFloor(floorAt); return () => { game.leave(); closeHole(); showNear(null); }; }, [game]);
 
   // Before the camera is moved, so that both belong to the same moment
-  useFrame(({ invalidate }, delta) => {
+  useFrame(({ camera, invalidate }, delta) => {
     const dt = Math.min(delta, 0.05);
     for (let left = dt; left > 0; left -= 0.02) game.step(Math.min(left, 0.02)); // short steps, so that nobody jumps through a wall
     game.think();
+    listen(game, camera);
+    rolled.current += game.me.speed * dt;
     time.current += dt;
     const { at, turn, tip, lean, high, phase, gait } = game.me, { ride, errand } = game.view;
     me.current.position.set(at[0], high, -at[1]); me.current.rotation.set(lean + Math.sin(game.me.jolt * 14) * game.me.jolt * 0.16, turn, tip + game.me.nod + Math.sin(game.me.jolt * Math.PI) * 0.2, "YZX"); me.current.scale.setScalar(ride === "foot" ? SIZE.foot : SIZE.other);
+    if (ride !== "foot") { const own = looks.current[ride].children[0].geometry.attributes.rolled; own.setXY(0, rolled.current / SIZE.other, ride === "car" ? steer.current.now : 0); own.needsUpdate = true; }
+    // The front wheels of the car turn into the bend
+    const bend = Math.atan2(Math.sin(turn - steer.current.turn), Math.cos(turn - steer.current.turn)), gone = game.me.speed * dt, wheels = Math.abs(gone) > 0.01 ? Math.max(-0.55, Math.min(0.55, Math.atan((2.44 * bend) / gone))) : 0;
+    steer.current.now += (wheels - steer.current.now) * (1 - Math.exp(-dt * 9)); steer.current.turn = turn;
+    ahead.current.visible = ride !== "foot" && lampsOn.value > 0;
+    if (ahead.current.visible) { ahead.current.position.set(BEAMS[ride][0], 0.08, 0); ahead.current.scale.setScalar(BEAMS[ride][1]); }
     const steps = looks.current.foot.children[0].geometry.attributes.gait;
     steps.setXY(0, phase, gait); steps.needsUpdate = true;
     // Bends down for what lies on the ground, holds out what is handed over, and breathes
@@ -133,10 +144,11 @@ export default function Explorer({ game, colours }) {
         {Object.entries(LOOKS).map(([ride, geometry]) => (
           <group key={ride} ref={(el) => { looks.current[ride] = el; }} visible={false}>
             {/* First its outline where something hides it, then the model itself */}
-            <instancedMesh args={[geometry, undefined, 1]} frustumCulled={false} renderOrder={8} raycast={() => null}><meshBasicMaterial onBeforeCompile={ride === "foot" ? acts : tintWhite} color={SHIRT} transparent opacity={0.55} depthFunc={GreaterDepth} depthWrite={false} /></instancedMesh>
-            <instancedMesh ref={(el) => { el?.setColorAt(0, ride === "auto" ? PLAIN : OWN); }} args={[geometry, undefined, 1]} frustumCulled={false} renderOrder={9} raycast={() => null}><meshLambertMaterial onBeforeCompile={ride === "foot" ? acts : tintWhite} vertexColors transparent /></instancedMesh>
+            <instancedMesh args={[geometry, undefined, 1]} frustumCulled={false} renderOrder={8} raycast={() => null}><meshBasicMaterial onBeforeCompile={ride === "foot" ? acts : drives} color={SHIRT} transparent opacity={0.55} depthFunc={GreaterDepth} depthWrite={false} /></instancedMesh>
+            <instancedMesh ref={(el) => { el?.setColorAt(0, ride === "auto" ? PLAIN : OWN); }} args={[geometry, undefined, 1]} frustumCulled={false} renderOrder={9} raycast={() => null}><meshLambertMaterial onBeforeCompile={ride === "foot" ? acts : drives} vertexColors transparent /></instancedMesh>
           </group>
         ))}
+        <mesh ref={ahead} geometry={roadLight} visible={false} renderOrder={3} raycast={() => null}><meshBasicMaterial {...beamLook} /></mesh>
         <Cockpit game={game} />
       </group>
       <mesh ref={under} geometry={shade} raycast={() => null}><meshBasicMaterial color="#000000" transparent opacity={0.25} depthWrite={false} /></mesh>

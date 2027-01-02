@@ -10,4 +10,4 @@ All five tracks are CC0 1.0 (public domain). Checked on 1 January 2027 on the pa
 | `roam.ogg` | Sunday Walk | Sheetwise Studio | https://sheetwise.itch.io/soft-rooms-bgm-loops |
 | `home.ogg` | Homeward | Sheetwise Studio | https://sheetwise.itch.io/soft-rooms-bgm-loops |
 
-The files are unchanged. The sound effects are not recordings: `sound.js` makes them with simple tones, so they need no licence.
+The files are unchanged. The sound effects are not recordings: `sound.js` makes them, and the engines of the vehicles, from tones and noise, so they need no licence.

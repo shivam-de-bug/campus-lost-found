@@ -5,6 +5,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { baseOf, levelAt } from "./levels";
 import { heightOf, isIn, paths, places, toEdge, widthOf } from "./places";
 import { CHILLERS, CHILLER_LONG, airDuct, chillers, generators } from "./machines3d";
+import { furnishRoof } from "./roofs3d";
 import { along, between, makePieces, parapet, prism } from "./solids";
 import { duct, generatorYard, isAtEntry } from "./yards";
 
@@ -17,6 +18,18 @@ function spread(long, wide, gap, draw, edge = 0.9) {
   for (let i = 0; i < count; i += 1) draw(start + i * (wide + gap), start + i * (wide + gap) + wide, i);
 }
 
+// A ledge below the edge of the roof and a cap on top of it, which go round the corners
+function cornice(wall, top, colour = "trim") {
+  wall.block(colour, -0.34, wall.long + 0.34, top - 0.42, top - 0.08, 0.34);
+  wall.block(colour, -0.16, wall.long + 0.16, top + 0.52, top + 0.68, 0.16);
+}
+// Flat pillars in every `each`th gap between the windows, and a rain pipe
+function pillars(wall, top, { wide, gap, edge }, colour, each = 2) {
+  const middles = [];
+  spread(wall.long, wide, gap, (_, b) => middles.push(b + gap / 2), edge);
+  middles.slice(0, -1).forEach((u, n) => { if (n % each === each - 1) wall.block(colour, u - 0.32, u + 0.32, 0, top - 0.42, 0.24); });
+  if (wall.long > 9 && middles.length > 3) { const u = middles[0]; wall.block("frame", u - 0.07, u + 0.07, 0.3, top - 0.1, 0.2); wall.block("frame", u - 0.16, u + 0.16, top - 0.75, top - 0.42, 0.28); }
+}
 let lamp = 1; // decides which windows have their light on in the dark theme
 function windows(wall, { top, floors, from = 0, to = floors, wide = 1.4, gap = 1.8, high = 1.5, colour = "window", edge, shade }) {
   const floor = top / floors;
@@ -26,11 +39,13 @@ function windows(wall, { top, floors, from = 0, to = floors, wide = 1.4, gap = 1
       lamp = (lamp * 73 + 41) % 997;
       wall.panel(colour === "window" && lamp % 3 === 0 ? "lit" : colour, a, b, low, low + high);
       if (shade) wall.block("frame", a - 0.1, b + 0.1, low + high, low + high + 0.15, 0.6);
+      else wall.block("trim", a - 0.16, b + 0.16, low + high, low + high + 0.13, 0.42); // a shade above and a sill below
+      wall.block("trim", a - 0.1, b + 0.1, low - 0.13, low, 0.26);
     }, edge);
   }
 }
 const lines = (wall, top, floors, colour = "trim") => {
-  for (let f = 1; f < floors; f += 1) wall.panel(colour, 0, wall.long, (f * top) / floors - 0.1, (f * top) / floors + 0.1, 0.05);
+  for (let f = 1; f < floors; f += 1) wall.block(colour, 0, wall.long, (f * top) / floors - 0.1, (f * top) / floors + 0.1, 0.13);
 };
 const openings = (wall, top, floors, { from = 0, side = 0.6, high = 2.1, colour = "opening" } = {}) => {
   for (let f = from; f < floors; f += 1) wall.panel(colour, side, wall.long - side, (f * top) / floors + 0.6, (f * top) / floors + 0.6 + high, 0.12);
@@ -277,7 +292,7 @@ const LOOKS = {
     }),
   },
   "sports-block": {
-    corners: 15, colour: "coral",
+    corners: 15, colour: "redstone",
     parts: ({ all, top }) => [[all, top]],
     dress: ({ wall, top }) => {
       const w = wall(11), base = 3.3, floor = (top - base) / 3, mid = w.long / 2; // towards the football ground
@@ -291,10 +306,10 @@ const LOOKS = {
       // The balcony above the entrance
       w.block("trim", mid - 3.5, mid + 3.5, base + 0.2, base + 0.5, 1.9);
       w.panel("opening", mid - 2, mid + 2, base + 0.5, base + 3.1, 0.14);
-      w.block("coral", mid - 3.5, mid + 3.5, base + 0.5, base + 1.5, 1.9, 1.7);
-      for (const u of [mid - 3.5, mid + 3.3]) w.block("coral", u, u + 0.2, base + 0.5, base + 1.5, 1.7);
-      w.block("coral", 0, w.long, top - 0.5, top, 2.4);
-      for (const u of [0, w.long - 0.8]) w.block("coral", u, u + 0.8, 0, top, 2.4);
+      w.block("redstone", mid - 3.5, mid + 3.5, base + 0.5, base + 1.5, 1.9, 1.7);
+      for (const u of [mid - 3.5, mid + 3.3]) w.block("redstone", u, u + 0.2, base + 0.5, base + 1.5, 1.7);
+      w.block("redstone", 0, w.long, top - 0.5, top, 2.4);
+      for (const u of [0, w.long - 0.8]) w.block("redstone", u, u + 0.8, 0, top, 2.4);
       for (const i of [0, 3, 12, 13, 14]) windows(wall(i), { top, floors: 4, from: 1, wide: 1.8, gap: 2 });
     },
   },
@@ -310,7 +325,7 @@ function hostel(corners, stair) {
         if (i === stair) return;
         const w = wall(i);
         lines(w, top, floors);
-        if (w.long > 3) windows(w, { top, floors, wide: 1.4, gap: 1.9, high: 1.5 });
+        if (w.long > 3) { const own = { top, floors, wide: 1.4, gap: 1.9, high: 1.5 }; windows(w, own); pillars(w, top, own, "brown", 3); }
       });
       const w = wall(stair), step = top / floors / 2;
       w.panel("opening", 0.2, w.long - 0.2, 0, top);
@@ -383,6 +398,9 @@ function pathSteps({ line }, base) {
 // How far the ground around a building goes down below its floor
 const dropAt = (ring, base) => base - Math.min(...ring.flatMap((a, i) => { const b = ring[(i + 1) % ring.length]; return [0, 0.25, 0.5, 0.75].map((t) => levelAt(between(a, b, t))); }));
 
+// Buildings with a ledge around the roof and a stone foot, `except` at some walls
+const CAPPED = { "service-block": {}, "student-centre": { except: [4, 5] }, "girls-hostel": { except: [16] }, "old-boys-hostel": { except: [19] }, "new-boys-hostel": {}, "faculty-residence": {}, "old-faculty-residence": {}, "sports-block": { except: [11] } };
+
 export const masses = places.filter((p) => p.kind === "building").map((place) => {
   const v = place.ring.slice(0, -1), top = heightOf(place), look = LOOKS[place.id], base = baseOf(place), drop = dropAt(v, base) + 0.4;
   pieces.standOn(base);
@@ -401,8 +419,12 @@ export const masses = places.filter((p) => p.kind === "building").map((place) =>
   const geometry = stand(parts.flatMap(([ring, high, low = 0]) => (low ? [prism(ring, low, high)] : [prism(ring, 0, high), parapet(ring, high)])));
   look.dress(kit);
   // A roof that lies inside another one of the same height is that roof
+  const isWhole = parts.some(([r, h]) => r === v && h === top);
+  if (isWhole && CAPPED[place.id]) v.forEach((_, i) => { const w = pieces.wall(v, i); if (!CAPPED[place.id].except?.includes(i) && w.long > 0.6) { cornice(w, top); w.block("stone", 0, w.long, 0, 0.6, 0.14); } });
+  const kept = look.things?.(kit) || [];
+  if (isWhole && place.group === "living") kept.push(...furnishRoof(pieces, place, v, top, parts.filter(([r, h]) => r !== v && h > top).map(([r]) => r)));
   const roofs = look.ownPanels ? [] : parts.filter(([ring, high, low], i) => !low && !parts.some(([r, h], n) => n !== i && h >= high && (h > high || n < i) && ring.every((p) => isIn(p, [...r, r[0]]) || toEdge(p, [...r, r[0]]) < 0.1)));
-  for (const [ring, high] of roofs) solarRoof(ring, high, parts.filter(([r, h, low]) => r !== ring && !low && h > high).map(([r]) => r), look.things?.(kit) || []);
+  for (const [ring, high] of roofs) solarRoof(ring, high, parts.filter(([r, h, low]) => r !== ring && !low && h > high).map(([r]) => r), kept);
   return { place, geometry, colour: look.colour };
 });
 

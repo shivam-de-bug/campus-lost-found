@@ -3,6 +3,7 @@
 import { BoxGeometry, BufferGeometry, CanvasTexture, CylinderGeometry, Float32BufferAttribute, Matrix4, Quaternion, SRGBColorSpace, Vector3 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { levelAt } from "./levels";
+import { chargers } from "./parking";
 import { prism } from "./solids";
 import { entryTop } from "./surface";
 import { guardModel } from "./vehicles3d";
@@ -58,6 +59,17 @@ if (rack) {
   }
   for (let r = 0; r <= ROWS * 2; r += 1) { const k = 0.25 + (r * LONG) / 2; bar("entry", plateAt(-half, k).p, plateAt(half, k).p, r % 2 ? 0.035 : 0.05); }
   bar("entry", plateAt(-half, tall).p, plateAt(half, tall).p, 0.075);
+}
+// The charging points for electric cars: a cabinet with a screen, a lightning mark, a green lamp and its cable
+for (const { at: [x, y], turn } of chargers) {
+  const ground = levelAt([x, y]) + 0.1, c = Math.cos(turn), s = Math.sin(turn), to = (u, w, h) => new Vector3(x + u * c - w * s, ground + h, -(y + u * s + w * c));
+  const block = (colour, [deep, high, wide], [u, h, w]) => add(colour, new BoxGeometry(deep, high, wide).translate(u, h, -w).rotateY(turn).translate(x, ground, -y));
+  block("concrete", [0.7, 0.18, 0.9], [0, 0.07, 0]); block("trim", [0.36, 1.75, 0.62], [0, 1.03, 0]); block("entry", [0.38, 0.2, 0.64], [0, 1.8, 0]); block("entry", [0.38, 0.1, 0.64], [0, 0.3, 0]);
+  block("ink", [0.02, 0.34, 0.42], [0.19, 1.45, 0]); block("charging", [0.02, 0.26, 0.34], [0.2, 1.45, 0]);
+  const bolt = [[0.06, 1.16], [-0.1, 0.84], [-0.01, 0.84], [-0.06, 0.58], [0.1, 0.92], [0.01, 0.92]].map(([w, h]) => to(0.2, w, h));
+  const mark = new BufferGeometry().setFromPoints([0, 1, 2, 0, 2, 5, 2, 3, 4, 2, 4, 5].map((i) => bolt[i])); mark.computeVertexNormals(); add("accent", mark);
+  const cable = [[0.1, 0.33, 1.3], [0.16, 0.42, 0.8], [0.2, 0.44, 0.42], [0.26, 0.38, 0.5], [0.24, 0.35, 0.95]].map((p) => to(...p));
+  cable.slice(1).forEach((p, i) => bar("ink", cable[i], p, 0.03)); block("ink", [0.12, 0.26, 0.09], [0.16, 1.05, 0.36]);
 }
 export const extras = [...parts].map(([colour, list]) => ({ colour, geometry: mergeGeometries(list) }));
 

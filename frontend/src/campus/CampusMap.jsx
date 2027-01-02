@@ -328,7 +328,7 @@ export default function CampusMap({ items, staff = false, admin = false, start =
   const playing = game || walking?.game;
   const view = {
     ref: map, room, selectedId, counts: playing ? undefined : counts, route, game: playing, here, onNear: trail || stops ? undefined : showNear,
-    heat, spot, calm: Boolean(onPick), onSelect: (id, point) => choose(id, false, point),
+    heat, spot, calm: Boolean(onPick), pointsOut: !onPick && !part && !visit, onSelect: (id, point) => choose(id, false, point),
     onReset: () => { close(); map.current?.reset(); },
     onReady: () => { if (route) fitLine(route.line, true); else if (trail?.ids.length) changeTrail(trail); else if (selected) map.current?.goTo(selected, cover, true); else if (kind === "hot") fitCampus(true); },
   };

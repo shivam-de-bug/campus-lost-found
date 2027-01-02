@@ -4,7 +4,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { stagePlants } from "./amphitheatre3d";
 import { card, covered, crownOf, lightOf, palmOf, stemOf, topOf } from "./foliage";
 import { signPlants } from "./landmark3d";
-import { PIECE, beds, boulders, hedges, joints, lamps, marks, mown, parks, playGround, posts, roundBeds, shrubs, slender, strips, trees, tufts, walks, wallRuns } from "./landscape";
+import { PIECE, beds, boulders, hedges, joints, lamps, marks, mown, parks, playGround, posts, roundBeds, shrubs, strips, trees, tufts, walks, wallRuns } from "./landscape";
 import { baseOf, climbs, levelAt } from "./levels";
 import { edge, placeById, places } from "./places";
 import { prism } from "./solids";
@@ -13,9 +13,9 @@ import { plantation } from "./yards";
 
 // The kinds of trees. Crowns are 1 wide from their middle and about 1.3 high; `stem` stands on the ground below them.
 const KINDS = {
-  neem: { masses: [[0, 0.74, 0, 0.64, 0.95], [0.48, 0.56, 0.14, 0.44], [-0.44, 0.5, -0.28, 0.46], [-0.12, 0.46, 0.5, 0.44], [0.12, 1.02, -0.12, 0.42], [-0.34, 0.86, 0.26, 0.38], [0.3, 0.84, -0.42, 0.38]], look: { cell: "fine", cards: 62, size: 0.3 } },
-  mango: { masses: [[0, 0.7, 0, 0.8, 0.92], [0.44, 0.46, -0.3, 0.5], [-0.42, 0.46, 0.3, 0.52], [0.1, 0.42, 0.5, 0.42]], look: { cards: 58, size: 0.32, tint: (k, more) => lightOf(k * 0.85, more * 0.9) } },
-  tall: { masses: [[0.04, 0.42, 0, 0.5, 0.95], [-0.12, 0.72, 0.1, 0.48, 0.95], [0.1, 1.02, -0.06, 0.42], [0, 1.3, 0.03, 0.27]], look: { cell: "fine", cards: 52, size: 0.27, tint: (k, more) => { const [r, g, b] = lightOf(k, more); return [r * 1.06, g * 1.04, b * 0.92]; } } },
+  neem: { masses: [[0, 0.74, 0, 0.64, 0.95], [0.48, 0.56, 0.14, 0.44], [-0.44, 0.5, -0.28, 0.46], [-0.12, 0.46, 0.5, 0.44], [0.12, 1.02, -0.12, 0.42], [-0.34, 0.86, 0.26, 0.38], [0.3, 0.84, -0.42, 0.38]], look: { cell: "fine", cards: 62, size: 0.3, round: 1 } },
+  mango: { masses: [[0, 0.7, 0, 0.8, 0.92], [0.44, 0.46, -0.3, 0.5], [-0.42, 0.46, 0.3, 0.52], [0.1, 0.42, 0.5, 0.42]], look: { cards: 58, size: 0.32, round: 1, tint: (k, more) => lightOf(k * 0.85, more * 0.9) } },
+  tall: { masses: [[0.04, 0.52, 0, 0.5, 0.9], [-0.16, 0.8, 0.12, 0.52, 0.9], [0.18, 0.98, -0.1, 0.5, 0.9], [-0.04, 1.12, 0.06, 0.44, 0.9]], look: { cell: "fine", cards: 52, size: 0.27, round: 1, tint: (k, more) => { const [r, g, b] = lightOf(k, more); return [r * 1.03, g * 1.02, b * 0.95]; } } },
   flame: { masses: [[0, 0.84, 0, 0.62, 0.5], [0.58, 0.72, 0.1, 0.42, 0.55], [-0.5, 0.74, 0.3, 0.44, 0.55], [-0.2, 0.7, -0.56, 0.42, 0.55], [0.24, 0.72, 0.58, 0.38, 0.55]], look: { cell: "fine", cards: 48, size: 0.28 } },
 };
 const crowns3d = Object.fromEntries(Object.entries(KINDS).map(([name, { masses, look }]) => [name, crownOf(masses, look)]));
@@ -30,7 +30,6 @@ const stems = {
 };
 const stemOfKind = (kind) => stems[kind] ? kind : "broad";
 const bush = crownOf([[0, 0.34, 0, 0.82, 0.8], [0.42, 0.26, 0.3, 0.5], [-0.4, 0.24, -0.26, 0.52]], { cards: 20, size: 0.42, squash: 1, blows: 0.015 });
-const column = crownOf([[0, 0.14, 0, 0.72, 1.1], [0, 0.34, 0, 0.66, 1.3], [0, 0.56, 0, 0.52, 1.4], [0, 0.78, 0, 0.36, 1.4], [0, 0.96, 0, 0.18, 1.4]], { cell: "fine", cards: 38, size: 0.4, squash: 5.6, blows: 0.02 });
 
 // A rock with flat faces, and a tuft of grass: blades that lean outwards
 const rock = new DodecahedronGeometry(1, 0).scale(1, 0.75, 0.85).rotateZ(0.3).translate(0, 0.25, 0);
@@ -106,7 +105,6 @@ const raised = (list, id, size, low = 0) => { const ground = baseOf(placeById.ge
 const potted = [...signPlants.bushes, ...stagePlants], pottedAt = [...raised(signPlants.bushes, "iiitd-sign", 1.1, -0.5), ...raised(stagePlants, "amphitheatre", 1.1, -0.5)];
 export const greenery = [
   ...[...pieces].map(grown),
-  { colour: "shrub", leaves: true, geometry: column, at: placed(slender, (t) => [t.r, t.high]), tints: tints(slender) },
   { colour: "shrub", leaves: true, geometry: bush, at: placed(shrubs, (s) => [s.r, s.r]), tints: tints(shrubs) },
   { colour: "shrub", leaves: true, geometry: bush.clone(), at: pottedAt, tints: tints(potted) },
   { colour: "flower", leaves: true, small: true, geometry: single, at: raised(signPlants.marigolds, "iiitd-sign", 1), tints: signPlants.marigolds.map(() => PETALS[0]) },
@@ -218,7 +216,7 @@ export const paintGround = (colours, scale) => paint(scale, ({ pen, canvas, soft
   soft(buildingRings, colours.shade, 7, 0.6);
   // Where plants and rocks touch the ground
   spots(trees.map((t) => [...t.at, t.r * 0.62]), colours.shade, 2.6);
-  spots([...[...shrubs, ...boulders, ...slender].map((p) => [...p.at, p.r * 0.8]), ...[...hedges, ...beds].map((p) => [...p.at, 0.62])], colours.shade, 0.9);
+  spots([...[...shrubs, ...boulders].map((p) => [...p.at, p.r * 0.8]), ...[...hedges, ...beds].map((p) => [...p.at, 0.62])], colours.shade, 0.9);
 });
 // The shade under the whole campus
 export const paintUnder = (colours) => paint(0.6, ({ soft }) => soft([edge.ring], colours.shade, 34));

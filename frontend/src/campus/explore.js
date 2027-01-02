@@ -6,8 +6,8 @@ import { stepOn } from "./gait";
 import { boulders, lamps, masts, trees } from "./landscape";
 import { bankBarriers } from "./banks";
 import { baseOf, levelAt } from "./levels";
-import { lots, takenBays } from "./parking";
-import { edge, heightOf, isIn, paths, placeById, places, widthOf } from "./places";
+import { chargers, lots, takenBays } from "./parking";
+import { edge, heightOf, isIn, paths, placeById, places, toEdge, widthOf } from "./places";
 import { barriers } from "./sports";
 import { surfaceAt } from "./surface";
 import { awayFromMover, crowd, player } from "./traffic";
@@ -38,7 +38,7 @@ const shortTurn = (to, from) => Math.atan2(Math.sin(to - from), Math.cos(to - fr
 /* What is in the way */
 const withBox = (ring) => ({ ring, box: [Math.min(...ring.map((p) => p[0])), Math.max(...ring.map((p) => p[0])), Math.min(...ring.map((p) => p[1])), Math.max(...ring.map((p) => p[1]))] });
 const walls = places.filter((p) => p.kind === "building").flatMap((p) => [p.ring, p.wing].filter(Boolean)).concat(barriers, bankBarriers, entryWalls, rackFoot ? [rackFoot] : []).map(withBox);
-const posts = [...trees.map((t) => ({ at: t.at, r: 0.3 })), ...takenBays().map((b) => ({ at: b.at, r: b.kind === "car" ? 1.3 : 0.6 })),
+const posts = [...trees.map((t) => ({ at: t.at, r: 0.3 })), ...chargers.map((c) => ({ at: c.at, r: 0.35 })), ...takenBays().map((b) => ({ at: b.at, r: b.kind === "car" ? 1.3 : 0.6 })),
   ...lamps.map((l) => ({ at: l.at, r: 0.15 })), ...masts.map((m) => ({ at: m.at, r: 0.25 })), ...boulders.filter((b) => b.r > 0.6).map((b) => ({ at: b.at, r: b.r * 0.75 })),
   ...(hostelEntry ? [{ at: hostelEntry.at(hostelEntry.long - 0.9, 1.5), r: 0.45 }] : [])]; // the guard at their desk
 // Looked up by the piece of ground they stand on, as there are many
@@ -109,6 +109,10 @@ const isOpenWay = (a, b) => { const n = Math.ceil(apart(a, b)); return !Array.fr
 const inside = paths.filter((p) => !p.outside), pathBoxes = inside.map((p) => withBox(p.line));
 const pathAt = (p) => inside.find((path, n) => isClose(pathBoxes[n], p, widthOf(path) / 2 + 0.3) && path.line.slice(1).some((b, i) => apart(p, onLine(p, path.line[i], b)) < widthOf(path) / 2 + 0.3));
 
+// Where a vehicle may go: on the roads and parkings, and a cycle also on the footpaths. Parks and lawns are for walking.
+const SHOULDER = 0.9; // metres beside a road that still count
+const mayDrive = (p, ride) => inside.some((path, n) => (ride === "cycle" || path.kind === "road") && isClose(pathBoxes[n], p, widthOf(path) / 2 + SHOULDER) && toEdge(p, path.line) < widthOf(path) / 2 + SHOULDER) || lots.some((l) => isIn(p, l) || toEdge(p, l) < SHOULDER);
+
 /* The way to a target over open ground, on a grid: from every cell the next one towards it. Roads and paths are preferred. */
 const CELL = 2, { left: WEST, right: EAST, bottom: SOUTH, top: NORTH } = edge.box;
 const COLS = Math.ceil((EAST - WEST) / CELL), ROWS = Math.ceil((NORTH - SOUTH) / CELL);
@@ -119,7 +123,7 @@ let read = 0; // cells looked at so far: a few milliseconds of every picture, so
 function readGround(end) {
   for (; read < costs.length && performance.now() < end; read += 1) {
     const p = centre(read);
-    costs[read] = !isFree(p, 1.15) || stepped.some((r) => isIn(p, r)) ? 0 : pathAt(p) ? 1 : 1.7;
+    costs[read] = !isFree(p, 1.15) || stepped.some((r) => isIn(p, r)) ? 0 : mayDrive(p) ? 1 : pathAt(p) ? 1.3 : 3; // the arrow leads along the roads wherever there is one
   }
   return read === costs.length;
 }
@@ -206,8 +210,8 @@ export function newGame() {
   const gate = placeById.get("gate-1").at, at = freeNear([gate[0] + (Math.random() - 0.5) * 7, gate[1] + (Math.random() - 0.5) * 7], 1.3), me = { at, turn: 0, speed: 0, step: 0, high: surfaceAt(at), tip: 0, lean: 0, phase: 0, gait: 0, nod: 0, jolt: 0, wheel: 0, aside: 0, act: null };
   const listeners = new Set();
   let push = [0, 0], gaze = [0, 0], last = null, floorAt = null, looked = 0, to = null, field = null, work = null;
-  let view = { ride: "foot", errand: null, metres: null, note: null, mood: "menu", look: savedLook(), ...load() };
-  let hear = null, held = 0, bumped = 0, honked = 0, stuck = 0, isTight = false; // seconds that the music still stays as it is, and since the last bump
+  let view = { ride: "foot", errand: null, metres: null, note: null, isOff: false, mood: "menu", look: savedLook(), ...load() };
+  let hear = null, held = 0, bumped = 0, honked = 0, stuck = 0, off = 0, isTight = false; // seconds that the music still stays as it is, and since the last bump
   const set = (more) => { view = { ...view, ...more }; listeners.forEach((f) => f()); };
   const say = (title, text) => ({ note: { key: (view.note?.key || 0) + 1, title, text } });
   const game = {
@@ -237,8 +241,8 @@ export function newGame() {
     highAt: (p) => Math.max(floorAt?.(p) ?? -99, surfaceAt(p)),
     choose: (ride) => {
       if (!isFree(me.at, RIDES[ride].wide)) me.at = freeNear(me.at, RIDES[ride].wide);
-      me.speed = 0; isTight = false;
-      set({ ride });
+      me.speed = 0; isTight = false; off = 0;
+      set({ ride, isOff: false });
     },
     // Without an errand one just explores. `last`: the one before, so that the next is another kind.
     startErrand: () => { last = { ...newErrand(me.at, last), before: last?.thing }; me.act = null; game.aim = null; set({ errand: last, metres: null }); looked = 0; },
@@ -257,7 +261,9 @@ export function newGame() {
       if (gaze[0] || gaze[1]) game.lookBy(gaze[0] * 1.9 * dt, -gaze[1] * 1.1 * dt);
       let lean = 0;
       const fast = me.speed;
-      const path = pathAt(me.at), isSlow = !isOnFoot && !path && !lots.some((l) => isIn(me.at, l));
+      const isSlow = !isOnFoot && !mayDrive(me.at, view.ride);
+      off = isSlow ? Math.min(off + dt, 0.4) : Math.max(0, off - dt); // a wheel over the edge for a moment is no reason to warn
+      if (isSlow && off >= 0.4 && !view.isOff) { set({ isOff: true }); hear?.("warn"); } else if (view.isOff && off <= 0) set({ isOff: false });
       if (isStreet && !isOnFoot) { // from the street a vehicle is driven: up and down for faster and back, left and right for the wheel
         const gas = push[1] < -0.35 ? push[1] : long > 0.05 ? Math.max(push[1], long * 0.5) : 0;
         const top = gas < 0 ? 3.5 * gas : ride.speed * gas * (isSlow ? 0.45 : 1);
@@ -313,7 +319,8 @@ export function newGame() {
         }
         me.speed *= 1 - towards * (isPerson && isOnFoot ? 0.3 : 0.9);
       }
-      if (honked <= 0 && crowd.list.some((m) => m.held > 1.5 && apart(m.at, me.at) < 8)) { honked = 9; hear?.("horn"); } // somebody waits for the player
+      const waiting = honked <= 0 && crowd.list.find((m) => m.held > 1.5 && apart(m.at, me.at) < 8); // for the player
+      if (waiting) { honked = 9; hear?.(waiting.kind === "cycle" ? "bell" : "horn"); }
       me.jolt = Math.max(0, me.jolt - dt * 1.8);
       me.nod += (clamp((me.speed - fast) / dt, -16, 10) * (isOnFoot ? 0.004 : 0.006) - me.nod) * (1 - Math.exp(-dt * 8)); // up when it starts, down when it brakes
       if (me.act && (me.act.t += dt / ACT) >= 1) me.act = null;

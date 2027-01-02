@@ -1,6 +1,6 @@
 // Leaves for the 3D map: every crown, bush and hedge is a plain dark core with pictures of leaves around it. The pictures
 // always face the one who looks, so a plant looks full from all sides with few triangles. All pictures are drawn here, once.
-import { BufferGeometry, DataTexture, DoubleSide, Float32BufferAttribute, IcosahedronGeometry, LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace, Vector3 } from "three";
+import { BufferGeometry, CustomBlending, DataTexture, DoubleSide, Float32BufferAttribute, IcosahedronGeometry, LinearFilter, LinearMipmapLinearFilter, OneFactor, OneMinusSrcAlphaFactor, SRGBColorSpace, Vector3 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 const weak = navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4;
@@ -13,8 +13,8 @@ const grey = (v) => { const c = Math.round(Math.min(1, v) * 255); return `rgb(${
 function leafShape(pen, x, y, way, long, wide, light) {
   pen.save(); pen.translate(x, y); pen.rotate(way);
   pen.fillStyle = grey(light);
-  pen.beginPath(); pen.moveTo(0, 0); pen.quadraticCurveTo(long * 0.45, -wide, long, 0); pen.quadraticCurveTo(long * 0.45, wide, 0, 0); pen.fill();
-  pen.strokeStyle = grey(light * 1.06); pen.lineWidth = Math.max(0.6, wide * 0.14);
+  pen.beginPath(); pen.moveTo(0, 0); pen.bezierCurveTo(long * 0.2, -wide, long * 0.75, -wide * 0.9, long, 0); pen.bezierCurveTo(long * 0.75, wide * 0.9, long * 0.2, wide, 0, 0); pen.fill(); // with a round tip
+  pen.strokeStyle = grey(light * 0.97); pen.lineWidth = Math.max(0.6, wide * 0.12);
   pen.beginPath(); pen.moveTo(long * 0.08, 0); pen.lineTo(long * 0.86, 0); pen.stroke();
   pen.restore();
 }
@@ -22,7 +22,7 @@ function leafShape(pen, x, y, way, long, wide, light) {
 const clump = (pen, s, count, long, wide) => {
   for (let i = 0; i < count; i += 1) {
     const k = i / count, w = random() * 6.283, r = s * 0.34 * Math.sqrt(random()) * (1.05 - k * 0.25);
-    leafShape(pen, s / 2 + Math.cos(w) * r, s / 2 + Math.sin(w) * r, w + (random() - 0.5) * 1.9, s * long * (0.8 + random() * 0.4), s * wide * (0.8 + random() * 0.4), 0.72 + k * 0.22 + random() * 0.06);
+    leafShape(pen, s / 2 + Math.cos(w) * r, s / 2 + Math.sin(w) * r, w + (random() - 0.5) * 1.9, s * long * (0.8 + random() * 0.4), s * wide * (0.8 + random() * 0.4), 0.84 + k * 0.1 + random() * 0.04);
   }
 };
 const petals = (pen, x, y, r, light, middle) => {
@@ -30,8 +30,8 @@ const petals = (pen, x, y, r, light, middle) => {
   pen.fillStyle = middle; pen.beginPath(); pen.arc(x, y, r * 0.3, 0, 6.283); pen.fill();
 };
 const DRAW = {
-  broad: (pen, s) => clump(pen, s, 120, 0.15, 0.05),
-  fine: (pen, s) => clump(pen, s, 210, 0.125, 0.03),
+  broad: (pen, s) => clump(pen, s, 190, 0.115, 0.034),
+  fine: (pen, s) => clump(pen, s, 300, 0.09, 0.025),
   blossom: (pen, s) => { for (let i = 0; i < 34; i += 1) { const w = random() * 6.283, r = s * 0.36 * Math.sqrt(random()); petals(pen, s / 2 + Math.cos(w) * r, s / 2 + Math.sin(w) * r, s * 0.085, 0.72 + (i / 34) * 0.28, grey(0.6)); } },
   // A palm leaf: its stem along x, and narrow leaflets on both sides
   frond: (pen, s) => {
@@ -39,8 +39,8 @@ const DRAW = {
     pen.strokeStyle = grey(0.95); pen.lineWidth = s * 0.018; pen.beginPath(); pen.moveTo(0, s / 2); pen.lineTo(s * 0.9, s / 2); pen.stroke();
   },
   dense: (pen, s) => {
-    pen.fillStyle = grey(0.64); pen.fillRect(-4, -4, s + 8, s + 8);
-    for (let i = 0; i < 760; i += 1) { const k = i / 760, x = random() * s, y = random() * s, w = random() * 6.283, light = 0.7 + k * 0.2 + random() * 0.08; for (const [a, b] of [[0, 0], [s, 0], [-s, 0], [0, s], [0, -s]]) if (x + a > -s * 0.1 && x + a < s * 1.1 && y + b > -s * 0.1 && y + b < s * 1.1) leafShape(pen, x + a, y + b, w, s * 0.075, s * 0.027, light); }
+    pen.fillStyle = grey(0.8); pen.fillRect(-4, -4, s + 8, s + 8);
+    for (let i = 0; i < 760; i += 1) { const k = i / 760, x = random() * s, y = random() * s, w = random() * 6.283, light = 0.82 + k * 0.1 + random() * 0.04; for (const [a, b] of [[0, 0], [s, 0], [-s, 0], [0, s], [0, -s]]) if (x + a > -s * 0.1 && x + a < s * 1.1 && y + b > -s * 0.1 && y + b < s * 1.1) leafShape(pen, x + a, y + b, w, s * 0.075, s * 0.027, light); }
   },
   flower: (pen, s) => petals(pen, s / 2, s / 2, s * 0.44, 1, "#ffd76a"),
   plain: (pen, s) => { pen.fillStyle = "#ffffff"; pen.fillRect(-4, -4, s + 8, s + 8); },
@@ -85,7 +85,10 @@ void main() {`)
   // The light falls on the plant as a whole, whichever side of a picture is seen
   shader.fragmentShader = shader.fragmentShader.replace("#include <normal_fragment_begin>", "float faceDirection = 1.0;\n  vec3 normal = normalize(vNormal);\n  vec3 nonPerturbedNormal = normal;");
 }
-export const leafy = () => ({ map: pictures(), vertexColors: true, alphaTest: 0.42, alphaToCoverage: true, side: DoubleSide, onBeforeCompile: growLeaves });
+// The soft edge of a leaf has to mix with what is behind it on the map. Without that the white page behind the map shone through
+// every edge, and all plants glittered.
+const mixed = { blending: CustomBlending, blendSrcAlpha: OneFactor, blendDstAlpha: OneMinusSrcAlphaFactor };
+export const leafy = () => ({ map: pictures(), vertexColors: true, alphaTest: 0.42, alphaToCoverage: true, ...mixed, side: DoubleSide, onBeforeCompile: growLeaves });
 
 // --- The shapes ---
 const EDGE = 0.012; // kept free in a picture, so that its neighbours do not show
@@ -112,15 +115,15 @@ export function covered(geometry, tintAt, blowsAt = () => 0, cell = "dense", sca
     }) });
 }
 // From the dark underside to the warm top
-const lightOf = (k, more = 1) => [(0.6 + 0.8 * k) * more, (0.72 + 0.56 * k) * more, (0.78 + 0.12 * k) * more];
+const lightOf = (k, more = 1) => [(0.72 + 0.42 * k) * more, (0.78 + 0.34 * k) * more, (0.8 + 0.1 * k) * more];
 // A crown of round masses [x, y, z, radius, flatness]; `squash` is how much higher than wide one unit is drawn
-export function crownOf(masses, { cell = "broad", cards = 44, size = 0.34, squash = 1.5, blows = 0.02, tint = (k, more) => lightOf(k, more), core = 0.66, only } = {}) {
+export function crownOf(masses, { cell = "broad", cards = 44, size = 0.34, squash = 1.5, blows = 0.02, tint = (k, more) => lightOf(k, more), core = 0.72, only, round = 0 } = {}) {
   const low = Math.min(...masses.map(([, y, , r, f = 1]) => y - (r * f) / squash)), high = Math.max(...masses.map(([, y, , r, f = 1]) => y + (r * f) / squash)), part = (y) => Math.min(1, Math.max(0, (y - low) / (high - low)));
   const whole = masses.reduce((sum, [, , , r]) => sum + r * r, 0), middle = [0, low + (high - low) * 0.35, 0], out = [];
   const count = Math.round(cards * (weak ? 0.6 : 1)), big = size * (weak ? 1.25 : 1);
   masses.forEach(([x, y, z, r, f = 1], m) => {
     if (!only) {
-      const g = new IcosahedronGeometry(1, 0), p = g.attributes.position, n = g.attributes.normal;
+      const g = new IcosahedronGeometry(1, weak ? 0 : round), p = g.attributes.position, n = g.attributes.normal;
       for (let i = 0; i < p.count; i += 1) n.setXYZ(i, p.getX(i), p.getY(i), p.getZ(i));
       out.push(covered(g.scale(r * 0.98, (r * f * 0.98) / squash, r * 0.98).translate(x, y, z), (h) => tint(part(h) * 0.8, core + 0.2), () => blows));
       for (let i = 0, a = out.at(-1).attributes.normal, v = new Vector3(); i < a.count; i += 1) { v.fromBufferAttribute(a, i).normalize(); a.setXYZ(i, v.x, v.y, v.z); }
@@ -131,8 +134,8 @@ export function crownOf(masses, { cell = "broad", cards = 44, size = 0.34, squas
       const at = [x + d[0] * r * 0.86, y + (d[1] * r * f * 0.86) / squash, z + d[2] * r * 0.86];
       if (only && up < only) continue;
       if (masses.some(([a, b, c, q, e = 1], k) => k !== m && ((at[0] - a) / q) ** 2 + (((at[1] - b) * squash) / (q * e)) ** 2 + ((at[2] - c) / q) ** 2 < 0.5)) continue; // deep in another one
-      const n = new Vector3(at[0] - middle[0], (at[1] - middle[1]) * squash, at[2] - middle[2]).normalize().multiplyScalar(0.55).add(new Vector3(...d).multiplyScalar(0.6)).add(new Vector3(0, 0.12, 0)).normalize();
-      out.push(card(cell, at, big * (0.85 + random() * 0.3) * Math.min(1.1, 0.55 + r * 0.8), n.toArray(), tint(part(at[1]), 0.93 + random() * 0.16), blows * 1.3));
+      const n = new Vector3(at[0] - middle[0], (at[1] - middle[1]) * squash, at[2] - middle[2]).normalize().multiplyScalar(0.55).add(new Vector3(...d).multiplyScalar(0.6)).add(new Vector3(0, 0.45, 0)).normalize(); // turned up a little, so that light and shade go softly into each other
+      out.push(card(cell, at, big * (0.85 + random() * 0.3) * Math.min(1.1, 0.55 + r * 0.8), n.toArray(), tint(part(at[1]), 0.96 + random() * 0.08), blows * 1.3));
     }
   });
   return mergeGeometries(out);

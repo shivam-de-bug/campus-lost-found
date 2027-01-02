@@ -2,7 +2,7 @@
 // beside mapped roads, gardens and courts, and the lines on the courts are the usual ones. Everything keeps clear of
 // mapped roads, paths, buildings and entrances, and comes out the same every time.
 import { edge, isFar, isIn, paths, places, toEdge, widthOf } from "./places";
-import { bayLines, lots, planters, shades } from "./parking";
+import { bayLines, chargers, chargingBays, lots, planters, shades } from "./parking";
 import { isOnBank } from "./banks";
 import { fence, isOnWall } from "./sports";
 import { levelAt } from "./levels";
@@ -58,7 +58,7 @@ export const aprons = [
   { colour: "sand", near: ["volleyball-court"], ring: [[81.4, 205.8], [95.2, 215.9], fence.onWall.at(-1), [78.8, 208.9], [81.4, 205.8]] },
 ].filter((a) => a.near.every((id) => places.some((p) => p.id === id)));
 const plots = [...aprons];
-aprons.push(...lots.map((ring) => ({ colour: "parking", ring })), ...[...planters, ...shades].map((ring) => ({ colour: "garden", ring, high: 0.14 })), ...(rocky ? [{ colour: "rock", ring: rocky }] : []), ...rockyPatches.map((ring) => ({ colour: "rock", ring, high: 0.09 })),
+aprons.push(...lots.map((ring) => ({ colour: "parking", ring })), ...chargingBays.map((ring) => ({ colour: "charging", ring, high: 0.11 })), ...[...planters, ...shades].map((ring) => ({ colour: "garden", ring, high: 0.14 })), ...(rocky ? [{ colour: "rock", ring: rocky }] : []), ...rockyPatches.map((ring) => ({ colour: "rock", ring, high: 0.09 })),
   ...(rack ? [{ colour: "paved", ring: [[-3.9, 1.5], [3.9, 1.5], [3.9, 4.7], [-3.9, 4.7], [-3.9, 1.5]].map(([u, v]) => rack.at(u, v)), high: 0.12 }] : []));
 const onLot = (p, spare) => [...lots, ...shades].some((ring) => !isFar(p, ring, spare) && (isIn(p, ring) || toEdge(p, ring) < spare));
 const bare = [rocky, ...rockyPatches].filter(Boolean);
@@ -66,6 +66,11 @@ const onRock = (p) => bare.some((ring) => isIn(p, ring));
 // Kept clear, as the project owner says: the ground between the Sports Block and the football ground. Also the hostel's entry and the plates.
 const fieldSide = [[36, 112], [46, 104], [69, 180], [61, 198], [49.5, 184.5], [54.5, 173.5], [36, 112]];
 const isKept = (p, r) => isIn(p, fieldSide) || toEdge(p, fieldSide) < r * 0.6 || isAtEntry(p, r) || isAtRack(p, r * 0.5) || isOnBank(p, r);
+// No hedge between the road and the football ground, where one comes in
+const gateSide = [[38, 99], [72, 82], [79, 92], [60, 104], [46, 112], [38, 108], [38, 99]];
+// On the open ground beside the field, north of the Sports Block, stands one large tree with a hedge around it
+export const island = { at: [50.2, 187], r: 3.7 };
+const onIsland = (p, r) => apart(p, island.at) < island.r + 3.5 + r;
 // Around the hostels stand few trees, but for rows at their entrances
 const hostels = places.filter((p) => ["girls-hostel", "old-boys-hostel", "new-boys-hostel"].includes(p.id));
 const byHostel = (p) => !(grove && isIn(p, grove)) && hostels.some((h) => p[0] > h.box.left - 15 && p[0] < h.box.right + 15 && p[1] > h.box.bottom - 15 && p[1] < h.box.top + 15 && (isIn(p, h.ring) || toEdge(p, h.ring) < 15));
@@ -115,6 +120,18 @@ if (rocky) for (let i = 0; i < 900; i += 1) {
   if (isIn(at, rocky) && planted.every((t) => apart(t.at, at) > 3.9) && isFree(at, r)) planted.push({ at, r, high: r * (2.2 + tall * 0.5), tone, turn });
 }
 
+// A row of shade trees inside the campus wall, as the project owner asked. Also counted by itself.
+let rimSeed = 29;
+const rimChance = () => { rimSeed = (rimSeed * 16807) % 2147483647; return rimSeed / 2147483647; };
+for (const side of [1, -1]) for (const at of beside(edge.ring, 1.2, side * 2)) {
+  const r = 1.5 + rimChance() * 0.6, [tone, turn, tall] = [rimChance() * 0.92, rimChance() * 6.28, rimChance()];
+  if (!isIn(at, edge.ring) || toEdge(at, edge.ring) < 1.5 || planted.some((t) => apart(t.at, at) < 4.4) || onPath(at, 0.7) || !awayFrom(at, rings, 2.1) || !awayFrom(at, courts.map((c) => c.ring), 1)) continue;
+  if (isKept(at, 0.4) || isOnWall(at, 0.4) || onLot(at, 0.3) || onApron(at, 0.4) || inPark(at, 1) || onIsland(at, 1) || (plantation && isIn(at, plantation)) || gates.some((g) => apart(g.at, at) < 6) || doors.some((d) => apart(d, at) < 4)) continue;
+  planted.push({ at, r, high: r * (2.3 + tall * 0.4), tone, turn });
+}
+for (let i = planted.length - 1; i >= 0; i -= 1) if (onIsland(planted[i].at, planted[i].r)) planted.splice(i, 1);
+planted.push({ at: island.at, r: 3, high: 7.4, tone: 0.42, turn: 1 });
+
 const yardRings = [generatorYard, duct].filter(Boolean).map((y) => y.ring);
 // Lamps along the roads
 export const lamps = paths.filter((p) => p.kind === "road" && !p.outside).flatMap((road, n) => beside(road.line, 26, (n % 2 ? 1 : -1) * (widthOf(road) / 2 + 1.1)))
@@ -126,11 +143,11 @@ export const trees = planted.filter(({ at, r }) => {
   const [e, n] = [at[0] - sign.at[0], at[1] - sign.at[1]], front = e * sign.facing[0] + n * sign.facing[1], side = Math.abs(e * sign.facing[1] - n * sign.facing[0]);
   return Math.hypot(e, n) > sign.kerb + r && !(front > 0 && front < 24 && side < 7 + front * 0.3) && awayFrom(at, yardRings, r + 0.5) && !(plantation && isIn(at, plantation)) && lamps.every((l) => apart(l.at, at) > r * 0.8 + 0.3);
 });
-// One in every planter of the parking, and along the long one
+// One in every planter of the parking, and along the long one. They are wide, so that they shade the cars.
 for (const ring of planters) {
   const long = apart(ring[0], ring[1]), deep = apart(ring[1], ring[2]), count = Math.max(1, Math.round(Math.max(long, deep) / 5)), ends = long > deep ? [[ring[0], ring[3]], [ring[1], ring[2]]] : [[ring[0], ring[1]], [ring[3], ring[2]]];
   const [a, b] = ends.map(([p, q]) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]);
-  for (let i = 0; i < count; i += 1) { const k = (i + 0.5) / count, r = 1.4 + random() * 0.4; trees.push({ at: [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], r, high: r * 2.5, tone: random() * 0.92, turn: random() * 6.28 }); }
+  for (let i = 0; i < count; i += 1) { const k = (i + 0.5) / count, r = (long > 12 || deep > 12 ? 2.1 : 2.4) + random() * 0.4; trees.push({ at: [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], r, high: r * 2.35, tone: random() * 0.92, turn: random() * 6.28 }); }
 }
 
 for (const ring of shades) {
@@ -148,11 +165,12 @@ const atDoor = (p) => walkUp.some(({ at, out }) => {
   const u = (p[0] - at[0]) * out[0] + (p[1] - at[1]) * out[1], v = Math.abs((p[0] - at[0]) * out[1] - (p[1] - at[1]) * out[0]);
   return u > -1 && u < 12 && v < 3;
 });
-const mayGrow = (p, r) => !isKept(p, r) && isIn(p, edge.ring) && toEdge(p, edge.ring) > r + 0.5 && awayFrom(p, rings, r + 0.7) && awayFrom(p, courts.map((c) => c.ring), r + 0.5)
+const blockRing = places.find((p) => p.id === "sports-block")?.ring, byBlock = (p) => blockRing && apart(p, island.at) < 16 && toEdge(p, blockRing) < 4; // the single tree stands alone there
+const mayGrow = (p, r) => !byBlock(p) && !isKept(p, r) && isIn(p, edge.ring) && toEdge(p, edge.ring) > r + 0.5 && awayFrom(p, rings, r + 0.7) && awayFrom(p, courts.map((c) => c.ring), r + 0.5)
   && !onPath(p, r + 0.5) && !atDoor(p) && !inPark(p, r + 0.6) && !onApron(p, r) && !isOnWall(p, r) && !onLot(p, r) && pins.every((q) => apart(q.at, p) > 5) && apart(p, sign.at) > sign.kerb + r + 0.8
   && awayFrom(p, yardRings, r + 0.5) && !(plantation && isIn(p, plantation))
   && lamps.every((l) => apart(l.at, p) > r + 0.3) && trees.every((t) => apart(t.at, p) > r + 0.25) // they go on below the crowns
-  && !onRock(p) && seats.every((s) => apart(s.at, p) > r + 1.1);
+  && !onRock(p) && !isIn(p, gateSide) && !onIsland(p, r) && chargers.every((c) => apart(c.at, p) > r + 0.4) && seats.every((s) => apart(s.at, p) > r + 1.1);
 // No hedge runs over the edge of a bank
 const isSteep = ([x, y]) => Math.hypot(levelAt([x + 0.9, y]) - levelAt([x - 0.9, y]), levelAt([x, y + 0.9]) - levelAt([x, y - 0.9])) > 0.75;
 function hedge(line, away, bedFrom, every, isHere = () => true) {
@@ -179,8 +197,14 @@ for (const { ring, box, area } of gardens) {
   }
 }
 
-// The dense mixed plantation beside the Service Block: round and slender trees with bushes of many greens between them
-export const slender = [], shrubs = [];
+// The hedge around the single tree
+{
+  const count = Math.round((2 * Math.PI * island.r) / PIECE);
+  for (let i = 0; i < count; i += 1) { const w = (i * 2 * Math.PI) / count; hedges.push({ at: [island.at[0] + island.r * Math.cos(w), island.at[1] + island.r * Math.sin(w)], turn: w + Math.PI / 2, tone: 0.4, colour: 0 }); }
+}
+
+// The dense mixed plantation beside the Service Block: large and small trees with bushes of many greens between them
+export const shrubs = [];
 if (plantation) {
   const xs = plantation.map((p) => p[0]), ys = plantation.map((p) => p[1]), [x0, y0] = [Math.min(...xs), Math.min(...ys)], [wide, deep] = [Math.max(...xs) - x0, Math.max(...ys) - y0];
   const mine = [];
@@ -193,7 +217,7 @@ if (plantation) {
     }
   };
   fill(260, 1.5, 1.35, (at, tone, turn) => { const r = 1.4 + tone * 0.7; trees.push({ at, r, high: r * (2.2 + tone * 0.5), tone: tone * 0.92, turn }); });
-  fill(260, 0.8, 0.8, (at, tone, turn) => slender.push({ at, r: 0.75 + tone * 0.3, high: 4.6 + tone * 2.2, tone, turn }));
+  fill(260, 0.8, 0.8, (at, tone, turn) => trees.push({ at, r: 1 + tone * 0.3, high: 3.1 + tone * 1.1, tone: tone * 0.92, turn }));
   fill(900, 0.6, 0.42, (at, tone, turn) => shrubs.push({ at, r: 0.5 + tone * 0.45, tone, turn }));
 }
 
@@ -204,10 +228,10 @@ for (const t of trees) {
   if (t.kind === "palm") t.high *= 1.35;
 }
 
-// A row of slender trees of one kind on both sides of the way to a hostel's entrance
+// A row of small round trees of one kind on both sides of the way to a hostel's entrance
 for (const { at, out } of hostels.flatMap((h) => h.entrances).filter((e) => !isAtEntry(e.at))) for (const side of [1, -1]) for (let u = 3.4; u < 16; u += 3) {
   const p = [at[0] + out[0] * u - out[1] * side * 3.9, at[1] + out[1] * u + out[0] * side * 3.9];
-  if (!isKept(p, 0.7) && !onPath(p, 0.9) && !onLot(p, 0.8) && awayFrom(p, rings, 1.1) && awayFrom(p, courts.map((c) => c.ring), 1) && isIn(p, edge.ring) && lamps.every((l) => apart(l.at, p) > 1.2) && trees.every((t) => apart(t.at, p) > t.r + 0.8) && slender.every((t) => apart(t.at, p) > 2)) slender.push({ at: p, r: 0.85, high: 5.4, tone: 0.5, turn: 0 });
+  if (!isKept(p, 0.7) && !onPath(p, 0.9) && !onLot(p, 0.8) && awayFrom(p, rings, 1.3) && awayFrom(p, courts.map((c) => c.ring), 1) && isIn(p, edge.ring) && lamps.every((l) => apart(l.at, p) > 1.2) && trees.every((t) => apart(t.at, p) > t.r + 0.8)) trees.push({ at: p, r: 1.25, high: 3.7, tone: 0.5, turn: 0, kind: "neem" });
 }
 // Hedges on three sides of the plates
 if (rack) for (const [n, u0, v0, du, dv, turn] of [[4, -4.4, -1.9, 0, PIECE, Math.PI / 2], [4, 4.4, -1.9, 0, PIECE, Math.PI / 2], [6, -3.75, -2.6, PIECE, 0, 0]]) {
@@ -218,7 +242,7 @@ if (rack) for (const [n, u0, v0, du, dv, turn] of [[4, -4.4, -1.9, 0, PIECE, Mat
 // Undergrowth: bushes in groups below and between the trees, and tufts of grass on all open ground
 export const tufts = [], boulders = [];
 const ground = (p, r) => !isKept(p, r) && isIn(p, edge.ring) && toEdge(p, edge.ring) > r + 0.5 && !onPath(p, r + 0.9) && awayFrom(p, rings, r + 0.5) && awayFrom(p, courts.map((c) => c.ring), r + 0.2) && !inPark(p, r + 0.5)
-  && !onApron(p, r) && !isOnWall(p, r) && !onLot(p, r) && !atDoor(p) && apart(p, sign.at) > sign.kerb + r + 0.5 && awayFrom(p, yardRings, r + 0.3) && seats.every((s) => apart(s.at, p) > r + 1.3) && pins.every((q) => apart(q.at, p) > 3);
+  && !onApron(p, r) && !isOnWall(p, r) && !onLot(p, r) && !isIn(p, gateSide) && !atDoor(p) && apart(p, sign.at) > sign.kerb + r + 0.5 && awayFrom(p, yardRings, r + 0.3) && seats.every((s) => apart(s.at, p) > r + 1.3) && pins.every((q) => apart(q.at, p) > 3);
 // What stands on the ground already, by squares of 4 m, so that each new bush looks only at its neighbours
 const square = new Map(), keyOf = (x, y) => Math.floor(x / 4) * 1000 + Math.floor(y / 4);
 const stand = (at, r) => { const k = keyOf(...at); if (square.has(k)) square.get(k).push([at, r]); else square.set(k, [[at, r]]); };
@@ -227,7 +251,7 @@ for (const t of trees) stand(t.at, 0.3);
 for (const h of [...hedges, ...beds]) stand(h.at, 0.7);
 for (const b of roundBeds) stand(b.at, 1.9);
 for (const l of lamps) stand(l.at, 0.3);
-for (const t of slender) stand(t.at, 0.8);
+for (const c of chargers) stand(c.at, 0.6);
 if (rocky) for (let i = 0, n = 0; i < 700 && n < 75; i += 1) {
   const at = onRocky(), r = 0.45 + chance() * 0.5, [tone, turn] = [chance(), chance() * 6.28];
   if (isIn(at, rocky) && ground(at, r) && isRoom(at, r * 0.7)) { shrubs.push({ at, r, tone, turn }); stand(at, r * 0.7); n += 1; }
@@ -296,7 +320,8 @@ if (has("volleyball-court")) court([96.35, 199.95], [13.8, 10.1], ({ at }) => {
   frames.volleyball = at;
   for (const side of [-4.15, 4.15]) court(at(side, 0), [-10.1, 13.8], ({ box, net }) => { box(-8, -3.9, 8, 3.9); net(4.05, 1.4, 2.45); });
 });
-if (has("badminton-court")) court([139.4, 150.3], [16.7, -9], ({ line, box, net }) => {
+if (has("badminton-court")) court([139.4, 150.3], [16.7, -9], ({ at, line, box, net }) => {
+  frames.badminton = at;
   box(-6.7, -3.05, 6.7, 3.05); box(-2, -3.05, 2, 3.05); line([2, 0], [6.7, 0]); line([-2, 0], [-6.7, 0]); net(3.2, 0.76, 1.55);
 });
 

@@ -3,6 +3,7 @@
 import { BufferGeometry, CircleGeometry, EdgesGeometry, Float32BufferAttribute, Mesh, Raycaster, Shape, ShapeGeometry, Vector2, Vector3 } from "three";
 import { masses } from "./buildings3d";
 import { aprons } from "./landscape";
+import { baseOf } from "./levels";
 import { paths, places, waysOut, widthOf } from "./places";
 import { settle, skirt } from "./terrain3d";
 
@@ -58,7 +59,7 @@ export const grounds = places.filter((p) => p.ring && p.kind !== "building")
   .map((place) => ({ place, geometry: settle(lay(new ShapeGeometry(shapeOf(place.ring))).translate(0, LAYER[place.kind], 0)) }));
 
 // The walls and the flat roofs of a building apart, so that the roofs can be lighter. Walls are a little darker near the ground.
-function split(geometry) {
+function split(geometry, base) {
   const { position, normal } = geometry.attributes, parts = [[], []];
   geometry.computeBoundingBox();
   const { min, max } = geometry.boundingBox;
@@ -68,12 +69,14 @@ function split(geometry) {
     const read = (from) => new Float32BufferAttribute(list.flatMap((i) => [from.getX(i), from.getY(i), from.getZ(i)]), 3);
     own.setAttribute("position", read(position));
     own.setAttribute("normal", read(normal));
+    // How far above the ground floor and below the upper end of its wall a point lies, for the soft shade there
+    own.setAttribute("rise", new Float32BufferAttribute(list.flatMap((i, n) => { const up = position.getY(i), three = n - (n % 3); return [up - base, Math.max(...[0, 1, 2].map((k) => position.getY(list[three + k]))) - up]; }), 2));
     own.setAttribute("color", new Float32BufferAttribute(list.flatMap((i) => Array(3).fill(normal.getY(i) > 0.5 ? 1 : 0.76 + 0.26 * ((position.getY(i) - min.y) / (max.y - min.y)))), 3));
     return own;
   });
 }
 export const buildings = masses.map((m) => {
-  const geometry = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry, [walls, roofs] = split(geometry);
+  const geometry = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry, [walls, roofs] = split(geometry, baseOf(m.place));
   return { ...m, geometry, walls, roofs, edges: new EdgesGeometry(geometry, 20) };
 });
 

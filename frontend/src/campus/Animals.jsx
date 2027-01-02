@@ -1,6 +1,6 @@
 import { Fragment, memo, useEffect, useMemo, useRef } from "react";
 import { useThree } from "@react-three/fiber";
-import { BufferGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, DoubleSide, Euler, Float32BufferAttribute, IcosahedronGeometry, Matrix4, Object3D, Quaternion, TubeGeometry, Vector3 } from "three";
+import { BufferGeometry, CatmullRomCurve3, Color, ConeGeometry, CylinderGeometry, DoubleSide, Euler, Float32BufferAttribute, IcosahedronGeometry, InstancedBufferAttribute, Matrix4, Object3D, Quaternion, TubeGeometry, Vector3 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { leafy } from "./foliage";
 import { isBehind } from "./geometry3d";
@@ -31,17 +31,32 @@ const head = (x, y) => [
   part(ball(0.29, x, y, 0, [0.95, 1, 1]), FUR), part(ball(0.235, x + 0.12, y - 0.01, 0, [0.8, 1, 1]), PALE), part(ball(0.17, x + 0.22, y - 0.03, 0, [0.75, 1, 1]), FACE), part(ball(0.09, x + 0.33, y - 0.1, 0), FACE),
   ...[1, -1].flatMap((s) => [part(ball(0.115, x - 0.02, y + 0.06, s * 0.3, [0.5, 1, 1]), FACE), part(ball(0.042, x + 0.33, y + 0.04, s * 0.075), DARK)]),
 ];
+// What bends: 1 to 4 are the legs (left and right in front, left and right behind), 5 the tail, 6 the head, 7 an arm; and the joint
+const bends = (bone, x, y, g) => { g.setAttribute("bone", new Float32BufferAttribute(Array.from({ length: g.attributes.position.count }, () => [bone, x * 0.95, y * 0.95]).flat(), 3)); return g; };
+const jointed = (list) => mergeGeometries(list.map((g) => (g.attributes.bone ? g : bends(0, 0, 0, g)))).scale(0.95, 0.95, 0.95);
+// `act` of each monkey: where it is in its stride, how wide that is, where it looks, and how much it scratches its head
+function bendsMonkey(shader) {
+  shader.vertexShader = shader.vertexShader.replace("void main() {", `attribute vec3 bone;
+attribute vec4 act;
+vec2 turned(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x - s * p.y, s * p.x + c * p.y); }
+void main() {`).replace("#include <begin_vertex>", `#include <begin_vertex>
+  if (bone.x > 6.5) transformed.xy = bone.yz + turned(transformed.xy - bone.yz, act.w * (1.75 + 0.16 * sin(act.x * 40.0 + act.z * 60.0)));
+  else if (bone.x > 5.5) transformed.xz = vec2(bone.y, 0.0) + turned(transformed.xz - vec2(bone.y, 0.0), act.z);
+  else if (bone.x > 4.5) transformed.xz = vec2(bone.y, 0.0) + turned(transformed.xz - vec2(bone.y, 0.0), 0.35 * act.y * sin(act.x) + 0.3 * act.z);
+  else if (bone.x > 0.5) { float late = bone.x < 1.5 ? 0.0 : bone.x < 2.5 ? 0.6 : bone.x < 3.5 ? 2.9 : 3.5; transformed.xy = bone.yz + turned(transformed.xy - bone.yz, 0.85 * act.y * sin(act.x + late)); }`);
+}
+const monkey = (g, count) => g.setAttribute("act", new InstancedBufferAttribute(new Float32Array(count * 4), 4));
 const pair = (make) => [make(1), make(-1)].flat();
-const runner = mergeGeometries([
+const runner = jointed([
   part(ball(0.27, 0.22, 0.78, 0, [1.15, 0.9, 0.85]), FUR), part(ball(0.27, -0.22, 0.76, 0, [1.2, 0.85, 0.8]), FUR), part(ball(0.2, 0, 0.67, 0, [1.9, 0.8, 0.8]), PALE),
-  ...pair((s) => [part(limb([0.34, 0.74, s * 0.16], [0.62, 0.04, s * 0.18]), FUR), part(limb([-0.36, 0.72, s * 0.16], [-0.52, 0.04, s * 0.2], 0.09), FUR), part(ball(0.075, 0.66, 0.05, s * 0.18), FACE), part(ball(0.08, -0.48, 0.05, s * 0.2), FACE)]),
-  ...head(0.62, 1.02), part(tail([-0.45, 0.82, 0], [-0.85, 0.95, 0], [-1.05, 1.35, 0], [-0.9, 1.75, 0], [-0.65, 1.7, 0]), FUR),
-]).scale(0.95, 0.95, 0.95);
-const sitter = mergeGeometries([
+  ...pair((s) => { const front = s > 0 ? 2 : 1, back = front + 2; return [bends(front, 0.34, 0.74, part(limb([0.34, 0.74, s * 0.16], [0.5, 0.04, s * 0.18]), FUR)), bends(back, -0.36, 0.72, part(limb([-0.36, 0.72, s * 0.16], [-0.44, 0.04, s * 0.2], 0.09), FUR)), bends(front, 0.34, 0.74, part(ball(0.075, 0.54, 0.05, s * 0.18), FACE)), bends(back, -0.36, 0.72, part(ball(0.08, -0.4, 0.05, s * 0.2), FACE))]; }),
+  ...head(0.62, 1.02).map((g) => bends(6, 0.55, 1, g)), bends(5, -0.45, 0.82, part(tail([-0.45, 0.82, 0], [-0.85, 0.95, 0], [-1.05, 1.35, 0], [-0.9, 1.75, 0], [-0.65, 1.7, 0]), FUR)),
+]);
+const sitter = jointed([
   part(ball(0.34, -0.05, 0.34, 0, [0.95, 0.95, 1]), FUR), part(ball(0.26, 0, 0.72, 0, [0.9, 1.15, 0.95]), FUR), part(ball(0.23, 0.13, 0.52, 0, [0.75, 1.35, 0.85]), PALE),
-  ...pair((s) => [part(limb([0, 0.86, s * 0.24], [0.34, 0.5, s * 0.3], 0.07), FUR), part(ball(0.075, 0.36, 0.48, s * 0.3), FACE), part(limb([0, 0.2, s * 0.24], [0.36, 0.42, s * 0.32], 0.1), FUR), part(limb([0.36, 0.42, s * 0.32], [0.42, 0.05, s * 0.28], 0.075), FUR), part(ball(0.08, 0.48, 0.05, s * 0.28), FACE)]),
-  ...head(0.06, 1.2), part(tail([-0.3, 0.15, 0], [-0.65, 0.12, 0.1], [-0.95, 0.3, 0.2], [-1, 0.65, 0.2], [-0.82, 0.8, 0.15]), FUR),
-]).scale(0.95, 0.95, 0.95);
+  ...pair((s) => [...[part(limb([0, 0.86, s * 0.24], [0.34, 0.5, s * 0.3], 0.07), FUR), part(ball(0.075, 0.36, 0.48, s * 0.3), FACE)].map((g) => (s > 0 ? bends(7, 0, 0.86, g) : g)), part(limb([0, 0.2, s * 0.24], [0.36, 0.42, s * 0.32], 0.1), FUR), part(limb([0.36, 0.42, s * 0.32], [0.42, 0.05, s * 0.28], 0.075), FUR), part(ball(0.08, 0.48, 0.05, s * 0.28), FACE)]),
+  ...head(0.06, 1.2).map((g) => bends(6, 0.06, 1.2, g)), part(tail([-0.3, 0.15, 0], [-0.65, 0.12, 0.1], [-0.95, 0.3, 0.2], [-1, 0.65, 0.2], [-0.82, 0.8, 0.15]), FUR),
+]);
 // A bird on two legs: body, head, beak, tail, belly, and what only this kind has
 const birdBody = ({ body, head, beak, tail, belly = body, legs = "#c9785a", long = 0.6, more = [] }) => mergeGeometries([
   part(ball(0.27, 0, 0.44, 0, [1.45, 0.9, 0.85]).rotateZ(0.12), body), part(ball(0.22, 0.12, 0.37, 0, [1.3, 0.85, 0.85]), belly), part(ball(0.17, 0.42, 0.72, 0), head), part(limb([0.24, 0.52, 0], [0.4, 0.7, 0], 0.12), head),
@@ -78,6 +93,7 @@ const spotShade = new CylinderGeometry(0.75, 0.75, 0.01, 14), touch = new Icosah
 
 const weak = navigator.hardwareConcurrency <= 4 || navigator.deviceMemory <= 4;
 const MONKEYS = weak ? 3 : 6, GROUPS = weak ? 5 : 8, SPRIGS = 5, BIRDS = GROUPS * 7, FLYERS = 12, LEAVES = 48, RATE = weak ? 20 : 30; // pictures a second
+monkey(runner, MONKEYS); monkey(sitter, MONKEYS);
 const SETS = ["runners", "sitters", ...Object.keys(BODIES), "right", "left", "leaves", "sprigs", "shades", "touch"];
 const holder = new Object3D(), joint = new Object3D(), gone = new Matrix4().makeScale(0, 0, 0);
 holder.rotation.order = "YZX";
@@ -133,13 +149,14 @@ export default memo(function Animals({ colours, treeMeshes, moves }) {
         m[kind].setMatrixAt(used[kind], body); used[kind] += 1;
         [m.right, m.left].forEach((mesh, i) => {
           if (b.flap === null) { mesh.setMatrixAt(wingsUsed, gone); return; }
-          joint.position.set(0.05, 0.5, 0); joint.rotation.set(i ? b.flap : -b.flap, 0, 0); joint.updateMatrix();
+          joint.position.set(0.05, 0.5, 0); joint.rotation.set(i ? b.flap : -b.flap, 0, 0); joint.scale.set(1, 1, Math.max(0.05, b.spread ?? 1)); joint.updateMatrix(); // folds its wings when it lands
           mesh.setMatrixAt(wingsUsed, both.multiplyMatrices(body, joint.matrix)); mesh.setColorAt(wingsUsed, tint);
         });
         wingsUsed += 1;
       };
       monkeys.forEach((k, i) => {
-        const sits = ["sit", "perch", "shake", "appear"].includes(k.does), body = place(k.at, k.high, k.turn, k.tip, k.size * big);
+        const sits = ["sit", "perch", "shake", "appear"].includes(k.does), body = place(k.at, k.high, k.facing ?? k.turn, k.tip, k.size * big);
+        for (const g of [runner, sitter]) { g.attributes.act.setXYZW(i, k.phase || 0, k.stride || 0, k.look || 0, k.scratch || 0); g.attributes.act.needsUpdate = true; }
         m.sitters.setMatrixAt(i, sits ? body : gone); m.runners.setMatrixAt(i, sits ? gone : body);
         m.shades.setMatrixAt(i, k.up || k.does === "climb" ? gone : place(k.at, surfaceAt(k.at) + 0.03, 0, 0, big));
         m.touch.setMatrixAt(i, place(k.at, k.high + big, 0, 0, 1.8 * big));
@@ -205,7 +222,7 @@ export default memo(function Animals({ colours, treeMeshes, moves }) {
   const flock = (name, geometry, count) => <instancedMesh ref={keep[name]} args={[geometry, undefined, count]} frustumCulled={false} raycast={() => null}>{lit}</instancedMesh>;
   return (
     <>
-      {flock("runners", runner, MONKEYS)}{flock("sitters", sitter, MONKEYS)}{Object.entries(BODIES).map(([name, geometry]) => <Fragment key={name}>{flock(name, geometry, BIRDS + FLYERS)}</Fragment>)}
+      {[["runners", runner], ["sitters", sitter]].map(([name, geometry]) => <instancedMesh key={name} ref={keep[name]} args={[geometry, undefined, MONKEYS]} frustumCulled={false} raycast={() => null}><meshLambertMaterial color={colours.flower} vertexColors onBeforeCompile={bendsMonkey} /></instancedMesh>)}{Object.entries(BODIES).map(([name, geometry]) => <Fragment key={name}>{flock(name, geometry, BIRDS + FLYERS)}</Fragment>)}
       {["right", "left"].map((n, i) => (
         <instancedMesh key={n} ref={keep[n]} args={[wings[i], undefined, BIRDS + FLYERS]} frustumCulled={false} raycast={() => null}><meshLambertMaterial color={colours.flower} side={DoubleSide} /></instancedMesh>
       ))}
