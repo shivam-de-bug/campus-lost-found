@@ -6,7 +6,7 @@ import { card, covered, crownOf, lightOf, palmOf, stemOf, topOf } from "./foliag
 import { signPlants } from "./landmark3d";
 import { PIECE, beds, boulders, hedges, joints, lamps, marks, mown, pads, parks, pits, playGround, posts, roundBeds, shrubs, strips, trees, tufts, walks, wallRuns } from "./landscape";
 import { baseOf, climbs, levelAt } from "./levels";
-import { edge, placeById, places } from "./places";
+import { edge, paths, placeById, places, toEdge } from "./places";
 import { prism } from "./solids";
 import { settle, top3d } from "./terrain3d";
 import { plantation } from "./yards";
@@ -158,15 +158,25 @@ const onGround = (geometry) => {
 };
 // Concrete stairs where a path goes down steeply, with a low wall on both sides
 const TREAD = 0.4, HALF = 1.5;
-const flights = climbs.flatMap((line) => line.slice(1).flatMap((b, i) => {
-  const a = line[i], long = Math.hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / long, (b[1] - a[1]) / long];
-  const point = (s, v) => [a[0] + t[0] * s - t[1] * v, a[1] + t[1] * s + t[0] * v], box = (s, v0, v1) => [point(s, v0), point(s + TREAD, v0), point(s + TREAD, v1), point(s, v1)];
-  return Array.from({ length: Math.floor(long / TREAD) }, (_, n) => n * TREAD).flatMap((s) => {
-    const heights = [levelAt(point(s, 0)), levelAt(point(s + TREAD, 0))], [under, over] = [Math.min(...heights), Math.max(...heights)];
-    if (over - under < 0.045) return [];
-    return [prism(box(s, -HALF, HALF), under - 0.6, over + 0.5), ...[-1, 1].map((w) => prism(box(s, ...[w * HALF, w * (HALF + 0.3)].sort((p, q) => p - q)), under - 1, over + 1))];
+const isInWay = (p) => paths.some((w) => !w.outside && toEdge(p, w.line) < 1.45); // no wall across another path
+const flights = climbs.flatMap((line) => {
+  const all = line.slice(1).flatMap((b, i) => {
+    const a = line[i], long = Math.hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / long, (b[1] - a[1]) / long];
+    const point = (s, v) => [a[0] + t[0] * s - t[1] * v, a[1] + t[1] * s + t[0] * v], box = (s, v0, v1) => [point(s, v0), point(s + TREAD, v0), point(s + TREAD, v1), point(s, v1)];
+    return Array.from({ length: Math.floor(long / TREAD) }, (_, n) => n * TREAD).map((s) => {
+      const heights = [levelAt(point(s, 0)), levelAt(point(s + TREAD, 0))];
+      return { point, box, s, under: Math.min(...heights), over: Math.max(...heights) };
+    });
   });
-}));
+  const isSteep = (n) => all[n] && all[n].over - all[n].under >= 0.045;
+  return all.flatMap(({ point, box, s, under, over }, n) => {
+    let from = n, to = n;
+    while (isSteep(from - 1)) from -= 1;
+    while (isSteep(to + 1)) to += 1;
+    if (!isSteep(n) || to - from < 3) return []; // one or two alone are only a bump in the path
+    return [prism(box(s, -HALF, HALF), under - 0.6, over + 0.5), ...[-1, 1].filter((w) => !isInWay(point(s + TREAD / 2, w * (HALF + 0.15)))).map((w) => prism(box(s, ...[w * HALF, w * (HALF + 0.3)].sort((p, q) => p - q)), under - 1, over + 1))];
+  });
+});
 export const standing = [
   ...(flights.length ? [{ colour: "step", geometry: mergeGeometries(flights) }] : []),
   { colour: "fence", geometry: mergeGeometries([...wallRuns.flatMap((r) => inSteps(r, 2).map((s) => onGround(prism(strip(s, 0.4), -0.3, 1.7)))), ...posts.map((p) => onGround(prism(post(p, 0.45), -0.3, 2.5)))]) },

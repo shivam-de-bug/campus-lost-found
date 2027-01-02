@@ -1,11 +1,13 @@
 // Where the camera of the 3D map stands. `turn` is the way round the campus (0: seen from the south),
 // `tilt` the angle from straight above, `zoom` the pixels per metre. There is no perspective.
 import { Vector3 } from "three";
+import { isKiosk } from "./kiosks";
 import { baseOf } from "./levels";
 import { heightOf, places, wall } from "./places";
 
 export const TILT = Math.acos(1 / Math.sqrt(3)); // isometric
-export const MAX_ZOOM = 9;
+export const MAX_ZOOM = 70; // as close as one can go
+const NEAR = 9, NEAR_KIOSK = 36; // how close the map goes by itself
 export const LOWEST = 1.32; // a low side view; any lower and the buildings hide each other
 export const STEADY = 1.1; // the lowest the camera is when it moves to something by itself
 const AWAY = 900;
@@ -45,12 +47,19 @@ export function followView({ at: [x, y], high, turn, zoom }, tilt) {
   return { ...groundAt(across, along, turn, tilt), turn, tilt, zoom };
 }
 
+// Closer or further away, around the middle of what `cover` leaves free
+export function zoomView(v, zoom, room, cover) {
+  const [right, down] = shiftOf(room), f = 1 / v.zoom - 1 / zoom;
+  const by = groundAt(((cover.left || 0) / 2 - right) * f, -(((cover.top || 0) - (cover.bottom || 0)) / 2 - down) * f, v.turn, v.tilt);
+  return { ...v, x: v.x + by.x, z: v.z + by.z, zoom };
+}
+
 export function placeView(place, from, size, room, cover, least) {
   const now = { ...from, tilt: Math.min(from.tilt, STEADY) };
   const b = place.box, east = b.right - b.left, north = b.top - b.bottom;
-  const side = place.whole ? Math.hypot(east, north, 45) : Math.max(east, north, 45), tall = place.levels ? heightOf(place) : 0;
+  const small = isKiosk(place.id), side = place.whole ? Math.hypot(east, north, 45) : Math.max(east, north, small ? 13 : 45), tall = place.levels ? heightOf(place) : 0;
   const wide = size.width - (cover.left || 0), high = size.height - (cover.bottom || 0) - (cover.top || 0);
-  const zoom = Math.min(place.whole ? MAX_ZOOM / 2 : MAX_ZOOM, Math.max(place.whole ? least * (cover.top ? 0.45 : 0.7) : least, (Math.min(wide, high) / (side + tall)) * (place.whole ? 0.85 : 0.5)));
+  const zoom = Math.min(place.whole ? NEAR / 2 : small ? NEAR_KIOSK : NEAR, Math.max(place.whole ? least * (cover.top ? 0.45 : 0.7) : least, (Math.min(wide, high) / (side + tall)) * (place.whole ? 0.85 : small ? 0.8 : 0.5)));
   const [x, y] = place.ring ? [(b.left + b.right) / 2, (b.bottom + b.top) / 2] : place.at;
   const across = x * Math.cos(now.turn) + y * Math.sin(now.turn);
   const along = (baseOf(place) + tall / 2) * Math.sin(now.tilt) - (x * Math.sin(now.turn) - y * Math.cos(now.turn)) * Math.cos(now.tilt);

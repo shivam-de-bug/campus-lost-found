@@ -130,3 +130,14 @@ export const guardModel = mergeGeometries(mark(0, 1, [
   s.block("#2b2f36", [0.48, 0.08, 0.5], [-0.05, 0.38, 0], 5), s.block("#2b2f36", [0.08, 0.6, 0.48], [-0.3, 0.74, 0], 5), ...[-1, 1].flatMap((x) => [-1, 1].map((z) => s.limb(METAL, [-0.05 + x * 0.2, 0, z * 0.2], [-0.05 + x * 0.2, 0.38, z * 0.2], 0.02, 0.02, false))),
   s.block("#a9743f", [0.62, 0.055, 1.32], [0.72, 0.75, 0], 12), s.box("#8b5d33", [0.04, 0.7, 1.24], [0.98, 0.37, 0]), ...[-0.6, 0.6].map((z) => s.box("#8b5d33", [0.5, 0.7, 0.04], [0.74, 0.37, z])), s.box("#f7f3e6", [0.26, 0.025, 0.36], [0.68, 0.79, 0.02]), s.limb("#24507a", [0.6, 0.81, 0.2], [0.74, 0.81, 0.24], 0.008, 0.005), s.block("#24507a", [0.1, 0.03, 0.14], [0.66, 0.795, 0.42], 5),
 ]));
+
+// Students who sit at a table or on a bench, with a cup in one hand. The seat is 0.46 m high
+export const seated = [0, 1, 2, 3].map((i) => {
+  const look = LOOKS[i], skin = SKINS[i], pants = look.trousers || JEANS, isLong = look.sleeve > 1;
+  const body = bodyOf(s, skin, { ...look, top: look.top === "kurta" ? "tee" : look.top }).map((g) => g.translate(0, -0.4, 0));
+  return mergeGeometries(mark(0, 1, [...body, ...[-1, 1].flatMap((z) => {
+    const elbow = z > 0 ? [0.1, 0.78, 0.27] : [0.04, 0.75, -0.26], hand = z > 0 ? [0.3, 0.93, 0.12] : [0.3, 0.63, -0.13];
+    return [s.ball(OWN, 0.066, 0, 0.97, z * 0.182), s.limb(OWN, [0, 0.96, z * 0.19], elbow, 0.058, 0.05), s.limb(isLong ? OWN : skin, elbow, hand, isLong ? 0.05 : 0.04, 0.032), s.ball(skin, 0.04, ...hand),
+      s.limb(pants, [0, 0.5, z * 0.09], [0.4, 0.49, z * 0.12], 0.088, 0.07), s.limb(pants, [0.4, 0.49, z * 0.12], [0.42, 0.1, z * 0.13], 0.066, 0.048), s.hull(look.shoe || "#33363d", [[-0.08, 0, 0.09, 0.035, 0.03, 3], [0.06, 0, 0.08, 0.045, 0.035, 3], [0.17, 0, 0.045, 0.025, 0.018, 3]], 1, [0.43, 0.01, z * 0.13])];
+  }), s.turned("#c8202b", [[0.033, 0], [0.045, 0.12]], [1, 1], [0.345, 0.12], 1).translate(0, 0.9, 0), s.turned("#fbf7ee", [[0.047, 0.12], [0.047, 0.135], [0.001, 0.136]], [1, 1], [0.345, 0.12], 1).translate(0, 0.9, 0)]));
+});

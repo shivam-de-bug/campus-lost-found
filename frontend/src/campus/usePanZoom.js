@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-const MAX_ZOOM = 9; // pixels per metre
+const MAX_ZOOM = 50, NEAR = 9; // pixels per metre: as close as one can go, and as close as the map goes by itself
 const still = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // Drag, pinch, wheel and button control of a flat map. The view is the map point at the centre and the pixels per metre.
@@ -13,6 +13,7 @@ export function usePanZoom(box, room, range = box, most = MAX_ZOOM) {
   const fingers = useRef(new Map());
   const dragged = useRef(false);
   const frame = useRef(0);
+  const middle = useRef([0, 0]); // from the middle of the picture to that of the part no panel covers, in pixels
 
   useEffect(() => {
     const el = ref.current;
@@ -110,13 +111,14 @@ export function usePanZoom(box, room, range = box, most = MAX_ZOOM) {
     fitK, side: Math.min(room.left, room.right),
     isWhole: !moved,
     wasDragged: () => dragged.current,
-    zoomBy: (by) => zoomAt(by, w / 2, h / 2, true),
-    reset: () => glide(whole, () => null),
+    zoomBy: (by) => zoomAt(by, w / 2 + middle.current[0], h / 2 + middle.current[1], true),
+    reset: () => { middle.current = [0, 0]; glide(whole, () => null); },
     // Bring a place to the middle of the space that is not covered by panels
     goTo: (place, cover = {}, atOnce) => {
+      middle.current = [(cover.left || 0) / 2, ((cover.top || 0) - (cover.bottom || 0)) / 2];
       const b = place.box, side = Math.max(b.right - b.left, b.top - b.bottom, 45);
       const clearW = w - (cover.left || 0), clearH = h - (cover.bottom || 0) - (cover.top || 0);
-      const k = Math.min(place.whole ? MAX_ZOOM / 2 : MAX_ZOOM, place.whole
+      const k = Math.min(place.whole ? NEAR / 2 : NEAR, place.whole
         ? Math.max(fitK * (cover.top ? 0.45 : 0.8), Math.min(clearW / Math.max(b.right - b.left, 45), clearH / Math.max(b.top - b.bottom, 45)) * 0.7)
         : Math.max(fitK, Math.min(clearW, clearH) / side * 0.45));
       const x = place.ring ? (b.left + b.right) / 2 : place.at[0], y = place.ring ? (b.bottom + b.top) / 2 : place.at[1];

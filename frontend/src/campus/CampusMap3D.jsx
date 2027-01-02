@@ -14,7 +14,7 @@ import { PinMark, Tag } from "./Icon";
 import { baseOf, levelAt } from "./levels";
 import MapTools from "./MapTools";
 import { toggleMoves, useMoves } from "./moving";
-import { LOWEST, MAX_ZOOM, STEADY, TILT, followView, placeView, shiftOf, standAt, wholeView } from "./camera";
+import { LOWEST, MAX_ZOOM, STEADY, TILT, followView, placeView, shiftOf, standAt, wholeView, zoomView } from "./camera";
 import { LAND_DEPTH, apronShapes, buildings, footpaths, ribbon, grounds, isBehind, land, roadEdges, roads } from "./geometry3d";
 import { COUNT_WIDE, inOrder, isClear, labels } from "./labels";
 import { greenery, groundDetails, paintGround, paintUnder, standing, top3d, under } from "./landscape3d";
@@ -40,6 +40,8 @@ import { isChanged, stillness } from "./stillness";
 import { keepNear, nearCopies, nearTriangles } from "./near";
 import { cutHole } from "./seeThrough";
 import { brick, glazed, hollow, slabs } from "./facade";
+import { kiosks } from "./kiosks";
+import { kioskParts, kioskPeople, paintSigns } from "./kiosks3d";
 import { parkedVehicles } from "./vehicles3d";
 import { heightOf, isIn, placeById, places } from "./places";
 
@@ -137,7 +139,7 @@ const Plants = memo(function Plants({ name, geometry, at, tints, colour, glow, m
 const BRICKS = new Set(["brown", "blush", "coral", "redstone"]);
 const Buildings = memo(function Buildings({ colours, heat, selectedId, onPick }) {
   const canvas = useThree((s) => s.gl.domElement);
-  return buildings.map(({ place, walls, roofs, edges, colour }) => {
+  return buildings.filter((b) => !b.isKiosk).map(({ place, walls, roofs, edges, colour }) => {
     const own = !heat ? colours[colour || GROUP_COLOUR[place.group] || place.group] : heat.has(place.id) ? heatColour(colours, heat.get(place.id)) : colours.cold, look = { pick: "#ffffff", on: place.id === selectedId, vertexColors: true, onBeforeCompile: BRICKS.has(colour) ? brick : slabs };
     return (
       <group key={place.id} onClick={(e) => onPick(e, place.id)}
@@ -148,6 +150,26 @@ const Buildings = memo(function Buildings({ colours, heat, selectedId, onPick })
       </group>
     );
   });
+});
+
+// The Nescafe kiosks and the tapri, whose lamps and shelves shine in the dark look
+const shines = (shader) => {
+  cutHole(shader);
+  shader.uniforms.lampsOn = lampsOn;
+  shader.fragmentShader = shader.fragmentShader.replace("void main() {", "uniform float lampsOn;\nvoid main() {").replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * lampsOn * 0.7;");
+};
+const Kiosks = memo(function Kiosks({ colours, heat, onPick }) {
+  const words = useMemo(() => paintSigns(), []), canvas = useThree((s) => s.gl.domElement);
+  useEffect(() => () => words.dispose(), [words]);
+  const own = { castShadow: true, receiveShadow: true, onPointerOver: () => canvas.classList.add("is-over"), onPointerOut: () => canvas.classList.remove("is-over") };
+  const colourOf = (id) => (!heat ? colours.flower : heat.has(id) ? heatColour(colours, heat.get(id)) : colours.cold);
+  return (
+    <>
+      {kioskParts.solid.map(({ id, geometry }) => <Part key={id} geometry={geometry} {...own} onClick={(e) => onPick(e, id)}><meshLambertMaterial color={colourOf(id)} vertexColors onBeforeCompile={cutHole} /></Part>)}
+      {kioskParts.lit.map(({ id, geometry }) => <Part key={id} geometry={geometry} {...own} castShadow={false} onClick={(e) => onPick(e, id)}><meshLambertMaterial color={colourOf(id)} vertexColors onBeforeCompile={shines} /></Part>)}
+      {kioskParts.signs.map(({ id, geometry }) => <Part key={id} geometry={geometry} {...own} castShadow={false} onClick={(e) => onPick(e, id)}><meshLambertMaterial color={colours.flower} map={words} onBeforeCompile={shines} /></Part>)}
+    </>
+  );
 });
 
 // Not clickable themselves: a click goes through to the building behind
@@ -215,9 +237,16 @@ function Model({ id, parts, turns, colours, selected, onPick }) {
 
 // The smallest turn of the map from which no building hides the place
 function openTurn(place, { turn, tilt }) {
+  const looking = (t) => standAt({ x: 0, z: 0, turn: t, tilt: Math.min(tilt, STEADY) }).normalize().negate();
+  const kiosk = kiosks.find((k) => k.id === place.id);
+  if (kiosk) { // its counter is the thing to see
+    const [a, b] = kiosk.at(0, 0), [x, y] = kiosk.at(0, 1), front = Math.atan2(x - a, b - y), spots = [-0.7, -0.35, 0, 0.35, 0.7].map((n) => kiosk.at(kiosk.half * n, 1)).concat([kiosk.at(0, 3.5)]);
+    const hidden = [0.5, -0.5, 0.25, -0.25, 0.8, -0.8, 1.05, -1.05].map((n) => [front + n, spots.filter((p) => isBehind(p, levelAt(p) - 0.4, looking(front + n))).length]);
+    return hidden.reduce((best, now) => (now[1] < best[1] ? now : best))[0];
+  }
   if (nameOf(place).turn) return nameOf(place).turn;
   const sides = [0, 1, -1, 2, -2, 3, -3, 4].map((n) => turn + (n * Math.PI) / 4);
-  const clear = sides.find((t) => !isBehind(place.at, height3d(place), standAt({ x: 0, z: 0, turn: t, tilt: Math.min(tilt, STEADY) }).normalize().negate()));
+  const clear = sides.find((t) => !isBehind(place.at, height3d(place), looking(t)));
   return clear ?? turn;
 }
 
@@ -247,6 +276,7 @@ function Director({ control, game, room, homeTurn, selectedId, counts, here, spo
   const glide = useRef(null);
   const follows = useRef(null); // the game, and the view that it began from
   const moved = useRef(false);
+  const covered = useRef(null); // what the panels beside the chosen place cover
   const entered = useRef(false); // the camera stands where it should
   const seen = useRef(false);
   const shown = useRef("");
@@ -326,9 +356,9 @@ function Director({ control, game, room, homeTurn, selectedId, counts, here, spo
   useEffect(() => { fresh.current = true; get().invalidate(); }, [counts, here, spot, get]);
 
   useImperativeHandle(control, () => ({
-    goTo: (place, cover = {}, atOnce) => { moved.current = true; onMoved(true); (atOnce ? put : go)(placeView(place, { ...goTarget(), turn: place.whole ? clearestTurn(place.ring, goTarget()) : openTurn(place, goTarget()) }, { width, height }, room, cover, home().zoom)); },
-    reset: () => { moved.current = false; onMoved(false); go(home()); },
-    zoomBy: (by) => { moved.current = true; onMoved(true); const v = goTarget(); go({ ...v, zoom: Math.min(MAX_ZOOM, Math.max(home().zoom * 0.7, v.zoom * by)) }); },
+    goTo: (place, cover = {}, atOnce) => { covered.current = cover; moved.current = true; onMoved(true); (atOnce ? put : go)(placeView(place, { ...goTarget(), turn: place.whole ? clearestTurn(place.ring, goTarget()) : openTurn(place, goTarget()) }, { width, height }, room, cover, home().zoom)); },
+    reset: () => { covered.current = null; moved.current = false; onMoved(false); go(home()); },
+    zoomBy: (by) => { moved.current = true; onMoved(true); const v = goTarget(), zoom = Math.min(MAX_ZOOM, Math.max(home().zoom * 0.7, v.zoom * by)); go(covered.current ? zoomView(v, zoom, room, covered.current) : { ...v, zoom }); },
     turnBy: (by) => {
       const v = goTarget(), turn = v.turn + by;
       // Turning the whole campus keeps all of it in view
@@ -568,6 +598,7 @@ export default function CampusMap3D({ ref: control, room, homeTurn, selectedId, 
           <Painter isGame={Boolean(game)} look={colours} heat={heat} selectedId={selectedId} route={route} moving={(
             <>
               {guards.map((g) => <Plants key={g.geometry.uuid} {...g} painted isAwake colour={colours.flower} />)}
+              {kioskPeople.map((g) => <Plants key={g.geometry.uuid} {...g} painted isAwake colour={colours.flower} />)}
               {!calm && (moves || game) && <MistDrops colour={colours.mist} />}
               {!calm && <Movers colours={colours} moves={moves || Boolean(game)} />}
               {!calm && <RailScene colours={colours} />}
@@ -585,6 +616,7 @@ export default function CampusMap3D({ ref: control, room, homeTurn, selectedId, 
             <Model id="iiitd-sign" parts={landmark} turns="redstone" colours={colours} selected={selectedId === "iiitd-sign"} onPick={pick} />
             <Equipment colours={colours} />
             <Extras colours={colours} />
+            <Kiosks colours={colours} heat={heat} onPick={pick} />
             {parkedVehicles.map((g) => <Plants key={g.geometry.uuid} {...g} colour={colours.flower} />)}
             {route && <Route line={route.line} colours={colours} isWalked={Boolean(game)} />}
             <Details colours={colours} />

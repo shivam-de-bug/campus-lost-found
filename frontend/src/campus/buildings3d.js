@@ -7,6 +7,7 @@ import { heightOf, isIn, paths, places, toEdge, widthOf } from "./places";
 import { CHILLERS, CHILLER_LONG, airDuct, chillers, generators } from "./machines3d";
 import { furnishRoof } from "./roofs3d";
 import { along, between, makePieces, parapet, prism } from "./solids";
+import { isKiosk, kiosks } from "./kiosks";
 import { duct, generatorYard, isAtEntry } from "./yards";
 
 const pieces = makePieces();
@@ -401,8 +402,15 @@ const dropAt = (ring, base) => base - Math.min(...ring.flatMap((a, i) => { const
 // Buildings with a ledge around the roof and a stone foot, `except` at some walls
 const CAPPED = { "service-block": {}, "student-centre": { except: [4, 5] }, "girls-hostel": { except: [16] }, "old-boys-hostel": { except: [19] }, "new-boys-hostel": {}, "faculty-residence": {}, "old-faculty-residence": {}, "sports-block": { except: [11] } };
 
+// The plain shape of a kiosk, for its glow and for what it hides: walls set back below a roof
+export const EAVE = 2.78, BACK = 0.95;
+function kioskMass(place, base) {
+  const { at, half, deep } = kiosks.find((k) => k.id === place.id), rect = (e) => [at(-half + e, -e), at(half - e, -e), at(half - e, -deep + e), at(-half + e, -deep + e)], isNescafe = place.id !== "tapri";
+  return mergeGeometries([prism(rect(isNescafe ? BACK : 0.1), 0, isNescafe ? EAVE : 2.5), prism(rect(0), isNescafe ? EAVE - 0.1 : 2.5, isNescafe ? EAVE + 0.2 : 2.75)]).translate(0, base, 0);
+}
 export const masses = places.filter((p) => p.kind === "building").map((place) => {
   const v = place.ring.slice(0, -1), top = heightOf(place), look = LOOKS[place.id], base = baseOf(place), drop = dropAt(v, base) + 0.4;
+  if (isKiosk(place.id)) return { place, isKiosk: true, geometry: kioskMass(place, base) }; // drawn by `kiosks3d.js`
   pieces.standOn(base);
   // The walls go down to the lowest ground beside them, with a stone base
   const stand = (list) => mergeGeometries([...list, prism(v, -drop, 0)]).translate(0, base, 0);

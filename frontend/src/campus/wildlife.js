@@ -131,9 +131,9 @@ function doMonkey(m, dt, { isSeen, reach }) {
 // size: of the model. count: how many together. trees: how often they choose a tree.
 export const BIRDS = {
   pigeon: { size: 0.38, count: [4, 7], trees: 0.1 }, myna: { size: 0.31, count: [2, 4], trees: 0.45 }, parakeet: { size: 0.34, count: [3, 5], trees: 1 },
-  crow: { size: 0.47, count: [1, 3], trees: 0.55 }, sparrow: { size: 0.22, count: [5, 7], trees: 0.4 }, egret: { size: 0.6, count: [1, 3], trees: 0 },
+  crow: { size: 0.47, count: [1, 3], trees: 0.55 }, sparrow: { size: 0.22, count: [5, 7], trees: 0.4 },
 };
-const ORDER = ["pigeon", "myna", "parakeet", "crow", "sparrow", "egret", "myna", "parakeet"];
+const ORDER = ["pigeon", "myna", "parakeet", "crow", "sparrow", "pigeon", "myna", "parakeet"];
 const low = [...hedges, ...beds, ...shrubs, ...boulders].map((h) => h.at);
 // Open ground that is no road or path, where nobody steps on them
 const openSpot = () => {
@@ -229,7 +229,7 @@ export function birdOf(g, b, i) {
   const turned = (to, part) => g.turn + Math.atan2(Math.sin(to - g.turn), Math.cos(to - g.turn)) * ease(part);
   const turn = k < 0.1 ? turned(a.turn, 1 - k / 0.1) : k > 0.88 ? turned(z.turn, (k - 0.88) / 0.12) : g.turn, glides = k > 0.62 && k < 0.86; // wings still on the way down
   return { at: [0, 1].map((n) => a.at[n] + (z.at[n] - a.at[n]) * e + b.off[n] * wide), high: a.high + (z.high - a.high) * e + up * g.rise,
-    turn, spread: Math.min(1, k * 14, (1 - k) * 16), tip: k < 0.35 ? 0.35 * Math.min(1, k * 8) : k > 0.9 ? 0.3 * (1 - k) * 10 : k > 0.6 ? -0.2 : 0, flap: glides ? 0.18 + Math.sin(g.t * 3 + b.beat) * 0.06 : Math.sin(g.t * (g.kind === "sparrow" ? 26 : g.kind === "egret" ? 9 : 17) + b.beat) * 0.95 };
+    turn, spread: Math.min(1, k * 14, (1 - k) * 16), tip: k < 0.35 ? 0.35 * Math.min(1, k * 8) : k > 0.9 ? 0.3 * (1 - k) * 10 : k > 0.6 ? -0.2 : 0, flap: glides ? 0.18 + Math.sin(g.t * 3 + b.beat) * 0.06 : Math.sin(g.t * (g.kind === "sparrow" ? 26 : 17) + b.beat) * 0.95 };
 }
 
 // --- A flock high over the campus ---
@@ -241,7 +241,7 @@ export function moveFlock(f, dt, { middle }) {
   if (f.does === "over") { Object.assign(f, { does: "away", t: 0, time: between(12, 30), birds: [] }); return true; }
   const turn = between(0, 6.28), [x, y] = middle(), far = 190, side = between(-25, 25), count = 7 + Math.floor(Math.random() * 6);
   const start = [x - Math.cos(turn) * far - Math.sin(turn) * side, y - Math.sin(turn) * far + Math.cos(turn) * side];
-  Object.assign(f, { does: "over", t: 0, time: (far * 2) / 24, turn, start, bend: between(-14, 14), green: Math.random() < 0.5, // parakeets, or white egrets
+  Object.assign(f, { does: "over", t: 0, time: (far * 2) / 24, turn, start, bend: between(-14, 14), // parakeets
     birds: Array.from({ length: count }, (_, i) => ({ back: Math.ceil(i / 2) * 3.4 + between(-0.6, 0.6), side: (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 2.6 + between(-0.6, 0.6), up: between(-1, 1), beat: i * 0.7 })) });
   return true;
 }
@@ -249,5 +249,5 @@ export function flyerOf(f, b) {
   const gone = f.t * 24 - b.back, k = f.t / f.time, sway = Math.sin(k * 6.28) * f.bend + b.side, c = Math.cos(f.turn), s = Math.sin(f.turn);
   const slope = (Math.cos(k * 6.28) * 6.28 * f.bend) / (24 * f.time);
   return { at: [f.start[0] + c * gone - s * sway, f.start[1] + s * gone + c * sway], high: OVER + b.up + Math.sin(f.t + b.beat) * 0.8, turn: f.turn + Math.atan(slope), tip: 0,
-    flap: Math.sin(f.t * (f.green ? 15 : 7) + b.beat) * 0.75, size: ease(Math.min(1, Math.min(k, 1 - k) / 0.12)) };
+    flap: Math.sin(f.t * 15 + b.beat) * 0.75, size: ease(Math.min(1, Math.min(k, 1 - k) / 0.12)) };
 }

@@ -6,6 +6,7 @@ import { edge, isFar, isIn, paths, places, toEdge, widthOf } from "./places";
 import { bayLines, chargers, chargingBays, lots, planters, shades } from "./parking";
 import { isOnBank } from "./banks";
 import { fence, isOnWall } from "./sports";
+import { kioskYards } from "./kiosks";
 import { levelAt } from "./levels";
 import { duct, generatorYard, grove, isAtEntry, isAtRack, plantation, rack, rocky, rockyPatches } from "./yards";
 
@@ -60,6 +61,7 @@ export const aprons = [
 ].filter((a) => a.near.every((id) => places.some((p) => p.id === id)));
 const plots = [...aprons];
 aprons.push(...lots.map((ring) => ({ colour: "parking", ring })), ...chargingBays.map((ring) => ({ colour: "charging", ring, high: 0.11 })), ...[...planters, ...shades].map((ring) => ({ colour: "garden", ring, high: 0.14 })), ...(rocky ? [{ colour: "rock", ring: rocky }] : []), ...rockyPatches.map((ring) => ({ colour: "rock", ring, high: 0.09 })),
+  ...kioskYards.map((ring) => ({ colour: "paved", ring, high: 0.11 })),
   ...(rack ? [{ colour: "paved", ring: [[-3.9, 1.5], [3.9, 1.5], [3.9, 4.7], [-3.9, 4.7], [-3.9, 1.5]].map(([u, v]) => rack.at(u, v)), high: 0.12 }] : []));
 const onLot = (p, spare) => [...lots, ...shades].some((ring) => !isFar(p, ring, spare) && (isIn(p, ring) || toEdge(p, ring) < spare));
 const bare = [rocky, ...rockyPatches].filter(Boolean);
@@ -391,3 +393,7 @@ edge.ring.slice(1).forEach((b, i) => {
     if (from !== null && (open || n === steps)) { if (n > from) wallRuns.push([at(from), at(n)]); if (open) posts.push(at(n - 1)); from = null; }
   }
 });
+
+// Nothing grows where the guests of the kiosks stand and sit. Taken out at the end, so that all other plants stay where they are
+const inYard = (p, r) => kioskYards.some((ring) => isIn(p, ring) || toEdge(p, ring) < r);
+for (const [list, room] of [[trees, 0.5], [hedges, 0.5], [beds, 0.5], [roundBeds, 1.6], [shrubs, 0.5], [boulders, 0.5], [tufts, 0.1]]) for (let i = list.length - 1; i >= 0; i -= 1) if (inYard(list[i].at, room)) list.splice(i, 1);

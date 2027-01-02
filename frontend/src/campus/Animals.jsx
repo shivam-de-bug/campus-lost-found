@@ -66,18 +66,12 @@ const birdBody = ({ body, head, beak, tail, belly = body, legs = "#c9785a", long
   part(new ConeGeometry(0.15, long, 4).rotateZ(Math.PI / 2).scale(1, 0.3, 1).translate(-0.28 - long / 2, 0.4, 0), tail),
   ...pair((s) => part(ball(0.2, -0.08, 0.47, s * 0.17, [1.75, 0.75, 0.4]), body)), ...more,
 ]);
-const WHITE = "#fbfbf7";
-const flying = (colour, beak) => mergeGeometries([part(ball(0.25, 0, 0.4, 0, [1.7, 0.75, 0.75]), colour), part(limb([0.3, 0.42, 0], [0.55, 0.6, 0], 0.09), colour), part(ball(0.13, 0.55, 0.62, 0), colour), part(new ConeGeometry(0.05, 0.34, 5).rotateZ(-Math.PI / 2).translate(0.82, 0.6, 0), beak), part(limb([-0.35, 0.38, 0], [-0.95, 0.34, 0], 0.035), DARK)]);
 const BODIES = {
   pigeon: birdBody({ body: "#8d99a8", head: "#56697c", beak: "#4a4a4a", tail: "#56616e", more: [part(ball(0.14, 0.32, 0.6, 0), "#4f8577")] }),
   myna: birdBody({ body: "#85593d", head: "#231c1b", beak: "#f2b01e", tail: "#2c2220", belly: "#a67c5d", legs: "#e7a92a", more: pair((s) => part(ball(0.05, 0.47, 0.74, s * 0.115), "#f2b01e")) }),
   parakeet: birdBody({ body: "#5fb336", head: "#79c648", beak: "#d8392f", tail: "#3f8f45", belly: "#8fcf5a", long: 1.15 }),
   crow: birdBody({ body: "#22242a", head: "#22242a", beak: "#15161a", tail: "#1b1c21", belly: "#5d5f66", legs: "#15161a", more: [part(ball(0.15, 0.27, 0.58, 0), "#6c6e75")] }),
   sparrow: birdBody({ body: "#94683f", head: "#7d6a5a", beak: "#3b332c", tail: "#6d4c30", belly: "#d9cdb8", long: 0.45 }),
-  // A white egret stands on long legs with its neck in a curve
-  egret: mergeGeometries([part(ball(0.25, -0.05, 0.85, 0, [1.6, 0.85, 0.75]), WHITE), part(new TubeGeometry(new CatmullRomCurve3([[0.25, 0.92, 0], [0.45, 1.1, 0], [0.3, 1.3, 0], [0.38, 1.5, 0]].map((q) => new Vector3(...q))), 10, 0.06, 6), WHITE),
-    part(ball(0.1, 0.42, 1.52, 0, [1.3, 0.9, 0.9]), WHITE), part(new ConeGeometry(0.04, 0.3, 5).rotateZ(-Math.PI / 2).translate(0.66, 1.5, 0), "#f2b01e"), ...pair((s) => part(limb([0, 0, s * 0.08], [0, 0.75, s * 0.08], 0.025), DARK))]),
-  flyer: flying(WHITE, "#f2b01e"),
 };
 // One wing, from the body (z = 0) outwards
 const wing = (side) => {
@@ -87,7 +81,7 @@ const wing = (side) => {
   return g;
 };
 const wings = [wing(1), wing(-1)];
-const WING = Object.fromEntries(Object.entries({ pigeon: "#a9b4c1", egret: "#ffffff", parakeet: "#63b835", myna: "#4a3427", crow: "#2b2d33", sparrow: "#8a623c" }).map(([k, c]) => [k, new Color(c)]));
+const WING = Object.fromEntries(Object.entries({ pigeon: "#a9b4c1", parakeet: "#63b835", myna: "#4a3427", crow: "#2b2d33", sparrow: "#8a623c" }).map(([k, c]) => [k, new Color(c)]));
 const leaf = new BufferGeometry();
 leaf.setAttribute("position", new Float32BufferAttribute([-0.22, 0, 0, 0, 0, 0.13, 0.22, 0, 0, -0.22, 0, 0, 0.22, 0, 0, 0, 0, -0.13], 3));
 leaf.setAttribute("normal", new Float32BufferAttribute(Array.from({ length: 6 }, () => [0, 1, 0]).flat(), 3));
@@ -189,11 +183,10 @@ export default memo(function Animals({ colours, treeMeshes, moves }) {
       });
       for (const tree of shaken) if (!leans.has(tree)) { standTree(tree); shaken.delete(tree); }
       groups.forEach((g, i) => {
-        g.birds.forEach((b, n) => { const f = birdOf(g, b, n); bird(g.kind === "egret" && f.flap !== null ? "flyer" : g.kind, WING[g.kind], f, KINDS[g.kind].size * (0.92 + b.tone * 0.16) * grown); if (f.flap === null && !g.spot.tree && g.does === "peck") { m.shades.setMatrixAt(shadesUsed, place(f.at, f.high + 0.02, 0, 0, KINDS[g.kind].size * 0.62 * grown)); shadesUsed += 1; } });
+        g.birds.forEach((b, n) => { const f = birdOf(g, b, n); bird(g.kind, WING[g.kind], f, KINDS[g.kind].size * (0.92 + b.tone * 0.16) * grown); if (f.flap === null && !g.spot.tree && g.does === "peck") { m.shades.setMatrixAt(shadesUsed, place(f.at, f.high + 0.02, 0, 0, KINDS[g.kind].size * 0.62 * grown)); shadesUsed += 1; } });
         m.touch.setMatrixAt(MONKEYS + i, g.does === "peck" ? place(g.at, g.rest[0].high, 0, 0, 2.8) : gone);
       });
-      const kind = flock.green ? "parakeet" : "flyer";
-      if (flock.does === "over") for (const b of flock.birds) { const f = flyerOf(flock, b); bird(kind, flock.green ? WING.parakeet : WING.egret, f, f.size * (flock.green ? 0.55 : 0.8) * grown); }
+      if (flock.does === "over") for (const b of flock.birds) { const f = flyerOf(flock, b); bird("parakeet", WING.parakeet, f, f.size * 0.55 * grown); }
       for (const n of Object.keys(used)) m[n].count = used[n];
       m.shades.count = shadesUsed; m.right.count = wingsUsed; m.left.count = wingsUsed;
       leaves.forEach((l, i) => m.leaves.setMatrixAt(i, place([l.at[0] + Math.sin(l.t * 4 + l.sway) * 0.5, l.at[1] + Math.cos(l.t * 3 + l.sway) * 0.4], l.high, l.t * 3 + l.sway, Math.sin(l.t * 5 + l.sway) * 0.8, 1)));

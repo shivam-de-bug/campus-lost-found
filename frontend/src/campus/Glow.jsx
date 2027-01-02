@@ -1,6 +1,7 @@
 // The glow around the chosen place: a bright line with a soft edge. Around a building it follows walls and roofs, around
 // open ground its border. The place itself keeps its own colours.
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useFrame } from "@react-three/fiber";
 import { BackSide, BufferGeometry, Float32BufferAttribute, LessDepth } from "three";
 import { useFade } from "./fade";
 import { buildings, ribbon } from "./geometry3d";
@@ -8,6 +9,13 @@ import { placeById } from "./places";
 
 // How far out, and how strong. From the line to its soft edge
 const AROUND = [[0.5, 1], [1.2, 0.5], [2.1, 0.26]], ALONG = [[1, 1], [2.6, 0.4], [4.6, 0.18]];
+
+// Zoomed in the glow gets narrower, so that it never looks like a second building
+const narrow = { value: 1 };
+const pushes = (shader) => {
+  shader.uniforms.narrow = narrow;
+  shader.vertexShader = shader.vertexShader.replace("void main() {", "attribute vec3 push;\nuniform float narrow;\nvoid main() {").replace("#include <begin_vertex>", "#include <begin_vertex>\n  transformed += push * narrow;");
+};
 
 // Walls and roofs pushed outwards. Their far sides are drawn only, so that they show just beside the building
 function pushed(list, far) {
@@ -20,9 +28,10 @@ function pushed(list, far) {
   }
   for (const { attributes: { position } } of list) for (let i = 0; i < position.count; i += 1) {
     const own = sides.get(keyOf(position, i));
-    for (let c = 0; c < 3; c += 1) points.push(position.array[i * 3 + c] + Math.max(-1.5, Math.min(1.5, own.reduce((sum, v) => sum + v[c], 0))) * far);
+    for (let c = 0; c < 3; c += 1) points.push(Math.max(-1.5, Math.min(1.5, own.reduce((sum, v) => sum + v[c], 0))) * far);
   }
-  return new BufferGeometry().setAttribute("position", new Float32BufferAttribute(points, 3));
+  const flat = list.flatMap(({ attributes: { position } }) => Array.from(position.array));
+  return new BufferGeometry().setAttribute("position", new Float32BufferAttribute(flat, 3)).setAttribute("push", new Float32BufferAttribute(points, 3));
 }
 
 function shellsOf(id) {
@@ -39,13 +48,14 @@ function Glow({ id, colour, on }) {
   return (
     <group ref={group}>
       {shells.map(({ geometry, side }, i) => (
-        <mesh key={geometry.uuid} geometry={geometry} renderOrder={i + 1} raycast={() => null}><meshBasicMaterial color={colour} transparent side={side} depthFunc={LessDepth} /></mesh>
+        <mesh key={geometry.uuid} geometry={geometry} renderOrder={i + 1} raycast={() => null}><meshBasicMaterial color={colour} transparent side={side} onBeforeCompile={side === undefined ? undefined : pushes} depthFunc={LessDepth} /></mesh>
       ))}
     </group>
   );
 }
 
 export default function Glows({ colour, selectedId }) {
+  useFrame(({ camera }) => { narrow.value = camera.isPerspectiveCamera ? 0.4 : Math.min(1, 4.5 / camera.zoom); }, -0.1);
   const [recent, setRecent] = useState([]); // the last one is still fading when the next appears
   if (selectedId && placeById.get(selectedId).ring && recent[0] !== selectedId) setRecent([selectedId, ...recent.slice(0, 1)]);
   return recent.map((id) => <Glow key={id} id={id} colour={colour} on={id === selectedId} />);

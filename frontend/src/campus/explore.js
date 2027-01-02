@@ -1,6 +1,7 @@
 // The game on the 3D map: somebody walks or rides about the campus and finds its places. Errands are
 // only for those who ask for one.
 // Everything in it is made up: no real item, report or person. `live.js` is for the others who play.
+import { kioskPosts } from "./kiosks";
 import { farFrom, placeNear } from "./here";
 import { stepOn } from "./gait";
 import { boulders, lamps, masts, trees } from "./landscape";
@@ -38,7 +39,7 @@ const shortTurn = (to, from) => Math.atan2(Math.sin(to - from), Math.cos(to - fr
 /* What is in the way */
 const withBox = (ring) => ({ ring, box: [Math.min(...ring.map((p) => p[0])), Math.max(...ring.map((p) => p[0])), Math.min(...ring.map((p) => p[1])), Math.max(...ring.map((p) => p[1]))] });
 const walls = places.filter((p) => p.kind === "building").flatMap((p) => [p.ring, p.wing].filter(Boolean)).concat(barriers, bankBarriers, entryWalls, rackFoot ? [rackFoot] : []).map(withBox);
-const posts = [...trees.map((t) => ({ at: t.at, r: 0.3 })), ...chargers.map((c) => ({ at: c.at, r: 0.35 })), ...takenBays().map((b) => ({ at: b.at, r: b.kind === "car" ? 1.3 : 0.6 })),
+const posts = [...kioskPosts, ...trees.map((t) => ({ at: t.at, r: 0.3 })), ...chargers.map((c) => ({ at: c.at, r: 0.35 })), ...takenBays().map((b) => ({ at: b.at, r: b.kind === "car" ? 1.3 : 0.6 })),
   ...lamps.map((l) => ({ at: l.at, r: 0.15 })), ...masts.map((m) => ({ at: m.at, r: 0.25 })), ...boulders.filter((b) => b.r > 0.6).map((b) => ({ at: b.at, r: b.r * 0.75 })),
   ...(hostelEntry ? [{ at: hostelEntry.at(hostelEntry.long - 0.9, 1.5), r: 0.45 }] : [])]; // the guard at their desk
 // Looked up by the piece of ground they stand on, as there are many

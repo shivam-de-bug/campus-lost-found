@@ -7,6 +7,7 @@ import { coarse } from "./coarse";
 import { onDetail } from "./detail";
 import { LIFT, SHOULDER, drives, handOf, lampsOn, tintWhite, walks, works } from "./gait";
 import { BEAMS, beam, beamLook } from "./headlights";
+import "./guests"; // who also join the list of players
 import { isSpraying } from "./mist";
 import { sapling } from "./people3d";
 import { balls, play, players } from "./players";
@@ -29,7 +30,7 @@ const isOnFoot = (name) => name === "courier" || name.startsWith("person") || na
 // Students come in several looks, each with a mesh of its own
 const PEOPLE = Object.keys(MODELS).filter((n) => n.startsWith("person"));
 const ATHLETES = [...new Set(players.map((p) => p.look || p.kind))];
-const MESHES = [...Object.entries(COUNT).flatMap(([kind, count]) => (kind === "person" ? PEOPLE : [kind]).map((name) => [name, count])), ...ATHLETES.map((name) => [name, players.length])].map(([name, count]) => [name, count, (isOnFoot(name) ? walking : rolling)(name, count)]);
+const MESHES = [...Object.entries(COUNT).flatMap(([kind, count]) => (kind === "person" ? PEOPLE : [kind]).map((name) => [name, count + players.filter((p) => p.look === name).length])), ...ATHLETES.filter((name) => !PEOPLE.includes(name)).map((name) => [name, players.length])].map(([name, count]) => [name, count, (isOnFoot(name) ? walking : rolling)(name, count)]);
 // The same ones from far away. Both share the room for the steps.
 const FAR = Object.fromEntries(MESHES.map(([name, , near]) => { const g = coarse(near, isOnFoot(name) || name === "cycle" ? 0.1 : 0.15); for (const n of ["gait", "work", "rolled"]) if (near.attributes[n]) g.setAttribute(n, near.attributes[n]); return [name, g]; }));
 const NAMES = MESHES.map(([name]) => name);
@@ -38,6 +39,7 @@ const ALL = Object.values(COUNT).reduce((a, b) => a + b) + players.length, DRIVE
 const GEAR = {
   racket: mergeGeometries([painted(new CylinderGeometry(0.018, 0.018, 0.34, 5).translate(0, -0.14, 0), "#2b2f36"), painted(new TorusGeometry(0.145, 0.014, 4, 14).scale(1, 1.25, 1).translate(0, -0.47, 0), "#d9473a"), painted(new CircleGeometry(0.14, 12).scale(1, 1.25, 1).translate(0, -0.47, 0), "#f2f1ea")]),
   bat: mergeGeometries([painted(new CylinderGeometry(0.02, 0.02, 0.3, 6).translate(0, -0.1, 0), "#2f5fa8"), painted(new CylinderGeometry(0.06, 0.06, 0.56, 6).scale(1, 1, 0.5).translate(0, -0.5, 0), "#d9b57c")]),
+  cup: mergeGeometries([painted(new CylinderGeometry(0.046, 0.034, 0.13, 10).translate(0.03, 0.02, 0), "#c8202b"), painted(new CylinderGeometry(0.049, 0.049, 0.018, 10).translate(0.03, 0.09, 0), "#fbf7ee")]),
   can: mergeGeometries([painted(new CylinderGeometry(0.11, 0.13, 0.27, 12).translate(0, -0.2, 0), "#2f86c5"), painted(new TorusGeometry(0.09, 0.012, 5, 12, Math.PI).translate(0, -0.07, 0), "#1f5f90"), painted(new CylinderGeometry(0.016, 0.026, 0.4, 7).rotateZ(-0.95).translate(0.25, -0.17, 0), "#1f5f90"), painted(new CylinderGeometry(0.055, 0.03, 0.05, 9).rotateZ(-0.95).translate(0.42, -0.05, 0), "#1f5f90")]),
   shears: mergeGeometries([...[-1, 1].flatMap((z) => [painted(new CylinderGeometry(0.014, 0.014, 0.3, 6).rotateX(z * 0.28).translate(0, -0.1, z * 0.04), "#c8302a"), painted(new CylinderGeometry(0.02, 0.006, 0.36, 4).scale(0.5, 1, 1).rotateX(-z * 0.09).translate(0, -0.43, z * 0.016), "#c3cad0")])]),
   trowel: mergeGeometries([painted(new CylinderGeometry(0.016, 0.016, 0.12, 6), "#c8302a"), painted(new CylinderGeometry(0.032, 0.008, 0.17, 5).scale(1, 1, 0.35).translate(0, -0.15, 0), "#b9c0c6")]),
@@ -124,8 +126,8 @@ export default memo(function Movers({ colours, moves }) {
       for (const [name, list] of HOLDERS) { // at the end of the right arm, as high as it is lifted
         list.forEach((p, i) => {
           const a = LIFT * Math.abs(p.lift) + 0.15;
-          hand.position.set(p.at[0], p.high, -p.at[1]); hand.rotation.set(0, p.turn, 0); hand.scale.setScalar(big.person * p.tall);
-          grip.position.set(Math.sin(a) * 0.52, SHOULDER - Math.cos(a) * 0.52, 0.245); grip.rotation.set(0, 0, a + HELD[name]);
+          hand.position.set(p.at[0], p.high, -p.at[1]); hand.rotation.set(0, p.turn, 0); hand.scale.setScalar(name === "cup" && !p.holds ? 0.0001 : big.person * p.tall);
+          grip.position.set(Math.sin(a) * 0.52, SHOULDER - Math.cos(a) * 0.52, 0.245); grip.rotation.set(0, 0, name === "cup" ? 0 : a + HELD[name]); // a cup is always held upright
           if (p.work) { // the staff hold their tools where the hand really is; a mower stands on the ground
             if (name === "mower") grip.position.set(0, 0, 0); else grip.position.set(...handOf(p));
             grip.rotation.set(0, p.yaw, p.pitch);

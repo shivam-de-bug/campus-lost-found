@@ -110,7 +110,7 @@
 .cm-controls button + button { border-left: 1px solid var(--c-line); }
 .is-wide .cm-controls { flex-direction: column; }
 .is-wide .cm-controls button + button { border-left: 0; border-top: 1px solid var(--c-line); }
-.cm-controls .cm-play { background: #047857; color: #ffffff; } .cm-controls .cm-play:hover:not(:disabled) { background: #036b4d; }
+.cm-controls .cm-resume { background: #047857; color: #ffffff; } .cm-controls .cm-resume:hover:not(:disabled) { background: #036b4d; }
 @media (max-width: 350px) { .cm-controls button { width: 40px; } }
 .cm-controls button:hover:not(:disabled) { background: var(--c-mint-soft); }
 .cm-controls button:disabled { color: var(--c-ink-faint); cursor: default; opacity: 0.6; }
