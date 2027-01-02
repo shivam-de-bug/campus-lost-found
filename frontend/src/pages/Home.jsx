@@ -712,6 +712,42 @@ export default function Home() {
                 )}
               </div>
 
+              {/* Quick Actions */}
+              <div className="card" style={{ padding: "var(--space-4)" }}>
+                <h3 style={{ margin: "0 0 12px", fontSize: "0.95rem", fontWeight: 700 }}>
+                  <i className="fas fa-bolt mr-2" style={{ color: "var(--c-green)" }}></i>Quick Actions
+                </h3>
+                <div className="grid gap-2" style={{ gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)" }}>
+                  <button
+                    onClick={() => setActiveTab("registry")}
+                    className="quick-action-btn"
+                  >
+                    <i className="fas fa-qrcode"></i>
+                    <span className="qa-title">Register Belonging</span>
+                    <span className="qa-sub">Get a QR sticker</span>
+                  </button>
+                  <button
+                    onClick={() => setActiveTab("chat")}
+                    className="quick-action-btn"
+                  >
+                    <i className="fas fa-users"></i>
+                    <span className="qa-title">Contact Security</span>
+                    <span className="qa-sub">Chat with Desk</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Campus Guidelines */}
+              <div className="card" style={{ padding: "var(--space-4)" }}>
+                <h3 style={{ margin: "0 0 10px", fontSize: "0.95rem", fontWeight: 700 }}>
+                  <i className="fas fa-book-open mr-2" style={{ color: "var(--c-green)" }}></i>Campus Guidelines
+                </h3>
+                <ul style={{ margin: 0, paddingLeft: 18, fontSize: "0.76rem", color: "var(--text-secondary)", lineHeight: 1.6 }}>
+                  <li>Do not upload items that are not found on campus.</li>
+                  <li>Provide accurate and honest descriptions.</li>
+                  <li>Claim items only if you can verify ownership.</li>
+                </ul>
+              </div>
             </div>
           </div>
           </div>

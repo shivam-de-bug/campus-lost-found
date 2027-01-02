@@ -4,7 +4,9 @@
 .fas { display: inline-block; font-family: "Site icons"; font-style: normal; font-variant: normal; font-weight: 900; line-height: 1; text-rendering: auto; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
 .fa-ban::before { content: "\f05e"; }
 .fa-bell::before { content: "\f0f3"; }
+.fa-bolt::before { content: "\f0e7"; }
 .fa-book::before { content: "\f02d"; }
+.fa-book-open::before { content: "\f518"; }
 .fa-bottle-water::before { content: "\e4c5"; }
 .fa-box-open::before { content: "\f49e"; }
 .fa-briefcase::before { content: "\f0b1"; }
@@ -37,6 +39,7 @@
 .fa-paper-plane::before { content: "\f1d8"; }
 .fa-plus::before { content: "\2b"; }
 .fa-print::before { content: "\f02f"; }
+.fa-qrcode::before { content: "\f029"; }
 .fa-search::before { content: "\f002"; }
 .fa-shield-halved::before { content: "\f3ed"; }
 .fa-sign-in-alt::before { content: "\f2f6"; }
@@ -46,4 +49,5 @@
 .fa-user-check::before { content: "\f4fc"; }
 .fa-user-circle::before { content: "\f2bd"; }
 .fa-user-shield::before { content: "\f505"; }
+.fa-users::before { content: "\f0c0"; }
 .fa-wifi::before { content: "\f1eb"; }
