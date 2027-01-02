@@ -47,13 +47,14 @@ function outerWall(out, ring, doors) {
 // The walls of a room that are not the outer wall, with a door to the corridor
 function roomWalls(out, cell, rings, drawn) {
   const { ring, room, u, v, origin, full, isAlone, mid } = cell, isHome = room.kind === "home";
-  if (room.kind === "lobby") return;
+  if (room.kind === "lobby" || room.kind === "walkway") return;
   const isOuter = (p) => rings.some((r) => toEdge(p, r) < 0.08);
   ring.forEach((a, i) => {
     const b = ring[(i + 1) % ring.length], d = sub(b, a), long = Math.hypot(...d), half = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
     if (long < 0.15 || (isOuter(a) && isOuter(b) && isOuter(half))) return;
     const w = d.map((c) => c / long);
     let gaps = [];
+    if (room.kind === "void") { run(out, a, b, [0, long], "glass", 0, 1, 0.05); run(out, a, b, [0, long], "metal", 1, 0.07, 0.09); return; } // a railing
     if (isAlone) { // next to each other, or to the lobby; each wall is built once
       const other = [-1, 1].map((s) => [half[0] - w[1] * 0.3 * s, half[1] + w[0] * 0.3 * s]).find((p) => !isIn(p, [...ring, ring[0]]));
       const next = drawn.find((c) => c !== cell && isIn(other, [...c.ring, c.ring[0]]));
@@ -72,9 +73,15 @@ const made = new Map();
 export function floorPieces(id, floor) {
   const key = `${id} ${floor}`;
   if (!made.has(key)) {
-    const place = placeById.get(id), { rings, cells } = planOf(id, floor), closed = rings.map((r) => [...r, r[0]]), all = [], now = cells.map((c) => ({ ...c }));
+    const place = placeById.get(id), { rings, cells, holes, seen } = planOf(id, floor), closed = rings.map((r) => [...r, r[0]]), all = [], now = cells.map((c) => ({ ...c }));
     for (const r of rings) outerWall(all, r, floor ? [] : (place.entrances || []).map((e) => e.at));
     for (const c of now) { roomWalls(all, c, closed, now); for (const p of furnish(c)) all.push(p); }
+    // Where there is no floor: the rooms below, and the outer walls down to them
+    if (seen.length) {
+      const under = floorPieces(id, floor - 1), isOwn = (p) => p.colour !== "outer" && p.colour !== "pane" && seen.some((c) => isIn(p.at, [...c.ring, c.ring[0]]));
+      for (const p of [...under.box, ...under.round, ...under.ball, ...under.panes]) if (isOwn(p)) all.push({ ...p, high: p.high - STOREY });
+      for (const { ring } of holes) ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length], half = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (closed.some((r) => toEdge(half, r) < 0.08)) run(all, a, b, [0, Math.hypot(...sub(b, a))], "outer", -STOREY, STOREY, 0.28); });
+    }
     const isPane = (p) => p.colour === "pane" || p.colour === "glass";
     made.set(key, { box: all.filter((p) => p.shape === "box" && !isPane(p)), round: all.filter((p) => p.shape === "round"), ball: all.filter((p) => p.shape === "ball"), panes: all.filter(isPane) });
   }

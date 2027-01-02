@@ -50,12 +50,12 @@ const solid = (rings, centre, low, high) => mergeGeometries(rings.map((r) => new
 function Floor({ id, floor, room, centre, colours, onRoom }) {
   const plan = planOf(id, floor), pieces = useMemo(() => floorPieces(id, floor), [id, floor]), group = useRef(null), came = useRef(0);
   const get = useThree((t) => t.get), invalidate = useThree((t) => t.invalidate);
-  const ground = useMemo(() => mergeGeometries(plan.cells.map((c) => {
-    const g = new ShapeGeometry(shapeOf(c.ring, centre)), colour = new Color(colours[toneOf(c.room.kind)]);
+  const ground = useMemo(() => mergeGeometries([...plan.cells.filter((c) => !plan.holes.includes(c)).map((c) => [c, 0]), ...plan.seen.map((c) => [c, -STOREY])].map(([c, high]) => {
+    const g = new ShapeGeometry(shapeOf(c.ring, centre)).translate(0, 0, high), colour = new Color(colours[toneOf(c.room.kind)]);
     return g.setAttribute("color", new Float32BufferAttribute(Array.from({ length: g.attributes.position.count }, () => colour.toArray()).flat(), 3));
   })).rotateX(-Math.PI / 2).translate(0, 0.012, 0), [plan, centre, colours]);
-  const base = useMemo(() => solid(plan.rings, centre, -0.35, 0), [plan, centre]);
-  const below = useMemo(() => Array.from({ length: Math.min(3, floor) }, (_, i) => { const rings = planOf(id, floor - i - 1).rings, top = -0.35 - i * STOREY; return { body: solid(rings, centre, top - STOREY + 0.3, top), band: solid(rings, centre, top - STOREY, top - STOREY + 0.3) }; }), [id, floor, centre]);
+  const base = useMemo(() => solid(plan.slabs, centre, -0.35, 0), [plan, centre]);
+  const below = useMemo(() => Array.from({ length: Math.min(3, floor) }, (_, i) => { const own = planOf(id, floor - i - 1), rings = i ? own.rings : plan.slabs, top = -0.35 - i * STOREY; return { body: solid(rings, centre, top - STOREY + 0.3, top), band: solid(own.rings, centre, top - STOREY, top - STOREY + 0.3) }; }), [plan, id, floor, centre]);
   const chosen = useMemo(() => { const own = plan.cells.filter((c) => c.room.id === room); return own.length ? flat(own.map((c) => c.ring), centre, 0.03) : null; }, [plan, room, centre]);
   useEffect(() => () => { ground.dispose(); base.dispose(); below.forEach((b) => { b.body.dispose(); b.band.dispose(); }); }, [ground, base, below]);
   useLayoutEffect(() => { came.current = still() ? 1 : 0; invalidate(); }, [id, floor, invalidate]);

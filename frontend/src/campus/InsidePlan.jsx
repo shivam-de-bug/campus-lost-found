@@ -35,7 +35,7 @@ export default function InsidePlan({ id, floor, room, counts, dots, spaces, onRo
         <svg width={w} height={h} role="img" aria-label="Floor plan">
           <g key={floor} className="cm-plan"><g transform={`translate(${w / 2 - x * k} ${h / 2 + y * k}) scale(${k})`}>
             {plan.rings.map((r, i) => <path key={i} d={path(r)} className="cm-plan-floor" />)}
-            {plan.cells.map((c, i) => <path key={i} d={path(c.ring)} className={`cm-plan-room${c.room.id === room ? " is-selected" : ""}`} style={{ fill: c.room.id === room ? undefined : `var(--in-${toneOf(c.room.kind)})` }} />)}
+            {[...plan.cells, ...plan.seen].map((c, i) => <path key={i} d={path(c.ring)} className={`cm-plan-room${c.room.id === room ? " is-selected" : ""}`} style={{ fill: c.room.id === room ? undefined : `var(--in-${toneOf(c.room.kind)})` }} />)}
             <path d={drawn.things} className="cm-plan-things" /><path d={drawn.panes} className="cm-plan-panes" /><path d={drawn.walls} className="cm-plan-walls" />
           </g></g>
         </svg>

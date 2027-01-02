@@ -100,14 +100,17 @@ function seedPlan({ seeds }, ring, rooms) {
 }
 
 const made = new Map();
-// { rings: the outlines, cells: [{ room, ring, heart, u, v, origin, long, deep }] } of one floor
+// { rings: the outlines, cells: [{ room, ring, heart, u, v, origin, long, deep }] } of one floor. `slabs`: the outlines without
+// the parts that have no floor, and `seen`: the rooms of the floor below that one looks down into there
 export function planOf(id, floor) {
   const key = `${id} ${floor}`;
   if (!made.has(key)) {
     const place = placeById.get(id), arms = ARMS[id], rooms = roomsOn(id, floor), open = (r) => r.slice(0, -1);
     const rings = [open(place.ring), ...(place.wing && floor < 2 ? [open(place.wing)] : [])];
     const cells = arms.seeds ? seedPlan(arms, rings[0], rooms) : arms.filter((a) => !a.floors || a.floors.includes(floor)).flatMap((a, _, now) => armPlan(a, now, rings, rooms.filter((r) => r.arm === a.id)));
-    made.set(key, { rings, cells });
+    const holes = cells.filter((c) => c.room.kind === "void"), slabs = holes.reduce((list, c) => list.map((r) => clean(cut(r, c.origin, [-c.v[0], -c.v[1]]))), rings);
+    const seen = holes.length ? planOf(id, floor - 1).cells.filter((c) => holes.some((h) => isIn(c.heart, [...h.ring, h.ring[0]]))) : [];
+    made.set(key, { rings, cells, slabs, holes, seen });
   }
   return made.get(key);
 }
@@ -115,7 +118,7 @@ export function planOf(id, floor) {
 export function labelsOf({ cells }) {
   const rows = new Map(), out = [];
   for (const c of cells) {
-    if (c.room.part === undefined) { if (c.room.title && !["blank", "stairs", "lift", "toilets"].includes(c.room.kind)) out.push({ room: c.room, at: c.heart }); continue; }
+    if (c.room.part === undefined) { if (c.room.title && !["blank", "stairs", "lift", "toilets", "walkway"].includes(c.room.kind)) out.push({ room: c.room, at: c.heart }); continue; }
     rows.set(c.room.id, [...(rows.get(c.room.id) || []), c]);
   }
   for (const list of rows.values()) out.push({ room: list[0].room, at: list[Math.floor(list.length / 4)].heart });

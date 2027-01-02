@@ -12,12 +12,12 @@ export const KINDS = {
   desk: { label: "Desk", tone: "open", size: 9 }, stacks: { label: "Book stacks", tone: "study", size: 14 }, reading: { label: "Reading hall", tone: "study", size: 14 }, lounge: { label: "Lounge", tone: "study", size: 9 }, pods: { label: "Discussion pods", tone: "study", size: 10 },
   dining: { label: "Dining hall", tone: "food", size: 24 }, cafe: { label: "Cafeteria", tone: "food", size: 12 }, kitchen: { label: "Kitchen", tone: "food", size: 9 }, shop: { label: "Shop", tone: "food", size: 7 }, atm: { label: "ATM", tone: "food", size: 4 },
   club: { label: "Club rooms", tone: "play", size: 10 }, music: { label: "Music room", tone: "play", size: 9 }, art: { label: "Art room", tone: "play", size: 9 }, games: { label: "Indoor games", tone: "play", size: 16 }, council: { label: "Meeting room", tone: "play", size: 10 },
-  pool: { label: "Swimming pool", tone: "water", size: 31 }, badminton: { label: "Badminton courts", tone: "play", size: 26 }, squash: { label: "Squash courts", tone: "play", size: 15 }, tabletennis: { label: "Table tennis", tone: "play", size: 15 }, gym: { label: "Gymnasium", tone: "play", size: 20 }, yoga: { label: "Yoga studio", tone: "play", size: 14 },
+  pool: { label: "Swimming pool", tone: "water", size: 31 }, badminton: { label: "Badminton courts", tone: "play", size: 26 }, squash: { label: "Squash courts", tone: "play", size: 15 }, tabletennis: { label: "Table tennis", tone: "play", size: 15 }, snooker: { label: "Snooker and pool", tone: "play", size: 11 }, gym: { label: "Gymnasium", tone: "play", size: 20 }, yoga: { label: "Yoga studio", tone: "play", size: 14 },
   bedroom: { label: "Room", tone: "living", size: 3.5 }, guest: { label: "Guest room", tone: "living", size: 7 }, home: { label: "Apartment", tone: "living", size: 12 }, clinic: { label: "Health centre", tone: "health", size: 14 },
   plant: { label: "Plant room", tone: "service", size: 12 }, control: { label: "Control room", tone: "service", size: 9 },
-  stairs: { label: "Stairs", tone: "service", size: 3.2 }, lift: { label: "Lift", tone: "service", size: 2.6 }, toilets: { label: "Washrooms", tone: "service", size: 5 }, blank: { label: "Not described", tone: "blank", size: 1 },
+  stairs: { label: "Stairs", tone: "service", size: 3.2 }, lift: { label: "Lift", tone: "service", size: 2.6 }, toilets: { label: "Washrooms", tone: "service", size: 5 }, store: { label: "Store room", tone: "service", size: 7 }, walkway: { label: "Walkway", tone: "open", size: 2 }, void: { label: "No floor here", tone: "blank", size: 60 }, blank: { label: "Not described", tone: "blank", size: 1 },
 };
-export const isService = (kind) => ["stairs", "lift", "toilets", "blank"].includes(kind);
+export const isService = (kind) => ["stairs", "lift", "toilets", "walkway", "void", "blank"].includes(kind);
 
 /* The parts of each building: a corridor from one point to the next, in metres like all places, with rooms on both sides. `half`: half the
    width of the corridor, 0 where a room fills the whole width. `left`, `right`: how deep the rooms are, seen along the line. Arms that
@@ -109,11 +109,15 @@ export const INSIDE = {
   },
   "sports-block": {
     about: "Indoor sports, with four guest rooms on the upper floor.",
-    every: [["M", "stairs"], ["M", "toilets"]],
+    every: [["M", "stairs", "", "", { side: "left" }]],
+    // The order of the rooms on the left is the project owner's. On the 1st floor the other half has no floor of its own.
     floors: {
-      0: [["M", "pool", "", "Indoor swimming pool", { note: "Heated.", words: ["swimming pool"], side: "right" }], ["M", "badminton", "", "Indoor badminton courts", { side: "right" }], ["M", "desk", "", "Reception", { size: 7, side: "left" }], ["M", "gym", "", "Gymnasium", { words: ["gym"], side: "left" }]],
-      1: [["M", "squash", "", "Squash courts", { side: "right" }], ["M", "tabletennis", "", "Table tennis arena"], ["M", "yoga", "", "Yoga and aerobics studio"]],
-      2: [1, 2, 3, 4].map((n) => ["M", "guest", "", `Guest room ${n}`, { note: "For visiting speakers and official guests.", side: "right" }]),
+      0: [["M", "pool", "", "Indoor swimming pool", { note: "Heated.", words: ["swimming pool"], side: "right" }], ["M", "badminton", "", "Indoor badminton courts", { side: "right" }],
+        ...[["desk", "Reception", 8], ["squash", "Squash courts", 17], ["store", "Store room", 7], ["toilets", "", 8], ["store", "Store room", 8]].map(([kind, name, size]) => ["M", kind, "", name, { size, side: "left" }])],
+      1: [["M", "void", "", "Open to the pool and courts below", { side: "right" }],
+        ...[["toilets", "", 4], ["gym", "Gymnasium", 11], ["walkway", "", 2], ["tabletennis", "Table tennis arena", 11], ["yoga", "Yoga and aerobics studio", 11], ["snooker", "Snooker and pool tables", 11], ["walkway", "", 2], ["gym", "Gymnasium", 9]]
+          .map(([kind, name, size]) => ["M", kind, "", name, { size, side: "left", ...(kind === "gym" && { words: ["gym"] }), ...(kind === "snooker" && { words: ["billiards", "pool table"] }) }])],
+      2: [["M", "toilets", "", "", { side: "right" }], ...[1, 2, 3, 4].map((n) => ["M", "guest", "", `Guest room ${n}`, { note: "For visiting speakers and official guests.", side: "right" }])],
     },
   },
   "girls-hostel": {
