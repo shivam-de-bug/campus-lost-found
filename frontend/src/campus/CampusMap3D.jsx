@@ -262,10 +262,27 @@ function clearestTurn(line, { turn, tilt }) {
   return sides.find(([, h]) => h <= least + 30)[0];
 }
 
+// The map turns around what is seen in its middle, and not around a point below it: how high that lies
+const seenHigh = ({ x, z, turn, tilt }) => {
+  const far = Math.tan(tilt);
+  for (let h = 40; h > 0; h -= 0.5) if (heightAt([x + h * far * Math.sin(turn), -z - h * far * Math.cos(turn)]) >= h) return h;
+  return 0;
+};
+// Where the camera looks at the ground level 0. Its target may be higher up on the same line
+const viewOf = (controls) => {
+  const { target, object } = controls, turn = controls.getAzimuthalAngle(), tilt = controls.getPolarAngle(), far = target.y * Math.tan(tilt);
+  return { x: target.x - far * Math.sin(turn), z: target.z - far * Math.cos(turn), turn, tilt, zoom: object.zoom };
+};
+function liftTarget(controls) {
+  const v = viewOf(controls), high = seenHigh(v), far = high * Math.tan(v.tilt), to = new Vector3(v.x + far * Math.sin(v.turn), high, v.z + far * Math.cos(v.turn));
+  controls.object.position.add(to).sub(controls.target);
+  controls.target.copy(to);
+}
+
 // They belong to the camera of the map, also while the game looks through another one
 function Controls(more) {
   const get = useThree((s) => s.get), [camera] = useState(() => get().camera);
-  return <MapControls camera={camera} {...more} />;
+  return <MapControls camera={camera} onStart={(e) => liftTarget(e.target)} {...more} />;
 }
 
 // Moves the camera, and after each drawn picture puts the names where their places are
@@ -291,8 +308,7 @@ function Director({ control, game, room, homeTurn, selectedId, counts, here, spo
 
   const home = useCallback(() => wholeView(homeTurn, { width, height }, room), [homeTurn, width, height, room]);
   const now = () => {
-    const { controls } = get();
-    return { x: controls.target.x, z: controls.target.z, turn: controls.getAzimuthalAngle(), tilt: controls.getPolarAngle(), zoom: controls.object.zoom };
+    return viewOf(get().controls);
   };
   const put = (v) => {
     const { controls, invalidate } = get(), camera = controls.object;
@@ -334,8 +350,8 @@ function Director({ control, game, room, homeTurn, selectedId, counts, here, spo
     const { controls } = get();
     const start = () => { glide.current = null; moved.current = true; onMoved(true); };
     const inside = () => { // the campus cannot be dragged away
-      const { target, object } = controls, { left, right, bottom, top } = range;
-      const x = Math.min(right, Math.max(left, target.x)) - target.x, z = Math.min(-bottom, Math.max(-top, target.z)) - target.z;
+      const { target, object } = controls, { left, right, bottom, top } = range, v = viewOf(controls);
+      const x = Math.min(right, Math.max(left, v.x)) - v.x, z = Math.min(-bottom, Math.max(-top, v.z)) - v.z;
       if (follows.current || glide.current || !moved.current || (!x && !z)) return;
       target.x += x; target.z += z; object.position.x += x; object.position.z += z;
     };
@@ -360,9 +376,9 @@ function Director({ control, game, room, homeTurn, selectedId, counts, here, spo
     reset: () => { covered.current = null; moved.current = false; onMoved(false); go(home()); },
     zoomBy: (by) => { moved.current = true; onMoved(true); const v = goTarget(), zoom = Math.min(MAX_ZOOM, Math.max(home().zoom * 0.7, v.zoom * by)); go(covered.current ? zoomView(v, zoom, room, covered.current) : { ...v, zoom }); },
     turnBy: (by) => {
-      const v = goTarget(), turn = v.turn + by;
+      const v = goTarget(), turn = v.turn + by, far = seenHigh(v) * Math.tan(v.tilt);
       // Turning the whole campus keeps all of it in view
-      go(moved.current ? { ...v, turn } : wholeView(turn, { width, height }, room, v.tilt), turn);
+      go(moved.current ? { ...v, turn, x: v.x + far * (Math.sin(v.turn) - Math.sin(turn)), z: v.z + far * (Math.cos(v.turn) - Math.cos(turn)) } : wholeView(turn, { width, height }, room, v.tilt), turn);
       onMoved(true);
     },
   }));

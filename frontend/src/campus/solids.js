@@ -60,9 +60,15 @@ export function makePieces() {
       piece("solar", 0, 1, 0, 1, 0);
       for (let i = 0; i <= count; i += 1) piece("cell", Math.max(0, i / count - edge), Math.min(1, i / count + edge), 0, 1, 0.04);
       for (const t of [0, 0.25, 0.5, 0.75, 1]) piece("cell", 0, 1, Math.max(0, t - rim * (t % 1 ? 0.5 : 1)), Math.min(1, t + rim * (t % 1 ? 0.5 : 1)), 0.05);
-      // The back and the sides, so that the row is no floating sheet
-      const down = (p) => [p[0], low, p[2]], back = [at(1, 1), at(0, 1)], out = [(c[0] - a[0]) / length(a, c), 0, -(c[1] - a[1]) / length(a, c)];
-      add("frame", [back[0], back[1], down(back[1]), down(back[0])], out); add("frame", [down(back[0]), down(back[1]), back[1], back[0]], out);
+      // It is open behind: one sees its pale underside and the rods it stands on, two long ones at the back and two short ones in front
+      const tilt = Math.hypot(1, 0.42), lean = [((c[0] - a[0]) / length(a, c)) * (0.42 / tilt), -1 / tilt, -((c[1] - a[1]) / length(a, c)) * (0.42 / tilt)];
+      const isLeft = (b[0] - a[0]) * (c[1] - a[1]) > (b[1] - a[1]) * (c[0] - a[0]), turned = (corners) => (isLeft ? corners : [...corners].reverse());
+      add("trim", turned([at(0, 1, -0.02), at(1, 1, -0.02), at(1, 0, -0.02), at(0, 0, -0.02)]), lean);
+      const t = [(b[0] - a[0]) / long, (a[1] - b[1]) / long], R = 0.05;
+      for (const u of [0.14, 0.86]) for (const v of [0.92, 0.08]) {
+        const [x, top, z] = at(u, v), corner = (i, j, y) => [x + (t[0] * i - t[1] * j) * R, y, z + (t[1] * i + t[0] * j) * R];
+        for (const [i, j] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) { const [e, f] = [[i - j, j + i], [i + j, j - i]]; add("frame", [corner(...e, low), corner(...f, low), corner(...f, top), corner(...e, top)], [t[0] * i - t[1] * j, 0, t[1] * i + t[0] * j]); }
+      }
     },
     solid: (colour, ring, low, high) => addGeometry(colour, prism(ring, low, high)),
     shape: addGeometry,

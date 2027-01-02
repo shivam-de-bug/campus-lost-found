@@ -156,25 +156,32 @@ const onGround = (geometry) => {
   for (let i = 0; i < position.count; i += 1) position.setY(i, position.getY(i) + levelAt([position.getX(i), -position.getZ(i)]));
   return geometry;
 };
-// Concrete stairs where a path goes down steeply, with a low wall on both sides
-const TREAD = 0.4, HALF = 1.5;
+// Concrete stairs where a path goes down steeply, with a low wall on both sides that follows them
+const TREAD = 0.4, HALF = 1.5, THICK = 0.28;
 const isInWay = (p) => paths.some((w) => !w.outside && toEdge(p, w.line) < 1.45); // no wall across another path
 const flights = climbs.flatMap((line) => {
-  const all = line.slice(1).flatMap((b, i) => {
-    const a = line[i], long = Math.hypot(b[0] - a[0], b[1] - a[1]), t = [(b[0] - a[0]) / long, (b[1] - a[1]) / long];
-    const point = (s, v) => [a[0] + t[0] * s - t[1] * v, a[1] + t[1] * s + t[0] * v], box = (s, v0, v1) => [point(s, v0), point(s + TREAD, v0), point(s + TREAD, v1), point(s, v1)];
-    return Array.from({ length: Math.floor(long / TREAD) }, (_, n) => n * TREAD).map((s) => {
-      const heights = [levelAt(point(s, 0)), levelAt(point(s + TREAD, 0))];
-      return { point, box, s, under: Math.min(...heights), over: Math.max(...heights) };
-    });
+  // Points one tread apart, each with the direction across the path, so that the steps close up in bends too
+  const at = [];
+  let gone = 0;
+  line.slice(1).forEach((b, i) => {
+    const a = line[i], long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    for (; at.length * TREAD <= gone + long; ) { const t = (at.length * TREAD - gone) / long; at.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+    gone += long;
   });
-  const isSteep = (n) => all[n] && all[n].over - all[n].under >= 0.045;
-  return all.flatMap(({ point, box, s, under, over }, n) => {
+  const high = at.map(levelAt), across = at.map((_, n) => { const a = at[Math.max(0, n - 2)], b = at[Math.min(at.length - 1, n + 2)], long = Math.hypot(b[0] - a[0], b[1] - a[1]); return [-(b[1] - a[1]) / long, (b[0] - a[0]) / long]; });
+  const point = (n, v) => [at[n][0] + across[n][0] * v, at[n][1] + across[n][1] * v], box = (n, v0, v1) => [point(n, v0), point(n + 1, v0), point(n + 1, v1), point(n, v1)];
+  const isSteep = (n) => n >= 0 && n < at.length - 1 && Math.abs(high[n + 1] - high[n]) >= 0.06;
+  const wall = (n, side) => {
+    const g = prism(box(n, ...(side > 0 ? [HALF, HALF + THICK] : [-HALF - THICK, -HALF])), -1, 0.98), { position } = g.attributes, far = (k, x, y) => Math.hypot(x - at[k][0], y - at[k][1]);
+    for (let i = 0; i < position.count; i += 1) { const x = position.getX(i), y = -position.getZ(i); position.setY(i, position.getY(i) + high[far(n, x, y) < far(n + 1, x, y) ? n : n + 1]); }
+    return g;
+  };
+  return at.slice(1).flatMap((_, n) => {
     let from = n, to = n;
     while (isSteep(from - 1)) from -= 1;
     while (isSteep(to + 1)) to += 1;
     if (!isSteep(n) || to - from < 3) return []; // one or two alone are only a bump in the path
-    return [prism(box(s, -HALF, HALF), under - 0.6, over + 0.5), ...[-1, 1].filter((w) => !isInWay(point(s + TREAD / 2, w * (HALF + 0.15)))).map((w) => prism(box(s, ...[w * HALF, w * (HALF + 0.3)].sort((p, q) => p - q)), under - 1, over + 1))];
+    return [prism(box(n, -HALF, HALF), Math.min(high[n], high[n + 1]) - 0.6, Math.max(high[n], high[n + 1]) + 0.5), ...[-1, 1].filter((side) => !isInWay(point(n, side * (HALF + THICK / 2)))).map((side) => wall(n, side))];
   });
 });
 export const standing = [

@@ -155,16 +155,36 @@ const ramps = paths.filter((p) => !p.outside && p.door && !p.stairs).flatMap(({ 
   const xs = own.map((p) => p[0]), ys = own.map((p) => p[1]), more = 1.3 + FLANK;
   return [{ own, high, sides: sidesOf(own), box: [Math.min(...xs) - more, Math.min(...ys) - more, Math.max(...xs) + more, Math.max(...ys) + more] }];
 });
+// Where the paths to the Library and to the other side of the amphitheatre part, there is a level landing, and an even flight of
+// stairs goes up from it on both sides. Otherwise the two flights would begin in each other.
+const LANDING = 2.7, TOP = 5.9, AFTER = 8, WIDE = 1.9; // metres from the point where they part: the first step, the last, and the end of the change
+if (climbs.length) {
+  const from = climbs[0][0], line = climbs[1], mid = line.reduce((best, p, i) => (Math.hypot(p[0] - from[0], p[1] - from[1]) < Math.hypot(line[best][0] - from[0], line[best][1] - from[1]) ? i : best), 0);
+  const arm = (points) => {
+    const out = [];
+    let gone = 0, next = STEP;
+    for (let i = 1; i < points.length && next <= AFTER; i += 1) {
+      const [a, b] = [points[i - 1], points[i]], long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      for (; next <= gone + long && next <= AFTER; next += STEP) { const t = (next - gone) / long; out.push({ d: next, p: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t] }); }
+      gone += long;
+    }
+    const high = groundAt(out.find(({ d }) => d >= TOP).p);
+    return out.map(({ d, p }) => ({ p, h: d >= TOP ? groundAt(p) : foot + (high - foot) * Math.max(0, (d - LANDING) / (TOP - LANDING)) }));
+  };
+  const foot = groundAt(line[mid]) - 0.2, all = [...arm(line.slice(0, mid + 1).reverse()).reverse(), { p: line[mid], h: foot }, ...arm(line.slice(mid))], own = all.map(({ p }) => p);
+  const xs = own.map((p) => p[0]), ys = own.map((p) => p[1]), more = WIDE + FLANK;
+  ramps.push({ own, high: all.map(({ h }) => h), wide: WIDE, sides: sidesOf(own), box: [Math.min(...xs) - more, Math.min(...ys) - more, Math.max(...xs) + more, Math.max(...ys) + more] });
+}
 export function levelAt(p) {
   let high = groundAt(p);
-  for (const { own, high: climb, sides, box } of ramps) {
+  for (const { own, high: climb, sides, box, wide = 1.3 } of ramps) {
     if (p[0] < box[0] || p[1] < box[1] || p[0] > box[2] || p[1] > box[3]) continue;
     let least = Infinity, to = 0;
     for (let i = 0; i < sides.length; i += 1) {
       const s = sides[i], t = Math.min(1, Math.max(0, ((p[0] - s.x) * s.dx + (p[1] - s.y) * s.dy) / (s.dx * s.dx + s.dy * s.dy))), off = Math.hypot(p[0] - s.x - t * s.dx, p[1] - s.y - t * s.dy);
       if (off < least) { least = off; to = climb[i] + (climb[i + 1] - climb[i]) * t; }
     }
-    const k = 1 - Math.min(1, Math.max(0, least - 1.3) / FLANK), end = Math.hypot(p[0] - own.at(-1)[0], p[1] - own.at(-1)[1]);
+    const k = 1 - Math.min(1, Math.max(0, least - wide) / FLANK), end = Math.hypot(p[0] - own.at(-1)[0], p[1] - own.at(-1)[1]);
     if (k > 0) high += (to - high) * ease(k) * ease(Math.min(1, end / 1.2)); // level with the road at its end
   }
   return high;
